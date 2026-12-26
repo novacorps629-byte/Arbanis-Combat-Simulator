@@ -53,7 +53,7 @@ function trueStrikes(state, me, spell, offer) {
       const flat = line.damage_parts.reduce((sum, part) => sum + part.bonus, 0) + change;
       const does = {
         roll: 'attack', bonus: line.attack_bonus + change, critical: view.critical_hit_on, melee, level: 0,
-        damage: { dice, flat, types: [type] }, ...(melee ? { reach, range: reach } : { range: line.range?.normal ?? far, long: far }),
+        weapon: line.damage_type === 'piercing' ? 'piercing' : 'other', damage: { dice, flat, types: [type] }, ...(melee ? { reach, range: reach } : { range: line.range?.normal ?? far, long: far }),
       };
       const change2 = { targets: [x.id], weapon: line.name, damage_type: type };
       const choose = { damage_type: [...new Set([type, line.damage_type])] };

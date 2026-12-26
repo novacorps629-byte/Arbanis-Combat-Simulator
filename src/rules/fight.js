@@ -195,7 +195,7 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
     const { build, state: now } = state.characters[character];
     const amounts = engine.celestialResilience(engine.computePlaySheet(build, now, catalog));
     if (!amounts) return [];
-    const others = state.encounter.combatants.filter((c) => c.side === side && c.id !== id && c.character !== null).slice(0, 5);
+    const others = state.encounter.combatants.filter((c) => c.side === side && c.id !== id).sort((a, b) => Number(a.character === null) - Number(b.character === null)).slice(0, 5);
     return [{ id, amount: amounts.own }, ...others.map((c) => ({ id: c.id, amount: amounts.others }))]
       .filter((x) => x.amount > viewOf(state, x.id).temp_hp)
       .flatMap((x) => {
@@ -498,6 +498,7 @@ export const context = (state, rng) => ({
     fear: state.settings['frightened.sight'],
     blindsight: state.settings['blindsight.blinded'],
     dash: state.settings['dash.special'],
+    swimming: state.settings['water.swimmers'],
     ...(state.settings['halfDragon.origin'] === 'as_written' ? {} : { origin: state.settings['halfDragon.origin'] }),
     insects: state.settings['insects.speed'],
     amulet: state.settings['guardian.amulet'],
@@ -1212,7 +1213,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         // Hunger of Hadar: which of its two kinds of damage a higher slot adds to.
         const { starts } = mechanics?.zone ?? {};
         const types = picked?.damage_type ? { damage_type: mechanics.damage_types }
-          : starts?.upcast && levels.length > 1 ? { damage_type: [starts.type, ...mechanics.damage.map(({ type }) => type)] } : {};
+          : starts?.upcast && levels.length > 1 ? { damage_type: [starts.type, ...mechanics.damage.map(({ type }) => type), ...(more.damage_type ?? [])] } : {};
         const spared = picked ?? (mechanics?.save?.spares === 'chosen' ? { unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) } : {});
         // Shown aimed at the first enemy it can reach.
         const aims = state.encounter.combatants.filter((x) => x.side !== me.side && x.position && !isDead(state, x) && !isHiddenFrom(state, who, x.id));
@@ -1563,7 +1564,9 @@ function learn(state, events, action) {
     if (event.type === 'hp') {
       const lost = event.from - event.to;
       const { bloodied } = viewOf(state, event.who);
-      const shrugs = (event.parts ?? []).filter(({ amount, taken }) => taken < amount).map(({ type }) => type);
+      // Fire does less to anyone underwater, which says nothing about the creature itself.
+      const wet = engine.isUnderwater(context(state), memberOf(state, event.who));
+      const shrugs = (event.parts ?? []).filter(({ amount, taken, type }) => taken < amount && !(wet && type === 'fire')).map(({ type }) => type);
       for (const side of foes(event.who)) {
         update(side, event.who, (old) => {
           const damage = Math.max(0, old.damage + lost);
@@ -1668,6 +1671,10 @@ export function observe(state, side) {
       opened: encounter.marks.some(({ kind, on, by, others }) => on === c.id && ['advantage_against', 'outlined'].includes(kind) && !(others && by === encounter.order[encounter.turn])) || isReckless(state, c),
       // Anyone can see that a blow would wake it, as after the Rogue's Knock Out or Sleep.
       wakes: encounter.effects.some(({ target, condition, ends_on: ends }) => target === c.id && condition === 'unconscious' && ends.includes('damage')),
+      // And a Hypnotic Pattern ends for whoever is hurt.
+      dazed: encounter.effects.some(({ target, condition, ends_on: ends }) => target === c.id && condition === 'incapacitated' && ends.includes('damage')),
+      // And that each blow gives it a new save, as with Hideous Laughter.
+      rouses: encounter.effects.some(({ target, condition, repeat_on_damage: rouses }) => target === c.id && rouses && ['incapacitated', 'unconscious', 'stunned', 'paralyzed'].includes(condition)),
       // Unseen isn't unknown: only someone who has hidden can't be placed (page 14).
       // Charmed by this side, so that it leaves everyone on it alone, until they hurt it.
       tamed: encounter.marks.some(({ on, by, modifier }) => on === c.id && modifier?.charmed && modifier.charmed !== 'charmer' && memberOf(state, by)?.side === side),
@@ -1696,6 +1703,8 @@ export function observe(state, side) {
       return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, ...ownPart(state, c.id), ...(shut && opensDoors(state, c.id) ? { opens: true } : {}) };
     }
     const known = { ...(state.learnt[side][c.id] ?? UNKNOWN), ...loreOf(state, side, c, state.learnt[side][c.id]) };
+    // Anyone can see who is in deep water, where Fire does half.
+    if (!lost && engine.isUnderwater(context(state), c)) known.shrugs = [...new Set([...known.shrugs, 'fire'])];
     // Being Invisible from hiding would say more than the side knows.
     if (lost) shared.conditions = [];
     return { ...shared, own: false, seen: sees(c), ...known };

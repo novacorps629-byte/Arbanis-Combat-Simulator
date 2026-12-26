@@ -1245,6 +1245,11 @@ export const EncounterSettingsSchema = z
      */
     dash: z.enum(["any", "own"]).optional(),
     /**
+     * Whether a creature that is all in the water fights `underwater` (the default; SRD p. 16), or
+     * at the `surface`, where nothing changes (our addition).
+     */
+    swimming: z.enum(["underwater", "surface"]).optional(),
+    /**
      * The Hit Point maximum of each half when a pudding splits: the `half` it has then (the
      * default), or the stat block's `whole` maximum (P31, our addition).
      */

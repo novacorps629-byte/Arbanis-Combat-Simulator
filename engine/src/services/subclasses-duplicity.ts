@@ -33,6 +33,8 @@ export function duplicitySubclass(tools: SubclassTools, kit: SubclassKit) {
     return { ...c, position: { ...zone.point }, altitude: zone.double?.altitude ?? 0 };
   };
 
+  const canSee = (t: C, double: C) =>
+    !tools.conditionsOf(t).has("blinded") && tools.seesSpace(t, double);
   /** "You have Advantage … if both you and your illusion are within 5 feet of a creature that can see it". */
   const modes = (c: C, t: C): ModeReason[] => {
     const why = () => [
@@ -43,7 +45,7 @@ export function duplicitySubclass(tools: SubclassTools, kit: SubclassKit) {
       const double = doubleOf(by);
       if (!double || apart(double, t) > 5) continue;
       if (knows(by, "improved_duplicity")) return why();
-      if (by === c && apart(c, t) <= 5 && !tools.conditionsOf(t).has("blinded")) return why();
+      if (by === c && apart(c, t) <= 5 && canSee(t, double)) return why();
     }
     return [];
   };
@@ -108,7 +110,10 @@ export function duplicitySubclass(tools: SubclassTools, kit: SubclassKit) {
     const at = more.to && { ...more.to, x: Math.floor(more.to.x), y: Math.floor(more.to.y) };
     switch (f.subclass) {
       case "blessing_of_the_trickster":
-        if (t !== c && (!tools.allied(t.id, c) || apart(c, t) > 30))
+        if (
+          t !== c &&
+          (!tools.allied(t.id, c) || apart(c, t) > 30 || tools.isDead(t) || t.defeated)
+        )
           tools.fail(message("refusal.nobody_in_reach", { name: c.name }));
         e.marks = e.marks.filter((m) => !(m.kind === "sly" && m.by === c.id));
         e.marks.push({
@@ -121,7 +126,7 @@ export function duplicitySubclass(tools: SubclassTools, kit: SubclassKit) {
         });
         return true;
       case "invoke_duplicity":
-        tools.checkTeleport(c, f.name, 30, at);
+        tools.checkPlace(c, f.name, 30, at);
         // A new illusion takes the place of an old one, which ends.
         ends(c);
         place(c, at as AirPoint);
@@ -130,7 +135,7 @@ export function duplicitySubclass(tools: SubclassTools, kit: SubclassKit) {
         const double = doubleOf(c);
         if (!double)
           tools.fail(message("refusal.only_while_active", { name: c.name, feature: DUPLICITY }));
-        tools.checkTeleport(c, f.name, 120, at);
+        tools.checkPlace(c, f.name, 120, at);
         const { x, y, altitude = 0 } = at as AirPoint;
         const d = apart(double as C, { ...c, position: { x, y }, altitude });
         if (d > 30) tools.fail(message("refusal.point_feet_away_out_2", { d, spell: f.name }));

@@ -591,7 +591,8 @@ export function monsterEffects(tools: MonsterTools) {
       if (x.shields) {
         const missing = (y: C) => tools.view(y.id).hp / tools.view(y.id).max_hp;
         const near = e.combatants
-          .filter((y) => y === c || (y.side === c.side && (tools.feetApart(t, y) ?? 99) <= 10))
+          .filter((y) => y === c || (y.side === c.side && tools.canSee(c, y)))
+          .filter((y) => (tools.feetApart(t, y) ?? 99) <= 10)
           .filter((y) => !tools.outOfFight(y))
           .sort((a, b) => missing(a) - missing(b));
         const { rolls: dice, total: amount } = roll(x.shields, rng);

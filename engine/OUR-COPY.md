@@ -728,6 +728,8 @@ The rules are Allen's (the build kit V4), so none has an SRD page. The mephits' 
 
 The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules` (`build-resolution.ts`, `combatant.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `highest-spells.ts`, `witchcraft.ts`) and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/malefic-witch.rules.js`, `test/rules/cauldron-witch.rules.js` and `test/ai/witch-traditions.rules.js`, outside the engine.
 
+After Antigravity's review, `src/services/witchcraft.ts` also lets a witch use her own brews at her own strength, and gives everyone else the strongest on their side. Passed Down reaches whoever her familiar sees from level 18 (One Shadow).
+
 ### Casters, shape-changers and summoners (P32, 2026-12-25)
 
 What monsters do with spells, forms and other creatures, as data in `content/srd/patches.json`. Pages are from the SRD 5.2.1.
@@ -832,7 +834,6 @@ The rules of seven more subclasses that aren't in the SRD, from the sheets Allen
   - Taunting Step and Dreadful Step also catch friends.
   - Clockwork Cavalcade heals the worst off first, and ends only spells the other side cast.
   - Radiant Soul doesn't add to what a zone does later.
-  - Berserk Lashing answers only an attacker within its reach. Heated Body does nothing to whoever is Grappled.
   - Telepathic Speech does nothing in a fight.
   - The numbers of the three spirits come from an unofficial summary of the 2024 rules.
 
@@ -872,6 +873,19 @@ From the sheets Allen checked against the 2024 Player's Handbook. The subclasses
 
 The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-fifth.rules.js`, outside the engine.
 
+### Fighting underwater (D231, 2026-12-26)
+
+SRD page 16, "Underwater Combat", for every creature whose whole space is in the water of the caller's `grid`, at altitude 0.
+
+- **Weapons:** Disadvantage with a ranged or thrown weapon, whose range ends at its normal range. Disadvantage with a melee weapon that doesn't deal Piercing damage, without a Swim Speed. It is the attacker who has to be underwater.
+- **Fire:** Resistance in the creature's `defenses`. `soaked` on its view says that only the water gives it. An ability with the words "Being underwater doesn't grant Resistance to this Fire damage" goes through it.
+- **Which attacks are weapons':** a character's say so. A stat block's are when they are named after a weapon in the weapons table, or another kind of weapon such as a Sword, a Bow or a Harpoon (`namesWeapon`, which `src/rules/hands.js` now uses too).
+- **New setting `swimming`:** `underwater` (the default) or `surface`.
+- `src/index.ts` exports `hasSwimSpeed`, `isUnderwater`, `isWeaponAttack` and `namesWeapon`, and `tests/__snapshots__/api.test.ts.snap` has them too.
+- `src/services/encounter.ts`, `src/models/encounter.ts`, `src/rules/combatant.ts` and `src/messages/en.ts` have the rules. `schemas/` is regenerated.
+
+The tests are in `test/rules/underwater.rules.js` and `test/ai/underwater.rules.js`, outside the engine.
+
 ### Fast Hands and the Utilize action (doors, 2026-12-26)
 
 - **`bonus_action`** on `utilize`: a Thief with Fast Hands takes it as a Bonus Action (SRD page 64), to open a second door in a turn.
@@ -880,6 +894,33 @@ The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-fift
 - `schemas/`: regenerated with `npm run content`.
 
 The test is in `test/rules/doors.rules.js`, outside the engine.
+
+### Corrections to group 4 and group 5 (P53, 2026-12-26)
+
+From Antigravity's review of group 4. The disputed points were checked against Roll20's pages of the 2024 rules, not against the book.
+
+- **Celestial.** Celestial Resilience after Magical Cunning is only for creatures the Warlock sees.
+- **Archfey.** Refreshing Step needs sight of the other creature. Misty Escape takes any spell slot of level 2 or higher, a Pact Magic slot first, and none in a turn that a slot was spent in.
+- **Aberrant.** Revelation in Flesh takes no more points than there are changes left. `sees_invisible` can be a number of feet: 60 for See the Invisible.
+- **Clockwork.** Clockwork Cavalcade goes by the Sorcerer's side, so it ends an enemy's spells on enemies too, and never its own side's.
+- **Wild Magic.** Tamed Surge brings Tides of Chaos back. Row 97-00 can give back a Pact Magic slot. The save against its own Polymorph uses the Sorcerer's DC. Bend Luck is for another creature (`others_only` in `modifies_roll`). A `chance` note about a Somatic spell says so itself, so a surge's die doesn't.
+- **Abjurer.** A whole ward takes no slot. Spell Breaker gives a Pact Magic slot back too.
+- **Diviner.** Expert Divination goes by the level of the slot.
+- **Spirits.** A Defender's Temporary Hit Points need sight, and Healing Touch is for another creature. Berserk Lashing answers any damage once the action is over (`lashOut`), and moves the spirit half its Speed nearer when it can't strike. Heated Body burns whoever starts a turn Grappled by the spirit (`scorches_held`).
+- **The same mistakes in group 5.** Misty Wanderer needs sight of whoever comes along, and Illusory Self can take a Pact Magic slot.
+- **Left as it was:** a potted plant keeps the Hit Points it had, as Allen approved. A Dispel Magic or Counterspell that fails still mends the Arcane Ward, because it was cast with a slot.
+
+The code is in `src/services/encounter.ts`, `monster-effects.ts`, `subclasses-fourth.ts`, `subclasses-fifth.ts`, `subclasses-sorcerers.ts`, `subclasses-wards.ts` and `wild-magic.ts`, `src/rules/sheet.ts` and `src/models/content.ts`. The tests are in `test/rules/fourth-corrections.rules.js`.
+
+From the review of group 5, checked the same way:
+
+- **Great Old One.** Psychic Spells takes the patron's spells for Warlock spells too (`isWarlocks`), and changes the damage of Hex and of all of Hunger of Hadar. What Create Thrall adds from Hex is Psychic damage.
+- **Illusionist.** Phantasmal Creatures calls both spirits as Illusions (rule `phantasmal_creatures`, `schoolOf`), so Improved Illusions counts for them. A Wizard who knows Minor Illusion already doesn't get to pick another cantrip instead.
+- **Trickery.** Blessing of the Trickster needs a living creature. The illusion only distracts who can see its space, and whoever can't teleport can still make and move it (`checkPlace`).
+- **Beast Master.** The beast vanishes when its Ranger dies. The beasts add the Proficiency Bonus to all skills, the Beast of the Sea has Darkvision 90 feet, and a beast of the land or the sea can strike with another kind of damage (more forms).
+- **Spirits.** A Tricksy spirit's Darkness is right beside it. Summon Fey isn't on the Sorcerer's list.
+
+The tests are in `test/rules/fifth-corrections.rules.js`, and those of the tactics in `test/ai/phb-fourth.rules.js` and `phb-fifth.rules.js`.
 
 ### The creatures of Arbanis, batch 1 (P38, 2026-12-26)
 

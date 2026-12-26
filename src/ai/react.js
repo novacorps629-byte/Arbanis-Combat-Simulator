@@ -76,7 +76,7 @@ function strikeBack(scene, ways) {
     }
     // Not an attack with a weapon: a push is worth little, and what isn't known is worth trying.
     const value = target && strike
-      ? worthOn(scene, { roll: 'attack', bonus: strike.bonus, melee: strike.melee, damage: { dice: strike.damage, flat: 0, types: [] } }, target)
+      ? worthOn(scene, { roll: 'attack', bonus: strike.bonus, melee: strike.melee, damage: { dice: strike.damage, flat: 0, types: strike.types ?? [] } }, target)
       : option.id.startsWith('opportunity:') ? 0.01 : 0.5;
     if (value > 0 && (!best || value > best.value)) best = { option, value };
   }

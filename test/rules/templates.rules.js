@@ -104,6 +104,8 @@ test('Stutter: once a day a hit misses, a Critical Hit too, and it appears withi
   const start = turnOf(fight(['wolf-stutter A1'], ['weak B1']), 'weak');
   const { state, events } = taking(dice(start, [20, 20]), attackWith('weak', 'fire', 'wolf-stutter'), yes);
   assert.equal(hurtBy(events, 'wolf-stutter'), 0);
+  assert.equal(events.find(({ type }) => type === 'attack').thwarted, 'Stutter');
+  assert.match(JSON.stringify(events), /Use Stutter, so that it misses\?/);
   assert.equal(events.find(({ type }) => type === 'attack').hit, false);
   assert.notDeepEqual(find(state, 'wolf-stutter').position, find(start, 'wolf-stutter').position);
   const again = change(turnOf(state, 'weak'), (_, get) => {

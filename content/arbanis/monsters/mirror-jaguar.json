@@ -76,7 +76,8 @@
     {
       "name": "Never Quite There",
       "text": "Attack rolls against the mirror-jaguar have Disadvantage unless the attacker can see its shadow or doesn't rely on sight. This trait doesn't work while the mirror-jaguar is soaked, or coated in mud or flour, or has the Incapacitated condition.",
-      "blurred": true
+      "blurred": true,
+      "washes_off": true
     }
   ]
 }

@@ -4215,7 +4215,7 @@ const MonsterActionObject = z.strictObject({
   averse_to: z.enum(DAMAGE_TYPES).optional(),
   /** Damage of this type slows it by so many feet (Freeze). */
   slowed_by: z.strictObject({ type: z.enum(DAMAGE_TYPES), feet: z.int().min(5) }).optional(),
-  /** Damage of this type keeps it from using this ability until the end of its next turn (Doused; P38). */
+  /** Damage of this type, or being underwater, keeps it from using this ability until the end of its next turn (Doused; P38). */
   doused_by: z.strictObject({ type: z.enum(DAMAGE_TYPES), ability: z.string() }).optional(),
   /**
    * The first damage of one of these types breaks something of its body: its `save` hits everyone
@@ -4271,6 +4271,8 @@ const MonsterActionObject = z.strictObject({
   rough_ground: z.int().min(5).optional(),
   /** Attack rolls against it have Disadvantage unless it's Incapacitated (Blurred Form); `dim`: in Dim Light (No Shadow; P38). */
   blurred: z.union([z.boolean(), z.literal("dim")]).optional(),
+  /** `blurred` stops while it is underwater (Never Quite There; P38). */
+  washes_off: z.boolean().optional(),
   /**
    * Advantage on saves against these conditions while an ally is within so many feet, or while it
    * sees its company's `banner`, which the setting of that name says (P38).

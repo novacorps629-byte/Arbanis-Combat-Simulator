@@ -232,6 +232,40 @@ test('Doused: Cold damage keeps an Ember Drake from using Brand until the end of
   assert.ok(uses(untilTurnOf(taking(dice(start, [20, 15]), attackWith('weak', 'acid', 'ember-drake')).state, 'ember-drake').state, 'Brand').length, 'acid does nothing');
 });
 
+/** A dark or bright field that is deep water from column G on. */
+const lake = (light = 'bright') => {
+  const field = from.maps.get('open-field-20x12');
+  const water = field.size && Array.from({ length: 14 * 12 }, (_, i) => `${String.fromCharCode(71 + (i % 14))}${Math.floor(i / 14) + 1}`);
+  from.maps.set(`lake-${light}`, { ...field, id: `lake-${light}`, light, squares: { ...field.squares, water } });
+  return { map: `lake-${light}` };
+};
+test('Doused: deep water keeps an Ember Drake from using Brand too, until the end of its next turn', () => {
+  const dry = turnOf(fight(['ember-drake A1'], ['weak F1'], lake()), 'ember-drake');
+  assert.ok(uses(dry, 'Brand').length);
+  const wet = untilTurnOf(turnOf(fight(['ember-drake J1'], ['weak F1'], lake()), 'weak'), 'ember-drake').state;
+  assert.equal(uses(wet, 'Brand').length, 0);
+  const out = change(wet, (_, get) => { get('ember-drake').position = { x: 0, y: 0 }; });
+  const next = untilTurnOf(untilTurnOf(out, 'weak').state, 'ember-drake').state;
+  assert.equal(uses(next, 'Brand').length, 0, 'still on the turn after the soaking');
+  assert.ok(uses(untilTurnOf(untilTurnOf(next, 'weak').state, 'ember-drake').state, 'Brand').length);
+});
+
+test("Never Quite There: attacks on a Mirror-Jaguar have Disadvantage, but not while it is in deep water", () => {
+  const why = (place, foe) => {
+    const state = turnOf(fight([`mirror-jaguar ${place}`], [`weak ${foe}`], lake('dim')), 'weak');
+    return attackOf(taking(state, attackWith('weak', 'acid', 'mirror-jaguar')).events, 'weak').why?.join() ?? '';
+  };
+  assert.match(why('A1', 'C1'), /Never Quite There/);
+  assert.doesNotMatch(why('J1', 'I1'), /Never Quite There/);
+});
+
+test('what was left out of a creature is told, and not passed over', () => {
+  const told = (id) => unfinishedIn({ sides: [{ members: [{ use: id }] }] }, from).simplified.map(({ what }) => what);
+  assert.deepEqual(told('loose-shadow').filter((x) => x === 'Shies from Light'), ['Shies from Light']);
+  assert.deepEqual(told('fog-wight').filter((x) => /Fog|Flame/.test(x)), ['Fog Walker', 'Shies from Flame']);
+  assert.ok(told('ember-drake').includes('Brand') && told('deep-chewer').includes('Hive Mind'));
+});
+
 test('Ring Bite: a chewer holds on, and bites only whoever it holds, with Advantage', () => {
   const start = turnOf(fight(['deep-chewer B2'], ['weak C2', 'strong B1']), 'deep-chewer');
   const { state } = hitting(start, 'deep-chewer', 'Ring Bite');
@@ -355,6 +389,21 @@ test('From Below: it comes up among them, and each within 10 feet saves or is hu
   assert.ok(hurtBy(events, 'weak') > 2 * hurtBy(events, 'strong') - 2 && hurtBy(events, 'strong') > 0, 'half on a success');
   assert.ok(conditionsOf(state, 'weak').includes('prone') && !conditionsOf(state, 'strong').includes('prone'));
   assert.ok(feetApart(state, 'snow-swimmer', 'weak') <= 10);
+});
+
+test('From Below: not through a wall or past rock, only around them', () => {
+  const field = from.maps.get('open-field-20x12');
+  const lands = (map) => {
+    from.maps.set(map.id, map);
+    const state = turnOf(fight(['snow-swimmer A5'], ['weak M6'], { map: map.id }), 'snow-swimmer');
+    return uses(state, 'From Below').map(({ action }) => action.path.at(-1).x);
+  };
+  assert.ok(Math.max(...lands(field)) > 6);
+  const wall = (to) => ({ ...field, id: `walled-${to}`, walls: [{ from: [6, 0], to: [6, to], blocks: ['move', 'sight'] }] });
+  assert.deepEqual(lands(wall(12)), [], 'nothing of it gets past a whole wall');
+  assert.ok(lands(wall(9)).some((x) => x > 6), 'but it goes around a shorter one');
+  const rock = Array.from({ length: 12 }, (_, y) => `G${y + 1}`);
+  assert.deepEqual(lands({ ...field, id: 'rock-line', squares: { ...field.squares, rock } }), []);
 });
 
 test('Swallow: only someone it has held since before this turn', () => {

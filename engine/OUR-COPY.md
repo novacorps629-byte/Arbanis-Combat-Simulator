@@ -983,7 +983,9 @@ What the monsters of the second batch (D178) do that nothing before them did. Th
   - Not Twice counts the spells cast at it, not the later saves in the area of a spell.
   - What the Deep Mother brings appears in any free space within its range, and stays when she dies. Her Hum hurts only enemies.
   - Dispel Magic always gets a Wickmite out of an item. Prank is for weapons, because only attack rolls are made with an item. Nobody can break the item.
-  - Fog, open flames, the ground that Brand leaves burning, and a chewer that never retreats are left out.
+  - Fog, open flames, the ground that Brand leaves burning, and a chewer that never retreats are left out. So is Shies from Light, because nobody carries a light in the simulator. `src/run/unfinished.js` tells all of this for a fight.
+  - From Below goes under creatures, but not through walls, rock, ice or water (`waysUnder`). It is part of the action, so it takes nothing from the movement of the turn.
+  - Only deep water soaks a creature, as in D231: it sets off Doused, and Never Quite There stops in it (`washes_off`).
   - `senses_moving` (The Humming, 26 December): someone is completely still who has neither moved nor acted since the start of its own last turn. A spell it keeps up gives it away, and so does being Grappled. Then nobody knows where it is, as if it had hidden.
   - `preys` and the settings `dreaming` and `humming` hold the stages of the hum, set outside the engine with `hum.dreaming`, `hum.humming` and `hum.answering`.
   - Loose Gravity works on allies too. Spell-Flowers strike the nearest enemy that it sees. Stutter takes its Reaction. Quicksilver answers melee attacks, not a Grapple.

@@ -528,6 +528,7 @@ export {
   spellRangeBonus,
   statBlockOf,
   usesFor,
+  waysUnder,
   zoneArea,
   zoneEntrance,
   zoneSquares,

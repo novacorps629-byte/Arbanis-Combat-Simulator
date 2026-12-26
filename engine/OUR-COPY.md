@@ -842,3 +842,32 @@ The rules of seven more subclasses that aren't in the SRD, from the sheets Allen
 - `schemas/`: regenerated with `npm run content`.
 
 The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-fourth.rules.js`, outside the engine.
+
+### Great Old One, Illusionist, Fey Wanderer, Trickery and Beast Master (P53, group 5, 2026-12-26)
+
+From the sheets Allen checked against the 2024 Player's Handbook. The subclasses, the beasts and the spirits of Summon Beast and Summon Fey are in `content/arbanis`, outside the engine. New files hold what they do: `src/services/subclasses-fifth.ts` and `subclasses-duplicity.ts` (Trickery). `subclasses.ts` calls them at the same moments as its own.
+
+- **New `rules`** for what a fight has to know of, such as `psychic_spells`, `thought_shield`, `illusory_self`, `beguiling_twist`, `invoke_duplicity`, `bestial_fury` and `share_spells`.
+- **New `subclass` values** on an action: `clairvoyant_combatant`, `blessing_of_the_trickster`, `invoke_duplicity`, `move_duplicity`, `end_duplicity`, `command_beast`, `beast_strikes`.
+- **`checks.<ability>`** as the target of an effect (Otherworldly Glamour).
+- **`from_double`** on a cast: the spell comes from the Cleric's illusion.
+- **`bonus_action`** on Help, for a beast with Exceptional Training.
+- **One more target** for a spell that a Beast Master of level 15 casts on itself.
+- **New marks:** `linked`, `stepped`, `sly`, `doubled` and `heeding`.
+- **Simplified:**
+  - A beast's turn comes right after its Ranger's. A command on the Ranger's turn says what it may do then. Without one, `src/rules/fight.js` lets it only move and Dodge.
+  - A dead beast can't come back during a fight, because that takes a minute.
+  - Awakened Mind by itself and Illusory Reality do nothing in a fight.
+  - The Aberration of Create Thrall gets its Temporary Hit Points only when it is cast without Concentration.
+  - A Tricksy spirit's Darkness is placed for it.
+  - Dreadful Strikes is always added, and the computer doesn't count it when it weighs an attack.
+  - A spell from the illusion needs targets that the Cleric sees from its own place. Teleports and summons don't come from it.
+  - With Improved Duplicity the target doesn't have to see the illusion.
+  - The numbers of the beasts and the spirits that aren't on the sheets, such as their ability scores, come from unofficial summaries of the 2024 rules.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/build-resolution.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/grid.ts`, `src/rules/sheet.ts`, `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/services/options.ts`, `src/services/witchcraft.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-fifth.rules.js`, outside the engine.

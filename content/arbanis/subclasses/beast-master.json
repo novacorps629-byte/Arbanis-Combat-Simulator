@@ -1,0 +1,88 @@
+{
+  "id": "beast-master",
+  "name": "Beast Master",
+  "source": "arbanis",
+  "class": "ranger",
+  "description": "A Ranger who fights beside a companion from the wild. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "actions": [
+        {
+          "id": "primal-companion",
+          "name": "Primal Companion",
+          "economy": "before_fight",
+          "summon": {
+            "forms": [
+              {
+                "id": "land",
+                "name": "Beast of the Land",
+                "summon": "beast-of-the-land"
+              },
+              {
+                "id": "sea",
+                "name": "Beast of the Sea",
+                "summon": "beast-of-the-sea"
+              },
+              {
+                "id": "sky",
+                "name": "Beast of the Sky",
+                "summon": "beast-of-the-sky"
+              }
+            ],
+            "turn": "after_caster",
+            "ends": [],
+            "unique": true
+          }
+        },
+        {
+          "id": "command-beast",
+          "name": "Command the Beast",
+          "economy": "bonus_action",
+          "subclass": "command_beast"
+        },
+        {
+          "id": "beasts-strike",
+          "name": "Command a Beast's Strike",
+          "economy": "attack",
+          "subclass": "beast_strikes"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Primal Companion",
+          "text": "A primal beast of the land, the sea or the sky fights at your side. Its turn comes right after yours. It moves and uses its Reaction on its own, but the only action it takes is Dodge, unless you command it on your turn: with a Bonus Action, or with a Beast's Strike in place of one of your attacks. If you are Incapacitated, it acts on its own."
+        }
+      ]
+    },
+    "7": {
+      "traits": [
+        {
+          "name": "Exceptional Training",
+          "text": "When you command your beast with a Bonus Action, it can also Dash, Disengage, Dodge or Help with a Bonus Action of its own. Its attacks can deal Force damage instead of their own type."
+        }
+      ]
+    },
+    "11": {
+      "rules": [
+        "bestial_fury"
+      ],
+      "traits": [
+        {
+          "name": "Bestial Fury",
+          "text": "Your beast makes two attacks when you command it to strike. The first time on each turn that it hits the target of your Hunter's Mark, it deals the spell's extra damage too."
+        }
+      ]
+    },
+    "15": {
+      "rules": [
+        "share_spells"
+      ],
+      "traits": [
+        {
+          "name": "Share Spells",
+          "text": "A spell you cast on yourself also affects your beast when it is within 30 feet of you."
+        }
+      ]
+    }
+  }
+}

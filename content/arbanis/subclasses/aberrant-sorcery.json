@@ -1,0 +1,209 @@
+{
+  "id": "aberrant-sorcery",
+  "name": "Aberrant Sorcery",
+  "source": "arbanis",
+  "class": "sorcerer",
+  "description": "A Sorcerer with an alien touch in the mind, whose magic needs no words. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "cantrips": [
+        "mind-sliver"
+      ],
+      "spells": [
+        "arms-of-hadar",
+        "calm-emotions",
+        "detect-thoughts",
+        "dissonant-whispers"
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "hunger-of-hadar",
+              "sending"
+            ]
+          }
+        },
+        {
+          "level": 7,
+          "grants": {
+            "spells": [
+              "black-tentacles",
+              "summon-aberration"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "telepathic-bond",
+              "telekinesis"
+            ]
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Telepathic Speech",
+          "text": "As a Bonus Action you link your mind with a creature you can see within 30 feet, and speak with it over some distance. This does nothing in a fight."
+        }
+      ]
+    },
+    "6": {
+      "resources": [
+        {
+          "id": "psionic-sorcery",
+          "name": "Psionic Sorcery",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "arms-of-hadar",
+              "calm-emotions",
+              "detect-thoughts",
+              "dissonant-whispers",
+              "hunger-of-hadar",
+              "sending"
+            ],
+            "max_level": 3,
+            "at_will": true,
+            "points": "sorcery-points",
+            "silent": true
+          }
+        }
+      ],
+      "resistances": [
+        "psychic"
+      ],
+      "advantages": [
+        "save_against.charmed",
+        "save_against.frightened"
+      ],
+      "traits": [
+        {
+          "name": "Psionic Sorcery",
+          "text": "You can cast a spell of level 1 or higher from your Psionic Spells with as many Sorcery Points as its level instead of a spell slot. It then needs no Verbal or Somatic components, and Material ones only when they have a price or are used up."
+        },
+        {
+          "name": "Psychic Defenses",
+          "text": "You have Resistance to Psychic damage, and Advantage on saves against being Charmed or Frightened."
+        }
+      ]
+    },
+    "7": {
+      "resources": [
+        {
+          "id": "psionic-sorcery",
+          "name": "Psionic Sorcery",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "arms-of-hadar",
+              "calm-emotions",
+              "detect-thoughts",
+              "dissonant-whispers",
+              "hunger-of-hadar",
+              "sending",
+              "black-tentacles",
+              "summon-aberration"
+            ],
+            "max_level": 4,
+            "at_will": true,
+            "points": "sorcery-points",
+            "silent": true
+          }
+        }
+      ]
+    },
+    "9": {
+      "resources": [
+        {
+          "id": "psionic-sorcery",
+          "name": "Psionic Sorcery",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "arms-of-hadar",
+              "calm-emotions",
+              "detect-thoughts",
+              "dissonant-whispers",
+              "hunger-of-hadar",
+              "sending",
+              "black-tentacles",
+              "summon-aberration",
+              "telepathic-bond",
+              "telekinesis"
+            ],
+            "max_level": 5,
+            "at_will": true,
+            "points": "sorcery-points",
+            "silent": true
+          }
+        }
+      ]
+    },
+    "14": {
+      "actions": [
+        {
+          "id": "revelation-in-flesh",
+          "name": "Revelation in Flesh",
+          "economy": "bonus_action",
+          "subclass": "revelation_in_flesh"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Revelation in Flesh",
+          "text": "As a Bonus Action, spend Sorcery Points to change your body for 10 minutes, one change for each: see Invisible creatures, a Fly Speed equal to your Speed with hovering, a Swim Speed of twice your Speed and breath under water, or a body that slips out of grapples and bonds."
+        }
+      ]
+    },
+    "18": {
+      "resources": [
+        {
+          "id": "warping-implosion",
+          "name": "Warping Implosion",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "warping-implosion",
+          "name": "Warping Implosion",
+          "economy": "action",
+          "uses": "warping-implosion",
+          "subclass": "warping_implosion"
+        },
+        {
+          "id": "restore-warping-implosion",
+          "name": "Warping Implosion: Restore",
+          "economy": "free",
+          "uses": "sorcery-points",
+          "cost": 5,
+          "restores": {
+            "resource": "warping-implosion"
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Warping Implosion",
+          "text": "As a Magic action, teleport to a free space you can see within 120 feet. Each creature within 30 feet of where you were makes a Strength save. On a failure it takes 3d10 Force damage and is pulled toward that place, and on a success half as much damage only. Once per Long Rest, or again for 5 Sorcery Points."
+        }
+      ]
+    }
+  }
+}

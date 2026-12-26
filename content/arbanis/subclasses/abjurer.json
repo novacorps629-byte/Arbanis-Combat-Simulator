@@ -1,0 +1,215 @@
+{
+  "id": "abjurer",
+  "name": "Abjurer",
+  "source": "arbanis",
+  "class": "wizard",
+  "description": "A Wizard of wards, who takes the sting out of blows and spells. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "rules": [
+        "arcane_ward"
+      ],
+      "resources": [
+        {
+          "id": "arcane-ward",
+          "name": "Arcane Ward",
+          "max": {
+            "per_class_level": 2,
+            "ability": "int"
+          },
+          "recharge": "long"
+        },
+        {
+          "id": "arcane-ward-made",
+          "name": "Arcane Ward: Made",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "arcane-ward",
+          "name": "Arcane Ward: Mend",
+          "economy": "bonus_action",
+          "subclass": "arcane_ward"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Abjuration Savant",
+          "text": "Your spellbook gains two Abjuration spells of level 2 or lower for free, and one more with each new level of spell slots."
+        },
+        {
+          "name": "Arcane Ward",
+          "text": "The first Abjuration spell you cast with a spell slot after a Long Rest also wards you, with Hit Points equal to twice your Wizard level plus your Intelligence modifier. Damage to you goes to the ward first, after your own Resistances. Each later such spell gives it back twice the slot's level, and so does a slot you spend as a Bonus Action."
+        }
+      ],
+      "choices": [
+        {
+          "id": "abjuration_savant",
+          "label": "Abjuration Savant (free abjuration spells)",
+          "kind": "spell",
+          "count": 2,
+          "max_spell_level": 2,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "abjuration"
+        }
+      ]
+    },
+    "5": {
+      "choices": [
+        {
+          "id": "abjuration_savant",
+          "label": "Abjuration Savant (free abjuration spell)",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 3,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "abjuration"
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "projected_ward"
+      ],
+      "traits": [
+        {
+          "name": "Projected Ward",
+          "text": "When a creature you can see within 30 feet takes damage, you can use your Reaction to let your Arcane Ward take it instead."
+        }
+      ]
+    },
+    "7": {
+      "choices": [
+        {
+          "id": "abjuration_savant",
+          "label": "Abjuration Savant (free abjuration spell)",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 4,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "abjuration"
+        }
+      ]
+    },
+    "9": {
+      "choices": [
+        {
+          "id": "abjuration_savant",
+          "label": "Abjuration Savant (free abjuration spell)",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 5,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "abjuration"
+        }
+      ]
+    },
+    "10": {
+      "rules": [
+        "spell_breaker"
+      ],
+      "spells": [
+        "counterspell",
+        "dispel-magic"
+      ],
+      "traits": [
+        {
+          "name": "Spell Breaker",
+          "text": "You always have Counterspell and Dispel Magic prepared. You can cast Dispel Magic as a Bonus Action, and add your Proficiency Bonus to its check. If either spell fails to stop a spell, its slot isn't spent."
+        }
+      ]
+    },
+    "11": {
+      "choices": [
+        {
+          "id": "abjuration_savant",
+          "label": "Abjuration Savant (free abjuration spell)",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 6,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "abjuration"
+        }
+      ]
+    },
+    "13": {
+      "choices": [
+        {
+          "id": "abjuration_savant",
+          "label": "Abjuration Savant (free abjuration spell)",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 7,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "abjuration"
+        }
+      ]
+    },
+    "14": {
+      "rules": [
+        "spell_resistance",
+        "spell_shell"
+      ],
+      "traits": [
+        {
+          "name": "Spell Resistance",
+          "text": "You have Advantage on saves against spells, and Resistance to the damage of spells."
+        }
+      ]
+    },
+    "15": {
+      "choices": [
+        {
+          "id": "abjuration_savant",
+          "label": "Abjuration Savant (free abjuration spell)",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 8,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "abjuration"
+        }
+      ]
+    },
+    "17": {
+      "choices": [
+        {
+          "id": "abjuration_savant",
+          "label": "Abjuration Savant (free abjuration spell)",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 9,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "abjuration"
+        }
+      ]
+    }
+  }
+}

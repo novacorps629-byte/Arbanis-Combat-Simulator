@@ -544,7 +544,6 @@ export {
 export {
   applyAction,
   carriedItems,
-  spentAtFirst,
   combatantFromCharacter,
   computePlaySheet,
   createState,
@@ -557,6 +556,7 @@ export {
   rollCheck,
   type SpellSlotChoice,
   spellSlots,
+  spentAtFirst,
   startingEquipment,
   validateState,
 } from "./services/play";
@@ -567,5 +567,6 @@ export {
   reachableSquares,
 } from "./services/previews";
 export { refusalCode } from "./services/refusals";
-export { brewDose } from "./services/witchcraft";
 export { superiorityOf } from "./services/subclasses";
+export { celestialResilience } from "./services/subclasses-fourth";
+export { brewDose } from "./services/witchcraft";

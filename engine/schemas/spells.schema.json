@@ -1455,6 +1455,7 @@
                     "enum": [
                       "start_of_your_next_turn",
                       "end_of_your_next_turn",
+                      "start_of_its_next_turn",
                       "end_of_its_next_turn"
                     ]
                   },
@@ -2339,6 +2340,7 @@
                       "enum": [
                         "start_of_your_next_turn",
                         "end_of_your_next_turn",
+                        "start_of_its_next_turn",
                         "end_of_its_next_turn"
                       ]
                     },

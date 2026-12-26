@@ -215,7 +215,8 @@ function afterRoll(scene, asked, ways, no, ahead) {
   if (kind === 'reflect_enchantment') return worthCastingBack(scene, find(by), asked) ? yes : null;
   if (kind === 'counterspell') return worthCountering(scene, find(by), level) ? yes : null;
   if (kind === 'before_roll' && asked.d20 !== undefined) return foresees(scene, asked) ? yes : null;
-  if (kind === 'before_roll') return profile.spending >= 0.5 ? yes : null;
+  // Tides of Chaos comes back with the next spell, and brings a surge (Wild Magic Sorcery, P53).
+  if (kind === 'before_roll') return profile.spending >= 0.5 || feature === 'Tides of Chaos' ? yes : null;
   if (kind === 'parry' && feature === 'Shield') return worthShielding(scene, find(by)) ? yes : null;
   if ((kind === 'parry' || kind === 'uncanny_dodge' || kind === 'hunters_defense') && worseToCome(scene, find(by ?? scene.view.turn))) return null;
   // A feature of a subclass outside the SRD: the engine puts the best way first. Precision Attack is

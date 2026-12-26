@@ -310,7 +310,83 @@ function offerSubclass(state, me, feature, entry, { offer, canAimAt }) {
   else on(others(state, me, { ally: ['rally', 'bait_and_switch', 'commanders_strike'].includes(what) }));
 }
 /** The turns that wait for another subclass's own moment, or for a place to go: the second group (P53). */
+/** The Sorcery Points it has left, and the uses of something else. */
+const usesOf = (sheet, id) => {
+  const { max = 0, spent = 0 } = sheet.play.uses.find(({ key }) => key.endsWith(`:${id}`)) ?? {};
+  return max - spent;
+};
+const pointsOf = (sheet) => usesOf(sheet, 'sorcery-points');
+/** How far a square is from the nearest enemy, up to 60 feet. */
+const clear = (state, me, at) => Math.min(60, ...others(state, me, { ally: false }).map((x) => {
+  const { position: { x: left, y: top } } = spaceOf(state, x.id);
+  return 5 * Math.max(Math.abs(at.x - left), Math.abs(at.y - top));
+}));
+/** Whether someone stands in the square area, `side` squares wide, that starts at a point. */
+const touches = (at, side, { position: { x, y }, size }) => x < at.x + side && x + size > at.x && y < at.y + side && y + size > at.y;
+/** What a Wild Magic Surge has left going on for someone. */
+const surging = (state, { id }, word) => state.encounter.marks.some((m) => m.kind === 'surge' && m.on === id && m.word === word);
 const SECOND = {
+  surge_teleport({ state, me, offer }) {
+    if (!surging(state, me, 'hops')) return;
+    const squares = squaresToAppear(state, me, 20);
+    if (squares.length) offer({ to: squares[0] }, { choose: { to: { feet: 20, squares: squares.map(squareName) } } });
+  },
+  revelation_in_flesh({ sheet, entry, offer }) {
+    // One change to the body for a point; more at once when they are chosen by hand.
+    const most = Math.min(4, pointsOf(sheet));
+    if (most) offer({ amount: 1 }, { label: `${entry.label} (Sorcery Points)`, choose: { amount: most } });
+  },
+  warping_implosion({ state, me, sheet, offer }) {
+    if (!usesOf(sheet, 'warping-implosion')) return;
+    const near = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 30;
+    const caught = others(state, me, { ally: false }).filter(near);
+    // It gets away from those it leaves behind.
+    const squares = squaresToAppear(state, me, 120).sort((a, b) => clear(state, me, b) - clear(state, me, a));
+    if (squares.length && caught.length) offer({ to: squares[0] }, { target: caught[0].id, choose: { to: { feet: 120, squares: squares.map(squareName) } } });
+  },
+  bastion_of_law({ state, me, sheet, entry, offer }) {
+    const most = Math.min(5, pointsOf(sheet));
+    if (!most) return;
+    const warded = new Set(state.encounter.marks.filter(({ kind }) => kind === 'bastion').map(({ on: id }) => id));
+    for (const x of sideOf(state, me, true)) {
+      if (warded.has(x.id) || !x.position || feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) > 30) continue;
+      offer({ target: x.id, amount: most }, { label: `${entry.label} on ${x.name} (${most}d8)`, target: x.id, choose: { amount: most } });
+    }
+  },
+  arcane_ward({ sheet, entry, offer }) {
+    const spent = (id) => sheet.play.uses.find(({ key }) => key.endsWith(`:${id}`))?.spent ?? 0;
+    if (!spent('arcane-ward-made') || !spent('arcane-ward')) return;
+    for (const { level, spent: gone, total } of sheet.play.spell_slots) {
+      if (gone < total) offer({ amount: level }, { label: `${entry.label} (level ${level} slot, ${2 * level} Hit Points)` });
+    }
+  },
+  clockwork_cavalcade({ state, me, sheet, offer }) {
+    if (!usesOf(sheet, 'clockwork-cavalcade')) return;
+    const side = sideOf(state, me, true).filter((x) => x.position);
+    const lost = (x) => {
+      const { hp, max_hp: whole } = viewOf(state, x.id);
+      return whole - hp;
+    };
+    const heals = (at) => side.filter((x) => x.id === me.id || touches(at, 6, spaceOf(state, x.id))).reduce((sum, x) => sum + lost(x), 0);
+    const cubes = side.flatMap((x) => cubesBeside(state, me, 6, spaceOf(state, x.id).position).map(({ point }) => point));
+    const [best] = cubes.map((at) => ({ at, heal: Math.min(100, heals(at)) })).sort((a, b) => b.heal - a.heal);
+    if (best?.heal) offer({ to: best.at }, { does: doing({ heal: best.heal, range: 30, limited: true, share: 1 }) });
+  },
+  healing_light({ state, me, sheet, entry, offer }) {
+    // As many d6s as it takes for each to be whole again, on average, up to the Charisma modifier.
+    const { spent, max } = sheet.play.uses.find(({ key: id }) => id.endsWith(':healing-light'));
+    const most = Math.min(max - spent, Math.max(1, viewOf(state, me.id).modifiers.cha));
+    for (const x of sideOf(state, me, true)) {
+      if (!x.position || feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) > 60 || (x.id !== me.id && isHiddenFrom(state, me.id, x.id))) continue;
+      const { hp, max_hp: whole } = viewOf(state, x.id);
+      const amount = Math.min(most, Math.ceil((whole - hp) / 3.5));
+      if (amount <= 0) continue;
+      offer({ target: x.id, amount }, {
+        label: `${entry.label} on ${x.name} (${amount}d6)`, target: x.id, choose: { amount: most },
+        does: doing({ heal: Math.min(3.5 * amount, whole - hp), range: 60, limited: true, share: amount / max }),
+      });
+    }
+  },
   travel_along_the_tree({ state, me, sheet, feature, entry, offer }) {
     const raging = sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':rage'));
     if (feature.economy === 'free' ? !me.toggled_on.some((id) => id.endsWith(':rage')) : !raging) return;
@@ -444,10 +520,14 @@ export function inAttacks(state, me, spells) {
 
 /** Elder Champion: its spells that take an action, as a Bonus Action too (oath-of-the-ancients.json). */
 export function swiftly(state, me, spells) {
-  if (me.character === null || !viewOf(state, me.id).rules.includes('swift_spells')) return [];
-  const { catalog } = around(state);
+  const { rules } = viewOf(state, me.id);
+  // A Wild Magic Surge (wild-magic-sorcery.json) makes every spell that quick for a minute.
+  const quick = surging(state, me, 'quick');
+  if (me.character === null || !(quick || ['swift_spells', 'spell_breaker'].some((id) => rules.includes(id)))) return [];
+  // Dispel Magic for an Abjurer (abjurer.json).
+  const swift = (id) => quick || rules.includes('swift_spells') || (rules.includes('spell_breaker') && id === 'dispel-magic');
   return spells
-    .filter(({ cost, action }) => cost === 'action' && !action.metamagic)
+    .filter(({ cost, action }) => cost === 'action' && !action.metamagic && swift(action.spell))
     .map((entry) => ({ ...entry, cost: 'bonus_action', label: `${entry.label} as a Bonus Action`, action: { ...entry.action, bonus_action: true } }));
 }
 

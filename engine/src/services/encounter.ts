@@ -1559,6 +1559,69 @@ function run(
     checkTeleport: (c, name, feet, to) =>
       checkTeleport(c, { name, mechanics: { teleports: feet } } as unknown as SpellDef, to),
     teleport: (c, to) => teleport(c, to),
+    comesBack: (c) => comeBack(c, false),
+    isDead: (c) => c.character !== null && characterRef(ctx, c).state.dead,
+    revives: (c, hp, label) => revive(c, hp, { name: label } as SpellDef),
+    visits: (c, monster, label, ends) => {
+      if (!c.position) return;
+      const had = new Set(e.combatants);
+      wider.bring(c, monster, c.position, label);
+      const guest = e.combatants.find((x) => !had.has(x));
+      if (!guest) return;
+      e.marks.push({
+        kind: "surge",
+        label,
+        by: c.id,
+        on: guest.id,
+        ends,
+        damage: null,
+        word: "visitor",
+      });
+    },
+    castWildly: (c, id, targets, slot_level, form) => {
+      const found = lookup(ctx.catalog.spells, id);
+      if (!found || !c.position) return;
+      const duration = found.duration.replace(/^Concentration, up to /i, "");
+      const spell: SpellDef = { ...found, concentration: false, duration };
+      const how = { no_slot: true, no_materials: true, slot_level, form };
+      if (targets) {
+        castBy(c, spell, targets, how);
+        return;
+      }
+      // Only where nobody is asked, and nothing is noted yet.
+      const said = notes.length;
+      const caught = (point: GridPoint): string[] | null => {
+        try {
+          return spellArea(c, spell, { point }, [], slot_level);
+        } catch (error) {
+          if (error instanceof EncounterError || error instanceof RangeError) return null;
+          throw error;
+        }
+      };
+      const worth = (ids: readonly string[]) =>
+        ids.reduce((sum, x) => sum + (alliesOf(e, x, c) ? -2 : 1), 0);
+      const best = e.combatants
+        .filter((x) => x.position && !outOfFight(ctx, x) && !alliesOf(e, x.id, c))
+        .flatMap(({ position }) => {
+          const point = { ...(position as GridPoint) };
+          const ids = caught(point);
+          return ids ? [{ point, worth: worth(ids) }] : [];
+        })
+        .sort((a, b) => b.worth - a.worth)[0];
+      notes.length = said;
+      if (!best) return;
+      const { zone } = spell.mechanics ?? {};
+      const ids = zone && !zone.on_cast ? [] : (caught(best.point) ?? []);
+      castBy(c, spell, ids, { ...how, area: true, point: best.point });
+    },
+    goesTo: (c, label, feet, spoken) => {
+      if (!c.position || conditionSays(ctx, c, "no_teleport") || highest.deadened(c)) return null;
+      const mute = modifiersOn(e, c.id).some(({ modifier: m }) => m.no_verbal);
+      if (spoken && (mute || conditionSays(ctx, c, "no_verbal"))) return null;
+      const from = { ...c.position, altitude: c.altitude };
+      const to = returnsTo(c, from, { spell: label, squares: Math.floor(feet / 5) });
+      return to && squareKey(to) !== squareKey(from) ? { ...to, altitude: c.altitude } : null;
+    },
   });
   /** Whether something fixed is right beside it: a wall, or a square nobody can stand on. */
   const besideFixed = (t: EncounterCombatant): boolean => {
@@ -1591,6 +1654,13 @@ function run(
   const spellSource = (by: string | null, label: string): SaveSource | null => {
     const c = e.combatants.find((x) => x.id === by);
     return c ? { by: c, what: spellNamed(label)?.brew ? "brew" : "spell" } : null;
+  };
+  /** Whether a spell does the damage that `t` is taking now. */
+  const bySpell = (t: EncounterCombatant): boolean => {
+    if (tumbling) return false;
+    if (zoneOwner) return true;
+    const from = savingFrom();
+    return from?.what === "spell" && (damager === null || damager === from.by || from.by === t);
   };
   /** Whether the item being used is a witch's brew, looked up before the last one is used up (P35). */
   const usesBrew = ((): boolean => {
@@ -1917,7 +1987,14 @@ function run(
         if (m.who === "ally" ? !ally : m.who === "enemy" ? ally : self && !costless && !m.self_ok)
           return false;
         // Only in the reactor's interest: spoiling an enemy's roll, helping an ally's.
-        const helps = m.sign > 0 || m.mode === "advantage";
+        const helps =
+          m.sign > 0 ||
+          m.mode === "advantage" ||
+          (m.mode === "normal" && roll.mode?.() === "disadvantage");
+        // Tides of Chaos (Wild Magic Sorcery; P53) would add nothing.
+        if (a.key.endsWith(":tides-of-chaos") && roll.mode?.() === "advantage") return false;
+        // Restore Balance (Clockwork Sorcery; P53): nothing to put right.
+        if (m.mode === "normal" && (roll.mode?.() ?? "normal") === "normal") return false;
         if (!m.replaces && helps !== ally) return false;
         const use = a.uses ? sheet.play.uses.find((u) => u.key === a.uses) : null;
         if (a.uses && (!use || use.max - use.spent < a.cost)) return false;
@@ -2068,7 +2145,7 @@ function run(
   };
   /** The same before a roll is made (`when: before`). */
   const beforeReactions = (roll: RollToCome): BeforeReaction[] => [
-    ...reactors(roll, true).map(({ x, f, m }) => ({
+    ...reactors(roll, true).map(({ x, f, m, free }) => ({
       by: encounterCombatant(e, x.id, ctx),
       name: f.name,
       mode: m.mode,
@@ -2084,6 +2161,7 @@ function run(
           amount: 0,
           sign: 1,
           before: true,
+          free,
           at: roll.at?.id,
         }),
     })),
@@ -2111,7 +2189,8 @@ function run(
       const { rules } = computePlaySheet(ref.build, ref.state, ctx.catalog);
       const omen = rules.includes("omens");
       // The form of a Shapechange has no class features (p. 161), and nor has a Polymorph's.
-      if (!omen && !rules.includes("prescience")) return [];
+      const portent = rules.includes("portent");
+      if (!omen && !portent && !rules.includes("prescience")) return [];
       const free = !omen || rules.includes("threads_in_hand");
       const asked = roll.kind === "attack" || roll.kind === "save";
       if (!free && (!asked || e.round === 0 || !hasReaction(x))) return [];
@@ -2120,7 +2199,7 @@ function run(
         if (!canSee(e, ctx, x, roller)) return [];
       }
       const by = encounterCombatant(e, x.id, ctx);
-      const name = omen ? "Omen" : "Prescience";
+      const name = omen ? "Omen" : portent ? "Portent" : "Prescience";
       return [...new Set(left)].map((d20) => ({
         by,
         name: `${name} (${d20})`,
@@ -2319,6 +2398,7 @@ function run(
         });
         own?.pay();
         if (slot && stopped !== "countered") play(t, { type: "spend_slot", level: slot.level });
+        if (slot && !stopped) subclasses.wards(t, spell, slot.level);
         if (stopped) {
           unhide(t, message("why.cast_spell", { spell: spell.name }));
           return false;
@@ -2354,6 +2434,8 @@ function run(
       return {
         spell: own.spell,
         slotted: false,
+        slot: 0,
+        failed: undefined,
         dc: view.spellcasting.find((y) => y.source === own.line.action)?.save_dc ?? 0,
         // "If that spell was cast with a spell slot, the slot isn't expended": a use is.
         pay: (_countered: boolean) => own.pay(),
@@ -2373,7 +2455,16 @@ function run(
     return {
       spell,
       slotted: true,
+      slot: slot?.level ?? pact?.slot_level ?? spell.level,
       dc: Math.max(0, ...(own.length ? own : lines).map((y) => y.save_dc)),
+      // Spell Breaker (Abjurer; P53): "the slot isn't expended" when the spell isn't stopped.
+      failed: () => {
+        if (view.rules.includes("spell_breaker"))
+          play(
+            x,
+            slot ? { type: "restore_slot", level: slot.level } : { type: "restore_pact_slot" },
+          );
+      },
       pay: (countered: boolean) => {
         x.cast_this_turn = afterCast(x.cast_this_turn, {
           level: spell.level,
@@ -2430,6 +2521,7 @@ function run(
       const stopped = spellStopped(x, way.spell, way.spell.components);
       slotting.delete(x.id);
       way.pay(stopped === "countered");
+      if (!stopped && way.slotted) subclasses.wards(x, way.spell, way.slot);
       if (stopped) continue;
       const target = warded(x.id, c, encounterCombatant(e, c.id, ctx));
       const save = rollSavingThrow(target, "con", way.dc, {
@@ -2444,6 +2536,7 @@ function run(
       const told = { name: c.name, spell: way.spell.name, save: saveText(save) };
       notes.push(message(save.success ? "spell.goes_on" : "spell.countered", told));
       if (!save.success) return true;
+      way.failed?.();
     }
     return false;
   };
@@ -2848,7 +2941,7 @@ function run(
       let shadowy: string[] = [];
       if (a.type === "damage") {
         const t = encounterCombatant(e, c.id, ctx);
-        const instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
+        let instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
         const vitals = { hp: t.hp, temp: t.temp_hp, max: t.max_hp };
         if (c.character !== null) {
           huntersDefense(c, before, instances);
@@ -2859,6 +2952,8 @@ function run(
           // Investment of the Chain Master (SRD p. 73; P26): Warlock Reaction grants familiar Resistance.
           if (chainResistance(c, before, instances)) shadowy = [...shadowy, "all"];
         }
+        // Spell Resistance (Abjurer; P53): "Resistance to the damage of spells".
+        if (t.rules.includes("spell_shell") && bySpell(c)) shadowy = [...shadowy, "all"];
         const resistances = [
           ...(t.defenses.resistances ?? []),
           ...(a.resistances ?? []),
@@ -2866,6 +2961,18 @@ function run(
         ];
         const immunities = [...(t.defenses.immunities ?? []), ...(a.immunities ?? [])];
         const defenses = { ...t.defenses, resistances, immunities };
+        // A ward takes some of it (Arcane Ward, Bastion of Law; P53).
+        const past = subclasses.absorbs(c, instances, defenses);
+        if (past) {
+          instances = past;
+          a = {
+            type: "damage",
+            instances,
+            ...(a.critical ? { critical: true } : {}),
+            ...(a.resistances ? { resistances: a.resistances } : {}),
+            ...(a.immunities ? { immunities: a.immunities } : {}),
+          };
+        }
         const taken = takeDamage(vitals, instances, defenses, { critical: a.critical });
         dc = taken.concentration_dc;
         dealt = taken.dealt;
@@ -2876,6 +2983,7 @@ function run(
         else if (c.monster !== null && t.hp > 0 && taken.hp === 0) {
           survives = fortitude(c, t, instances, dealt, a.critical ?? false);
         }
+        if (dealt > 0) subclasses.taken(c);
         if (dealt > 0 && damager && damager.id !== c.id) {
           acted.add(damager.id);
           subclasses.wounded(c, damager);
@@ -4694,6 +4802,8 @@ function run(
       }
       if (melee && acid.corrodes.damage) traitDamage(c, acid.name, acid.corrodes.damage);
     }
+    const heat = traitWith(def, "scorches");
+    if (heat && melee) traitDamage(c, heat.name, heat.scorches);
     if (melee && !armed) sticks(c, t);
     const stake = traitWith(def, "stake");
     if (
@@ -5512,7 +5622,7 @@ function run(
       if (!safe) unhide(c, message("why.attack_roll"));
     }
     auraDamage(c);
-    ownTurnAuras(c);
+    ownTurnAuras(c, "end");
     special.harmTurn(c, "end");
     special.suffocate(c);
     traitsAtTurnEnd(c);
@@ -5861,7 +5971,10 @@ function run(
         applyTo(c, [{ type: "heal", amount }]);
         notes.push(message("feature.heroic_rally", { name: c.name, amount }));
       }
-      if (play.dying && settings.auto_death_saves) {
+      // Searing Vengeance of the Celestial Patron comes before that save (our addition).
+      if (play.dying && settings.auto_death_saves && subclasses.sears(c)) {
+        // It is up again, and needs none.
+      } else if (play.dying && settings.auto_death_saves) {
         // A Death Saving Throw is a saving throw, so Bless and Bane count (SRD "Death Saving Throws").
         const { rules, proficiency_bonus } = sheet;
         const own = deathSaveModifiers(rules, proficiency_bonus, ref.state.exhaustion);
@@ -5939,6 +6052,7 @@ function run(
     turnAuras(c);
     gazes(c);
     traitsAtTurnStart(c);
+    ownTurnAuras(c, "start");
     repeatSaves(c, seized);
     lateStarts(c);
     highest.turnStarts(c);
@@ -7528,6 +7642,9 @@ function run(
         instances = instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));
         notes.push(message("reaction.halves", { name: t.name, reaction: dodge }));
       }
+      // Beguiling Defenses (Archfey Patron; our addition).
+      const beguiled = instances.some((d) => d.amount > 0) && subclasses.beguiles(t, c);
+      if (beguiled) instances = instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));
       // Deflect Attacks: the target's reaction takes 1d10 + modifiers off the attack's damage.
       const deflect: (Reducing & { pays?: () => number }) | null =
         reactionThatReduces(t, !!line && withWeapon(line), melee) ?? subclasses.parries(t, melee);
@@ -7588,6 +7705,12 @@ function run(
           applyTo(t, [{ type: "damage", instances, critical: hit.critical_hit, ...resistances }]);
       });
       delete t.exposed;
+      if (beguiled)
+        subclasses.beguiled(
+          t,
+          c,
+          instances.reduce((sum, d) => sum + adjustDamage(d, defenses).amount, 0),
+        );
       if (line) afterTouching(c, t, line, melee, hurt);
       if (melee) strikesBack(t, c);
       if (line?.on_hit) itemHits(c, t, line, hit, target.hp, thrown);
@@ -7711,7 +7834,15 @@ function run(
     const def = monsterDef(ctx, t);
     const found = def.reactions.find((x) => x.reacts?.to === "struck");
     if (found?.reacts?.to !== "struck") return;
-    const { uses } = found.reacts;
+    const { uses, lashes } = found.reacts;
+    // Berserk Lashing of a Construct Spirit (P53): the attack, or else it moves nearer.
+    if (lashes) {
+      const line = encounterCombatant(e, t.id, ctx).attacks.find((x) => x.name === uses);
+      if (!line || outOfFight(ctx, by) || alliesOf(e, by.id, t)) return;
+      if ((feetApart(ctx, t, by) ?? 0) > (line.reach ?? 5)) return;
+      if (reactsWith(t, found.name, by)) ripostes(t, by, uses);
+      return;
+    }
     const save = def.actions.find((x) => x.name === uses)?.save;
     if (!save) return;
     const near = (x: EncounterCombatant) =>
@@ -8582,6 +8713,8 @@ function run(
     }
     return best;
   };
+  /** Whether the Dispel Magic being cast has ended something. */
+  let dispelled = false;
   /**
    * SRD "Dispel Magic" (p. 124): a spell of the slot's level or lower ends. "For each ongoing spell
    * of [a higher level] on the target, make an ability check using your spellcasting ability (DC 10
@@ -8596,7 +8729,10 @@ function run(
   ): boolean => {
     let ends = level <= slot;
     if (!ends) {
-      const dc = 10 + level;
+      // Spell Breaker (Abjurer; P53): "add your Proficiency Bonus to its ability check".
+      const view = encounterCombatant(e, c.id, ctx);
+      const more = view.rules.includes("spell_breaker") ? view.proficiency_bonus : 0;
+      const dc = 10 + level - more;
       const check = rollAbilityCheck(encounterCombatant(e, c.id, ctx), { ability }, dc, {
         rng,
         decide,
@@ -8604,8 +8740,10 @@ function run(
       useInspiration(c, check.inspiration);
       tacticalMind(c, check);
       ends = check.success === true;
-      notes.push(message("dispel.check", { name: c.name, label, total: check.total, dc }));
+      const told = { name: c.name, label, total: check.total + more, dc: dc + more };
+      notes.push(message("dispel.check", told));
     }
+    if (ends) dispelled = true;
     notes.push(message(ends ? "dispel.ends" : "dispel.holds", { label }));
     return ends;
   };
@@ -8973,6 +9111,7 @@ function run(
       empower?: CastOptions["empower"];
       seek?: CastOptions["seek"];
       maximized?: boolean;
+      radiance?: number;
       /** Cast through a feature that spends its own uses: no spell slot. */
       no_slot?: boolean;
       /** Metamagic: Careful Spell's and Heightened Spell's creatures; Twinned Spell's level. */
@@ -9468,6 +9607,21 @@ function run(
       );
       r = { ...r, targets: parried };
     }
+    // Beguiling Defenses (Archfey Patron; our addition): any attack roll.
+    if (spell.mechanics?.attack) {
+      const halved = r.targets.map((hit) => {
+        const t = targets[hit.target] as EncounterCombatant;
+        const hurts = hit.attack?.hit && hit.instances.some((d) => d.amount > 0);
+        if (!hurts || !subclasses.beguiles(t, c)) return hit;
+        const instances = hit.instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));
+        const { defenses } = encounterCombatant(e, t.id, ctx);
+        const dealt = instances.reduce((sum, d) => sum + adjustDamage(d, defenses).amount, 0);
+        spellStrikes.push(() => subclasses.beguiled(t, c, dealt));
+        const actions = hit.actions.map((a) => (a.type === "damage" ? { ...a, instances } : a));
+        return { ...hit, instances, actions };
+      });
+      r = { ...r, targets: halved };
+    }
     // Shield: "you take no damage from Magic Missile".
     r = {
       ...r,
@@ -9712,9 +9866,11 @@ function run(
               ends:
                 end === "end_of_its_next_turn"
                   ? { at: "end" as const, of: t.id, count: 1, skip_current: current()?.id === t.id }
-                  : end
-                    ? until(end === "start_of_your_next_turn" ? "start" : "end")
-                    : whole,
+                  : end === "start_of_its_next_turn"
+                    ? { at: "start" as const, of: t.id, count: 1, skip_current: false }
+                    : end
+                      ? until(end === "start_of_your_next_turn" ? "start" : "end")
+                      : whole,
             }),
           );
         if (list.length) seen.add(t.id);
@@ -10794,6 +10950,9 @@ function run(
     heard: boolean;
     blessed: boolean;
     withers: number;
+    /** The points it takes, from which pool (Psionic Sorcery; P53). */
+    points: { key: string; amount: number } | null;
+    silent: boolean;
   } => {
     const ref = c.character === null ? null : characterRef(ctx, c);
     const sheet = ref ? computePlaySheet(ref.build, ref.state, ctx.catalog) : null;
@@ -10822,7 +10981,16 @@ function run(
     if (cost === null) {
       fail(message("refusal.fixed_level", { name: c.name, spell: spell.name, level: spell.level }));
     }
+    let points: { key: string; amount: number } | null = null;
+    if (casts.points) {
+      const pool = sheet?.play.uses.find((x) => x.key.endsWith(`:${casts.points}`));
+      if (!pool || pool.max - pool.spent < spell.level)
+        fail(message("refusal.none_left", { name: c.name, feature: use.name }));
+      points = { key: pool.key, amount: spell.level };
+    }
     return {
+      points,
+      silent: !!casts.silent,
       key,
       name: use.name,
       magic_action: casts.magic_action === true,
@@ -11169,8 +11337,11 @@ function run(
         targets.find((t) => t !== c),
         options.to,
       );
-    else if (m.teleports && options.to) teleport(c, options.to);
-    else if (m.arrives && options.to) teleport(c, options.to);
+    else if (m.teleports && options.to) {
+      const from = c.position && { ...c.position, altitude: c.altitude };
+      teleport(c, options.to);
+      if (from && spell.id === "misty-step") subclasses.steps(c, from);
+    } else if (m.arrives && options.to) teleport(c, options.to);
     if (m.restores_slot && c.character !== null) {
       const { spell_slots_spent: spent } = characterRef(ctx, c).state;
       const best = [...spent.slice(0, m.restores_slot).keys()].reverse().find((i) => spent[i]);
@@ -12324,13 +12495,16 @@ function run(
     }));
   };
   /** What surrounds a monster at the end of its own turns (Mucus Cloud, in the water; P31). */
-  const ownTurnAuras = (c: EncounterCombatant): void => {
+  const ownTurnAuras = (c: EncounterCombatant, at: "start" | "end"): void => {
     if (c.monster === null || c.defeated) return;
+    const starts = at === "start";
+    if (starts && conditionsOf(ctx, c).has("incapacitated")) return;
     for (const trait of monsterDef(ctx, c).traits) {
       const { save, trigger, underwater } = trait;
-      if (trigger !== "own_turn_end" || !save?.area || (underwater && !inWater(c))) continue;
+      if (trigger !== `own_turn_${at}` || !save?.area || (underwater && !inWater(c))) continue;
       for (const t of [...e.combatants]) {
         if (t.id === c.id || outOfFight(ctx, t) || swallowedApart(e, c.id, t.id)) continue;
+        if (starts && t.id === c.summon?.by) continue;
         const d = feetApart(ctx, c, t);
         if (d !== null && d <= save.area.size) monsterSave(c, trait.name, save, t);
       }
@@ -15455,7 +15629,10 @@ function run(
       else canAct(c);
       const skill = action.skill ?? "perception";
       const target = action.target ? find(action.target) : null;
-      const pace = paceModes(e)[0]?.mode;
+      // An extra eye on its forehead (Wild Magic Surge; P53).
+      const eye = subclasses.surging(c, "eye") ? "advantage" : undefined;
+      const slow = paceModes(e)[0]?.mode;
+      const pace = eye && slow && eye !== slow ? undefined : (eye ?? slow);
       const check = checkRoll(
         c,
         { skill },
@@ -16600,6 +16777,7 @@ function run(
           computePlaySheet(ref.build, ref.state, ctx.catalog).play.pact_magic?.spent ?? 0;
         const count = Math.max(0, pactBefore - pactAfter);
         notes.push(message("feature.magical_cunning", { name: c.name, count }));
+        subclasses.cunning(c);
       }
       if (touched.length && f.uses) {
         play(c, { type: "use", key: f.uses, amount: 5 * touched.length });
@@ -17057,12 +17235,13 @@ function run(
       const wish = action.wish ? (lookup(ctx.catalog.spells, "wish") as SpellDef) : null;
       if (wish && (spell === wish || spell.level > 8 || action.free || action.item))
         fail(message("refusal.wish", { spell: spell.name }));
-      const wordless = !!action.free?.endsWith(":shadow-arts");
-      if (
-        !wordless &&
-        /\bV\b/.test((wish ?? spell).components) &&
-        conditionSays(ctx, c, "no_verbal")
-      )
+      const mute =
+        !!action.free &&
+        c.character !== null &&
+        !!characterRestSheet(c).limited_uses.find((x) => x.key === action.free)?.casts?.silent;
+      // Nor has the Darkness of Shadow Arts (Warrior of Shadow).
+      const wordless = mute || !!action.free?.endsWith(":shadow-arts");
+      if (!wordless && /\bV\b/.test((wish ?? spell).components) && conditionSays(ctx, c, "no_verbal"))
         refuse(message("refusal.no_verbal", { name: c.name, spell: spell.name }));
       // Through a magic item (our addition): no slot, no components, and the item pays.
       const through = action.item ? powerFor(c, action.item, action.power) : null;
@@ -17076,7 +17255,12 @@ function run(
       const swift =
         action.bonus_action === true &&
         !through &&
-        encounterCombatant(e, c.id, ctx).rules.includes("swift_spells");
+        // Spell Breaker (Abjurer; our addition): "you can cast Dispel Magic as a Bonus Action".
+        (encounterCombatant(e, c.id, ctx).rules.includes("swift_spells") ||
+          (spell.id === "dispel-magic" &&
+            encounterCombatant(e, c.id, ctx).rules.includes("spell_breaker")) ||
+          // "spells with a casting time of an action have one of a Bonus Action" (P53).
+          subclasses.surging(c, "quick"));
       if (action.bonus_action && !through && !swift)
         fail(message("refusal.not_an_action", { power: spell.name }));
       const charges = through ? (action.charges ?? through.power.cost) : 0;
@@ -17230,9 +17414,13 @@ function run(
       const lasts =
         longer ??
         (action.unbound || free?.blessed ? { duration: "1 minute", concentration: false } : null);
-      const cast: SpellDef = lasts
+      const lasting: SpellDef = lasts
         ? { ...plainCast, duration: lasts.duration, concentration: lasts.concentration }
         : plainCast;
+      // Psionic Sorcery (Aberrant Sorcery; P53): no Verbal or Somatic components, and Material ones
+      // only when the spell uses them up or they have a price.
+      const costly = /\bM\b.*(\bGP\b|consume)/i.exec(lasting.components)?.[0] ?? "";
+      const cast: SpellDef = free?.silent ? { ...lasting, components: costly } : lasting;
       // Extra Attack of the College of Valor: "you can cast one of your cantrips that has a casting
       // time of an action in place of one of those attacks" (our addition).
       const inAttack = action.in_attack === true;
@@ -17485,7 +17673,8 @@ function run(
         fail(message("refusal.indifferent", { name: c.name, target }));
       }
       if (free) {
-        const { key, rests } = free;
+        const { key, rests, points } = free;
+        if (points) play(c, { type: "use", ...points });
         if (!free.at_will)
           play(c, { type: "use", key, amount: free.uses, ...(rests ? { long_rests: rests } : {}) });
         if (free.withers) {
@@ -17573,6 +17762,7 @@ function run(
         break;
       }
       const had = new Set<unknown>([...e.marks, ...e.zones]);
+      dispelled = false;
       result = castBy(c, given, aimed, {
         toward: action.area?.toward,
         through: action.through,
@@ -17590,7 +17780,8 @@ function run(
         heightened: metaOf("heightened")?.targets,
         effective_levels: metaOf("twinned") ? 1 : 0,
         ...afterRolls(c, spell, owed),
-        maximized: !!action.overchannel,
+        maximized: !!action.overchannel || subclasses.surging(c, "greatest"),
+        radiance: subclasses.radiance(c),
         wall: wall ?? undefined,
         // A Critical Hit doubles a smite's extra damage, not a saving throw's.
         critical: spell.mechanics?.save ? undefined : smite?.critical,
@@ -17672,10 +17863,17 @@ function run(
         setAway(c, through.instance.id, true);
       if (metaOf("extended") && spell.concentration) c.extended_spell = spell.name;
       else if (spell.concentration && c.extended_spell === spell.name) c.extended_spell = null;
+      const { radiant, targets: lit } = result as SpellCastResult;
+      if (radiant !== undefined) subclasses.radiated(c, lit[radiant]?.id ?? null);
       if (channel) overchannelHurts(c, channel, slot_level ?? spell.level);
       if (!outside && !through) c.cast_this_turn = afterCast(c.cast_this_turn, thisCast);
       afterCasting(c, spell, result as SpellCastResult, action.vitality);
-      if (slotted) subclasses.enchants(c, spell);
+      subclasses.spent(c, spell);
+      if (slotted) subclasses.enchants(c, spell, slot_level ?? spell.level, what === "action");
+      // "if … Dispel Magic … fails to stop a spell, that spell slot isn't expended" (Abjurer; P53)
+      const spared = slotted && spell.mechanics?.dispels && !dispelled && !action.pact;
+      if (spared && encounterCombatant(e, c.id, ctx).rules.includes("spell_breaker"))
+        play(c, { type: "restore_slot", level: paid });
       if (spell.mechanics?.summon) {
         summonCreatures(c, cast, result as SpellCastResult, action.summon);
         const steed = e.combatants.find(

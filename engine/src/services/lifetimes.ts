@@ -128,9 +128,17 @@ export function sweepOutcome(facts: {
   const marks = facts.marks.flatMap((m, i) => {
     if (!present(m.on)) return [];
     if (
-      ["curse_resisted", "immune", "vibrations", "known", "tree_life", "stolen", "omen"].includes(
-        m.kind,
-      )
+      [
+        "curse_resisted",
+        "immune",
+        "vibrations",
+        "known",
+        "tree_life",
+        "stolen",
+        "omen",
+        "bastion",
+        "surge",
+      ].includes(m.kind)
     )
       return [i];
     if (m.kind !== "quarry" && m.ends !== null && !m.concentration) return [i];

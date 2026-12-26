@@ -2,7 +2,7 @@
   "id": "deep-stalker",
   "name": "Deep Stalker",
   "source": "arbanis",
-  "description": "A hunter that waits on the ceilings of deep tunnels. From the sheets Allen approved on 25 December 2026 (D178).",
+  "description": "A hunter that waits on the ceilings of deep tunnels. From the sheets Allen approved on 25 December 2026 (D178), with the two changes of 26 December.",
   "size": "Large",
   "creature_type": "Aberration",
   "alignment": "Unaligned",
@@ -86,6 +86,11 @@
       "name": "Spider Climb",
       "text": "The stalker can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
       "clings": true
+    },
+    {
+      "name": "Senses Vibration",
+      "text": "The stalker notices a creature that stays completely still only within 10 feet. Staying still doesn't hide a spell, or a creature that has begun to hum.",
+      "senses_moving": 10
     }
   ],
   "actions": [

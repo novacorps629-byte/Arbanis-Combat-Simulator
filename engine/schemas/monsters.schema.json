@@ -2743,6 +2743,17 @@
             "thunder"
           ]
         },
+        "senses_moving": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 9007199254740991
+        },
+        "preys": {
+          "type": "string",
+          "enum": [
+            "dreaming"
+          ]
+        },
         "charged": {
           "type": "object",
           "properties": {

@@ -40,7 +40,7 @@ import { abilityRefusal, addMonster, namedAbilities, partName, withMultiattack }
 import { startDeed } from '../handlers/monster-deeds.js';
 import { addHoly, castBefore, cursesOn, floodOf, lightsOf, offerHoly, usualPicks, vitalityFrom } from './holy.js';
 import { itemsFor, withGear } from './gear.js';
-import { fightSettings } from './settings.js';
+import { fightSettings, listed } from './settings.js';
 import { addReadied, describeTrigger, readyRefusal, releasedAction } from './ready.js';
 import { endTurn } from './turns.js';
 import '../handlers/command.js';
@@ -509,6 +509,8 @@ export const context = (state, rng) => ({
     unrated: state.settings['polymorph.unrated'],
     suffocating: state.settings['suffocating.starts'],
     banner: state.settings['company.banner'],
+    dreaming: ['hum.dreaming', 'hum.humming', 'hum.answering'].flatMap((name) => listed(state.settings[name])),
+    humming: ['hum.humming', 'hum.answering'].flatMap((name) => listed(state.settings[name])),
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
     wind: state.settings['wind.turned'],
     raised: state.settings['weirdWords.covers'] === 'all' ? 'all' : 'first',

@@ -86,7 +86,7 @@ const WORKING_KEYS = [
   'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground',
   'blurred', 'always_has', 'reactive', 'magic_proof', 'opened_by', 'bound',
   'adhesive', 'origin', 'deed', 'reacts', 'heads', 'head_reactions', 'limbs',
-  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind',
+  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'senses_moving',
 ];
 
 const modifier = (score) => Math.floor((score - 10) / 2);
@@ -1097,13 +1097,16 @@ function parseSave(text, origin, { isTrait = false } = {}) {
   };
 }
 
+/** What the text of a creature of Arbanis (P38) says in words that this reader doesn't know: `preys` holds them. */
+const inKnownWords = ({ text, preys }) => (preys ? text.replace(/ A creature in any stage of the hum has Disadvantage on this save\./, '') : text);
+
 /**
  * What the text of an attack or a saving throw effect says that its data doesn't do, or ''. Only for
  * data that this reader made: whoever wrote more by hand knows better.
  */
 export function unreadPart(entry, origin = null) {
   const isTrait = Boolean(entry.trigger);
-  const again = entry.attack ? parseAttack(entry.text, origin, []) : entry.save ? parseSave(entry.text, origin, { isTrait }) : null;
+  const again = entry.attack ? parseAttack(entry.text, origin, []) : entry.save ? parseSave(inKnownWords(entry), origin, { isTrait }) : null;
   if (!again) return traitLeft(entry);
   const here = entry.attack ? entry.attack.on_hit : entry.save.effects;
   const read = entry.attack ? again.attack.on_hit : again.save.effects;

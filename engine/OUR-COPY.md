@@ -971,6 +971,8 @@ What the monsters of the second batch (D178) do that nothing before them did. Th
   - What the Deep Mother brings appears in any free space within its range, and stays when she dies. Her Hum hurts only enemies.
   - Dispel Magic always gets a Wickmite out of an item. Prank is for weapons, because only attack rolls are made with an item. Nobody can break the item.
   - Fog, open flames, the ground that Brand leaves burning, and a chewer that never retreats are left out.
+  - `senses_moving` (The Humming, 26 December): someone is completely still who has neither moved nor acted since the start of its own last turn. A spell it keeps up gives it away, and so does being Grappled. Then nobody knows where it is, as if it had hidden.
+  - `preys` and the settings `dreaming` and `humming` hold the stages of the hum, set outside the engine with `hum.dreaming`, `hum.humming` and `hum.answering`.
   - Loose Gravity works on allies too. Spell-Flowers strike the nearest enemy that it sees. Stutter takes its Reaction. Quicksilver answers melee attacks, not a Grapple.
 
 - `src/models/content.ts`, `src/models/encounter.ts`: the new values.

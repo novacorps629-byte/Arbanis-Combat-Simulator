@@ -7,6 +7,7 @@ import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from '../../src/run/check.js';
+import { slug } from '../../src/run/names.js';
 import { serve } from '../../src/run/serve.js';
 import { newFolder } from './made-up.js';
 
@@ -81,6 +82,12 @@ test('maps that came with the simulator stay as they are, and so does a fight th
   const own = { ...barn(), id: 'forest-road-12x8' };
   assert.match((await post('api/map/save', { map: own, replace: true }, 400)).problem, /stays as it is/);
   assert.equal(readFileSync(inMaps('forest-road-12x8.json'), 'utf8'), before);
+  // The page makes the id from the name, without the size that is in the file's name.
+  for (const { id, name } of (await get('api/maps')).maps.filter((x) => !x.isOwn)) {
+    const sent = { ...await get(`api/map/${id}`), id: slug(name) };
+    assert.match((await post('api/map/save', { map: sent, replace: true }, 400)).problem, new RegExp(`already a map called "${name}"`));
+    assert.equal(existsSync(inMaps(`${slug(name)}.json`)), false);
+  }
 
   const { setup } = await get('api/fight');
   const step = async (now, change) => (await post('api/fight', { setup: now, step: change })).setup;

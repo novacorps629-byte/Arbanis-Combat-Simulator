@@ -889,6 +889,8 @@ async function openWaiting() {
   undo = [];
   isSaved = true;
   clearSaved();
+  // One of the simulator's own maps can be fought on straight away.
+  $('use').hidden = !(inApp && openId);
   drawGround();
   fit();
   keepDraft();
@@ -1138,6 +1140,7 @@ async function start() {
   const here = await store;
   if (!here) return;
   $('home').hidden = !inApp;
+  $('use').hidden = !(inApp && openId);
   listSaved(here).catch(() => {});
   if (!isWorthIt || !draft.asset || picture) return;
   try {

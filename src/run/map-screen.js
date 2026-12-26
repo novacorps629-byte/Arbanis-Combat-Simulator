@@ -9,6 +9,7 @@ import * as engine from '../../engine/dist/index.js';
 import { NOT_ON_WINDOWS } from './builder.js';
 import { problemsIn } from './fight.js';
 import { fromMarked } from './import-map.js';
+import { slug } from './names.js';
 import { HOME, saveFile, withCharacters } from './quick.js';
 
 /** The source of a map that was saved on the page, and of one that it gave as a file. */
@@ -45,6 +46,9 @@ export function saveMap({ map: sent, replace = false }, content, root = HOME) {
   if (name.length > LONGEST_NAME) refuse(`That name is too long. ${LONGEST_NAME} letters is the most.`);
 
   const old = content.maps.get(id);
+  // The page makes the id from the name, but a map can have a file of another name: Forest Road's is "forest-road-12x8".
+  const namesake = [...content.maps.values()].find((x) => x.id !== id && slug(x.name) === id);
+  if (namesake) refuse(`There is already a map called "${namesake.name}", which stays as it is. Save yours under another name.`);
   if (old) {
     if (!isOwnMap(old)) refuse(`"${old.name}" wasn't made on this page, so it stays as it is. Save yours under another name.`);
     if (!replace) refuse(`There is already a saved map called ${old.name}. Press "Save map" again to replace it, or change the name.`, 409);

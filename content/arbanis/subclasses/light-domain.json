@@ -1,0 +1,166 @@
+{
+  "id": "light-domain",
+  "name": "Light Domain",
+  "source": "arbanis",
+  "class": "cleric",
+  "description": "A Cleric who fights with fire and radiant light, and dazzles attackers. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "spells": [
+        "burning-hands",
+        "faerie-fire",
+        "scorching-ray",
+        "see-invisibility"
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "daylight",
+              "fireball"
+            ]
+          }
+        },
+        {
+          "level": 7,
+          "grants": {
+            "spells": [
+              "arcane-eye",
+              "wall-of-fire"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "flame-strike",
+              "scrying"
+            ]
+          }
+        }
+      ],
+      "resources": [
+        {
+          "id": "warding-flare",
+          "name": "Warding Flare",
+          "max": {
+            "ability": "wis",
+            "min": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "radiance-of-the-dawn",
+          "name": "Radiance of the Dawn",
+          "economy": "action",
+          "uses": "channel-divinity",
+          "target": "other",
+          "many": true,
+          "emanates": true,
+          "range": 30,
+          "presents": true,
+          "subclass": "radiance_of_the_dawn",
+          "save": {
+            "ability": "con",
+            "dc_ability": "spell",
+            "damage": {
+              "dice": "2d10",
+              "bonus": "class_level",
+              "types": [
+                "radiant"
+              ],
+              "half": true
+            }
+          }
+        },
+        {
+          "id": "warding-flare",
+          "name": "Warding Flare",
+          "economy": "reaction",
+          "uses": "warding-flare",
+          "range": 30,
+          "modifies_roll": {
+            "rolls": [
+              "attack"
+            ],
+            "when": "before",
+            "sign": "disadvantage",
+            "who": "enemy"
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Radiance of the Dawn",
+          "text": "As a Magic action, present your Holy Symbol and use Channel Divinity. Magical Darkness within 30 feet of you ends, and each creature of your choice there takes 2d10 plus your Cleric level in Radiant damage, or half on a Constitution save."
+        },
+        {
+          "name": "Warding Flare",
+          "text": "When a creature you can see within 30 feet makes an attack roll, you can use your Reaction to give it Disadvantage. You can do this as often as your Wisdom modifier, at least once, in each Long Rest."
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "improved_warding_flare"
+      ],
+      "resources": [
+        {
+          "id": "warding-flare",
+          "name": "Warding Flare",
+          "max": {
+            "ability": "wis",
+            "min": 1
+          },
+          "recharge": "short"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Improved Warding Flare",
+          "text": "Your uses of Warding Flare come back on a Short Rest too. The target of the attack also gains 2d6 plus your Wisdom modifier in Temporary Hit Points."
+        }
+      ]
+    },
+    "17": {
+      "resources": [
+        {
+          "id": "corona-of-light",
+          "name": "Corona of Light",
+          "max": {
+            "ability": "wis",
+            "min": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "toggles": [
+        {
+          "id": "corona-of-light",
+          "name": "Corona of Light",
+          "grants": {},
+          "rounds": 10
+        }
+      ],
+      "actions": [
+        {
+          "id": "corona-of-light",
+          "name": "Corona of Light",
+          "economy": "action",
+          "uses": "corona-of-light",
+          "activates": "corona-of-light"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Corona of Light",
+          "text": "As a Magic action you shine with sunlight for 1 minute: Bright Light for 60 feet and Dim Light for 30 more. Your enemies in the Bright Light have Disadvantage on saves against your Radiance of the Dawn and any spell that deals Fire or Radiant damage."
+        }
+      ]
+    }
+  }
+}

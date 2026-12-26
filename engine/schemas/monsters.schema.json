@@ -1423,6 +1423,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -2216,6 +2233,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -3898,6 +3932,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -4691,6 +4742,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -6126,6 +6194,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -6919,6 +7004,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -8390,6 +8492,23 @@
                               ],
                               "additionalProperties": false
                             },
+                            "melee_damage": {
+                              "type": "object",
+                              "properties": {
+                                "dice": {
+                                  "type": "string",
+                                  "pattern": "^\\d+d\\d+$"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "dice",
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            },
                             "heals_most": {
                               "type": "boolean"
                             },
@@ -9701,6 +9820,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -10494,6 +10630,23 @@
                                     },
                                     "unarmed": {
                                       "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
                                     }
                                   },
                                   "required": [
@@ -12033,6 +12186,23 @@
                                 ],
                                 "additionalProperties": false
                               },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
                               "heals_most": {
                                 "type": "boolean"
                               },
@@ -12826,6 +12996,23 @@
                                   },
                                   "unarmed": {
                                     "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
                                   }
                                 },
                                 "required": [
@@ -14722,6 +14909,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -15515,6 +15719,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -17857,6 +18078,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -18650,6 +18888,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -20332,6 +20587,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -21125,6 +21397,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -22560,6 +22849,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -23353,6 +23659,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -24824,6 +25147,23 @@
                               ],
                               "additionalProperties": false
                             },
+                            "melee_damage": {
+                              "type": "object",
+                              "properties": {
+                                "dice": {
+                                  "type": "string",
+                                  "pattern": "^\\d+d\\d+$"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "dice",
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            },
                             "heals_most": {
                               "type": "boolean"
                             },
@@ -26135,6 +26475,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -26928,6 +27285,23 @@
                                     },
                                     "unarmed": {
                                       "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
                                     }
                                   },
                                   "required": [
@@ -28467,6 +28841,23 @@
                                 ],
                                 "additionalProperties": false
                               },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
                               "heals_most": {
                                 "type": "boolean"
                               },
@@ -29260,6 +29651,23 @@
                                   },
                                   "unarmed": {
                                     "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
                                   }
                                 },
                                 "required": [
@@ -31156,6 +31564,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -31949,6 +32374,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -34291,6 +34733,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -35084,6 +35543,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -36766,6 +37242,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -37559,6 +38052,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -38994,6 +39504,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -39787,6 +40314,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -41258,6 +41802,23 @@
                               ],
                               "additionalProperties": false
                             },
+                            "melee_damage": {
+                              "type": "object",
+                              "properties": {
+                                "dice": {
+                                  "type": "string",
+                                  "pattern": "^\\d+d\\d+$"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "dice",
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            },
                             "heals_most": {
                               "type": "boolean"
                             },
@@ -42569,6 +43130,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -43362,6 +43940,23 @@
                                     },
                                     "unarmed": {
                                       "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
                                     }
                                   },
                                   "required": [
@@ -44901,6 +45496,23 @@
                                 ],
                                 "additionalProperties": false
                               },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
                               "heals_most": {
                                 "type": "boolean"
                               },
@@ -45694,6 +46306,23 @@
                                   },
                                   "unarmed": {
                                     "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
                                   }
                                 },
                                 "required": [
@@ -47590,6 +48219,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -48383,6 +49029,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -50725,6 +51388,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -51518,6 +52198,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -53200,6 +53897,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -53993,6 +54707,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -55428,6 +56159,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -56221,6 +56969,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -57692,6 +58457,23 @@
                               ],
                               "additionalProperties": false
                             },
+                            "melee_damage": {
+                              "type": "object",
+                              "properties": {
+                                "dice": {
+                                  "type": "string",
+                                  "pattern": "^\\d+d\\d+$"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "dice",
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            },
                             "heals_most": {
                               "type": "boolean"
                             },
@@ -59003,6 +59785,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -59796,6 +60595,23 @@
                                     },
                                     "unarmed": {
                                       "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
                                     }
                                   },
                                   "required": [
@@ -61335,6 +62151,23 @@
                                 ],
                                 "additionalProperties": false
                               },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
                               "heals_most": {
                                 "type": "boolean"
                               },
@@ -62128,6 +62961,23 @@
                                   },
                                   "unarmed": {
                                     "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
                                   }
                                 },
                                 "required": [
@@ -64024,6 +64874,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -64817,6 +65684,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -67233,6 +68117,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -68026,6 +68927,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -69708,6 +70626,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -70501,6 +71436,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -71936,6 +72888,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -72729,6 +73698,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -74200,6 +75186,23 @@
                               ],
                               "additionalProperties": false
                             },
+                            "melee_damage": {
+                              "type": "object",
+                              "properties": {
+                                "dice": {
+                                  "type": "string",
+                                  "pattern": "^\\d+d\\d+$"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "dice",
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            },
                             "heals_most": {
                               "type": "boolean"
                             },
@@ -75511,6 +76514,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -76304,6 +77324,23 @@
                                     },
                                     "unarmed": {
                                       "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
                                     }
                                   },
                                   "required": [
@@ -77843,6 +78880,23 @@
                                 ],
                                 "additionalProperties": false
                               },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
                               "heals_most": {
                                 "type": "boolean"
                               },
@@ -78636,6 +79690,23 @@
                                   },
                                   "unarmed": {
                                     "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
                                   }
                                 },
                                 "required": [
@@ -80532,6 +81603,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -81325,6 +82413,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -83984,6 +85089,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -84777,6 +85899,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -86459,6 +87598,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -87252,6 +88408,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -88687,6 +89860,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -89480,6 +90670,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -90951,6 +92158,23 @@
                                 ],
                                 "additionalProperties": false
                               },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
                               "heals_most": {
                                 "type": "boolean"
                               },
@@ -92262,6 +93486,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -93055,6 +94296,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -94594,6 +95852,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -95387,6 +96662,23 @@
                                     },
                                     "unarmed": {
                                       "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
                                     }
                                   },
                                   "required": [
@@ -97283,6 +98575,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -98076,6 +99385,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -100418,6 +101744,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -101211,6 +102554,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -102893,6 +104253,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -103686,6 +105063,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -105121,6 +106515,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -105914,6 +107325,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -107385,6 +108813,23 @@
                                 ],
                                 "additionalProperties": false
                               },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
                               "heals_most": {
                                 "type": "boolean"
                               },
@@ -108696,6 +110141,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -109489,6 +110951,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -111028,6 +112507,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -111821,6 +113317,23 @@
                                     },
                                     "unarmed": {
                                       "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
                                     }
                                   },
                                   "required": [
@@ -113717,6 +115230,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -114510,6 +116040,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -116852,6 +118399,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -117645,6 +119209,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -119327,6 +120908,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -120120,6 +121718,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -121555,6 +123170,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -122348,6 +123980,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -123819,6 +125468,23 @@
                                 ],
                                 "additionalProperties": false
                               },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
                               "heals_most": {
                                 "type": "boolean"
                               },
@@ -125130,6 +126796,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -125923,6 +127606,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -127462,6 +129162,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -128255,6 +129972,23 @@
                                     },
                                     "unarmed": {
                                       "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
                                     }
                                   },
                                   "required": [
@@ -130151,6 +131885,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -130944,6 +132695,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -133286,6 +135054,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -134079,6 +135864,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -135761,6 +137563,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -136554,6 +138373,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -137989,6 +139825,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -138782,6 +140635,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -140253,6 +142123,23 @@
                                 ],
                                 "additionalProperties": false
                               },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
                               "heals_most": {
                                 "type": "boolean"
                               },
@@ -141564,6 +143451,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -142357,6 +144261,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -143896,6 +145817,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -144689,6 +146627,23 @@
                                     },
                                     "unarmed": {
                                       "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
                                     }
                                   },
                                   "required": [
@@ -146585,6 +148540,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -147378,6 +149350,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -149794,6 +151783,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -150587,6 +152593,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -152269,6 +154292,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -153062,6 +155102,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -154497,6 +156554,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -155290,6 +157364,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -156761,6 +158852,23 @@
                                 ],
                                 "additionalProperties": false
                               },
+                              "melee_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
                               "heals_most": {
                                 "type": "boolean"
                               },
@@ -158072,6 +160180,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -158865,6 +160990,23 @@
                                       },
                                       "unarmed": {
                                         "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -160404,6 +162546,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -161197,6 +163356,23 @@
                                     },
                                     "unarmed": {
                                       "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
                                     }
                                   },
                                   "required": [
@@ -163093,6 +165269,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -163886,6 +166079,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [

@@ -66,14 +66,15 @@ export function reportErrors(report: ValidationReport): Issue[] {
 }
 
 /** The Beasts a Druid knows for Wild Shape (our addition): each allowed, and not too many. */
-function checkForms(build: CharacterBuild, catalog: Catalog): Issue[] {
+function checkForms(build: CharacterBuild, catalog: Catalog, res: Resolution): Issue[] {
   const forms = build.forms ?? [];
   if (!forms.length) return [];
   const level = [build.class_id, ...build.levels.map((x) => x.class_id)].filter(
     (id) => id === "druid",
   ).length;
   const count = formsKnown(level);
-  const wrong = forms.filter((id) => formProblem(catalog, id, level) !== null);
+  const moon = res.sources.some((src) => src.grants.rules.includes("circle_forms"));
+  const wrong = forms.filter((id) => formProblem(catalog, id, level, moon) !== null);
   return [
     ...wrong.map((id) => {
       const name = lookup(catalog.monsters, id)?.name ?? id;
@@ -131,7 +132,7 @@ export function validateBuild(
       );
     }
   }
-  issues.push(...checkForms(build, catalog));
+  issues.push(...checkForms(build, catalog, res));
   if (!build.name.trim()) issues.push(issue("details", "pending", message("issue.choose_name")));
   if (build.alignment === null) {
     issues.push(issue("details", "pending", message("issue.choose_alignment")));

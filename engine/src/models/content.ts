@@ -529,6 +529,7 @@ export const FEATURE_RULES = [
   "rage_of_the_gods",
   "combat_inspiration",
   "cantrip_attack",
+  "war_magic",
   "rage_of_the_wilds",
   "power_of_the_wilds",
   "vitality_of_the_tree",
@@ -551,6 +552,21 @@ export const FEATURE_RULES = [
   "aura_of_warding",
   "undying_sentinel",
   "swift_spells",
+  "spell_in_attacks",
+  "eldritch_strike",
+  "magical_ambush",
+  "versatile_trickster",
+  "spell_thief",
+  "improved_warding_flare",
+  "circle_forms",
+  "improved_circle_forms",
+  "lunar_form",
+  "archer_constellation",
+  "dragon_constellation",
+  "chalice_constellation",
+  "twinkling_constellations",
+  "cosmic_omen",
+  "beguiling_magic",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -722,6 +738,16 @@ export const SUBCLASS_FEATURES = [
   "move_darkness",
   "cloak_of_shadows",
   "inspiring_smite",
+  "arcane_charge",
+  "mage_hand_legerdemain",
+  "radiance_of_the_dawn",
+  "mantle_of_inspiration",
+  "moonlight_step",
+  "wrath_of_the_sea",
+  "crashing_waves",
+  "oceanic_gift",
+  "oceanic_gift_for_both",
+  "starry_form",
 ] as const;
 
 /**
@@ -888,7 +914,7 @@ export const FeatureActionSchema = z.strictObject({
           dice: Dice,
           /** More dice at higher class levels: `[{level: 7, dice: 2d8}]`. */
           scaling: z.array(z.strictObject({ level: z.int(), dice: Dice })).default([]),
-          bonus: z.union([z.int(), z.enum(ABILITIES)]).default(0),
+          bonus: z.union([z.int(), z.enum(ABILITIES), z.literal("class_level")]).default(0),
           /** The damage type, or the user's choice among several. */
           types: z.array(z.enum(DAMAGE_TYPES)).min(1),
           half: z.boolean().default(true),
@@ -959,6 +985,8 @@ export const FeatureActionSchema = z.strictObject({
   presents: z.boolean().optional(),
   /** A spell slot of this level brings back the use it spends (Holy Nimbus; P22). */
   slot_restores: z.int().min(1).max(9).optional(),
+  /** A slot of a higher level does too: the lowest one left is spent (Moonlight Step). */
+  slot_or_higher: z.boolean().optional(),
   creature_types: z.array(z.string()).default([]),
   /** Conditions it ends on the target (Lay On Hands: Poisoned). */
   removes: z.array(z.string()).default([]),
@@ -1160,6 +1188,8 @@ export const ResourceSchema = z.strictObject({
       self_only: z.boolean().optional(),
       /** Every die of its healing or Temporary Hit Points shows its highest number (Fiendish Vigor, SRD p. 73; P26). */
       max_dice: z.boolean().optional(),
+      /** Its spells take a Bonus Action (Mantle of Majesty; our addition). */
+      bonus_action: z.boolean().optional(),
       /** Only while its caster is in Dim Light or Darkness (One with Shadows, SRD p. 74; P26). */
       in_shadow: z.boolean().optional(),
       /**
@@ -1833,6 +1863,8 @@ export const ModifierSchema = z.object({
   weapon_damage: z
     .strictObject({ dice: Dice, type: z.string(), unarmed: z.boolean().optional() })
     .optional(),
+  /** Its melee hits of any kind deal this much more (Fount of Moonlight; P53). */
+  melee_damage: z.strictObject({ dice: Dice, type: z.string() }).optional(),
   /** Dice that heal it count as their highest number (Beacon of Hope). */
   heals_most: z.boolean().optional(),
   /** Advantage on its Death Saving Throws (Beacon of Hope). */

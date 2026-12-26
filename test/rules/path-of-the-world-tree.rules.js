@@ -13,7 +13,7 @@ const RAGE = 'feature:barbarian:rage';
 const temp = (state, id) => viewOf(state, id).temp_hp;
 const end = (state, how) => take(state, 'end-turn', how).state;
 
-test('Vitality of the Tree: Temporary Hit Points for itself, then for a friend, until the Rage ends', () => {
+test('Vitality of the Tree: Temporary Hit Points for itself, then for a friend until the Rage ends', () => {
   const me = tree(5);
   const before = duel([`${me} C3`, 'guard D2'], ['ogre D3']);
   assert.equal(temp(before, me), 0);
@@ -27,7 +27,7 @@ test('Vitality of the Tree: Temporary Hit Points for itself, then for a friend, 
   // It does nothing in this turn, so its Rage ends, and what it gave with it.
   const over = end(helped);
   assert.deepEqual(over.characters[me].state.active, []);
-  assert.deepEqual([temp(over, me), temp(over, 'guard')], [0, 0]);
+  assert.deepEqual([temp(over, me), temp(over, 'guard')], [5, 0], 'its own stay');
 });
 
 test('Branches of the Tree: an enemy that starts its turn near is pulled beside it, and stands still', () => {
@@ -35,7 +35,7 @@ test('Branches of the Tree: an enemy that starts its turn near is pulled beside 
   const go = (at, d20, rage = true) => {
     const start = duel([`${me} C3`], [`ogre ${at}`]);
     const state = rage ? take(start, RAGE).state : start;
-    return take(state, 'end-turn', { dice: [[20, d20]], answers: { 'Branches of the Tree': 'use' } });
+    return take(state, 'end-turn', { dice: [[20, d20]], answers: { 'Branches of the Tree': 'hold' } });
   };
   const pulled = go('G3', 1).state;
   const feet = (state) => engine.feetApart(context(state), get(state, me), get(state, 'ogre'));

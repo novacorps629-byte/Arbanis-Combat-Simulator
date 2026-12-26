@@ -722,6 +722,12 @@ export const SpellMarkSchema = z.object({
     // taken a Shadow Step.
     "tree_life",
     "stepped",
+    // P53: `on` saves badly against `by`'s next spell (Eldritch Strike); `by`'s Mage Hand hovers
+    // beside `on`; and `by` has stolen the spell `word` from `on` (Spell Thief).
+    "opened",
+    "handed",
+    "stolen",
+    "omen",
   ]),
   /** What a `kept` spell needs to do the same again. */
   kept: z

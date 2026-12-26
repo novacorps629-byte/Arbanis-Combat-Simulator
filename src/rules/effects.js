@@ -267,7 +267,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...tricks,
     level,
     ...(above ? { above } : {}),
-    concentration: spell.concentration && !casts?.blessed,
+    // The first Command of a Mantle of Majesty is what it concentrates on from then on.
+    concentration: (spell.concentration && !casts?.blessed) || Boolean(free?.endsWith(':mantle-command') && state.characters[me.character].state.concentration !== 'Mantle of Majesty'),
     ...witheringCost(state, me, free),
     // It has one already: a second only ends the first, which can still move and strike (P35).
     ...((casts?.blessed || m.force?.moves) && isUp(state, me, spell) ? { useless: true } : {}),
@@ -592,7 +593,7 @@ export function featureEffect(state, me, { feature, familiar, attack: famAttack 
     return spell && { ...spell, level: 0, limited: true };
   }
   const sheet = sheetOf(state, me.character);
-  if (f.subclass) return subclassEffect(state, me, f, sheet);
+  if (f.subclass && f.subclass !== 'radiance_of_the_dawn') return subclassEffect(state, me, f, sheet);
   if (f.eldritch_smite) {
     const slot = sheet.play.pact_magic?.slot_level ?? 1;
     return {
@@ -737,6 +738,25 @@ const vibrating = (state, id) => state.encounter.marks.filter(({ kind, by }) => 
 export const isReckless = (state, c) => c.character !== null && state.characters[c.character].state.active.includes('barbarian:reckless-attack');
 
 /** What a member of a martial class has going for it on its turn, for the tactics. */
+/** What the Circles of the Moon, the Sea and the Stars go by (P53), for a Druid of one of them. */
+function druidPart(state, c) {
+  const sheet = sheetOf(state, c.character);
+  const druid = sheet.classes.find(({ class_id: id }) => id === 'druid');
+  if (!druid || !['Circle of the Moon', 'Circle of the Sea', 'Circle of the Stars'].includes(druid.subclass)) return {};
+  const wis = Math.max(1, sheet.modifiers.wis);
+  const { save_dc: dc, attack_bonus: bonus } = sheet.spellcasting.find(({ list }) => list === 'druid');
+  return {
+    circle: {
+      moon: druid.subclass === 'Circle of the Moon',
+      uses: poolOf(state, c, 'druid:wild-shape'),
+      steps: poolOf(state, c, 'druid:moonlight-step'),
+      arrow: { roll: 'attack', bonus, critical: 20, range: 60, damage: { dice: druid.level >= 10 ? 9 : 4.5, flat: sheet.modifiers.wis, types: ['radiant'] } },
+      waves: { feet: druid.level >= 6 ? 10 : 5, does: { roll: 'save', ability: 'con', dc, half: false, range: 60, damage: { dice: 3.5 * wis, flat: 0, types: ['cold'] } } },
+      sea: state.encounter.marks.filter(({ label, by }) => label === 'Wrath of the Sea' && by === c.id).map(({ on }) => on),
+      starry: sheet.toggles.some(({ key, active }) => active && key.includes(':starry-')),
+    },
+  };
+}
 function martialPart(state, c) {
   if (c.character === null) return {};
   const { state: now } = state.characters[c.character];
@@ -763,6 +783,7 @@ function martialPart(state, c) {
     rages: poolOf(state, c, 'barbarian:rage'),
     martialDie: average(viewOf(state, c.id).attacks.find(({ name }) => name === 'Unarmed Strike')?.damage_parts[0]?.dice).dice,
     vibrates: vibrating(state, c.id),
+    ...druidPart(state, c),
     // A Warrior of the Elements, whose strikes can be of any element.
     attuned: viewOf(state, c.id).rules.includes('elemental_attunement'),
   };
@@ -981,7 +1002,7 @@ export function ownPart(state, id) {
     // Who its Hunter's Mark or Hex is on, and the damage that adds to each hit.
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)
       .map(({ on, damage, item }) => ({ on, damage: average(damage.dice).dice, ...(item ? { attack: view.attacks.find((line) => line.item === item)?.name } : {}) })),
-    strikes: c.summon?.cannot_attack ? [] : view.attacks.map((line) => {
+    strikes: c.summon?.cannot_attack ? [] : view.attacks.filter((line) => !line.granted_only).map((line) => {
       const { dice, flat } = damageOf(line.damage_parts);
       return {
         name: line.name, weapon: Boolean(line.weapon), melee: line.kind === 'melee', bonus: line.attack_bonus, damage: dice + flat,

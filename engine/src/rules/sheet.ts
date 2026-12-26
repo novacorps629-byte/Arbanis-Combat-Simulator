@@ -88,6 +88,8 @@ export interface AttackRider {
 
 export interface AttackLine {
   readonly name: string;
+  /** Only when a feature gives it (the Archer of a Starry Form; P53, our addition). */
+  readonly granted_only?: true;
   // P31, our additions, from a monster's stat block (`MonsterActionSchema.attack`).
   readonly charge?: number;
   readonly advantage?: "grappled" | "damaged" | "first_round";
@@ -266,6 +268,7 @@ export interface FeatureActionLine {
   readonly subclass?: NonNullable<FeatureActionDef["subclass"]>;
   readonly presents?: boolean;
   readonly slot_restores?: number;
+  readonly slot_or_higher?: boolean;
   readonly creature_types: readonly string[];
   readonly removes: readonly string[];
   /** The damage its reaction takes off an attack that hits (Deflect Attacks). */
@@ -877,12 +880,16 @@ export function computeSheet(
     beast === undefined ? mine : Math.max(mine, beast + more);
   const saveProfs = own.savingThrows();
   const allSaves = sum(effects("saves"));
+  // Improved Circle Forms (Circle of the Moon; our addition): Wisdom on Constitution saves in a form.
+  const moonlit = form && res.sources.some((x) => x.grants.rules.includes("improved_circle_forms"));
   const savingThrows = mapAbilities((a) => ({
-    modifier: orForm(
-      mod[a] + (saveProfs.has(a) ? pb : 0) + allSaves + sum(effects(`save.${a}`)) + d20Penalty,
-      form?.saving_throws[a],
-      allSaves + d20Penalty,
-    ),
+    modifier:
+      (moonlit && a === "con" ? mod.wis : 0) +
+      orForm(
+        mod[a] + (saveProfs.has(a) ? pb : 0) + allSaves + sum(effects(`save.${a}`)) + d20Penalty,
+        form?.saving_throws[a],
+        allSaves + d20Penalty,
+      ),
     proficient: saveProfs.has(a),
   }));
   const ownedSkills = own.skills();
@@ -1068,6 +1075,32 @@ export function computeSheet(
     spellSaveBonus,
   );
 
+  // The Archer of a Starry Form (Circle of the Stars; our addition): a ranged spell attack.
+  if (allRules.includes("archer_constellation")) {
+    const strong = allRules.includes("twinkling_constellations");
+    const parts = [{ dice: strong ? "2d8" : "1d8", bonus: mod.wis, type: "radiant" }];
+    attacks.push({
+      name: "Luminous Arrow",
+      granted_only: true,
+      kind: "ranged",
+      ability: "wis",
+      weapon: false,
+      properties: [],
+      riders: [],
+      attack_bonus: pb + mod.wis + spellAttackBonus,
+      damage: formatDamage(parts),
+      damage_type: "radiant",
+      damage_parts: parts,
+      two_handed_damage_parts: null,
+      light_extra_damage_parts: null,
+      cleave_damage_parts: null,
+      mastery: null,
+      notes: [],
+      reach: null,
+      range: { normal: 60, long: 60 },
+    });
+  }
+
   /** The spell save DC of a class's Spellcasting (Channel Divinity's DC). */
   const casting = res.sources.filter((src) => src.grants.spellcasting);
   const spellDc = (classId: string | null): number =>
@@ -1090,6 +1123,10 @@ export function computeSheet(
   if (form) size = formSize(form);
   const armorClass = ac.parts.reduce((total, p) => total + p.value, 0);
   const druid = classLevels.get("druid") ?? 0;
+  // Circle Forms (Circle of the Moon; our addition): better Beasts, a better AC and more
+  // Temporary Hit Points.
+  const moon = allRules.includes("circle_forms");
+  const moonAc = moon ? 13 + mod.wis : 0;
 
   const irresistible = res.sources.find((src) => src.grants.rules.includes("overwhelming_strike"));
   const overwhelming =
@@ -1110,9 +1147,14 @@ export function computeSheet(
     hit_dice: hitDice,
     // A feature's own way to work it out counts too, when that is better than the form's.
     armor_class:
-      form && form.armor_class >= armorClass
-        ? stat([{ source: form.name, value: form.armor_class }])
-        : stat(ac.parts),
+      form && moonAc > Math.max(form.armor_class, armorClass)
+        ? stat([
+            { source: "Circle Forms", value: 13 },
+            { source: ABBREVIATIONS.wis, value: mod.wis },
+          ])
+        : form && form.armor_class >= armorClass
+          ? stat([{ source: form.name, value: form.armor_class }])
+          : stat(ac.parts),
     armor_worn: armor ? armor.name : null,
     untrained_armor: untrainedArmor,
     initiative,
@@ -1291,7 +1333,9 @@ export function computeSheet(
                 bonus:
                   typeof a.save.damage.bonus === "number"
                     ? a.save.damage.bonus
-                    : mod[a.save.damage.bonus],
+                    : a.save.damage.bonus === "class_level"
+                      ? classLevel
+                      : mod[a.save.damage.bonus],
                 types: a.save.damage.types,
                 half: a.save.damage.half,
               },
@@ -1319,6 +1363,7 @@ export function computeSheet(
             ...(a.subclass ? { subclass: a.subclass } : {}),
             ...(a.presents ? { presents: true } : {}),
             ...(a.slot_restores ? { slot_restores: a.slot_restores } : {}),
+            ...(a.slot_or_higher ? { slot_or_higher: true } : {}),
             creature_types: a.creature_types,
             removes: a.removes,
             reduces_attack_damage: a.reduces_attack_damage && {
@@ -1473,9 +1518,9 @@ export function computeSheet(
       druid >= 2
         ? {
             uses: "druid:wild-shape",
-            forms: knownForms(build, catalog, druid),
+            forms: knownForms(build, catalog, druid, moon),
             // "you gain a number of Temporary Hit Points equal to your Druid level"
-            temp_hp: druid,
+            temp_hp: moon ? 3 * druid : druid,
           }
         : null,
     form,

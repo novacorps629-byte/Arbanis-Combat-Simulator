@@ -668,9 +668,9 @@ The rules of eight more subclasses that aren't in the SRD, from the sheets Allen
 - **New `subclass` values** on an action: `travel_along_the_tree`, `shadow_step`, `move_darkness`, `cloak_of_shadows`, `elemental_attunement`, `hand_of_healing`, `hand_of_healing_in_flurry`, `inspiring_smite`.
 - **`to` on a `feature` action:** where it takes someone, or where the Darkness goes.
 - **`damage_type` on an attack** can be one of the five elements, for a Warrior of the Elements.
-- **`bonus_action` on `cast`** works for a Paladin's spells while Elder Champion is on.
+- **`bonus_action` on `cast`** works for any spell that takes an action while Elder Champion is on.
 - **New marks:** `tree_life` (Temporary Hit Points that end with a Rage) and `stepped` (Shadow Step's Advantage).
-- **Simplified:** Destructive Stride deals the element that its target resists least. Inspiring Smite is shared out evenly. A friend who stays in an Aura of Alacrity always has its 10 feet. A Warrior of Shadow sees through its own Darkness as with Devil's Sight. Hand of Ultimate Mercy, Animal Speaker, Nature Speaker and the longer jumps of Peerless Athlete do nothing in a fight.
+- **Simplified:** Destructive Stride deals the element that its target resists least. Inspiring Smite is shared out evenly. A friend who stays in an Aura of Alacrity always has its 10 feet. Hand of Ultimate Mercy, Animal Speaker, Nature Speaker and the longer jumps of Peerless Athlete do nothing in a fight.
 - **Improved Shadow Step** gives its Unarmed Strike only for the Focus Point, which `amount` on the action spends in the shade too (Allen, 25 December 2026).
 - **Rage of the Gods** (group 1) can save the Zealot too, as Allen decided on the same day. It isn't checked against the book.
 - **Left out:** Beast Sense (Wild Heart) and Yolande's Regal Presence (Glory, level 17), which aren't in the SRD.
@@ -764,3 +764,52 @@ Found by a review of P27 and checked against the SRD 5.2.1. Tests: `test/rules/p
 - `services/encounter.ts`: an effect that becomes permanent as its time runs out stays (Flesh to Stone). A simulacrum shares its caster's Initiative and can't cast Simulacrum. The target of Animal Shapes can end it with a Bonus Action. Reverse Gravity asks a save only of whoever has something fixed beside it. True Polymorph gives the creature type of the new form.
 - `rules/shapes.ts`, `services/play.ts`: Animal Shapes keeps Intelligence, Wisdom and Charisma. A form knows which spell it came from (`shape_source`).
 - `services/options.ts`: more spells among those that Wish is offered for.
+
+### The Eldritch Knight, Arcane Trickster, Light, Glamour, Moon, Sea and Stars (P53, group 3, 2026-12-25)
+
+The rules of seven more subclasses that aren't in the SRD, from the sheets Allen checked. The subclasses and the spell Fount of Moonlight are in `content/arbanis`, outside the engine. `src/services/subclasses-third.ts` is new and holds what they do. `subclasses.ts` calls it at the same moments as its own.
+
+- **New `rules`** for what a fight has to know of, such as `eldritch_strike`, `spell_thief`, `beguiling_magic`, `circle_forms` and `cosmic_omen`. The constellations of a Starry Form belong to toggles: `archer_constellation`, `chalice_constellation`, `dragon_constellation`.
+- **New `subclass` values** on an action: `arcane_charge`, `mage_hand_legerdemain`, `radiance_of_the_dawn`, `mantle_of_inspiration`, `moonlight_step`, `wrath_of_the_sea`, `crashing_waves`, `oceanic_gift`, `oceanic_gift_for_both`, `starry_form`.
+- **Spells in place of two attacks** (`spell_in_attacks`), for the Eldritch Knight.
+- **`formProblem` and `knownForms`** take a last argument, `moon`: a third of the Druid level as Challenge Rating.
+- **`granted_only` on an attack line:** only a feature gives it (the Luminous Arrow).
+- **`slot_or_higher`** beside `slot_restores`, **`bonus_action`** in `casts`, **`melee_damage`** in a modifier, and `class_level` as the bonus of a save's damage.
+- **`damage_type: radiant` on an attack** also works for a Druid of the Moon in a Wild Shape form.
+- **New marks:** `opened` (Eldritch Strike), `handed` (the Mage Hand), `stolen` (Spell Thief) and `omen` (Cosmic Omen). The last two last for the whole fight.
+- **Simplified:** the Mage Hand only marks the creature it hovers beside. War Magic works once a turn, also with Action Surge. A stolen spell stays stolen for the whole fight. The Druid of an Oceanic Gift chooses whom the waves strike, with its own Bonus Action. A Cosmic Omen is rolled as the fight begins. War Bond does nothing by itself.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/build-validation.ts`, `src/rules/combatant.ts`, `src/rules/shapes.ts`, `src/rules/sheet.ts`, `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/services/options.ts`, `src/services/subclasses.ts`, `src/services/subclasses-second.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-third.rules.js`, outside the engine.
+
+### Corrections to the eight (P53, 2026-12-26)
+
+From Antigravity's review of group 2. The disputed points were checked against public summaries of the 2024 rules (Roll20, AideDD and dungeonsanddragonsfan.com), not against the book.
+
+- **World Tree.** Only the Temporary Hit Points given to others vanish with the Rage. Branches of the Tree works on friends, who don't save, and on whoever is beside the Barbarian already. With no free space beside it, the nearest one will do. A Speed of 0 is a choice.
+- **Ancients.** Elder Champion heals at 0 Hit Points too, and lets any spell with a casting time of an action be a Bonus Action. Undying Sentinel doesn't help against being killed outright (`rescues` and `undying` get `died`).
+- **Glory.** Inspiring Smite works once for each Divine Smite. Glorious Defense needs sight. Unerring Strike is `certain` in `AttackOptions`, so that a natural 1 hits too. The reroll of Living Legend needs a Reaction that can be used.
+- **Shadow.** Shadow Arts Darkness has no components, moves once a turn, and is the only Darkness its Monk sees through (`sees_through`).
+- **Elements.** Empowered Strikes counts only on the Monk's own turn, with the type of the strike.
+- **Dance.** Its AC doesn't work with a Shield.
+- **Tactics.** Hand of Harm knows what the hit does without it, Tandem Footwork may keep the last die, and Branches of the Tree is turned down when it gains nothing.
+- **Left as it was:** the computer doesn't cast the Shadow Monk's Darkness. In 24 test fights it won 10 with it and 14 without.
+
+The code is in `src/rules/combatant.ts`, `src/services/encounter.ts`, `subclasses.ts` and `subclasses-second.ts`, and `src/messages/en.ts`. The tests are in `test/rules/second-corrections.rules.js`.
+
+### Corrections to the seven (P53, 2026-12-26)
+
+From Antigravity's review of group 3. The disputed points were checked against Roll20's pages of the 2024 rules, not against the book.
+
+- **Eldritch Knight.** War Magic has its own rule, `war_magic`: only a Wizard cantrip, and once in each Attack action (`newAttackAction`), so again after an Action Surge. Improved War Magic takes no slot above level 2.
+- **Arcane Trickster.** The Mage Hand is gone beyond 30 feet. Spell Thief asks for an Intelligence save, and is used up only when a spell is stolen.
+- **Light.** Radiance of the Dawn ends Darkness that its area only touches, also with no enemy near. Corona of Light spoils saves against anyone's spell that deals Fire or Radiant damage, now or later (`dazzled`, `basking`).
+- **Moon.** Fount of Moonlight adds to melee attacks with a spell. A friend taken along by Moonlight Step lands where the Druid can see.
+- **Sea.** Wrath of the Sea needs sight. **Stars.** Cosmic Omen: Weal works on its own rolls.
+- **Left as it was:** the simulator treats an unconscious friend as willing, and Oceanic Gift is steered with the Druid's own Bonus Action.
+
+The code is in `src/services/encounter.ts`, `subclasses.ts` and `subclasses-third.ts`, and `src/models/content.ts`. The tests are in `test/rules/third-corrections.rules.js`.

@@ -149,7 +149,7 @@ function holdStill(scene, target, byFate, nail = false) {
 }
 
 function afterRoll(scene, asked, ways, no, ahead) {
-  const { kind, by, target, total, amount, die, moment, feature, level } = asked;
+  const { kind, by, target, total, amount, die, moment, feature, level, expects } = asked;
   const { me, foes, friends, profile } = scene;
   const [yes] = ways;
   const find = (id) => [...foes, ...friends].find((x) => x.id === id);
@@ -220,6 +220,12 @@ function afterRoll(scene, asked, ways, no, ahead) {
   if (kind === 'feature_choice') {
     const aimed = find(target);
     if (total !== undefined && aimed) return total + (amount + 1) / 2 >= aimed.ac && total <= (aimed.acAtMost ?? Infinity) ? yes : null;
+    if (expects !== undefined && aimed && !aimed.friend) {
+      // Nothing more on a blow that should be enough, unless it goes to someone else.
+      if (expects >= aimed.left) return ways.find(({ id }) => id === 'use:sweeping_attack') ?? null;
+      // The Bard's die is good for a save or a miss too: here for a Critical Hit, or to finish someone.
+      if (feature === 'Combat Inspiration') return asked.recommended || expects + (amount + 1) / 2 >= aimed.left ? yes : null;
+    }
     return asked.recommended ? yes : null;
   }
   // Legendary Resistance and the like cost little and are always good.

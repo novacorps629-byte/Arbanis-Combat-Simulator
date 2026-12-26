@@ -1,0 +1,144 @@
+{
+  "id": "warrior-of-the-elements",
+  "name": "Warrior of the Elements",
+  "source": "arbanis",
+  "class": "monk",
+  "description": "A Monk who strikes with the forces of the elements. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "cantrips": [
+        "elementalism"
+      ],
+      "toggles": [
+        {
+          "id": "elemental-attunement",
+          "name": "Elemental Attunement",
+          "grants": {
+            "rules": [
+              "elemental_attunement"
+            ]
+          },
+          "rounds": 100,
+          "ends_on": [
+            "incapacitated"
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "elemental-attunement",
+          "name": "Elemental Attunement",
+          "economy": "free",
+          "turn_start": true,
+          "uses": "focus-points",
+          "activates": "elemental-attunement",
+          "subclass": "elemental_attunement"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Elemental Attunement",
+          "text": "At the start of your turn you can spend 1 Focus Point. For 10 minutes, or until you are Incapacitated, your Unarmed Strikes reach 10 feet farther and can deal Acid, Cold, Fire, Lightning or Thunder damage. When one deals such damage, the target makes a Strength save or you move it up to 10 feet, toward you or away."
+        },
+        {
+          "name": "Manipulate Elements",
+          "text": "You know the Elementalism cantrip, with Wisdom."
+        }
+      ]
+    },
+    "6": {
+      "actions": [
+        {
+          "id": "elemental-burst",
+          "name": "Elemental Burst",
+          "economy": "action",
+          "uses": "focus-points",
+          "cost": 2,
+          "target": "creature",
+          "range": 120,
+          "area": {
+            "shape": "sphere",
+            "size": 20
+          },
+          "save": {
+            "ability": "dex",
+            "dc_ability": "wis",
+            "damage": {
+              "dice": "3d8",
+              "scaling": [
+                {
+                  "level": 11,
+                  "dice": "3d10"
+                },
+                {
+                  "level": 17,
+                  "dice": "3d12"
+                }
+              ],
+              "types": [
+                "acid",
+                "cold",
+                "fire",
+                "lightning",
+                "thunder"
+              ],
+              "half": true
+            }
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Elemental Burst",
+          "text": "As a Magic action, spend 2 Focus Points: a 20-foot-radius Sphere within 120 feet deals three rolls of your Martial Arts die in Acid, Cold, Fire, Lightning or Thunder damage, or half on a Dexterity save."
+        }
+      ]
+    },
+    "11": {
+      "toggles": [
+        {
+          "id": "elemental-attunement",
+          "name": "Elemental Attunement",
+          "grants": {
+            "rules": [
+              "elemental_attunement"
+            ],
+            "effects": [
+              {
+                "target": "speed.fly",
+                "op": "add",
+                "value": 0
+              },
+              {
+                "target": "speed.swim",
+                "op": "add",
+                "value": 0
+              }
+            ]
+          },
+          "rounds": 100,
+          "ends_on": [
+            "incapacitated"
+          ]
+        }
+      ],
+      "traits": [
+        {
+          "name": "Stride of the Elements",
+          "text": "While Elemental Attunement is active, you have a Fly Speed and a Swim Speed equal to your Speed."
+        }
+      ]
+    },
+    "17": {
+      "rules": [
+        "elemental_epitome"
+      ],
+      "traits": [
+        {
+          "name": "Elemental Epitome",
+          "text": "While Elemental Attunement is active you have Resistance to Acid, Cold, Fire, Lightning or Thunder damage, and can change which at the start of each of your turns. When you use Step of the Wind, your Speed is 20 feet higher that turn, and each enemy you come within 5 feet of takes one roll of your Martial Arts die, once per turn. Once on each turn, an Unarmed Strike that hits deals one more roll of it."
+        }
+      ]
+    }
+  }
+}

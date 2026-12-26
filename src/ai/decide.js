@@ -384,7 +384,7 @@ function optionOf(choice) {
 const aimedLabel = ({ kind, action }, { id, name, friend }) => (kind === 'item' && friend ? id === action.id ? '' : ` for ${name}` : ` at ${name}`);
 
 /** What can be left off an attack, the least important first. */
-const EXTRAS = [['metamagic_more', 'overchannel', 'metamagic'], ['cunning', 'technique', 'mastery'], ['brutal'], ['two_handed'], ['force_damage'], ['riders']];
+const EXTRAS = [['metamagic_more', 'overchannel', 'metamagic'], ['cunning', 'technique', 'mastery'], ['brutal'], ['two_handed'], ['force_damage'], ['damage_type'], ['riders']];
 
 /** The option if it can be taken, without the extras if those are what is refused, or null. */
 function allowed(state, option) {

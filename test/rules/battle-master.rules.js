@@ -71,11 +71,22 @@ test('a maneuver is offered only after a hit, and only with a die left', () => {
   assert.equal(left(declined.state, me, DIE), 4);
 });
 
-test('Trip Attack and Pushing Attack leave out anyone larger than Large', () => {
+test('Trip Attack and Pushing Attack only add their die against anyone larger than Large', () => {
   for (const maneuver of ['trip-attack', 'pushing-attack']) {
     const me = master(3, maneuver);
-    const { asked } = take(duel([`${me} C3`], ['hill-giant D3']), 'attack:Greatsword:hill-giant', { dice: HIT.slice(0, 3) });
-    assert.equal(asked.join().includes(maneuver.replace('-', '_')), false);
+    const before = duel([`${me} C3`], ['hill-giant D3']);
+    const done = take(before, 'attack:Greatsword:hill-giant', { dice: HIT, answers: { 'use Maneuver': maneuver.replace('-', '_') } });
+    assert.equal(lost(before, done, 'hill-giant'), 6 + 5 + str(before, me));
+    assert.equal(only(done.events, 'save').length, 0);
+    assert.equal(has(done.state, 'hill-giant', 'prone'), false);
+    assert.equal(get(done.state, 'hill-giant').position.x, 3);
+  }
+});
+
+test('Goading Attack and Distracting Strike add their die for someone who fights alone', () => {
+  for (const maneuver of ['goading-attack', 'distracting-strike']) {
+    const { dealt, before, me } = hits(maneuver, 10, { friends: [] });
+    assert.equal(dealt, 6 + 5 + str(before, me), maneuver);
   }
 });
 
@@ -290,10 +301,115 @@ test('Know Your Enemy: what hurts a creature and what does not, once per Long Re
 });
 
 test('Relentless: a free d8 once per turn from level 15', () => {
-  const first = hits('trip-attack', 20, { level: 15 });
+  const free = { 'Relentless (a free d8 instead of a d10)': 'use' };
+  const first = hits('trip-attack', 20, { level: 15, answers: free });
   assert.equal(left(first.state, first.me, DIE), 6);
   const second = take(first.state, SWORD, { dice: [[20, 15], [6, 3], [6, 3], [10, 9], [20, 20]], answers: { 'use Maneuver': 'trip' } });
   assert.equal(lost(first.state, second, 'ogre'), 6 + 9 + str(first.before, first.me));
   assert.equal(left(second.state, first.me, DIE), 5);
   assert.equal(hp(second.state, first.me), hp(first.state, first.me));
+});
+
+test('Relentless: it can spend one of its own bigger dice instead', () => {
+  const own = hits('trip-attack', 20, { level: 15, dice: [...HIT.slice(0, 3), [10, 9]] });
+  assert.equal(own.dealt, 6 + 9 + str(own.before, own.me));
+  assert.equal(left(own.state, own.me, DIE), 5);
+  // A miss by more than 8 is out of the d8's reach, and not out of a d12's.
+  const me = master(18, 'precision-attack');
+  const before = duel([`${me} C3`], ['knight D3'], { change: (copy, find) => { find('knight').ac = 25; } });
+  const { attack_bonus: bonus } = viewOf(before, me).attacks.find(({ name }) => name === 'Greatsword');
+  const needs = viewOf(before, 'knight').armor_class - bonus - 2;
+  const done = take(before, 'attack:Greatsword:knight', { dice: [[20, 2], [12, Math.min(12, needs)], [6, 3], [6, 3]], answers: { 'Precision Attack': 'use' } });
+  assert.equal(left(done.state, me, DIE), 5);
+  assert.equal(only(done.events, 'attack')[0].hit, needs <= 12);
+});
+
+/** It can neither see nor hear anyone. */
+const senseless = (id) => ({ change: (copy, find) => { find(id).conditions = ['blinded', 'deafened']; } });
+
+test('Rally, Maneuvering Attack and Commander\'s Strike need an ally who can see or hear', () => {
+  const offered = (maneuver, conditions) => {
+    const me = master(5, maneuver);
+    const before = duel([`${me} C3`, 'guard D2'], ['ogre D3'], { change: (copy, find) => { find('guard').conditions = conditions; } });
+    return ids(before).some((id) => id.includes(`:${maneuver}:guard`));
+  };
+  for (const maneuver of ['rally', 'commanders-strike']) {
+    assert.equal(offered(maneuver, ['blinded', 'deafened']), false, maneuver);
+    assert.equal(offered(maneuver, ['deafened']), true, maneuver);
+  }
+  const { asked } = hits('maneuvering-attack', null, senseless('guard'));
+  assert.equal(asked.join().includes('Maneuvering Attack (none)'), false);
+  assert.equal(asked.length, 1, 'the die, and nobody to move');
+});
+
+test('Bait and Switch: not with someone Incapacitated, and with someone of another size', () => {
+  const me = master(3, 'bait-and-switch');
+  const swap = (state, id) => ids(state).find((x) => x.includes(`:bait-and-switch:${id}`));
+  assert.equal(swap(duel([`${me} C3`, 'guard D2'], ['ogre H3'], { change: (copy, find) => { find('guard').conditions = ['stunned']; } }), 'guard'), undefined);
+  const before = duel([`${me} C3`, 'ogre D3'], ['knight H3']);
+  const { state } = take(before, swap(before, 'ogre'), { dice: [[8, 4]] });
+  const [mine, big] = [get(state, me).position, get(state, 'ogre').position];
+  assert.ok(mine.x >= 3 && mine.x <= 4 && mine.y >= 2 && mine.y <= 3, 'where the Ogre was');
+  assert.ok(big.x <= 2 && big.x + 1 >= 2 && big.y <= 2 && big.y + 1 >= 2, 'over the square it left');
+  assert.ok(mine.x >= big.x + 2 || mine.y >= big.y + 2 || mine.y < big.y, 'not in the same space');
+});
+
+test('Lunging Attack: any 5 feet in a straight line, and only in the Attack action', () => {
+  const me = master(3, 'lunging-attack');
+  const before = duel([`${me} C1`], ['ogre D3']);
+  const lunged = take(before, ids(before).find((id) => id.endsWith(':lunging-attack'))).state;
+  const past = take(lunged, 'move:C3').state;
+  assert.equal(lost(past, take(past, SWORD, { dice: HIT }), 'ogre'), 6 + 5 + str(before, me));
+});
+
+test("Commander's Strike: the ally picks which of its attacks it makes", () => {
+  const me = master(5, 'commanders-strike');
+  const before = duel([`${me} C3`, 'bandit D2'], ['ogre D3']);
+  const order = ids(before).find((id) => id.includes(':commanders-strike:bandit'));
+  const { asked } = take(before, order);
+  assert.ok(asked.join().includes('Scimitar at Ogre') && asked.join().includes('Light Crossbow at Ogre'), asked.join());
+});
+
+// --- a spell's attack roll ------------------------------------------------------------------------
+const mystic = (...maneuvers) => hero('fighter', 5, { wanted: ['battle-master', 'greatsword', 'magic-initiate', 'wizard', 'int', 'fire-bolt', 'shocking-grasp', ...maneuvers], name: `mystic-${maneuvers.join('-')}` });
+
+test('a maneuver for any attack roll goes with a spell too, and one for a weapon does not', () => {
+  const me = mystic('menacing-attack', 'trip-attack', 'goading-attack');
+  const before = duel([`${me} C3`], ['ogre H3']);
+  const done = take(before, 'spell:fire-bolt:ogre', { dice: [[20, 15], [8, 5], [10, 4], [10, 4], [20, 1]], answers: { 'use Maneuver': 'menacing' } });
+  assert.equal(done.asked.join().includes('trip_attack'), false);
+  assert.equal(left(done.state, me, DIE), 3);
+  assert.equal(has(done.state, 'ogre', 'frightened'), true);
+  assert.ok(lost(before, done, 'ogre') > 8);
+});
+
+test('Precision Attack and Feinting Attack work for a spell', () => {
+  const me = mystic('precision-attack', 'feinting-attack', 'trip-attack');
+  const before = duel([`${me} C3`], ['ogre D3']);
+  const [{ attack_bonus: bonus }] = sheet(before, me).spellcasting;
+  const needs = viewOf(before, 'ogre').armor_class - 2 - bonus;
+  assert.ok(needs > 1 && needs <= 8);
+  const done = take(before, 'spell:shocking-grasp:ogre', { dice: [[20, 2], [8, needs]], answers: { 'Precision Attack': 'use' } });
+  assert.equal(only(done.events, 'attack')[0].hit, true);
+  const feint = take(before, ids(before).find((id) => id.includes(':feinting-attack:'))).state;
+  const struck = take(feint, 'spell:shocking-grasp:ogre', { dice: [[20, 15], [20, 15]] });
+  assert.equal(only(struck.events, 'attack')[0].mode, 'advantage');
+  assert.equal(struck.state.encounter.marks.some(({ kind }) => kind === 'feinted'), false);
+});
+
+test('Parry and Riposte answer a melee spell attack', () => {
+  const caster = mystic();
+  const grasp = (maneuver, dice, answers) => {
+    const me = master(3, maneuver);
+    const before = duel([`${me} D3`, 'guard A1'], [`${caster} C3`], { turn: caster });
+    return { me, before, ...take(before, `spell:shocking-grasp:${me}`, { dice, answers }) };
+  };
+  const hit = [[20, 19], [8, 6], [8, 6]];
+  const full = grasp('parry', hit);
+  const parried = grasp('parry', [...hit, [8, 1]], { Parry: 'use' });
+  const { modifiers } = viewOf(full.before, full.me);
+  assert.equal(lost(full.before, full, full.me) - lost(parried.before, parried, parried.me), 1 + Math.max(modifiers.str, modifiers.dex));
+  assert.equal(get(parried.state, parried.me).used.reaction, true);
+  const back = grasp('riposte', [[20, 1], ...HIT], { Riposte: 'Greatsword' });
+  assert.deepEqual(only(back.events, 'attack').map(({ who }) => who), [caster, back.me]);
 });

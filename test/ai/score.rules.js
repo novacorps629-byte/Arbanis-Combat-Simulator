@@ -104,6 +104,24 @@ test('help after a roll is used when it can change the result, as far as that ca
   assert.equal(guided(1), 'decline');
 });
 
+test('dice of a subclass are not wasted on a blow that is enough already', () => {
+  const s = looking(['fighter C3', 'cleric C5'], ['ogre E3', 'bandit E6']);
+  const { left } = s.foes.find(({ id }) => id === 'ogre');
+  const hit = (feature, expects, recommended = true, options = ways) => {
+    s.view = { ...s.view, asked: { kind: 'feature_choice', moment: 'attack_hits', by: 'fighter', target: 'ogre', feature, expects, recommended, amount: 8 } };
+    return answerFor(s, options).id;
+  };
+  assert.equal(hit('Maneuver', 5), 'use');
+  assert.equal(hit('Maneuver', left + 1), 'decline');
+  assert.equal(hit('Dreadful Strike', left + 1), 'decline');
+  const sweep = [{ id: 'use:trip_attack' }, { id: 'use:sweeping_attack' }, ways[1]];
+  assert.equal(hit('Maneuver', left + 1, true, sweep), 'use:sweeping_attack');
+  // The Bard's die: to finish someone, or for a Critical Hit.
+  assert.equal(hit('Combat Inspiration', 5, false), 'decline');
+  assert.equal(hit('Combat Inspiration', Math.ceil(left) - 3, false), 'use');
+  assert.equal(hit('Combat Inspiration', 5, true), 'use');
+});
+
 test('D18: Heroic Inspiration on the first failed save, or a missed attack that matters', () => {
   assert.equal(ask({ kind: 'heroic_inspiration', moment: 'save_rolled', by: 'fighter' }), 'use');
   assert.equal(ask({ kind: 'heroic_inspiration', moment: 'attack_rolled', by: 'fighter', target: 'ogre' }), 'use');

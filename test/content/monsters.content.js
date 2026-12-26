@@ -129,7 +129,9 @@ test('an immunity with a condition of its own counts in a fight (pages 305 and 3
 test('every use a day is the one in the name', () => {
   for (const monster of monsters) {
     for (const { name, per_day: uses } of [...monster.actions, ...monster.bonus_actions, ...monster.reactions]) {
-      assert.equal(uses, Number(/\((\d+)\/Day/.exec(name)?.[1] ?? 0) || null, `${monster.name}: ${name}`);
+      // "Recharge after a Short or Long Rest" (the Cloaker's Phantasms) is once in a fight.
+      const rests = /\(Recharge after a/.test(name) ? 1 : 0;
+      assert.equal(uses, Number(/\((\d+)\/Day/.exec(name)?.[1] ?? rests) || null, `${monster.name}: ${name}`);
     }
   }
 });

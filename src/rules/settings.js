@@ -46,6 +46,11 @@ const SETTINGS = {
   'guardian.amulet': { value: 'first_ally', isRight: (value) => ['first_ally', 'nobody'].includes(value) },
   // D135: whether a Mimic starts as the 'object' it looks like, so that whoever touches it sticks.
   'mimic.form': { value: 'object', isRight: (value) => ['object', 'own_form'].includes(value) },
+  // D190: whether a lycanthrope starts a fight in its 'own' humanoid form, or in the hybrid form for 'fighting'.
+  'shapes.start': { value: 'own', isRight: (value) => ['own', 'fighting'].includes(value) },
+  // D191: what spell a Shield Guardian starts a fight with: the 'best' one its amulet's wearer could have
+  // stored on an earlier day, or 'nothing'.
+  'guardian.stores': { value: 'best', isRight: (value) => ['best', 'nothing'].includes(value) },
   // D136: whether a 'melee_hit' with a Piercing weapon goes through an Incapacitated vampire's heart.
   'vampire.stake': { value: 'melee_hit', isRight: (value) => ['melee_hit', 'never'].includes(value) },
   // D149: whether the halves of a Black Pudding or Ochre Jelly that splits have 'half' of its Hit Points as

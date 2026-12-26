@@ -22,7 +22,8 @@ const repeat = (count, names) => Array.from({ length: count }, () => names);
  * @param {number | null} heads the number of attacks in the creature's data. Only used for the Hydra, whose
  *   text says "as many Bite attacks as it has heads" and which "has five heads" (page 300)
  * @param {Map<string, string[]>} [abilities] the names of its other abilities as the text says them,
- *   each with the abilities it can be ("Roar": the next one of the sphinx's three)
+ *   each with the abilities it can be ("Roar": the next one of the sphinx's three; "Spellcasting":
+ *   every spell of it)
  * @returns {string[][][] | null} the ways to do it. Each is a list of attacks, and each attack is
  *   the names it can be made with. Null when the text can't be read.
  */
@@ -30,6 +31,8 @@ export function readMultiattack(text, known, either = 'same', heads = null, abil
   const [sentence, ...rest] = text.replaceAll('_', '')
     // The 2014 rules' "can use its Frightful Presence. It then makes" and ". Or the captain makes".
     .replace(/\bcan use its ([A-Z][\w' -]*?)\. It then makes /, 'uses $1 and makes ')
+    // "a use of Spellcasting to cast Acid Arrow (level 3 version)": that spell alone (P32).
+    .replace(/\bSpellcasting to cast ([A-Z][\w']*(?: (?:[A-Z][\w']*|of|and|with|from))*)(?: \(level \d version\))?/g, '$1')
     .replace(/\.\s+(?:Or|Alternatively,) (?:it|the [\w' -]+?) makes /, ' or it makes ')
     .split(/\.\s+|\.$/);
   const ways = [];

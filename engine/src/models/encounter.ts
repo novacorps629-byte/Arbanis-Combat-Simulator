@@ -1250,6 +1250,11 @@ export const EncounterSettingsSchema = z
      */
     swimming: z.enum(["underwater", "surface"]).optional(),
     /**
+     * Where a creature lands that falls, or floats down, on someone: in the `same` space (the
+     * default), where whoever ends a turn is Prone (p. 14), or in the `nearest` free one (our addition).
+     */
+    landing: z.enum(["same", "nearest"]).optional(),
+    /**
      * The Hit Point maximum of each half when a pudding splits: the `half` it has then (the
      * default), or the stat block's `whole` maximum (P31, our addition).
      */

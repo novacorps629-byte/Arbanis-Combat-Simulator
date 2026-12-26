@@ -297,8 +297,8 @@ export function highestSpells(tools: HighestTools) {
       pool -= Math.max(0, amount);
       if (!restores.stands || !tools.conditionsOf(t).has("prone") || !tools.hasReaction(t))
         continue;
+      if (!tools.sheds(t, "prone")) continue;
       t.used.reaction = true;
-      tools.applyTo(t, [{ type: "remove_condition", condition: "prone" }]);
       notes.push(message("spell.springs_up", { name: t.name }));
     }
     void c;
@@ -446,7 +446,7 @@ export function highestSpells(tools: HighestTools) {
     let left = most;
     if (most > 0 && tools.conditionsOf(c).has("prone")) {
       left -= Math.ceil(most / 2);
-      tools.applyTo(c, [{ type: "remove_condition", condition: "prone" }]);
+      tools.sheds(c, "prone");
     }
     const each = quick >= walk / 2 && quick > 0 ? 1 : 2;
     const up = Math.min(pit.modifier.pit, Math.floor(left / each));
@@ -1169,8 +1169,7 @@ export function highestSpells(tools: HighestTools) {
         e.marks = e.marks.filter((x) => !marks.includes(x));
         for (const x of effects) {
           if (e.effects.some((y) => y.target === c.id && y.condition === x.condition)) continue;
-          if (tools.conditionsOf(c).has(x.condition))
-            tools.applyTo(c, [{ type: "remove_condition", condition: x.condition }]);
+          tools.sheds(c, x.condition);
         }
         notes.push(message("spell.suppressed", { name: c.name }));
       } else if (aside) {

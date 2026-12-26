@@ -479,6 +479,8 @@ export const EncounterEffectSchema = z.object({
     .nullable()
     .default(null),
   // Our additions, from the spell's condition of the same name (`SpellMechanicsSchema`).
+  /** How often a Festering Hex has hurt it, which says what die is next (P36). */
+  festers: z.int().optional(),
   worsens_to: z.string().optional(),
   repeat_on_damage: z.boolean().optional(),
   plain_on_damage: z.boolean().optional(),
@@ -2195,6 +2197,9 @@ export const EncounterActionSchema = z
       summon: SummonRequestSchema.optional(),
       /** It spends the feature's `fate` instead of the Reaction (our addition). */
       fate: z.boolean().optional(),
+      /** The recipe that the brew `item` turns into, and its kind (Master of the Cauldron; P36). */
+      becomes: z.string().optional(),
+      variant: z.string().optional(),
       // P26: Pact of the Blade (`item`), Eldritch Smite (`prone`), Lifedrinker (`heal`), Pact of the Chain / Chain Master (`attack`, `familiar`).
       item: z.string().optional(),
       prone: z.boolean().optional(),

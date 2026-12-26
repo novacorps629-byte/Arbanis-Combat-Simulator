@@ -288,7 +288,8 @@ export interface DecisionAbout {
     | "turn_starts"
     | "falls"
     | "missiles"
-    // For the witch's charms (P35).
+    // For the witch's charms (P35), and Passed Down (P36).
+    | "creature_dies"
     | "save_succeeds"
     | "save_fails"
     | "legendary_action"

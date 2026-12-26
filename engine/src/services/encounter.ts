@@ -222,7 +222,7 @@ import {
   placeOf,
   swallowedApart,
 } from "./monster-effects";
-import { brewDose, type SaveSource, witchcraft } from "./witchcraft";
+import { brewDose, hexedBy, type SaveSource, witchcraft } from "./witchcraft";
 import {
   applyAction,
   carriedItems,
@@ -1044,15 +1044,20 @@ function withDodge(
       ? { ...modified, condition_rolls: withoutCondition(modified.condition_rolls, "frightened") }
       : modified;
   // Aura of Authority: Advantage on saving throws (attack rolls: in the encounter's modes).
+  const hexed = encounter.effects.length ? hexedBy(encounter, ctx, c) : 0;
+  const saves = original.saving_throws;
+  const layered = hexed
+    ? { ...original, saving_throws: { ...saves, cha: saves.cha - hexed } }
+    : original;
   const view = authorityOver(encounter, ctx, c)
     ? {
-        ...original,
+        ...layered,
         advantages: [
           ...original.advantages,
           ...(["str", "dex", "con", "int", "wis", "cha"] as const).map((a) => `save.${a}` as const),
         ],
       }
-    : original;
+    : layered;
   // Starry Wisp, Faerie Fire: it "can't benefit from the Invisible condition" (its own attack
   // rolls, the ones against it, and its Initiative).
   // Staggering Blow: Disadvantage on its next saving throw.
@@ -2897,6 +2902,7 @@ function run(
         noteTaken(c, before, { ...a, resistances: [...(a.resistances ?? []), ...shadowy] });
         hurtBy(c, before, a);
         afterDamage(c, before, a);
+        witch.dies(c);
       }
       // Cloak of Displacement: "If you take damage, the property ceases to function until the start
       // of your next turn."
@@ -3402,7 +3408,11 @@ function run(
         damager = before;
       }
       if (!save.success && effect.repeat_save?.hurts) envenom(c, by, effect.repeat_save.hurts);
-      if (save.success) for (const x of same) endEffect(x, message("why.saved"));
+      if (!save.success && effect.festers) witch.fester(c, effect);
+      // Festering Hex (P36): "A success ends it, but not on its first turn."
+      if (save.success && effect.repeat_save?.too_soon)
+        notes.push(message("curse.too_soon", { label: effect.label, name: c.name }));
+      else if (save.success) for (const x of same) endEffect(x, message("why.saved"));
       else if (!hurt && effect.second) special.failsAgain(c, effect);
       else if (!hurt) for (const x of same) if (x.worsens_to) worsen(c, x, x.worsens_to);
     }
@@ -5418,7 +5428,7 @@ function run(
         (x) =>
           x.target === c.id &&
           x.repeat_save &&
-          !x.repeat_save.too_soon &&
+          (!x.repeat_save.too_soon || x.festers) &&
           !x.repeat_save.on_damage_only &&
           !x.repeat_save.starts &&
           !x.action_save &&
@@ -11506,6 +11516,89 @@ function run(
       return d !== null && d <= f.radius;
     });
   };
+  /** The Hit Points that something to drink gives back. */
+  const heals = (c: EncounterCombatant, t: EncounterCombatant, dice: string, why: string): void => {
+    const { total: amount, rolls } = roll(dice, rng);
+    rng.note?.({ kind: "item", by: c.id, dice: rolls, total: amount, why });
+    mends(t, amount);
+    notes.push(message("feature.heals", { name: t.name, amount }));
+  };
+  /** What a support brew of `c` does to `t`, which it rids of the conditions `rids` (P35). */
+  const takesBrew = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    { name, variant }: { name: string; variant: string | null },
+    brewed: ReturnType<typeof brewDose>,
+    rids: readonly string[],
+  ): void => {
+    const ends = { at: "start" as const, of: t.id, count: brewed.rounds, skip_current: false };
+    if (brewed.temp_hp !== undefined) {
+      // They last as long as it says, when they are more than it had (Vigor Broth).
+      const amount = brewed.temp_hp + brewed.witch;
+      const more = amount > encounterCombatant(e, t.id, ctx).temp_hp;
+      applyTo(t, [{ type: "set_temp_hp", amount, replace: false }]);
+      const modifier = ModifierSchema.parse({ lends_temp_hp: true });
+      if (more) addModifiers(t, c.id, name, [{ modifier, ends }], false);
+    } else if (brewed.heal) heals(c, t, brewed.heal, name);
+    else {
+      for (const condition of rids) cure(t, condition, message("why.restored", { spell: name }));
+      const list = brewed.modifiers.map((m) => ({
+        modifier: m.resists?.includes("$variant") ? { ...m, resists: [variant ?? ""] } : m,
+        ends: { ...ends },
+      }));
+      addModifiers(t, c.id, name, list, false);
+    }
+  };
+  /**
+   * What a Cauldron Witch does with a finished brew (P36). Boil Over: "expend one finished brew from
+   * her inventory (any recipe)". Master of the Cauldron: "transmute one finished brew in her inventory
+   * into a different brew recipe she knows". The Great Cauldron: "she empties one support brew into
+   * steam, and she and each ally she chooses within 30 ft gain its effect".
+   */
+  const usesCauldron = (
+    c: EncounterCombatant,
+    f: FeatureActionLine,
+    how: { item?: string; becomes?: string; variant?: string },
+    allies: readonly EncounterCombatant[],
+  ): void => {
+    const { inventory } = carrierOf(ctx, c);
+    const held =
+      inventory.find((i) => i.id === how.item || i.item === how.item) ??
+      fail(message("refusal.no_item_inventory", { id: how.item ?? "" }));
+    const item = lookup(ctx.catalog.magic_items, held.item);
+    if (!item?.brew)
+      return fail(message("refusal.not_a_brew", { feature: f.name, item: item?.name ?? held.item }));
+    if (f.cauldron === "boil_over") {
+      play(c, { type: "use_item", id: held.id, spend_only: true });
+      notes.push(message("item.used", { name: c.name, item: item.name, on: "none" }));
+    } else if (f.cauldron === "transmute") {
+      const other = how.becomes ? lookup(ctx.catalog.magic_items, how.becomes) : undefined;
+      const known = characterRestSheet(c).recipes ?? [];
+      if (!other?.brew || !known.includes(other.id)) {
+        const told = { name: c.name, item: other?.name ?? how.becomes ?? "" };
+        return fail(message("refusal.unknown_recipe", told));
+      }
+      if (other.id === held.item) fail(message("refusal.same_recipe"));
+      play(c, { type: "use_item", id: held.id, spend_only: true });
+      play(c, { type: "add_item", item: other.id, ...(how.variant ? { variant: how.variant } : {}) });
+      notes.push(message("brew.transmuted", { name: c.name, item: item.name, other: other.name }));
+    } else {
+      if (item.throws) fail(message("refusal.not_a_support_brew", { feature: f.name, item: item.name }));
+      for (const x of allies) {
+        if (x !== c && !alliesOf(e, c.id, x))
+          fail(message("refusal.not_an_ally", { feature: f.name, name: x.name }));
+      }
+      const brewed = brewDose(e, ctx, c, item.brew);
+      play(c, { type: "use_item", id: held.id, spend_only: true });
+      notes.push(message("item.used", { name: c.name, item: item.name, on: "none" }));
+      for (const x of new Set([c, ...allies])) {
+        // Each is rid of what the brew ends: all of it, or one condition (Restoring Draught).
+        const rids = brewed.removes.filter((y) => conditionsOf(ctx, x).has(y));
+        const what = { name: item.name, variant: held.variant };
+        takesBrew(c, x, what, brewed, brewed.all ? rids : rids.slice(0, 1));
+      }
+    }
+  };
   /**
    * A curse needs a creature that hasn't resisted it before, and that isn't under another of the
    * same witch's curses.
@@ -11514,8 +11607,13 @@ function run(
     if (e.marks.some((m) => m.kind === "curse_resisted" && m.on === t.id && m.label === label)) {
       fail(message("refusal.curse_resisted", { name: t.name, label }));
     }
-    if (cursesOf(e, ctx, t.id, c.id).length) {
+    const on = cursesOf(e, ctx, t.id, c.id);
+    // Layered Hex (P36): she "can stack curses on one creature", each of them once.
+    if (on.length && !rulesOf(ctx, c).includes("layered_hex")) {
       fail(message("refusal.already_cursed", { name: t.name, by: c.name }));
+    }
+    if (on.some((x) => x.label === label)) {
+      fail(message("refusal.same_curse", { name: t.name, by: c.name, label }));
     }
   };
   /** A monster action's daily uses ("(2/Day)"): refused when spent, else counted. */
@@ -11739,6 +11837,13 @@ function run(
       )) {
         dismiss(old, message("why.replaced"));
       }
+    }
+    if (spec.at_most) {
+      const there = e.combatants.filter(
+        (x) => x.summon?.by === c.id && x.summon.source === origin.source && !x.defeated,
+      );
+      for (const old of there.slice(0, Math.max(0, there.length + forms.length - spec.at_most)))
+        dismiss(old, message("why.replaced"));
     }
     for (const form of forms) {
       const template = form.summon ? lookup(ctx.catalog.summons, form.summon) : undefined;
@@ -14545,30 +14650,13 @@ function run(
       if (gear?.stabilizes) {
         applyTo(t, [{ type: "stabilize" }]);
         notes.push(message("spell.stabilizes", { name: t.name }));
+      } else if (brewed) {
+        takesBrew(c, t, { name: item.name, variant: held.variant }, brewed, rids);
       } else if (temporary) {
-        // Those of a brew last as long as it says, when they are more than it had (Vigor Broth).
-        const more = temporary > encounterCombatant(e, t.id, ctx).temp_hp;
         applyTo(t, [{ type: "set_temp_hp", amount: temporary, replace: false }]);
-        if (brewed && more) {
-          const ends = { at: "start" as const, of: t.id, count: brewed.rounds, skip_current: false };
-          addModifiers(t, c.id, item.name, [{ modifier: ModifierSchema.parse({ lends_temp_hp: true }), ends }], false);
-        }
-      } else if (brewed && !drinks) {
-        for (const condition of rids)
-          cure(t, condition, message("why.restored", { spell: item.name }));
-        const kind = (held as { variant?: string }).variant ?? "";
-        const list = brewed.modifiers.map((m) => ({
-          modifier: m.resists?.includes("$variant") ? { ...m, resists: [kind] } : m,
-          ends: { at: "start" as const, of: t.id, count: brewed.rounds, skip_current: false },
-        }));
-        addModifiers(t, c.id, item.name, list, false);
-      } else {
-        const rolled = drinks ? roll(drinks, rng) : null;
-        const amount = rolled?.total ?? gear?.restores ?? 0;
-        if (rolled) {
-          const { rolls: dice } = rolled;
-          rng.note?.({ kind: "item", by: c.id, dice, total: amount, why: item.name });
-        }
+      } else if (drinks) heals(c, t, drinks, item.name);
+      else {
+        const amount = gear?.restores ?? 0;
         mends(t, amount);
         notes.push(message("feature.heals", { name: t.name, amount }));
       }
@@ -16188,6 +16276,7 @@ function run(
       if (f.once_per_turn) c.features_used.push(f.key);
       if (f.per_turn) c.features_used.push(`${f.key} ${t.id}`);
       if (f.charm === "iron_nail") witch.ironNail(c, t, f.name);
+      if (f.cauldron) usesCauldron(c, f, action, f.many ? targets : []);
       if (f.recalls) {
         const why = witch.recall(c);
         if (why) fail(why);
@@ -16426,7 +16515,13 @@ function run(
         bringCreatures(
           c,
           f.summon.spec,
-          { source: f.key, label: f.name, concentration: false, level: 0 },
+          {
+            source: f.key,
+            label: f.name,
+            concentration: false,
+            level: 0,
+            ...(f.summon.spec.rounds ? { rounds: f.summon.spec.rounds } : {}),
+          },
           f.summon.vars,
           action.summon,
         );
@@ -16501,7 +16596,12 @@ function run(
             : undefined;
           const view = guarded(c, x, withCover(encounterCombatant(e, x.id, ctx), cover));
           const save = against({ by: c, what: fs.curse ? "curse" : "effect" }, () =>
-            rollSavingThrow(view, fs.ability, fs.dc, { rng, decide, against: fs.conditions }),
+            rollSavingThrow(view, fs.ability, fs.dc, {
+              rng,
+              decide,
+              against: fs.conditions,
+              modes: fs.curse ? witch.baleful(c) : [],
+            }),
           );
           result = save;
           extendRage(c, x); // "Force an enemy to make a saving throw"
@@ -16534,6 +16634,7 @@ function run(
             applyTo(x, [{ type: "damage", instances }]);
           }
           if (!save.success && conditions.length && !outOfFight(ctx, x)) {
+            const had = cursesOf(e, ctx, x.id, c.id).length;
             applyTo(
               x,
               conditions.map((condition) => ({ type: "add_condition", condition }) as const),
@@ -16551,6 +16652,7 @@ function run(
                   ? { repeat_save: { ability: fs.ability, dc: fs.dc } }
                   : {}),
             });
+            if (fs.curse) witch.landed(c, x, f.name, had, true);
           }
           if (save.success && fs.curse) {
             // "If the creature succeeds by using Legendary Resistance, the Curse Point is spent" (P35).

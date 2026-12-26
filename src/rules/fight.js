@@ -24,6 +24,7 @@ import { addFeature, addMore, inAttacks, recoverable, swiftly, attackChoices, ca
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.js';
 import { addFromAfar, addHighest } from './highest-options.js';
+import { BOIL_OVER } from './cauldron.js';
 import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js';
 import { addBatters, addLifts, landingsBeside, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
@@ -1282,7 +1283,7 @@ export function applyOption(state, option) {
     work.act({ type: 'effects', id: action.id, actions: [{ type: 'add_condition', condition: 'prone' }] });
   } else {
     // A creature that the spell brings gets its place once it is cast.
-    if (action.summon && action.to) doNext(work, { kind: 'arrives', by: action.id, spell: action.spell ?? 'find-familiar', to: action.to });
+    if (action.summon && action.to) doNext(work, { kind: 'arrives', by: action.id, spell: action.spell ?? (action.feature === BOIL_OVER ? BOIL_OVER : 'find-familiar'), to: action.to });
     work.act(action);
   }
   carryOn(work);

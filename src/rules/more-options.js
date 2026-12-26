@@ -7,6 +7,7 @@ import * as engine from '../../engine/dist/index.js';
 import { placeArea } from '../core/area.js';
 import { parseDice } from '../core/dice.js';
 import { key, spaceSquares, squareName } from '../core/grid.js';
+import { offerCauldron } from './cauldron.js';
 import { effectOf, itemCasting } from './effects.js';
 import { around, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
 import { otherWeapons } from './hands.js';
@@ -14,7 +15,7 @@ import { handWords, typeAgainst } from './higher-options.js';
 import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
 import { inventoryOf, quickly } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
-import { offerCompanion } from './nature.js';
+import { offerCompanion, placesNear } from './nature.js';
 import { isHiddenFrom } from './senses.js';
 import { squaresToAppear } from './spell-options.js';
 
@@ -141,6 +142,10 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced || feature.spreads_mark || feature.protects) return;
   if (feature.subclass) {
     offerSubclass(state, me, feature, entry, { offer, canAimAt });
+    return;
+  }
+  if (feature.cauldron) {
+    offerCauldron(state, me, feature, { offer, placesNear, doseOf });
     return;
   }
   if (feature.key === 'druid:wild-companion') {

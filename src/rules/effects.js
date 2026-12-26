@@ -538,6 +538,7 @@ export function featureEffect(state, me, { feature, familiar, attack: famAttack 
       damage: damageOf(line.damage_parts),
     };
   }
+  if (f.save?.curse) return curseEffect(state, me, f, sheet);
   const heal = f.heal && !f.heal.pooled ? average(f.heal.dice).dice + f.heal.bonus : 0;
   const { save } = f;
   // Tireless and Nature's Veil (page 59).
@@ -558,7 +559,7 @@ export function featureEffect(state, me, { feature, familiar, attack: famAttack 
     ...(f.uses === FOCUS ? { share: f.cost / focusLeft(state, me) } : {}),
     ...(only ? { only } : {}),
     ...(heal ? { heal } : {}),
-    ...(save?.conditions.length ? { conditions: save.conditions.map((condition) => ({ condition, rounds: save.rounds, ends_on_damage: save.ends_on.includes('damage'), ...(save.dazes ? { dazes: true } : {}), ...(save.repeats ? { repeat_save: true } : {}), ...(save.curse ? { repeat_save: true, curse: true } : {}) })) } : {}),
+    ...(save?.conditions.length ? { conditions: save.conditions.map((condition) => ({ condition, rounds: save.rounds, ends_on_damage: save.ends_on.includes('damage'), ...(save.dazes ? { dazes: true } : {}), ...(save.repeats ? { repeat_save: true } : {}) })) } : {}),
     ...(f.marks_fate ? { marks: ['fated'] } : {}),
     ...(f.area ? { area: f.area } : {}),
     ...(f.extra_action ? { extraAction: true } : {}),
@@ -567,6 +568,41 @@ export function featureEffect(state, me, { feature, familiar, attack: famAttack 
     ...(f.most ? { count: f.most, sight: true } : {}),
     ...(f.removes.length ? { removes: f.removes } : {}),
     ...(f.creature_types.length ? { creatureTypes: f.creature_types } : {}),
+  };
+}
+
+/** What a Festering Hex does on later turns: its die grows, and each failed save is needed for the next. */
+const FESTERS = [2.5, 3.5, 4.5, 5.5, 6.5];
+
+/** What comes with every curse of this witch that lands (P36): Malign Bite, and Ripening on one cursed before. */
+const biteOf = (sheet) => {
+  const level = sheet.classes.find(({ class_id: id }) => id === 'witch')?.level ?? 0;
+  return {
+    bites: sheet.rules.includes('malign_bite') ? (level >= 14 ? 3 : level >= 6 ? 2 : 1) * 4.5 : 0,
+    ripens: sheet.rules.includes('ripening') ? 4.5 + sheet.proficiency_bonus : 0,
+  };
+};
+
+/** A witch's curse, for the tactics: on whom it can go, and what a Malefic Witch adds to it (P36). */
+function curseEffect(state, me, f, sheet) {
+  const { conditions } = around(state).catalog;
+  const { encounter } = state;
+  const { save } = f;
+  const layered = sheet.rules.includes('layered_hex');
+  const mine = (id) => encounter.effects.filter((x) => x.target === id && x.source === me.id && conditions[x.condition]?.curse);
+  const resisted = (id) => encounter.marks.some((x) => x.kind === 'curse_resisted' && x.on === id && x.label === f.name);
+  const free = encounter.combatants.filter(({ id }) => !resisted(id) && (layered ? !mine(id).some(({ label }) => label === f.name) : !mine(id).length)).map(({ id }) => id);
+  const festers = save.conditions.some((id) => conditions[id]?.festers);
+  const { bites, ripens } = biteOf(sheet);
+  const pb = sheet.proficiency_bonus;
+  const dice = bites + (festers ? FESTERS[0] : 0);
+  return {
+    roll: 'save', ability: save.ability, dc: save.dc, half: false, range: f.range, limited: true, only: free,
+    damage: dice ? { dice, flat: festers ? pb : 0, types: ['necrotic'] } : { ...NOTHING },
+    conditions: save.conditions.map((condition) => ({ condition, rounds: save.rounds, ends_on_damage: false, repeat_save: true, curse: true })),
+    ...(festers ? { festers: FESTERS.slice(1, 4).map((n) => n + pb) } : {}),
+    ...(ripens ? { ripens } : {}),
+    ...(sheet.rules.includes('baleful') ? { dire: true } : {}),
   };
 }
 
@@ -798,7 +834,8 @@ function witchPart(state, c) {
   const line = viewOf(state, c.id).spellcasting.find(({ list }) => list === 'witch');
   if (!line) return {};
   const pet = state.encounter.combatants.find((x) => x.summon?.by === c.id && x.summon.source.endsWith(':familiar-bond'));
-  return { dc: line.save_dc, ...(pet ? { familiar: pet.id } : {}) };
+  const { bites, ripens } = biteOf(sheetOf(state, c.character));
+  return { dc: line.save_dc, ...(bites || ripens ? { bites, ripens } : {}), ...(pet ? { familiar: pet.id } : {}) };
 }
 
 /** The parts of a creature that only its own side knows. */

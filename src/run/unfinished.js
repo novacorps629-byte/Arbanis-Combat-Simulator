@@ -68,19 +68,33 @@ function calledIn({ characters }, use, { catalog }) {
   return others.length ? build.name : `the ${catalog.classes[id].name}`;
 }
 
+/** Everything on a single character build + carried gear that doesn't fully work yet. */
+export function unfinishedOfCharacter(build, carry, content) {
+  const found = { missing: [], simplified: [], unlisted: [], unchecked: [] };
+  if (!build?.class_id) return found;
+  const items = [...new Set(Object.keys(carry ?? {}).map((written) => written.split(':')[0]))];
+  ofCharacter(build, build.name || 'this character', items, content, found);
+  return found;
+}
+
 function ofCharacter(build, who, carry, { catalog, coverage }, found) {
   const sheet = engine.computeSheet(build, catalog);
-  const level = build.levels.length + 1;
   const chosen = new Set(Object.values(build.choices).flat());
   const holds = [...carry, ...engine.createState(build, catalog).inventory.map(({ item }) => item)];
   const judge = judgeFor(who, found);
-  const own = [build.class_id, ...Object.keys(catalog.subclasses).filter((id) => chosen.has(id))];
+  const classLevels = new Map();
+  for (const id of [build.class_id, ...build.levels.map((l) => l.class_id)].filter(Boolean)) {
+    classLevels.set(id, (classLevels.get(id) ?? 0) + 1);
+  }
+  const own = [...classLevels.keys(), ...Object.keys(catalog.subclasses).filter((id) => chosen.has(id))];
   for (const id of own) {
+    const cls = catalog.subclasses[id]?.class ?? id;
+    const clsLevel = classLevels.get(cls) ?? build.levels.length + 1;
     const features = Object.entries(coverage.features).filter(([key]) => key.startsWith(`${id}:`));
     if (!features.length) found.unlisted.push({ who, what: `the ${(catalog.classes[id] ?? catalog.subclasses[id]).name}` });
     for (const [key, entry] of features) {
       const [, from, feature] = key.split(':');
-      if (Number(from) > level || !matters(feature, { sheet, chosen, catalog, holds })) continue;
+      if (Number(from) > clsLevel || !matters(feature, { sheet, chosen, catalog, holds })) continue;
       judge(entry, entry.name, entry.name);
     }
   }

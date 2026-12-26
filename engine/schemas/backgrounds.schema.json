@@ -487,6 +487,11 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "plus": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
                   }
                 },
                 "additionalProperties": false
@@ -1216,6 +1221,15 @@
               "omens",
               "threads_in_hand",
               "one_shadow",
+              "layered_hex",
+              "malign_bite",
+              "harsher_curses",
+              "baleful",
+              "ripening",
+              "curse_burst",
+              "passed_down",
+              "potent_brewing",
+              "leaves_the_dead",
               "old_magic_remembers",
               "overcome_defenses",
               "overwhelming_strike",
@@ -2115,6 +2129,14 @@
               "recalls": {
                 "type": "boolean"
               },
+              "cauldron": {
+                "type": "string",
+                "enum": [
+                  "boil_over",
+                  "transmute",
+                  "share"
+                ]
+              },
               "needs_sight": {
                 "type": "boolean"
               },
@@ -2721,6 +2743,16 @@
                       "delivers": {
                         "type": "integer",
                         "minimum": 5,
+                        "maximum": 9007199254740991
+                      },
+                      "at_most": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "rounds": {
+                        "type": "integer",
+                        "minimum": 1,
                         "maximum": 9007199254740991
                       }
                     },

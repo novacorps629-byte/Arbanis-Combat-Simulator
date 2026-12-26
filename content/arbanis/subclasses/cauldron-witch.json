@@ -1,0 +1,214 @@
+{
+  "id": "cauldron-witch",
+  "name": "Cauldron Witch",
+  "source": "arbanis",
+  "class": "witch",
+  "description": "A witch tradition from the build kit (witch_build_kit_rules.md V4).",
+  "features": {
+    "2": {
+      "choices": [
+        {
+          "id": "cauldron_recipes",
+          "tag": "witch-recipes",
+          "label": "Boil Over: two more recipes",
+          "kind": "option",
+          "step": "features",
+          "count": 2,
+          "options": [
+            {
+              "id": "smoke-pot",
+              "name": "Smoke Pot"
+            },
+            {
+              "id": "witchfire-flask",
+              "name": "Witchfire Flask"
+            },
+            {
+              "id": "sleep-dust",
+              "name": "Sleep Dust"
+            },
+            {
+              "id": "sour-milk",
+              "name": "Sour Milk"
+            },
+            {
+              "id": "healing-draught",
+              "name": "Healing Draught"
+            },
+            {
+              "id": "vigor-broth",
+              "name": "Vigor Broth"
+            },
+            {
+              "id": "fleetfoot-tonic",
+              "name": "Fleetfoot Tonic"
+            },
+            {
+              "id": "calming-tea",
+              "name": "Calming Tea"
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "boil-over",
+          "name": "Boil Over",
+          "economy": "bonus_action",
+          "range": 60,
+          "cauldron": "boil_over",
+          "summon": {
+            "forms": [
+              {
+                "id": "ice-mephit",
+                "name": "Ice Mephit",
+                "summon": "cauldron-ice-mephit"
+              }
+            ],
+            "turn": "after_caster",
+            "ends": [
+              "zero_hp"
+            ],
+            "at_most": 1,
+            "rounds": 10
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Boil Over",
+          "text": "You have one extra brew charge each Long Rest, and know two extra Common recipes. As a Bonus Action you can expend one finished brew of your inventory, of any recipe, to boil it over into an Ice Mephit that fights for you for 1 minute. Your mephits act right after your turn."
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "potent_brewing"
+      ],
+      "actions": [
+        {
+          "id": "boil-over",
+          "name": "Boil Over",
+          "economy": "bonus_action",
+          "range": 60,
+          "cauldron": "boil_over",
+          "summon": {
+            "forms": [
+              {
+                "id": "ice-mephit",
+                "name": "Ice Mephit",
+                "summon": "cauldron-ice-mephit"
+              },
+              {
+                "id": "steam-mephit",
+                "name": "Steam Mephit",
+                "summon": "cauldron-steam-mephit"
+              }
+            ],
+            "turn": "after_caster",
+            "ends": [
+              "zero_hp"
+            ],
+            "at_most": 2,
+            "rounds": 10
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Potent Brewing",
+          "text": "Your brews come out as their strong versions from level 6 instead of 9. You can also boil over a Steam Mephit, and can have two mephits at a time."
+        }
+      ]
+    },
+    "10": {
+      "resources": [
+        {
+          "id": "master-of-the-cauldron",
+          "name": "Master of the Cauldron",
+          "max": {
+            "value": 1
+          },
+          "recharge": "short"
+        }
+      ],
+      "actions": [
+        {
+          "id": "boil-over",
+          "name": "Boil Over",
+          "economy": "bonus_action",
+          "range": 60,
+          "cauldron": "boil_over",
+          "summon": {
+            "forms": [
+              {
+                "id": "ice-mephit",
+                "name": "Ice Mephit",
+                "summon": "cauldron-ice-mephit"
+              },
+              {
+                "id": "steam-mephit",
+                "name": "Steam Mephit",
+                "summon": "cauldron-steam-mephit"
+              },
+              {
+                "id": "magma-mephit",
+                "name": "Magma Mephit",
+                "summon": "cauldron-magma-mephit"
+              }
+            ],
+            "turn": "after_caster",
+            "ends": [
+              "zero_hp"
+            ],
+            "at_most": 3,
+            "rounds": 10
+          }
+        },
+        {
+          "id": "master-of-the-cauldron",
+          "name": "Master of the Cauldron",
+          "economy": "bonus_action",
+          "uses": "master-of-the-cauldron",
+          "cauldron": "transmute"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Master of the Cauldron",
+          "text": "Once per Short or Long Rest, as a Bonus Action, you turn one finished brew of your inventory into a brew of a different recipe you know, in its strong version. You can also boil over a Magma Mephit, and can have three mephits at a time."
+        }
+      ]
+    },
+    "14": {
+      "resources": [
+        {
+          "id": "the-great-cauldron",
+          "name": "The Great Cauldron",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "the-great-cauldron",
+          "name": "The Great Cauldron",
+          "economy": "action",
+          "uses": "the-great-cauldron",
+          "target": "creature",
+          "range": 30,
+          "many": true,
+          "cauldron": "share"
+        }
+      ],
+      "traits": [
+        {
+          "name": "The Great Cauldron",
+          "text": "Once per Long Rest, as an action, you empty one support brew into steam, and you and each ally you choose within 30 feet gain its effect. Each of your mephits adds your witch level to its Hit Points, uses your spell attack bonus and spell save DC, and adds your Proficiency Bonus to its damage rolls."
+        }
+      ]
+    }
+  }
+}

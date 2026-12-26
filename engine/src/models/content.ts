@@ -463,6 +463,17 @@ export const FEATURE_RULES = [
   "omens",
   "threads_in_hand",
   "one_shadow",
+  // P36: what the Malefic Witch does with her curses, and the Cauldron Witch's Potent Brewing.
+  "layered_hex",
+  "malign_bite",
+  "harsher_curses",
+  "baleful",
+  "ripening",
+  "curse_burst",
+  "passed_down",
+  "potent_brewing",
+  /** Finger of Death doesn't raise whom its caster kills with it. */
+  "leaves_the_dead",
   "old_magic_remembers",
   "overcome_defenses",
   "overwhelming_strike",
@@ -671,6 +682,9 @@ export const SummonSpecSchema = z.strictObject({
   cannot_attack: z.boolean().default(false),
   /** Its summoner's spells with a range of touch can come from it, this many feet away (ours). */
   delivers: z.int().min(5).optional(),
+  /** With a feature: at most this many at a time, a new one replacing the oldest, and for this many rounds (P36). */
+  at_most: z.int().min(1).optional(),
+  rounds: z.int().min(1).optional(),
 });
 export type SummonSpec = z.infer<typeof SummonSpecSchema>;
 
@@ -936,6 +950,12 @@ export const FeatureActionSchema = z.strictObject({
   charm: z.enum(CHARMS).optional(),
   /** It calls its user's familiar back beside them with all its Hit Points (One Shadow; P35). */
   recalls: z.boolean().optional(),
+  /**
+   * What a Cauldron Witch does with a finished brew of her inventory, the action's `item` (P36):
+   * `boil_over` uses it up for the creature of `summon`, `transmute` makes the brew `becomes` of it,
+   * and `share` gives what it does to her and to each of the `targets`.
+   */
+  cauldron: z.enum(["boil_over", "transmute", "share"]).optional(),
   /** Its user has to see its target (Divine Spark; our addition). */
   needs_sight: z.boolean().optional(),
   /**
@@ -1137,6 +1157,8 @@ export const ResourceSchema = z.strictObject({
     proficiency: z.boolean().default(false),
     per_class_level: z.int().nullable().default(null),
     min: z.int().default(0),
+    /** This many more than the rest says (a Malefic Witch's Curse Points; P36). */
+    plus: z.int().optional(),
   }),
   /** `short`: all uses back on a Short or Long Rest; `long`: on a Long Rest. */
   recharge: z.enum(["short", "long"]),
@@ -2946,6 +2968,11 @@ export const ConditionSchema = z.strictObject({
   /** A curse: one creature has at most one of them from the same witch (our addition). */
   curse: z.boolean().optional(),
   // Our additions, for the witch's curses (P35).
+  /**
+   * It hurts when it is laid and on each failed save, with a bigger die each time, and the save at
+   * the end of its first turn counts for that too (Festering Hex; P36).
+   */
+  festers: z.boolean().optional(),
   /** The first damage it takes each turn is this much more: its source's Proficiency Bonus. */
   branded: z.boolean().optional(),
   /** It makes one fewer attack with the Attack action or a Multiattack, but at least one. */

@@ -684,15 +684,17 @@ export function castSpell(
       };
       tryLuck();
       // Rally the Corps (P38), for the attack roll of a spell as well.
-      const rally = hit ? null : (decide.rallies?.(caster) ?? null);
       let lifted: HitReroll | null = null;
-      if (rally) {
+      const tryRally = () => {
+        const rally = hit || lifted ? null : (decide.rallies?.(caster) ?? null);
+        if (!rally) return;
         const { from, again, ...now } = rollLowAgain(roll, total, rng);
         ({ roll, total } = now);
         lifted = { ...rally, from, again, d20: roll.d20 };
         critical_miss = roll.d20 === 1;
         hit = lands();
-      }
+      };
+      tryRally();
       let { critical_on_hit } = effective;
       const instead = hit ? redirect?.(index, total) : null;
       if (instead != null) {
@@ -711,6 +713,7 @@ export function castSpell(
         roll = { ...roll, d20: reroll.d20 };
         critical_miss = roll.d20 === 1;
         hit = lands();
+        tryRally();
       }
       const thwarted = hit && decide.thwarts?.(caster, target, total) === true;
       if (thwarted) hit = false;
@@ -729,6 +732,7 @@ export function castSpell(
         target = { ...target, armor_class: target.armor_class + parry.bonus };
         hit = lands();
         tryLuck();
+        tryRally();
       }
       const aimed_true = !hit && !thwarted && !dodged && aimTrue(roller, target, total, what, decide);
       if (aimed_true) {
@@ -763,7 +767,7 @@ export function castSpell(
         ...first,
         ...(heroic ? [heroic.again] : []),
         ...(sought ? [sought.again] : []),
-        ...(lifted ? [lifted.again] : []),
+        ...(lifted ? [(lifted as HitReroll).again] : []),
         ...(reroll ? [reroll.again] : []),
       ];
       const names = { attacker: caster.name, target: target.name, attack: spell.name };

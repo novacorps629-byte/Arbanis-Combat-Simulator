@@ -1632,24 +1632,19 @@ export function makeAttack(
   };
   tryLuck();
   // Rally the Corps (P38): an ally's Reaction, when nothing of its own has helped.
-  const rally = hit ? null : (decide.rallies?.(attacker) ?? null);
   let rallied: HitReroll | null = null;
-  if (rally) {
+  const tryRally = () => {
+    const rally = hit || rallied ? null : (decide.rallies?.(attacker) ?? null);
+    if (!rally) return;
     const { from, again, ...now } = rollLowAgain(roll, total, rng);
     ({ roll, total } = now);
     rallied = { ...rally, from, again, d20: roll.d20 };
     critical_miss = roll.d20 === 1;
     criticalRoll = crits();
     hit = lands();
-  }
+  };
+  tryRally();
   let critical_on_hit = effective.critical_on_hit;
-  const instead = hit ? options.redirect?.(total) : null;
-  if (instead) {
-    target = instead;
-    // The ally is the target now, so its own conditions say whether a hit is a Critical Hit.
-    ({ critical_on_hit } = prepareChanged(attacker, attack, target, options).effective);
-    hit = lands();
-  }
   const reroll = hit
     ? rerollHit(attacker, target, { d20: roll.d20, total }, what, decide, rng)
     : null;
@@ -1659,11 +1654,12 @@ export function makeAttack(
     critical_miss = roll.d20 === 1;
     criticalRoll = crits();
     hit = lands();
+    tryRally();
   }
   const thwarted = hit && decide.thwarts?.(attacker, target, total) === true;
   if (thwarted) hit = false;
   const decoy = hit && options.decoy?.() === true;
-  const canParry = hit && !decoy && !instead;
+  const canParry = hit && !decoy;
   let parry: ReturnType<typeof parryHit> = null;
   for (const way of canParry ? [options.parry ?? []].flat() : []) {
     if (criticalRoll && !way.misses) continue;
@@ -1675,6 +1671,15 @@ export function makeAttack(
     target = { ...target, armor_class: target.armor_class + parry.bonus };
     hit = lands();
     tryLuck();
+    tryRally();
+  }
+  // Someone else takes the hit only when the target's own Reactions haven't turned it aside.
+  const instead = hit && !decoy ? options.redirect?.(total) : null;
+  if (instead) {
+    target = instead;
+    // The ally is the target now, so its own conditions say whether a hit is a Critical Hit.
+    ({ critical_on_hit } = prepareChanged(attacker, attack, target, options).effective);
+    hit = lands();
   }
   const aimed_true =
     !hit &&
@@ -1717,8 +1722,12 @@ export function makeAttack(
     ...(thwarted ? { thwarted } : {}),
     ...(aimed_true ? { peerless_aim: true } : {}),
   };
-  const dice = [...first, ...(heroic ? [heroic.again] : [])];
-  if (reroll ?? rallied) dice.push((reroll ?? (rallied as HitReroll)).again);
+  const dice = [
+    ...first,
+    ...(heroic ? [heroic.again] : []),
+    ...(rallied ? [(rallied as HitReroll).again] : []),
+    ...(reroll ? [reroll.again] : []),
+  ];
   rng.note?.({ kind: "attack", by: attacker.id, target: target.id, dice, result: base });
   if (!hit) return { ...base, damage: null, riders: [], instances: [], outcome: null };
   let base_parts = line.damage_parts;

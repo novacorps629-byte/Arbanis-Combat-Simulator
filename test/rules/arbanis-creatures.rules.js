@@ -570,4 +570,107 @@ test('The computer hides a wickmite in an item only while others of its side fig
   assert.ok(did.includes('Nestle') || did.includes('Gnaw'), did.join());
   const alone = turnOf(nestled(), 'wickmite', (_, get) => { get('wickmite').used.bonus_action = false; });
   assert.equal(chosen(alone).action.type, 'let_go');
+
+// --- what the review of 26 December 2026 found ------------------------------------------------------
+
+const noStrayDice = (events) => assert.ok(!events.some(({ type }) => type === 'unexplained-dice'));
+
+test('a creature that a Banishment has taken away is in no danger, for whoever helps it', () => {
+  for (const seed of [2, 3]) {
+    let state = fight(['experienced-inquisitor B6', 'bandit D6'], ['fighter K4', 'cleric K6', 'mage K8'], { seed });
+    for (let i = 0; i < 1500 && !isOver(state).over; i++) state = applyOption(state, decide(state, from.profiles, 'fast')).state;
+    assert.ok(isOver(state).over);
+  }
+});
+
+test('Rally the Corps and a Hagstone on one attack: both dice are told', () => {
+  const start = turnOf(fight(['ravenguard-captain B2', 'bandit B1'], ['ailsa-kit C1']), 'bandit');
+  const { events } = taking(dice(start, [20, 2], [20, 19], [20, 3]), attackWith('bandit', 'Scimitar', 'ailsa-kit'), yes);
+  noStrayDice(events);
+  assert.deepEqual(attackOf(events, 'bandit').dice, [2, 19, 3]);
+});
+
+test('Rally the Corps comes after a Shield that turns the hit into a miss as well', () => {
+  const start = turnOf(fight(['ravenguard-captain B2', 'bandit B1'], ['junior-inquisitor C1']), 'bandit');
+  // 13 + 3 hits AC 15, and Shield makes it 20.
+  const { events } = taking(dice(start, [20, 13], [20, 19]), attackWith('bandit', 'Scimitar', 'junior-inquisitor'), yes);
+  const blow = attackOf(events, 'bandit');
+  assert.equal(blow.reroll?.cause, 'Rally the Corps');
+  assert.ok(blow.hit);
+  noStrayDice(events);
+});
+
+test('the Inquisitors have Mage Armor on, as the casters of the SRD do', () => {
+  for (const id of ['junior-inquisitor', 'experienced-inquisitor']) assert.equal(viewOf(fight([`${id} A1`], ['weak F1']), id).armor_class, 15);
+});
+
+test('Absorb Elements on its own turn: the melee hit is that of its next turn, and 1 damage is enough', () => {
+  const start = turnOf(fight(['ravenguard-knight A1'], ['weak B1', 'tough D4']), 'ravenguard-knight');
+  // It walks away from one and to the other, and the Opportunity Attack burns it.
+  const away = legalOptions(start).find(({ kind, to }) => kind === 'move' && to === 'C3');
+  const { state } = taking(dice(start, [20, 19]), away, (answers) => answers.find(({ action, label }) => action?.attack === 'fire' || /^Opportunity Attack: fire|Absorb Elements/.test(label)));
+  assert.ok(find(state, 'ravenguard-knight').used.reaction, 'it took its Reaction');
+  const types = (at) => roll(hitting(at, 'ravenguard-knight', 'Longsword', 'tough').events, 'damage', 'ravenguard-knight').parts.map(({ type }) => type);
+  assert.ok(!types(state).includes('fire'), 'not this turn');
+  assert.ok(types(untilTurnOf(state, 'ravenguard-knight').state).includes('fire'));
+  // An Ice Mephit's Claw with 1 Cold damage.
+  const chill = turnOf(fight(['ravenguard-knight A1'], ['ice-mephit B1']), 'ice-mephit');
+  const asked = [];
+  taking(dice(chill, [20, 19], [4, 2], [4, 1]), attackWith('ice-mephit', 'Claw', 'ravenguard-knight'), (answers) => { asked.push(...answers.map(({ label }) => label)); });
+  assert.ok(asked.some((label) => label.includes('Absorb Elements')));
+});
+
+test('Battle Surge after the first Longsword attack still gives two more', () => {
+  const start = standing(fight(['ravenguard-knight A1'], ['weak B1']), 'ravenguard-knight');
+  const next = (state) => legalOptions(state).find(({ kind, action }) => kind === 'attack' && action.attack === 'Longsword');
+  let { state } = taking(start, next(start));
+  ({ state } = taking(state, uses(state, 'Battle Surge (1/Day)')[0]));
+  let blows = 1;
+  for (let option; (option = next(state)); blows++) state = taking(state, option).state;
+  assert.equal(blows, 4);
+});
+
+test('Hold the Nest counts against a Grapple and a Shove, but not against a push', () => {
+  const start = turnOf(fight(['blood-hawk-monk B1', 'tough B2'], ['halvard C1']), 'halvard');
+  const save = (option) => taking(dice(start, [20, 5], [20, 18]), { id: 'test', who: 'halvard', kind: 'attack', target: 'blood-hawk-monk', action: { type: 'unarmed', id: 'halvard', target: 'blood-hawk-monk', ...option } }).events.find(({ type }) => type === 'save');
+  assert.equal(save({ option: 'grapple' }).dice.length, 2);
+  assert.equal(save({ option: 'shove', shove: 'prone' }).dice.length, 2);
+  assert.equal(save({ option: 'shove', shove: 'push' }).dice.length, 1);
+});
+
+test('Take Them! is not called at someone too big to seize', () => {
+  const start = turnOf(fight(['knuckle A1', 'stara-kru-trooper E1'], ['ogre B1', 'strong T12']), 'ogre');
+  const asked = [];
+  taking(dice(start, [20, 1]), attackWith('ogre', 'Greatclub', 'knuckle'), (answers) => { asked.push(...answers.map(({ label }) => label)); });
+  assert.ok(!asked.some((label) => label.includes('Take Them!')));
+});
+
+test('Under the Banner does nothing for a trooper who is Blinded', () => {
+  const start = fight(['stara-kru-trooper A1'], ['weak F1'], { changes: { 'company.banner': 'flying' } });
+  assert.ok(viewOf(start, 'stara-kru-trooper').save_against.includes('charmed'));
+  const blind = change(start, (_, get) => { get('stara-kru-trooper').conditions.push('blinded'); });
+  assert.ok(!(viewOf(blind, 'stara-kru-trooper').save_against ?? []).includes('charmed'));
+});
+
+test('the Stara Kru wear armor, so Bracers of Defense add nothing', () => {
+  for (const [id, ac] of [['stara-kru-trooper', 13], ['knuckle', 14]]) {
+    const state = fight([], [], { sides: [{ name: 'left', members: [{ use: id, at: 'A1', carry: { 'bracers-of-defense': 1 } }] }, { name: 'right', members: [{ use: 'weak', at: 'F1' }] }] });
+    assert.equal(viewOf(state, id).armor_class, ac);
+  }
+});
+
+test("Into the Wind is asked only once the target's own Shield hasn't helped", () => {
+  const start = turnOf(fight(['blood-hawk-monk E6', 'mage E3'], ['ogre C3']), 'ogre');
+  const asked = (face) => {
+    const labels = [];
+    taking(dice(start, [20, face]), attackWith('ogre', 'Greatclub', 'mage'), (answers) => {
+      labels.push(answers[0].label);
+      return answers[0].label.includes('Shield') ? answers[0] : undefined;
+    });
+    return labels;
+  };
+  const saved = asked(10); // 16 against AC 15, and then 20
+  assert.ok(saved.some((x) => x.includes('Shield')) && !saved.some((x) => x.includes('Into the Wind')), saved.join(' | '));
+  const hit = asked(19); // 25 hits all the same
+  assert.ok(hit.some((x) => x.includes('Into the Wind')), hit.join(' | '));
 });

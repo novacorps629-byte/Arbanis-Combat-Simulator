@@ -34,11 +34,12 @@ const UNTIL = {
 };
 
 /** One thing that happens to a target: "Grappled (escape DC 14), if it is Large or smaller". */
-function effectOf({ conditions = [], push, pull, save, until, repeats, second, escape_dc: escape, max_size: most, charge, ...more }) {
+function effectOf({ conditions = [], push, pull, lifts, save, until, repeats, second, escape_dc: escape, max_size: most, charge, ...more }) {
   const what = [
     ...conditions.map((x) => capital(plain(x))),
     push && `pushed ${push} feet`,
     pull && `pulled ${pull} feet`,
+    lifts && `floats ${lifts} feet up`,
     second?.conditions && `then ${second.conditions.map((x) => capital(plain(x))).join(' and ')}`,
   ].filter(Boolean);
   const how = [
@@ -59,8 +60,9 @@ const areaOf = ({ shape, size, width }) => (shape === 'emanation' ? `everyone wi
 const REACHES = { melee: 'Melee', ranged: 'Ranged', melee_or_ranged: 'Melee or ranged' };
 
 /** What the simulator does with an ability, as short sentences. Empty when its data says nothing to show. */
-function doesOf({ attack, save, casts, aura, attacks, parry, redirect, regeneration, deed, uses, regains }, spells, legendary = false) {
+function doesOf({ attack, save, casts, aura, attacks, parry, redirect, regeneration, deed, uses, regains, charged, flowers, startles, trigger }, spells, legendary = false) {
   const does = [];
+  if (charged) does.push(`${charged.dice} more ${capital(charged.type)} damage on its first hit of each turn.`);
   if (legendary && deed?.do === 'move') does.push(`Moves up to ${deed.share === 1 ? '' : 'half '}its ${deed.flies ? 'Fly ' : ''}Speed${deed.safe ? ' without provoking Opportunity Attacks' : ''}.`);
   if (legendary && deed?.do === 'teleport') does.push(`Teleports up to ${deed.feet} feet.`);
   if (attack) {
@@ -69,8 +71,9 @@ function doesOf({ attack, save, casts, aura, attacks, parry, redirect, regenerat
     for (const effect of attack.on_hit ?? []) does.push(`Then: ${effectOf(effect)}.`);
   }
   if (save) {
-    does.push(`${ABILITIES[save.ability]} save, DC ${save.dc}, for ${save.area ? areaOf(save.area) : 'one creature'}${save.range ? `${save.area ? ',' : ''} within ${save.range} feet` : ''}.`);
-    if (save.damage.length) does.push(`${damageOf(save.damage)} damage${save.on_success === 'half' ? ', half on a success' : ''}.`);
+    does.push(`${ABILITIES[save.ability]} save, DC ${save.dc}, for ${flowers ? 'the nearest enemy' : startles ? 'whoever hits it in melee' : save.area ? areaOf(save.area) : 'one creature'}${flowers ? ` within ${save.area.size} feet` : save.range ? `${save.area ? ',' : ''} within ${save.range} feet` : ''}${{ turn_start: ', as their turn starts', own_turn_end: ', at the end of its turn' }[trigger] ?? ''}.`);
+    if (flowers) does.push(`${save.damage[0].dice} ${listing(flowers.map(capital), 'or')} damage, at random.`);
+    else if (save.damage.length) does.push(`${damageOf(save.damage)} damage${save.on_success === 'half' ? ', half on a success' : ''}.`);
     for (const effect of save.effects ?? []) does.push(`On a failure: ${effectOf(effect)}.`);
   }
   if (aura) does.push(`${damageOf(aura.damage)} damage to everyone within ${aura.size} feet, on each of its turns.`);

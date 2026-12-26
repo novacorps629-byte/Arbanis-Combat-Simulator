@@ -899,7 +899,12 @@ What the first ten creatures from the sheets Allen approved (D178) do that no SR
   - Absorb Elements can't be stopped with Counterspell, and what it adds is always 1d6.
   - Battle Surge is a Bonus Action that adds two attacks to the Multiattack.
   - A spinwheel doesn't bounce off walls. After a hit, the rest of its movement provokes nothing.
-  - Doubled jumps (Stoop) and calling a weapon back (Bonded Weapon) do nothing.
+  - Doubled jumps (Stoop) and calling a weapon back (Bonded Weapon) do nothing. A Longsword is never swung two-handed, because the knight and the captain carry a Shield.
+- **After the review of 26 December:**
+  - Both dice are told when a hit is rerolled after a miss was (Rally the Corps, then a Hagstone). Rally the Corps is also offered when a Shield, a Parry or a Hagstone turns the hit into a miss.
+  - Whoever takes a hit for someone else is asked after the target's own Shield or Parry, not before.
+  - Advantage against conditions also counts against a Grapple, a Shove, the Topple mastery, the Open Hand Technique and Cunning Strike.
+  - Absorb Elements on its own turn keeps the extra damage for the next turn, and 1 damage is enough for it. Battle Surge adds its attacks to a Multiattack that has begun. Take Them! isn't called at someone too big to seize. A Blinded trooper doesn't see the banner.
 
 - `src/content/catalog.ts`, `src/models/content.ts`, `src/models/encounter.ts`: the new values.
 - `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/rng.ts`, `src/services/encounter.ts`, `src/services/monster-effects.ts`, `src/services/options.ts`: the rules.

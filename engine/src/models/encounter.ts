@@ -347,10 +347,9 @@ export const EncounterCombatantSchema = z.object({
   features_used: z.array(z.string()).default([]),
   // Our additions, for P50 to P53: a failed save was rerolled in this Rage (Fanatical Focus); a
   // move it may make at once, up to half its Speed, without Opportunity Attacks (until the next
-  // action); and who is in its aura (Avenging Angel).
+  // action).
   refocused: z.boolean().optional(),
   free_move: z.string().optional(),
-  haunts: z.array(z.string()).optional(),
   // Our additions, for the Hunter (P25). Attacks with a weapon this turn, for Horde Breaker, and
   // everyone it attacked; whom it has just hurt with Hunter's Mark (Superior Hunter's Prey, until
   // the next action); who has hit it this turn (Multiattack Defense); what it resists until the
@@ -704,6 +703,10 @@ export const SpellMarkSchema = z.object({
     "feinted",
     "lunging",
     "known",
+    // P53: `on` has Temporary Hit Points, `word` of them, that go with `by`'s Rage; and `on` has just
+    // taken a Shadow Step.
+    "tree_life",
+    "stepped",
   ]),
   /** What a `kept` spell needs to do the same again. */
   kept: z
@@ -1035,6 +1038,8 @@ export const PendingSchema = z.object({
       dc: z.int().optional(),
       /** P37: the number the d20 would be. */
       d20: z.int().optional(),
+      /** What the rest of a hit should do on average, for a die that would go on top of it. */
+      expects: z.int().optional(),
     })
     .optional(),
 });
@@ -1389,7 +1394,9 @@ const AttackActionSchema = z.object({
   /** Open Hand Technique, on a hit with a Flurry of Blows attack (`granted`). */
   technique: z.enum(["addle", "push", "topple"]).optional(),
   /** Pact of the Blade / Chain Master (SRD pp. 73-74; P26): replace attack damage type. */
-  damage_type: z.enum(["necrotic", "psychic", "radiant"]).optional(),
+  damage_type: z
+    .enum(["necrotic", "psychic", "radiant", "acid", "cold", "fire", "lightning", "thunder"])
+    .optional(),
 });
 
 const UnarmedActionSchema = z.object({
@@ -2163,6 +2170,8 @@ export const EncounterActionSchema = z
       /** The creatures a feature that affects several takes (Turn Undead). */
       targets: z.array(z.string()).optional(),
       amount: n.min(1).optional(),
+      /** Where it takes someone, or the middle of a spell it moves (P53; our addition). */
+      to: z.object({ x: half, y: half, altitude: n.min(0).optional() }).optional(),
       /** The spell slot level a slot exchange expends or creates (Font of Magic). */
       level: n.min(1).max(9).optional(),
       /** The square a feature's Cone or Line is aimed toward (Breath Weapon; our addition). */

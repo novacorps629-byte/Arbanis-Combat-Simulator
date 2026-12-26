@@ -573,6 +573,14 @@ export function featureEffect(state, me, { feature, familiar, attack: famAttack 
 /** What a subclass outside the SRD does in its turn. The rest is weighed in ai/martial.js. */
 function subclassEffect(state, me, f, sheet) {
   if (f.subclass === 'battle_magic') return { roll: 'none', damage: { ...NOTHING }, range: 0, grants: { attack: '*', count: 1 } };
+  if (f.subclass === 'hand_of_healing') {
+    return { roll: 'none', damage: { ...NOTHING }, range: 5, limited: true, share: 1 / Math.max(1, focusLeft(state, me)), heal: average(f.heal.dice).dice + f.heal.bonus };
+  }
+  if (f.subclass === 'inspiring_smite') {
+    const { spent, max } = sheet.play.uses.find(({ key }) => key === f.uses);
+    // Shared with someone else, as a rule.
+    return { roll: 'none', damage: { ...NOTHING }, range: 0, limited: true, share: 1 / Math.max(1, max - spent), temporary: (9 + sheet.classes.find(({ class_id: id }) => id === 'paladin').level) / 2 };
+  }
   const dice = superiority(sheet, me);
   if (!dice.left) return null;
   const does = { roll: 'none', damage: { ...NOTHING }, limited: true, share: 1 / dice.left };
@@ -629,6 +637,8 @@ function martialPart(state, c) {
     rages: poolOf(state, c, 'barbarian:rage'),
     martialDie: average(viewOf(state, c.id).attacks.find(({ name }) => name === 'Unarmed Strike')?.damage_parts[0]?.dice).dice,
     vibrates: vibrating(state, c.id),
+    // A Warrior of the Elements, whose strikes can be of any element.
+    attuned: viewOf(state, c.id).rules.includes('elemental_attunement'),
   };
 }
 

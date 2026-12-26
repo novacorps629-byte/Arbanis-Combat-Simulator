@@ -6,16 +6,17 @@
 import * as engine from '../../engine/dist/index.js';
 import { placeArea } from '../core/area.js';
 import { parseDice } from '../core/dice.js';
-import { key, spaceSquares } from '../core/grid.js';
+import { key, spaceSquares, squareName } from '../core/grid.js';
 import { effectOf, itemCasting } from './effects.js';
 import { around, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
 import { otherWeapons } from './hands.js';
-import { handWords } from './higher-options.js';
+import { handWords, typeAgainst } from './higher-options.js';
 import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
 import { inventoryOf, quickly } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
 import { offerCompanion } from './nature.js';
 import { isHiddenFrom } from './senses.js';
+import { squaresToAppear } from './spell-options.js';
 
 /** Making Death Saving Throws: at 0 Hit Points, not dead and not Stable. */
 const isDying = (state, { character }) => {
@@ -282,6 +283,8 @@ function offerSubclass(state, me, feature, entry, { offer, canAimAt }) {
       offer({ target: x.id }, { label: `${entry.label} ${what === 'bait_and_switch' ? 'with' : 'on'} ${x.name}`, target: x.id });
     }
   };
+  const second = SECOND[what];
+  if (second) return second({ state, me, sheet, feature, entry, offer, on });
   if (MANEUVERS.includes(what) && !engine.superiorityOf(sheet, me.features_used)) return;
   if (what === 'warrior_of_the_gods') {
     // As many of its d12s as it takes to be whole again, on average.
@@ -299,6 +302,71 @@ function offerSubclass(state, me, feature, entry, { offer, canAimAt }) {
   } else if (feature.target === 'self') offer();
   else on(others(state, me, { ally: ['rally', 'bait_and_switch', 'commanders_strike'].includes(what) }));
 }
+/** The turns that wait for another subclass's own moment, or for a place to go: the second group (P53). */
+const SECOND = {
+  travel_along_the_tree({ state, me, sheet, feature, entry, offer }) {
+    const raging = sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':rage'));
+    if (feature.economy === 'free' ? !me.toggled_on.some((id) => id.endsWith(':rage')) : !raging) return;
+    const { spent, max } = sheet.play.uses.find(({ key: id }) => id.endsWith(':travel-along-the-tree'));
+    const go = (feet, change, more) => {
+      const squares = toEnemies(state, me, squaresToAppear(state, me, feet));
+      if (squares.length) offer({ to: squares[0], ...change }, { ...more, choose: { to: { feet, squares: squares.map(squareName) }, ...more.choose } });
+    };
+    go(60, {}, { label: `${feature.name}, up to 60 feet` });
+    if (max === spent) return;
+    const along = others(state, me, { ally: true }).filter((x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 10).map(({ id }) => id);
+    const targets = along.slice(0, 6);
+    go(150, targets.length ? { targets } : {}, {
+      label: `${feature.name}, up to 150 feet${targets.length ? ` with ${targets.map((id) => byName(state, id)).join(', ')}` : ''}`,
+      ...(targets.length ? { choose: { targets: along, count: targets.length } } : {}),
+    });
+  },
+  shadow_step({ state, me, sheet, entry, offer }) {
+    const dark = (at) => engine.inShadow(context(state), { ...me, ...(at ? { position: at, altitude: 0 } : {}) });
+    const all = toEnemies(state, me, squaresToAppear(state, me, 60));
+    const shaded = dark() ? all.filter(dark) : [];
+    const point = viewOf(state, me.id).rules.includes('improved_shadow_step') && sheet.play.uses.some(({ key: id, max, spent }) => id === 'monk:focus-points' && max > spent);
+    if (shaded.length) offer({ to: shaded[0] }, { choose: { to: { feet: 60, squares: shaded.map(squareName) } } });
+    if (point && all.length) offer({ to: all[0], amount: 1 }, { label: `${entry.label} (1 Focus Point, in any light, with an Unarmed Strike)`, choose: { to: { feet: 60, squares: all.map(squareName) } } });
+  },
+  move_darkness({ state, me, offer }) {
+    const zone = state.encounter.zones.find(({ by, spell, point }) => by === me.id && spell === 'darkness' && point);
+    if (!zone) return;
+    const near = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
+    for (const x of others(state, me, { ally: false }).filter((y) => near(y) <= 60 && !isHiddenFrom(state, me.id, y.id))) {
+      const { position, size } = spaceOf(state, x.id);
+      offer({ to: { x: position.x + size / 2, y: position.y + size / 2 } }, { label: `Move Darkness onto ${x.name}`, target: x.id, choose: { to: { feet: 60 } } });
+    }
+  },
+  inspiring_smite({ me, offer }) {
+    if (me.features_used.includes('cast:divine-smite')) offer();
+  },
+  hand_of_healing({ state, me, on }) {
+    on(sideOf(state, me, true).filter((x) => {
+      const { hp, max_hp: most, conditions, rules } = viewOf(state, x.id);
+      return hp < most || (rules && viewOf(state, me.id).rules.includes('physicians_touch') && TOUCHED.some((id) => conditions.includes(id)));
+    }));
+  },
+  hand_of_healing_in_flurry(turn) {
+    const { granted_attacks: strikes } = turn.me;
+    if (strikes?.count > 0 && strikes.feature?.endsWith(':flurry-of-blows')) SECOND.hand_of_healing(turn);
+  },
+  elemental_attunement({ sheet, offer }) {
+    if (!sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':elemental-attunement'))) offer();
+  },
+  cloak_of_shadows({ state, me, offer }) {
+    if (engine.inShadow(context(state), me)) offer();
+  },
+};
+/** What Physician's Touch ends. */
+const TOUCHED = ['paralyzed', 'stunned', 'blinded', 'poisoned', 'deafened'];
+/** The places nearest to an enemy it knows of first: where someone who fights hand to hand wants to be. */
+const toEnemies = (state, me, squares) => {
+  const foes = others(state, me, { ally: false }).filter((x) => !isHiddenFrom(state, me.id, x.id)).map(({ id }) => spaceOf(state, id));
+  const { size } = spaceOf(state, me.id);
+  const gap = (position) => Math.min(...foes.map((space) => feetBetween(state, { position, size, altitude: 0 }, space)));
+  return squares.map((at) => ({ at, feet: gap(at) })).sort((a, b) => a.feet - b.feet).map(({ at }) => at);
+};
 const MANEUVERS = ['evasive_footwork', 'feinting_attack', 'lunging_attack', 'rally', 'bait_and_switch', 'commanders_strike'];
 
 /** The College of Valor's cantrips in place of an attack, one in each Attack action (college-of-valor.json). */
@@ -308,6 +376,15 @@ export function inAttacks(state, me, spells) {
   return spells
     .filter(({ cost, action }) => cost === 'action' && catalog.spells[action.spell].level === 0 && !catalog.spells[action.spell].mechanics?.no_combat_effect)
     .map((entry) => ({ ...entry, cost: 'attack', label: `${entry.label} (in place of an attack)`, action: { ...entry.action, in_attack: true } }));
+}
+
+/** Elder Champion: the Paladin's spells that take an action, as a Bonus Action too (oath-of-the-ancients.json). */
+export function swiftly(state, me, spells) {
+  if (me.character === null || !viewOf(state, me.id).rules.includes('swift_spells')) return [];
+  const { catalog } = around(state);
+  return spells
+    .filter(({ cost, action }) => cost === 'action' && !action.metamagic && catalog.spells[action.spell].lists.includes('paladin'))
+    .map((entry) => ({ ...entry, cost: 'bonus_action', label: `${entry.label} as a Bonus Action`, action: { ...entry.action, bonus_action: true } }));
 }
 
 /**
@@ -320,6 +397,8 @@ export function featureRefusal(state, me, { feature }) {
   return other ? `${me.name} holds a ${other}, which isn't a Monk weapon.` : null;
 }
 
+/** What a Warrior of the Elements can strike with (warrior-of-the-elements.json). */
+const ELEMENTS = ['fire', 'cold', 'lightning', 'acid', 'thunder'];
 const CUNNING = { poison: 'cunning_strike', trip: 'cunning_strike', withdraw: 'cunning_strike', stealth_attack: 'supreme_sneak', daze: 'devious_strikes', knock_out: 'devious_strikes', obscure: 'devious_strikes' };
 const BRUTAL = { forceful: 'brutal_strike', hamstring: 'brutal_strike', staggering: 'improved_brutal_strike', sundering: 'improved_brutal_strike' };
 
@@ -327,7 +406,7 @@ const BRUTAL = { forceful: 'brutal_strike', hamstring: 'brutal_strike', staggeri
  * What can be chosen with an attack: Cunning Strikes (pages 62 to 64), Brutal Strikes (pages 29 and
  * 30), Open Hand Technique (page 52), Tactical Master (page 48). `usual` is what it has unless that
  * is changed: Frenzy's dice, which come with the first hit (page 30), like the Zealot's Divine Fury,
- * and Force damage (page 51).
+ * and Force damage (page 51), or an element while a Warrior of the Elements is attuned.
  */
 export function attackChoices(state, me, { attack, granted }) {
   const view = viewOf(state, me.id);
@@ -340,12 +419,14 @@ export function attackChoices(state, me, { attack, granted }) {
   const level = sheetOf(state, me).classes.find(({ class_id: id }) => id === 'barbarian')?.level ?? 0;
   const cunning = line.riders.some(({ id }) => id === 'sneak-attack') && unused('sneak-attack') ? from(CUNNING) : [];
   const brutal = line.ability === 'str' && unused('brutal-strike') && toggled('reckless-attack') ? from(BRUTAL) : [];
+  const attuned = attack === 'Unarmed Strike' && knows('elemental_attunement');
   const choose = {
     ...(cunning.length ? { cunning, cunningCount: knows('improved_cunning_strike') ? 2 : 1 } : {}),
     ...(brutal.length ? { brutal, brutalCount: level >= 17 ? 2 : 1 } : {}),
     ...(granted && knows('open_hand_technique') && me.granted_attacks?.feature?.endsWith(':flurry-of-blows') ? { technique: ['addle', 'push', 'topple'] } : {}),
     ...(knows('tactical_master') && line.mastery ? { mastery: ['push', 'sap', 'slow'] } : {}),
     ...(knows('empowered_strikes') && attack === 'Unarmed Strike' ? { force_damage: [true, false] } : {}),
+    ...(attuned ? { damage_type: ELEMENTS } : {}),
     ...(line.pact_weapon ? { damage_type: [...new Set([line.damage_type, 'necrotic', 'psychic', 'radiant'])] } : {}),
     ...(canShine(state, me.id, attack) ? { radiant: [true, false] } : {}),
   };
@@ -353,7 +434,7 @@ export function attackChoices(state, me, { attack, granted }) {
     .map(({ id, type }) => ({ rider: id, ...(typeof type === 'string' ? {} : { type: type[0] }) }));
   const usual = {
     ...(firsts.length ? { riders: firsts } : {}),
-    ...(choose.force_damage ? { force_damage: true } : {}),
+    ...(attuned ? { damage_type: ELEMENTS[0] } : choose.force_damage ? { force_damage: true } : {}),
   };
   return { ...(Object.keys(choose).length ? { choose: { choose } } : {}), usual };
 }
@@ -401,7 +482,7 @@ function shareOut(state, me, feature, offer) {
 
 /**
  * Land's Aid: one option for each hurt ally to heal, and one that only does damage, each with the
- * Sphere where it catches the most enemies. It spares every ally.
+ * Sphere where it catches the most enemies. It spares every ally. An Elemental Burst only does damage.
  */
 function burst(state, me, feature, name, offer) {
   const { area, range, save, heal } = feature;
@@ -430,22 +511,25 @@ function burst(state, me, feature, name, offer) {
     damage: { dice: averageDice(save.damage.dice), flat: save.damage.bonus, types: save.damage.types },
   });
   const hurt = allies.filter((x) => viewOf(state, x.id).hp < viewOf(state, x.id).max_hp);
-  for (const ally of [undefined, ...hurt]) {
-    const [best] = spots.filter(({ helped }) => !ally || helped.includes(ally)).sort((a, b) => b.caught.length - a.caught.length);
+  for (const ally of [undefined, ...(heal ? hurt : [])]) {
+    // Land's Aid spares its user's side, and an Elemental Burst doesn't.
+    const good = ({ caught, helped }) => caught.length - (heal ? 0 : 2 * helped.length);
+    const [best] = spots.filter(({ helped }) => !ally || helped.includes(ally)).sort((a, b) => good(b) - good(a));
     if (!best || (!ally && !best.caught.length)) continue;
-    const healed = averageDice(heal.dice) + heal.bonus;
+    const healed = ally ? averageDice(heal.dice) + heal.bonus : 0;
+    const type = save.damage.types.length > 1 && best.caught.length ? typeAgainst(state, me, save.damage.types, best.caught[0].id) : save.damage.types[0];
     const parts = [
       ...(ally ? [{ target: ally.id, does: doing({ heal: healed }) }] : []),
-      ...best.caught.map(({ id }) => ({ target: id, does: harm })),
+      ...[...best.caught, ...(heal ? [] : best.helped)].map(({ id }) => ({ target: id, does: { ...harm, damage: { ...harm.damage, types: [type] } } })),
     ];
     const caught = best.caught.map((x) => x.name).join(', ');
     offer(
-      { target: ally?.id, area: { point: best.point }, unaffected: allies.map(({ id }) => id) },
+      { target: ally?.id, area: { point: best.point }, ...(heal ? { unaffected: allies.map(({ id }) => id) } : {}), ...(save.damage.types.length > 1 ? { damage_type: type } : {}) },
       {
         label: `${name}${caught ? ` at ${caught}` : ''}${ally ? `, healing ${ally.name}` : ''}`,
         ...(ally ? { target: ally.id } : {}),
         does: doing({ ...(ally ? { heal: healed } : {}), limited: true, parts }),
-        choose: { area },
+        choose: { area, ...(save.damage.types.length > 1 ? { damage_type: save.damage.types } : {}) },
       },
     );
   }

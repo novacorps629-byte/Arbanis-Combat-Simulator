@@ -146,6 +146,7 @@ export const MESSAGES_EN = {
   "subclass.save": "{feature}: {name} {success, select, true {succeeds} other {fails}} ({save}).",
   "subclass.rescued": "Rage of the Gods: {name} keeps {target} up with {hp} Hit Points.",
   "subclass.dispels": "{feature} ends {spell}.",
+  "subclass.regains_slot": "{name} regains a level {level} spell slot.",
   "subclass.steals": "{name} steals {spell} from {from}.",
   "refusal.stolen": "{spell} was stolen from {name}.",
   "refusal.as_action_surges": "{name} can only use {feature} on a turn with Action Surge.",
@@ -649,6 +650,7 @@ export const MESSAGES_EN = {
   "refusal.not_cast_with": "{name} can't cast {spell} with {use}",
   "refusal.not_hallowed": "{name} has no Sacred Weapon on {attack}",
   "refusal.choose_melee_weapon": "Choose a Melee weapon that {name} is holding",
+  "refusal.too_many_dice": "{feature}: at most {most} dice at a time.",
   "refusal.too_many_targets":
     "{feature} takes {most, plural, one {# creature} other {# creatures}} at most",
   "refusal.no_restoring_touch": "{name} can't end that on {target} with Restoring Touch",

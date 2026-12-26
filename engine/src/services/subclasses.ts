@@ -5,7 +5,7 @@
  * gets the encounter's own tools from `applyEncounterAction`.
  */
 
-import type { Ability, FeatureRule } from "../models/content";
+import type { Ability, FeatureRule, SpellDef } from "../models/content";
 import { ModifierSchema } from "../models/content";
 import type { EffectEnd, EncounterCombatant, SpellMark } from "../models/encounter";
 import type { Message } from "../models/messages";
@@ -27,6 +27,7 @@ import type { AttackLine, FeatureActionLine } from "../rules/sheet";
 import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
 import { secondSubclasses } from "./subclasses-second";
+import { fourthSubclasses } from "./subclasses-fourth";
 import { thirdSubclasses } from "./subclasses-third";
 
 type C = EncounterCombatant;
@@ -246,6 +247,7 @@ export function subclassFeatures(tools: SubclassTools) {
   };
   const later = secondSubclasses(tools, kit);
   const third = thirdSubclasses(tools, kit);
+  const fourth = fourthSubclasses(tools, kit);
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
   const strikesBack = (c: C, t: C, feature: string, die: boolean): void => {
@@ -639,6 +641,7 @@ export function subclassFeatures(tools: SubclassTools) {
     more: { to?: AirPoint; targets: readonly C[] },
   ): void => {
     if (later.feature(c, t, f, amount, more) || third.feature(c, t, f, more)) return;
+    if (fourth.feature(c, t, f, amount)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -775,7 +778,10 @@ export function subclassFeatures(tools: SubclassTools) {
       strides: later.strides,
       turnEnds: later.turnEnds,
       dazzles: third.dazzles,
-      enchants: third.enchants,
+      cunning: fourth.cunning,
+      radiance: fourth.radiance,
+      radiated: fourth.radiated,
+      sears: fourth.sears,
       flares: third.flares,
       majestic: third.majestic,
       majesty: third.majesty,
@@ -789,6 +795,11 @@ export function subclassFeatures(tools: SubclassTools) {
       aimed: third.aimed,
       tripsToo: third.tripsToo,
     } as const),
+    /** Right after a spell cast with a slot. */
+    enchants: (c: C, spell: SpellDef, level: number) => {
+      third.enchants(c, spell);
+      fourth.divines(c, spell, level);
+    },
     attack,
     avenges,
     ambush,

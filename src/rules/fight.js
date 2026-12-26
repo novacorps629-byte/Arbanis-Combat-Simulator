@@ -179,11 +179,26 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
   for (const id in state.profiles) if (content.profiles?.get(state.profiles[id])?.ruthless) state.ruthless.push(id);
 
   // The foretelling rolls of someone who starts after a Long Rest (Prescience, Omens). Nobody else rolls any.
-  const foreseen = keepers.filter(({ id }) => !carried[id] && ['prescience', 'omens', 'threads_in_hand'].some((rule) => viewOf(state, id).rules.includes(rule))).flatMap(({ id }) => {
+  const foreseen = keepers.filter(({ id }) => !carried[id] && ['prescience', 'omens', 'threads_in_hand', 'portent'].some((rule) => viewOf(state, id).rules.includes(rule))).flatMap(({ id }) => {
     const rolled = run(state, { type: 'effects', id, actions: [{ type: 'foretell' }] });
     keep(state, rolled);
     return rolled.events;
   });
+  // Celestial Resilience (P53): Temporary Hit Points from that Long Rest, for up to five others too.
+  foreseen.push(...keepers.filter(({ id }) => !carried[id]).flatMap(({ id }) => {
+    const { character, side } = memberOf(state, id);
+    const { build, state: now } = state.characters[character];
+    const amounts = engine.celestialResilience(engine.computePlaySheet(build, now, catalog));
+    if (!amounts) return [];
+    const others = state.encounter.combatants.filter((c) => c.side === side && c.id !== id && c.character !== null).slice(0, 5);
+    return [{ id, amount: amounts.own }, ...others.map((c) => ({ id: c.id, amount: amounts.others }))]
+      .filter((x) => x.amount > viewOf(state, x.id).temp_hp)
+      .flatMap((x) => {
+        const given = run(state, { type: 'effects', id: x.id, actions: [{ type: 'set_temp_hp', amount: x.amount }] });
+        keep(state, given);
+        return given.events;
+      });
+  }));
   const prepared = setup.sides.flatMap(({ name }) => prepare(state, name));
   const events = [
     {

@@ -724,6 +724,11 @@
                       }
                     ]
                   },
+                  "plus": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
                   "min": {
                     "default": 0,
                     "type": "integer",
@@ -1545,7 +1550,13 @@
               "chalice_constellation",
               "twinkling_constellations",
               "cosmic_omen",
-              "beguiling_magic"
+              "beguiling_magic",
+              "celestial_resilience",
+              "radiant_soul",
+              "searing_vengeance",
+              "portent",
+              "greater_portent",
+              "expert_divination"
             ]
           }
         },
@@ -1768,7 +1779,8 @@
                   "crashing_waves",
                   "oceanic_gift",
                   "oceanic_gift_for_both",
-                  "starry_form"
+                  "starry_form",
+                  "healing_light"
                 ]
               },
               "activates": {

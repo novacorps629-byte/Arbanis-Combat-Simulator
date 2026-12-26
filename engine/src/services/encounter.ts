@@ -2030,7 +2030,8 @@ function run(
       const { rules } = computePlaySheet(ref.build, ref.state, ctx.catalog);
       const omen = rules.includes("omens");
       // The form of a Shapechange has no class features (p. 161), and nor has a Polymorph's.
-      if (!omen && !rules.includes("prescience")) return [];
+      const portent = rules.includes("portent");
+      if (!omen && !portent && !rules.includes("prescience")) return [];
       const free = !omen || rules.includes("threads_in_hand");
       const asked = roll.kind === "attack" || roll.kind === "save";
       if (!free && (!asked || e.round === 0 || !hasReaction(x))) return [];
@@ -2039,7 +2040,7 @@ function run(
         if (!canSee(e, ctx, x, roller)) return [];
       }
       const by = encounterCombatant(e, x.id, ctx);
-      const name = omen ? "Omen" : "Prescience";
+      const name = omen ? "Omen" : portent ? "Portent" : "Prescience";
       return [...new Set(left)].map((d20) => ({
         by,
         name: `${name} (${d20})`,
@@ -4500,6 +4501,8 @@ function run(
       }
       if (melee && acid.corrodes.damage) traitDamage(c, acid.name, acid.corrodes.damage);
     }
+    const heat = traitWith(def, "scorches");
+    if (heat && melee) traitDamage(c, heat.name, heat.scorches);
     if (melee && !armed) sticks(c, t);
     const stake = traitWith(def, "stake");
     if (
@@ -5265,7 +5268,7 @@ function run(
       if (!safe) unhide(c, message("why.attack_roll"));
     }
     auraDamage(c);
-    ownTurnAuras(c);
+    ownTurnAuras(c, "end");
     special.harmTurn(c, "end");
     special.suffocate(c);
     traitsAtTurnEnd(c);
@@ -5608,7 +5611,10 @@ function run(
         applyTo(c, [{ type: "heal", amount }]);
         notes.push(message("feature.heroic_rally", { name: c.name, amount }));
       }
-      if (play.dying && settings.auto_death_saves) {
+      // Searing Vengeance of the Celestial Patron comes before that save (our addition).
+      if (play.dying && settings.auto_death_saves && subclasses.sears(c)) {
+        // It is up again, and needs none.
+      } else if (play.dying && settings.auto_death_saves) {
         // A Death Saving Throw is a saving throw, so Bless and Bane count (SRD "Death Saving Throws").
         const { rules, proficiency_bonus } = sheet;
         const own = deathSaveModifiers(rules, proficiency_bonus, ref.state.exhaustion);
@@ -5686,6 +5692,7 @@ function run(
     turnAuras(c);
     gazes(c);
     traitsAtTurnStart(c);
+    ownTurnAuras(c, "start");
     repeatSaves(c, seized);
     lateStarts(c);
     highest.turnStarts(c);
@@ -7399,7 +7406,15 @@ function run(
     const def = monsterDef(ctx, t);
     const found = def.reactions.find((x) => x.reacts?.to === "struck");
     if (found?.reacts?.to !== "struck") return;
-    const { uses } = found.reacts;
+    const { uses, lashes } = found.reacts;
+    // Berserk Lashing of a Construct Spirit (P53): the attack, or else it moves nearer.
+    if (lashes) {
+      const line = encounterCombatant(e, t.id, ctx).attacks.find((x) => x.name === uses);
+      if (!line || outOfFight(ctx, by) || alliesOf(e, by.id, t)) return;
+      if ((feetApart(ctx, t, by) ?? 0) > (line.reach ?? 5)) return;
+      if (reactsWith(t, found.name, by)) ripostes(t, by, uses);
+      return;
+    }
     const save = def.actions.find((x) => x.name === uses)?.save;
     if (!save) return;
     const near = (x: EncounterCombatant) =>
@@ -8661,6 +8676,7 @@ function run(
       empower?: CastOptions["empower"];
       seek?: CastOptions["seek"];
       maximized?: boolean;
+      radiance?: number;
       /** Cast through a feature that spends its own uses: no spell slot. */
       no_slot?: boolean;
       /** Metamagic: Careful Spell's and Heightened Spell's creatures; Twinned Spell's level. */
@@ -9348,9 +9364,11 @@ function run(
               ends:
                 end === "end_of_its_next_turn"
                   ? { at: "end" as const, of: t.id, count: 1, skip_current: current()?.id === t.id }
-                  : end
-                    ? until(end === "start_of_your_next_turn" ? "start" : "end")
-                    : whole,
+                  : end === "start_of_its_next_turn"
+                    ? { at: "start" as const, of: t.id, count: 1, skip_current: false }
+                    : end
+                      ? until(end === "start_of_your_next_turn" ? "start" : "end")
+                      : whole,
             }),
           );
         if (list.length) seen.add(t.id);
@@ -11772,13 +11790,16 @@ function run(
     }));
   };
   /** What surrounds a monster at the end of its own turns (Mucus Cloud, in the water; P31). */
-  const ownTurnAuras = (c: EncounterCombatant): void => {
+  const ownTurnAuras = (c: EncounterCombatant, at: "start" | "end"): void => {
     if (c.monster === null || c.defeated) return;
+    const starts = at === "start";
+    if (starts && conditionsOf(ctx, c).has("incapacitated")) return;
     for (const trait of monsterDef(ctx, c).traits) {
       const { save, trigger, underwater } = trait;
-      if (trigger !== "own_turn_end" || !save?.area || (underwater && !inWater(c))) continue;
+      if (trigger !== `own_turn_${at}` || !save?.area || (underwater && !inWater(c))) continue;
       for (const t of [...e.combatants]) {
         if (t.id === c.id || outOfFight(ctx, t) || swallowedApart(e, c.id, t.id)) continue;
+        if (starts && t.id === c.summon?.by) continue;
         const d = feetApart(ctx, c, t);
         if (d !== null && d <= save.area.size) monsterSave(c, trait.name, save, t);
       }
@@ -15701,6 +15722,7 @@ function run(
           computePlaySheet(ref.build, ref.state, ctx.catalog).play.pact_magic?.spent ?? 0;
         const count = Math.max(0, pactBefore - pactAfter);
         notes.push(message("feature.magical_cunning", { name: c.name, count }));
+        subclasses.cunning(c);
       }
       if (touched.length && f.uses) {
         play(c, { type: "use", key: f.uses, amount: 5 * touched.length });
@@ -16639,6 +16661,7 @@ function run(
         effective_levels: metaOf("twinned") ? 1 : 0,
         ...afterRolls(c, spell, owed),
         maximized: !!action.overchannel,
+        radiance: subclasses.radiance(c),
         wall: wall ?? undefined,
         // A Critical Hit doubles a smite's extra damage, not a saving throw's.
         critical: spell.mechanics?.save ? undefined : smite?.critical,
@@ -16712,10 +16735,12 @@ function run(
         notes.push(message("metamagic.used", { name: c.name, option: x.name, cost: x.cost }));
       if (metaOf("extended") && spell.concentration) c.extended_spell = spell.name;
       else if (spell.concentration && c.extended_spell === spell.name) c.extended_spell = null;
+      const { radiant, targets: lit } = result as SpellCastResult;
+      if (radiant !== undefined) subclasses.radiated(c, lit[radiant]?.id ?? null);
       if (channel) overchannelHurts(c, channel, slot_level ?? spell.level);
       if (!outside && !through) c.cast_this_turn = afterCast(c.cast_this_turn, thisCast);
       afterCasting(c, spell, result as SpellCastResult, action.vitality);
-      if (slotted) subclasses.enchants(c, spell);
+      if (slotted) subclasses.enchants(c, spell, slot_level ?? spell.level);
       if (spell.mechanics?.summon) {
         summonCreatures(c, cast, result as SpellCastResult, action.summon);
         const steed = e.combatants.find(

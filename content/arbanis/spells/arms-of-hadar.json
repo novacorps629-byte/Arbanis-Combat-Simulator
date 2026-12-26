@@ -1,0 +1,47 @@
+{
+  "id": "arms-of-hadar",
+  "name": "Arms of Hadar",
+  "source": "arbanis",
+  "level": 1,
+  "school": "conjuration",
+  "lists": [
+    "warlock"
+  ],
+  "casting_time": "Action",
+  "range": "Self",
+  "components": "V, S",
+  "duration": "Instantaneous",
+  "concentration": false,
+  "description": "Our own summary. Tendrils of dark energy burst out of you. Each creature in a 10-foot Emanation makes a Strength save. On a failure it takes 2d6 Necrotic damage and can't take Reactions until the start of its next turn, and on a success half as much damage only. Each higher slot level adds 1d6.",
+  "mechanics": {
+    "save": {
+      "ability": "str",
+      "on_success": "half"
+    },
+    "damage": [
+      {
+        "dice": "2d6",
+        "type": "necrotic"
+      }
+    ],
+    "upcast": {
+      "damage": [
+        {
+          "dice": "1d6",
+          "type": "necrotic"
+        }
+      ]
+    },
+    "area": {
+      "shape": "emanation",
+      "size": 10
+    },
+    "modifiers": [
+      {
+        "on": "failed_save",
+        "no_reactions": true,
+        "until": "start_of_its_next_turn"
+      }
+    ]
+  }
+}

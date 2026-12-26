@@ -304,6 +304,21 @@ function offerSubclass(state, me, feature, entry, { offer, canAimAt }) {
 }
 /** The turns that wait for another subclass's own moment, or for a place to go: the second group (P53). */
 const SECOND = {
+  healing_light({ state, me, sheet, entry, offer }) {
+    // As many d6s as it takes for each to be whole again, on average, up to the Charisma modifier.
+    const { spent, max } = sheet.play.uses.find(({ key: id }) => id.endsWith(':healing-light'));
+    const most = Math.min(max - spent, Math.max(1, viewOf(state, me.id).modifiers.cha));
+    for (const x of sideOf(state, me, true)) {
+      if (!x.position || feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) > 60 || (x.id !== me.id && isHiddenFrom(state, me.id, x.id))) continue;
+      const { hp, max_hp: whole } = viewOf(state, x.id);
+      const amount = Math.min(most, Math.ceil((whole - hp) / 3.5));
+      if (amount <= 0) continue;
+      offer({ target: x.id, amount }, {
+        label: `${entry.label} on ${x.name} (${amount}d6)`, target: x.id, choose: { amount: most },
+        does: doing({ heal: Math.min(3.5 * amount, whole - hp), range: 60, limited: true, share: amount / max }),
+      });
+    }
+  },
   travel_along_the_tree({ state, me, sheet, feature, entry, offer }) {
     const raging = sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':rage'));
     if (feature.economy === 'free' ? !me.toggled_on.some((id) => id.endsWith(':rage')) : !raging) return;

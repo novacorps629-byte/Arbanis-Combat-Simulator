@@ -567,3 +567,4 @@ export {
 export { refusalCode } from "./services/refusals";
 export { brewDose } from "./services/witchcraft";
 export { superiorityOf } from "./services/subclasses";
+export { celestialResilience } from "./services/subclasses-fourth";

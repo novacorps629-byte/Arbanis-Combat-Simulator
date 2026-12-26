@@ -136,6 +136,8 @@ export interface CastOptions {
   seek?: (target: number, total: number, ac: number) => number | null;
   /** Every damage die shows its highest number (Overchannel). */
   maximized?: boolean;
+  /** Damage that Radiant Soul adds to the Radiant or Fire damage to one target (P53). */
+  radiance?: number;
 }
 
 export interface SpellAttackRoll {
@@ -228,6 +230,8 @@ export interface SpellCastResult {
   readonly messages: readonly Message[];
   /** Rolled by hand (`by_hand`): the caster's dice. */
   readonly by_hand?: SpellDice;
+  /** Which of the results Radiant Soul added its damage to (P53; our addition). */
+  readonly radiant?: number;
 }
 
 export interface SpellFollowUpResult {
@@ -300,6 +304,7 @@ export function castSpell(
     empower = (rolled) => rolled,
     seek,
     maximized = false,
+    radiance = 0,
   }: CastOptions = {},
 ): SpellCastResult {
   if (caster.no_spells)
@@ -616,7 +621,9 @@ export function castSpell(
       // and you must use the new roll."
       const again = hit ? null : (seek?.(index, total, target.armor_class) ?? null);
       const sought =
-        again === null ? null : {
+        again === null
+          ? null
+          : {
               by: caster.id ?? caster.name,
               feature: "Seeking Spell",
               from: roll.d20,
@@ -803,6 +810,27 @@ export function castSpell(
     follow_up = { ability: f.save.ability, dc, damage: resolved.damage, targets: resolved.targets };
   }
 
+  // Radiant Soul of the Celestial Patron: "add your Charisma modifier to that spell's damage
+  // against one of those targets". Here that is the first one the spell has its full effect on.
+  const lit = (r: SpellTargetResult) =>
+    r.instances.findIndex((x) => x.amount > 0 && (x.type === "radiant" || x.type === "fire"));
+  let radiant: number | undefined;
+  if (radiance) {
+    const able = [...results.keys()].filter((i) => lit(results[i] as SpellTargetResult) >= 0);
+    radiant = able.find((i) => !results[i]?.save?.success) ?? able[0];
+    const r = radiant === undefined ? undefined : results[radiant];
+    if (radiant !== undefined && r) {
+      const at = lit(r);
+      const instances = r.instances.map((x, i) =>
+        i === at ? { ...x, amount: x.amount + radiance } : x,
+      );
+      const target = targets[r.target] as Combatant;
+      const again = targetResult(r.target, target, { instances, critical: r.critical });
+      const actions = [...again.actions, ...r.actions.filter((x) => x.type !== "damage")];
+      results[radiant] = { ...r, instances, outcome: again.outcome, actions };
+    }
+  }
+
   if (m.heal) {
     const healing = healRoll(healParts(m, modifier, above), caster, rng);
     // Disciple of Life: "that creature regains additional Hit Points … 2 plus the spell slot's
@@ -836,6 +864,7 @@ export function castSpell(
     damage_parts: parts,
     targets: results,
     follow_up,
+    ...(radiant === undefined ? {} : { radiant }),
     notes: [],
     messages: [],
   };

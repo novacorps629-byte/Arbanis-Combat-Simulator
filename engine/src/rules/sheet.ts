@@ -1761,7 +1761,7 @@ function limitedUses(
       } else if (r.max.ability !== null) max = mod[r.max.ability];
       else if (r.max.proficiency) max = pb;
       else if (r.max.per_class_level !== null) max = r.max.per_class_level * classLevel;
-      max = Math.max(max, r.max.min);
+      max = Math.max(max + (r.max.plus ?? 0), r.max.min);
       const previous = byKey.get(key);
       const { chosen } = r.casts ?? {};
       const pick = chosen ? res.choice(`${src.key}#${chosen.choice}`) : undefined;

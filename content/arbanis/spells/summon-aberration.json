@@ -1,0 +1,53 @@
+{
+  "id": "summon-aberration",
+  "name": "Summon Aberration",
+  "source": "arbanis",
+  "level": 4,
+  "school": "conjuration",
+  "lists": [
+    "warlock",
+    "wizard"
+  ],
+  "casting_time": "Action",
+  "range": "90 feet",
+  "components": "V, S, M",
+  "duration": "Concentration, up to 1 hour",
+  "concentration": true,
+  "description": "Our own summary. You call an Aberrant Spirit to a free space you can see: a Beholderkin, a Mind Flayer or a Slaad. It acts on its caster's Initiative, right after them, and vanishes at 0 Hit Points or when the spell ends. A higher spell slot makes it stronger.",
+  "mechanics": {
+    "summon": {
+      "forms": [
+        {
+          "id": "beholderkin",
+          "name": "Beholderkin",
+          "summon": "aberrant-spirit",
+          "choices": {
+            "form": "beholderkin"
+          }
+        },
+        {
+          "id": "mind-flayer",
+          "name": "Mind Flayer",
+          "summon": "aberrant-spirit",
+          "choices": {
+            "form": "mind-flayer"
+          }
+        },
+        {
+          "id": "slaad",
+          "name": "Slaad",
+          "summon": "aberrant-spirit",
+          "choices": {
+            "form": "slaad"
+          }
+        }
+      ],
+      "count": 1,
+      "turn": "after_caster",
+      "ends": [
+        "zero_hp",
+        "spell"
+      ]
+    }
+  }
+}

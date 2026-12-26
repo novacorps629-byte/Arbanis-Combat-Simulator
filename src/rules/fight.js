@@ -770,6 +770,7 @@ const ALLOWED = {
   search: [],
   stand: [],
   lie: [],
+  let_go: [],
   leave: [],
   ready: ['trigger', 'action'],
 };
@@ -844,6 +845,7 @@ function refusal(state, action) {
     if (why) return why;
   }
   if (action.type === 'lie') return lyingRefusal(state, me);
+  if (action.type === 'let_go') return bringsBack(state, me) ? null : `${me.name} is not keeping its last enemies away with a spell.`;
   if (action.type === 'open') return openRefusal(state, me, action);
   if (action.type === 'leave') return leavingRefusal(state, me);
   if (action.type === 'ready') return readyRefusal(state, who, action);
@@ -911,6 +913,21 @@ function lyingRefusal(state, me) {
 }
 
 /**
+ * "You can end Concentration at any time (no action required)" (page 179). It is only an option when
+ * every enemy that is left is away by that spell, as with Banishment, and comes back when it ends.
+ * One from another plane stays away once the minute is over, so then it is better to wait.
+ */
+function bringsBack(state, me) {
+  const spell = me.monster === null ? state.characters[me.character].state.concentration : me.concentration;
+  if (!spell) return false;
+  const left = state.encounter.combatants.filter((c) => c.side !== me.side && !c.defeated && !c.departed && !isDead(state, c) && !(isDown(state, c) && !comesBack(c)));
+  const { catalog } = around(state);
+  const forever = Object.values(catalog.spells).find(({ name }) => name === spell)?.mechanics?.banishes?.forever_types ?? [];
+  const stays = (c) => forever.some((type) => type.toLowerCase() === engine.creatureTypeOf(context(state), c).toLowerCase());
+  return left.length > 0 && left.every((c) => c.away?.by === me.id && c.away.spell === spell) && !left.some(stays);
+}
+
+/**
  * D17: a fight also ends when a side has fled the map. Leaving takes the 5 feet of a step over the
  * map's edge, from a square beside it where no wall stands. Ours: the SRD has no rule for it.
  */
@@ -968,7 +985,7 @@ export function whyNot(state, option) {
   const action = actionOf(option);
   const ours = refusal(state, action);
   if (ours) return [ours];
-  if (['decide', 'react', 'next_turn', 'lie', 'leave', 'open'].includes(action.type)) return [];
+  if (['decide', 'react', 'next_turn', 'lie', 'let_go', 'leave', 'open'].includes(action.type)) return [];
   return engineCheck(state, action);
 }
 
@@ -1135,6 +1152,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     if (!viewOf(state, who).conditions.includes('prone')) {
       add({ kind: 'move', cost: 'none', label: 'Drop Prone', action: { type: 'lie', id: who } });
     }
+    if (bringsBack(state, me)) add({ kind: 'action', cost: 'none', label: 'End Concentration', action: { type: 'let_go', id: who } });
     const steps = me.fleet && !canPay.bonus_action ? listed.features.filter(({ action }) => action.feature.endsWith(':step-of-the-wind')) : [];
     for (const entry of [...payable(listed.features), ...steps]) addFeature(state, me, entry, { add, canAimAt });
     addMore(state, me, { add, canPay });
@@ -1356,6 +1374,9 @@ export function applyOption(state, option) {
   else if (action.type === 'lie') {
     work.events.push({ type: 'action', who: action.id, does: 'Drop Prone' });
     work.act({ type: 'effects', id: action.id, actions: [{ type: 'add_condition', condition: 'prone' }] });
+  } else if (action.type === 'let_go') {
+    work.events.push({ type: 'action', who: action.id, does: 'End Concentration' });
+    work.act({ type: 'effects', id: action.id, actions: [{ type: 'set_concentration', spell: null }] });
   } else {
     // A creature that the spell brings gets its place once it is cast.
     if (action.summon && action.to) doNext(work, { kind: 'arrives', by: action.id, spell: action.spell ?? (action.feature === BOIL_OVER ? BOIL_OVER : 'find-familiar'), to: action.to });

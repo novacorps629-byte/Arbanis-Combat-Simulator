@@ -386,6 +386,25 @@ test('Banishment: away and Incapacitated on a failed Charisma save, and back whe
   assert.equal(one(other.state, 'zombie').position, null);
 });
 
+test('Concentration can be let go when that brings back the last enemies, but not one from another plane (page 179)', () => {
+  const letsGo = (state) => listed(state).find(({ id }) => id.startsWith('action:let_go'));
+  const two = scene([`${mage(9, 'banishment')} E5`], ['ogre K5', 'zombie K8'], 'mage');
+  assert.equal(letsGo(two), undefined, 'there is nothing to let go');
+  const { state } = cast(two, 'banishment:ogre', {}, BAD);
+  assert.equal(letsGo(state), undefined, 'the Zombie is still there');
+  assert.match(whyNot(state, { action: { type: 'let_go', id: 'mage' } })[0], /not keeping its last enemies away/);
+
+  const alone = cast(scene([`${mage(7, 'banishment')} E5`], ['ogre K5'], 'mage'), 'banishment:ogre', {}, BAD).state;
+  const back = applyOption(alone, letsGo(alone));
+  assert.deepEqual(one(back.state, 'ogre').position, { x: 10, y: 4 });
+  assert.equal(back.state.characters.mage.state.concentration, null);
+  assert.equal(conditions(back.state, 'ogre').includes('incapacitated'), false);
+  assert.equal(letsGo(back.state), undefined);
+
+  const imp = cast(scene([`${mage(7, 'banishment')} E5`], ['imp K5'], 'mage'), 'banishment:imp', {}, BAD).state;
+  assert.equal(letsGo(imp), undefined, 'a Fiend stays away for good once the minute is over');
+});
+
 test('Banishment: a Fiend, a Fey or the like is gone for good after a minute', () => {
   const start = scene([`${mage(7, 'banishment')} E5`], ['imp K5'], 'mage');
   let { state } = cast(start, 'banishment:imp', {}, BAD, BAD);

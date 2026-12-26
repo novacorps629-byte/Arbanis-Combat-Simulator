@@ -59,6 +59,12 @@ const witch = (level) => hero('witch', level, { wanted: ['cauldron-witch', 'evil
 
 export const classPositions = [
   {
+    class: 'barbarian', says: 'the farther Ogre has hit a little harder: a level 5 Barbarian doesn\'t run past the one beside it',
+    left: [`${barbarian(5)} C5`], right: ['ogre D5', 'ogre H5'], as: 'front-line',
+    change: (copy) => { copy.encounter.round = 2; seen(copy, 'ogre-1', { dealt: 12, deals: { bludgeoning: 12 } }); seen(copy, 'ogre-2', { dealt: 15, deals: { bludgeoning: 15 } }); },
+    best: attacksFirst('ogre-1'),
+  },
+  {
     class: 'barbarian', says: 'a level 5 Barbarian beside an Ogre rages and swings',
     left: [`${barbarian(5)} C5`, 'guard B5'], right: ['ogre D5', 'ogre H5'], as: {},
     best: both(did('feature:barbarian:rage'), hit('ogre-1')),
@@ -234,6 +240,11 @@ export const classPositions = [
     class: 'wizard', says: 'a level 5 Wizard throws a Fireball at four Ogres who stand together',
     left: [`${wizard(5)} B5`], right: ['ogre I4', 'ogre I6', 'ogre K4', 'ogre K6'], as: {},
     best: caught(3),
+  },
+  {
+    class: 'wizard', says: 'a Fire Giant has burnt a friend: a level 11 Wizard tries something other than fire on it',
+    left: [`${wizard(11)} B5`, `${fighter(11)} H5`], right: ['fire-giant I5'], as: {}, change: (copy) => seen(copy, 'fire-giant', { dealt: 30, deals: { fire: 8, slashing: 22 } }),
+    best: ({ done }) => done.some(({ kind }) => kind === 'spell') && done.every(({ action }) => !/^(fire|burning|scorching)/.test(action.spell ?? '')),
   },
   {
     class: 'wizard', says: 'three giants are left: a level 13 Wizard doesn\'t banish them all, which would only put the fight off',

@@ -201,7 +201,8 @@ export function wanted(scene, x) {
   const fits = {
     nearest: () => least((y) => y.near),
     weakest: () => least((y) => y.left),
-    'most-dangerous': () => least((y) => -y.power),
+    // One Ogre that has hit a little harder than the next is no reason to run past the others (P28).
+    'most-dangerous': () => standing.every((y) => x.power >= 0.75 * y.power),
     wounded: () => x.bloodied,
     'last-attacker': () => me.hurtBy === x.id,
     spellcaster: () => x.spells || Boolean(x.concentrating),
@@ -557,13 +558,17 @@ export const looksImmune = (scene, does, { kind, friend, immuneTo }) =>
   (!friend && immuneTo?.length > 0 && does.conditions?.length > 0 && does.conditions.every(({ condition }) => immuneTo.includes(condition))) ||
   !friend && noticesKind(scene) && Boolean(does.sleepless ? kind.startsWith('construct') || kind.startsWith('undead')
     : does.conditions?.length && kind.startsWith('construct') && does.conditions.every(({ condition }) => CONSTRUCT.conditions.includes(condition)));
+/** What a creature that isn't Humanoid burns, freezes or shocks others with, it seldom minds itself (P28). */
+const OWN_ELEMENT = ['acid', 'cold', 'fire', 'lightning'];
 /** How much of the damage gets through, from what has been seen and what is known of its kind. */
 export function getsThrough(scene, { damage: { types }, choices }, target) {
   const knows = (type) => target.shrugs?.includes(type) || (noticesKind(scene) && target.kind.startsWith('construct') && CONSTRUCT.damage.includes(type));
   if ((choices ?? types).some((type) => target.weakTo?.includes(type))) return 2;
   // Whoever chooses the damage type takes one that works.
   if (choices) return choices.every(knows) ? 0.3 : 1;
-  return types.length > 0 && types.every(knows) ? 0.3 : 1;
+  if (types.length > 0 && types.every(knows)) return 0.3;
+  const own = (type) => !target.friend && noticesKind(scene) && OWN_ELEMENT.includes(type) && target.deals?.[type] > 0 && !target.kind.startsWith('humanoid');
+  return types.length > 0 && types.every((type) => knows(type) || own(type)) ? 0.5 : 1;
 }
 
 /** Whether this would stop the wounds of a creature from closing, which they still would by themselves. */

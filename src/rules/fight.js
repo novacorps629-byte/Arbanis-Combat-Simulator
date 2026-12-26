@@ -499,6 +499,7 @@ export const context = (state, rng) => ({
     blindsight: state.settings['blindsight.blinded'],
     dash: state.settings['dash.special'],
     swimming: state.settings['water.swimmers'],
+    landing: state.settings['falling.lands'],
     ...(state.settings['halfDragon.origin'] === 'as_written' ? {} : { origin: state.settings['halfDragon.origin'] }),
     insects: state.settings['insects.speed'],
     amulet: state.settings['guardian.amulet'],

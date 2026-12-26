@@ -3,7 +3,7 @@
   "name": "Warrior of the Weird Sisterhood",
   "source": "arbanis",
   "class": "monk",
-  "description": "A Monk who casts spells of the voice with Focus Points and foresees some rolls (Chapter 5, Making a Character, 24 December 2026).",
+  "description": "A Monk who casts spells of the voice with Focus Points and foresees some rolls (Chapter 5, Making a Character, 26 December 2026).",
   "features": {
     "3": {
       "spellcasting": { "list": null, "ability": "wis", "progression": null },
@@ -16,10 +16,12 @@
           "casts": {
             "magic_action": true,
             "heard": true,
+            "ki": true,
             "costs": [
               { "spells": ["command", "charm-person", "dissonant-whispers"], "uses": 2, "level": 3 },
               { "spells": ["suggestion", "hold-person", "zone-of-truth"], "uses": 3, "level": 6, "later": true },
-              { "spells": ["geas", "mass-suggestion"], "uses": 6, "level": 17, "later": true }
+              { "spells": ["geas"], "uses": 6, "level": 17, "later": true, "limit": "weird-mastery-geas" },
+              { "spells": ["mass-suggestion"], "uses": 6, "level": 17, "later": true, "limit": "weird-mastery-mass-suggestion" }
             ],
             "raises": [
               { "level": 6, "most": 3 },
@@ -37,7 +39,7 @@
         },
         {
           "name": "Weird Words",
-          "text": "As a Magic action, you can spend 2 Focus Points to cast Command, Charm Person or Dissonant Whispers without Material components, if you can speak and the target can hear you. The save DC is 8 plus your Wisdom modifier and Proficiency Bonus."
+          "text": "As a Magic action, you can spend 2 Focus Points to cast Command, Charm Person or Dissonant Whispers without Material components, if you can speak and the target can hear you. The save DC is 8 plus your Wisdom modifier and Proficiency Bonus. The words are ki, not magic, so Counterspell can't stop them."
         }
       ]
     },
@@ -68,10 +70,14 @@
       ]
     },
     "17": {
+      "resources": [
+        { "id": "weird-mastery-geas", "name": "Weird Mastery: Geas", "max": { "value": 2 }, "recharge": "long" },
+        { "id": "weird-mastery-mass-suggestion", "name": "Weird Mastery: Mass Suggestion", "max": { "value": 1 }, "recharge": "long" }
+      ],
       "traits": [
         {
           "name": "Weird Mastery",
-          "text": "You can spend 6 Focus Points to duplicate the effects of Geas or Mass Suggestion."
+          "text": "You can spend 6 Focus Points to duplicate the effects of Geas (twice) or Mass Suggestion (once). You regain all of these uses when you finish a Long Rest."
         }
       ]
     }

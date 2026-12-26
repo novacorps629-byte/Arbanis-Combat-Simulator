@@ -17,6 +17,7 @@ import { fullProfile } from './profile.js';
 import { arcaneSteps, changesFor } from './arcane.js';
 import { arbanisSteps } from './arbanis.js';
 import { bardWarlockSteps } from './bard-warlock.js';
+import { doorSteps } from './doors.js';
 import { holySteps } from './holy.js';
 import { itemSteps } from './items.js';
 import { martialSteps } from './martial.js';
@@ -282,6 +283,12 @@ function takeTurn(state, scene, ahead) {
     ]) {
       add(first && value > LITTLE ? top + value : value, option, why);
     }
+  }
+
+  // A closed door on its way, when it can't do anything to anyone without opening it.
+  if (scene.standing.length) {
+    const top = Math.max(0, ...steps.map(({ value }) => value));
+    for (const { value, option, why } of doorSteps(scene, { options: others, moves, uses, goal, out: runs ? out : null, busy: !runs && mainBest > LITTLE })) add(top + value, option, why);
   }
 
   steps.sort((a, b) => b.value - a.value);

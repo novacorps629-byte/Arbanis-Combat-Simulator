@@ -28,7 +28,7 @@ const introduced = ({ id, name, side, at, size = 1, hp, max, ac, owner, has = {}
 
 /** The map before anything has happened. */
 function atTheStart(fight) {
-  return { round: 0, turn: null, creatures: Object.fromEntries(fight.creatures.map((c) => [c.id, introduced(c)])), zones: {}, over: null };
+  return { round: 0, turn: null, creatures: Object.fromEntries(fight.creatures.map((c) => [c.id, introduced(c)])), zones: {}, doors: {}, over: null };
 }
 
 /** Changes a frame by one event. */
@@ -43,6 +43,9 @@ export function applyEvent(frame, event) {
       for (const zone of Object.values(frame.zones)) if (zone.around === event.who) zone.squares = shifted(zone.squares, c.at, event.to);
       c.at = event.to;
       c.up = event.toUp ?? 0;
+      break;
+    case 'door':
+      frame.doors[event.door] = event.state;
       break;
     case 'arrives':
       frame.creatures[event.creature.id] = introduced(event.creature);

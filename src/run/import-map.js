@@ -113,7 +113,7 @@ function doorLines(portals) {
 
 /** Whether opening a door lets a Medium creature step somewhere it couldn't. */
 function doorLetsThrough(map, i) {
-  const shut = createGrid(map);
+  const shut = createGrid(map, { doors: { [i]: 'closed' } });
   const open = createGrid(map, { doors: { [i]: 'open' } });
   const { from, to } = map.doors[i];
   const range = (axis) => {
@@ -124,6 +124,46 @@ function doorLetsThrough(map, i) {
   return range(0).some((x) => range(1).some((y) => [{ x: x + 1, y }, { x, y: y + 1 }].some((next) =>
     next.x < map.size[0] && next.y < map.size[1]
     && stepBlocked(shut, { x, y }, next) !== null && stepBlocked(open, { x, y }, next) === null)));
+}
+
+/** What someone should know about a map's doors before a fight on it. */
+function doorNotes(map) {
+  const doors = map.doors ?? [];
+  const notes = [];
+  const stuck = doors.filter((_, i) => !doorLetsThrough(map, i));
+  if (stuck.length) {
+    const where = stuck.map(({ from, to }) => `(${from.map((v) => +v.toFixed(2)).join(', ')}) to (${to.map((v) => +v.toFixed(2)).join(', ')})`);
+    notes.push(`Nobody can walk through these doors even when they are open, because the wall beside them is in the way of every square: ${where.join('; ')}. A door has to leave the middle of a square clear, so widen or move it in the JSON, and the walls beside it.`);
+  }
+  const shut = doors.filter(({ state }) => state === 'closed').length;
+  if (shut) notes.push(`${shut} ${shut === 1 ? 'door is' : 'doors are'} closed. Nobody opens doors during a fight yet, so ${shut === 1 ? 'it stays' : 'they stay'} shut.`);
+  return notes;
+}
+
+const PICTURE_TYPES = { png: 'png', jpeg: 'jpg', webp: 'webp' };
+
+/**
+ * A map saved by the marking page (web/mark.html): our own format, with the picture inside it as
+ * picture.data. The picture becomes a file of its own, named after the map.
+ * @param {object} saved the parsed file
+ * @param {string} [name] another id for the map
+ * @returns {{ map: object, image: Buffer | null, notes: string[] }}
+ */
+export function fromMarked(saved, name = saved?.id) {
+  if (!saved || typeof saved !== 'object' || !Array.isArray(saved.size)) throw new Error("The file isn't a map from the marking page.");
+  const { picture, ...rest } = saved;
+  const map = { ...rest, id: name };
+  let image = null;
+  if (picture) {
+    const { data, ...about } = picture;
+    const [, type, base64] = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(data ?? '') ?? [];
+    if (!type) throw new Error('The map has no picture inside it. Open it on the marking page, choose its picture there and save it again.');
+    image = Buffer.from(base64, 'base64');
+    map.picture = { ...about, file: `${name}.${PICTURE_TYPES[type]}` };
+  }
+  const problems = checkMap(map);
+  if (problems.length) throw new Error(`The marked map is not valid: ${problems.join(' ')}`);
+  return { map, image, notes: doorNotes(map) };
 }
 
 /**
@@ -213,17 +253,13 @@ export function fromUvtt(uvtt, name, imageFile = `${name}.png`) {
     notes.push(`The file doesn't say which of its lines are walls. Lines that end somewhere else became walls (${amongObjects.walls}), and lines that come back to their start became furniture, which can be seen over (${amongObjects.outlines}). A room or pillar drawn as a closed shape needs "sight" added to its "blocks" by hand.`);
   }
 
-  const stuck = doors.filter((_, i) => !doorLetsThrough(map, i));
-  if (stuck.length) {
-    const where = stuck.map(({ from, to }) => `(${from.map((v) => +v.toFixed(2)).join(', ')}) to (${to.map((v) => +v.toFixed(2)).join(', ')})`);
-    notes.push(`Nobody can walk through these doors even when they are open, because the wall beside them is in the way of every square: ${where.join('; ')}. A door has to leave the middle of a square clear, so widen or move it in the JSON, and the walls beside it.`);
-  }
+  notes.push(...doorNotes(map));
 
   return {
     map,
     notes: [
       ...notes,
-      'Universal VTT files do not record Difficult Terrain, cover or height. Add those by hand in the JSON until the marking page (P42) exists.',
+      'Universal VTT files do not record Difficult Terrain, cover or height. Add those on the marking page: open web/mark.html, and there the map from content/maps and its picture. Then bring the saved map in with --replace.',
       'Light range is in squares; bright is half the range in feet (a guess), dim the full range.',
     ],
   };

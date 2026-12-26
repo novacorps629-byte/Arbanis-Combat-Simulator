@@ -396,7 +396,11 @@ function subclassRolls(
 ): Pick<Combatant, "fanatical_focus" | "living_legend" | "maneuver_checks"> {
   const skills = maneuverSkills(rules);
   const focus = rules.includes("fanatical_focus") && !c.refocused;
-  const legend = rules.includes("living_legend") && !c.used.reaction;
+  const legend =
+    rules.includes("living_legend") &&
+    !c.used.reaction &&
+    !conditionsOf(ctx, c).has("incapacitated") &&
+    !conditionSays(ctx, c, "no_reactions");
   if (!skills.length && !focus && !legend) return {};
   const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
   const raging = sheet.toggles.some((t) => t.active && t.key.endsWith(":rage"));
@@ -2944,7 +2948,7 @@ function run(
         dealt = taken.dealt;
         hurt(c, before, instances, defenses);
         warded = t.hp > 0 && taken.hp === 0 ? wardOf(c, taken.died) : null;
-        if (!warded && t.hp > 0 && taken.hp === 0) rescued = subclasses.rescues(c);
+        if (!warded && t.hp > 0 && taken.hp === 0) rescued = subclasses.rescues(c, taken.died);
         if (warded || rescued) survives = true;
         else if (c.monster !== null && t.hp > 0 && taken.hp === 0) {
           survives = fortitude(c, t, instances, dealt, a.critical ?? false);
@@ -7382,6 +7386,7 @@ function run(
           subclasses.guard(t),
         ].flat(),
         boost: own.boost,
+        certain: own.certain,
         on_hit: own.on_hit,
         holds,
         savage,
@@ -14863,8 +14868,7 @@ function run(
         if (!whom.length) fail(message("refusal.not_concentrating", { name: c.name }));
         for (const t of whom) checkForm(t, spell, action.form);
         takeAction(c, "Magic", bonus);
-        for (const t of whom)
-          takeForm(t, action.form as string, sourceOf(spell), spell.name, true);
+        for (const t of whom) takeForm(t, action.form as string, sourceOf(spell), spell.name, true);
         break;
       }
       const aims = action.target === undefined ? undefined : find(action.target);
@@ -16794,7 +16798,9 @@ function run(
         !!action.free &&
         c.character !== null &&
         !!characterRestSheet(c).limited_uses.find((x) => x.key === action.free)?.casts?.silent;
-      if (!mute && /\bV\b/.test((wish ?? spell).components) && conditionSays(ctx, c, "no_verbal"))
+      // Nor has the Darkness of Shadow Arts (Warrior of Shadow).
+      const wordless = mute || !!action.free?.endsWith(":shadow-arts");
+      if (!wordless && /\bV\b/.test((wish ?? spell).components) && conditionSays(ctx, c, "no_verbal"))
         refuse(message("refusal.no_verbal", { name: c.name, spell: spell.name }));
       // Through a magic item (our addition): no slot, no components, and the item pays.
       const through = action.item ? powerFor(c, action.item, action.power) : null;
@@ -16809,8 +16815,7 @@ function run(
         action.bonus_action === true &&
         !through &&
         // Spell Breaker (Abjurer; our addition): "you can cast Dispel Magic as a Bonus Action".
-        ((spell.lists.includes("paladin") &&
-          encounterCombatant(e, c.id, ctx).rules.includes("swift_spells")) ||
+        (encounterCombatant(e, c.id, ctx).rules.includes("swift_spells") ||
           (spell.id === "dispel-magic" &&
             encounterCombatant(e, c.id, ctx).rules.includes("spell_breaker")) ||
           // "spells with a casting time of an action have one of a Bonus Action" (P53).
@@ -17177,7 +17182,9 @@ function run(
         spendDaily(c, `${line.action}#${line.spell}`, line.per_day, spell.name);
         if (line.recharge) c.expended.push(line.action);
       };
-      const said = wish ? "V" : line ? lineComponents(c, line, cast) : cast.components;
+      // Shadow Arts: "without spell components".
+      const bare = !!free?.key.endsWith(":shadow-arts");
+      const said = wish ? "V" : line ? lineComponents(c, line, cast) : bare ? "" : cast.components;
       const silent = modifiersOn(e, c.id).find(({ modifier: m }) => m.no_verbal);
       if (silent && !through && /\bV\b/.test(said) && !(released && releasing?.held)) {
         fail(message("refusal.silenced", { name: c.name, label: silent.label }));
@@ -18474,7 +18481,11 @@ function gridSpace(ctx: EncounterContext, c: EncounterCombatant): GridSpace {
 /** The senses a stat block or a sheet gives, in feet, and what a spell gives (Darkvision). */
 function sensesOf(e: Encounter, ctx: EncounterContext, c: EncounterCombatant): Senses {
   const own = ownSenses(ctx, c);
-  const through = e.zones.filter((z) => z.clear_to_caster && z.by === c.id).map((z) => z.id);
+  // Shadow Arts (Warrior of Shadow; our addition): it sees through the Darkness it has made.
+  const shaded = c.character !== null && rulesOf(ctx, c).includes("shadow_arts");
+  const through = e.zones
+    .filter((z) => z.by === c.id && (z.clear_to_caster || (shaded && z.spell === "darkness")))
+    .map((z) => z.id);
   if (through.length) return { ...lentSenses(e, ctx, c, own), sees_through: through };
   return lentSenses(e, ctx, c, own);
 }
@@ -18486,15 +18497,9 @@ function lentSenses(
   own: Senses,
 ): Senses {
   const lent = modifiersOn(e, c.id);
-  // Shadow Arts (Warrior of Shadow; our addition): it sees through the Darkness it has made.
-  const veiled =
-    c.character !== null &&
-    e.zones.some((z) => z.by === c.id && z.spell === "darkness") &&
-    rulesOf(ctx, c).includes("shadow_arts");
-  if (!lent.length) return veiled ? { ...own, devils_sight: 120 } : own;
+  if (!lent.length) return own;
   return {
     ...own,
-    ...(veiled ? { devils_sight: 120 } : {}),
     darkvision: Math.max(own.darkvision, ...lent.map(({ modifier: m }) => m.darkvision ?? 0)),
     // True Seeing (p. 171)
     truesight: Math.max(own.truesight, ...lent.map(({ modifier: m }) => m.truesight ?? 0)),

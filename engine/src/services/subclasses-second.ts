@@ -41,6 +41,7 @@ export interface SubclassKit {
     wise: boolean,
     options?: readonly Option[],
     moment?: "attack_hits" | "initiative_declared",
+    known?: { expects?: number; amount?: number },
   ): string | null;
   says(c: C, feature: string, on?: C | null): void;
   until(c: C, at: "start" | "end"): EffectEnd;
@@ -147,9 +148,9 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
         c.extra_movement += tools.walks(c);
       }
     }
-    if (knows(c, "vitality_of_the_tree")) {
-      if (shields(c, levelOf(c, "barbarian"))) sapped(c, c, levelOf(c, "barbarian"));
-    }
+    // Its own Temporary Hit Points stay when the Rage ends. Only those it gives away vanish.
+    if (knows(c, "vitality_of_the_tree") && shields(c, levelOf(c, "barbarian")))
+      e.marks = e.marks.filter((m) => !(m.kind === "tree_life" && m.on === c.id));
     const far = poolOf(c, "travel-along-the-tree");
     if (far?.spent) tools.play(c, { type: "restore_use", key: far.key });
   };
@@ -183,22 +184,42 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
     const amount = rollDamage([{ dice: `${dice}d6`, bonus: 0, type: "healing" }], { rng }).total;
     if (shields(t, amount)) sapped(c, t, amount);
   };
-  /** Branches of the Tree: whoever starts a turn near it can be pulled beside it. */
+  /**
+   * Branches of the Tree: whoever starts a turn near it, friend or foe, can be brought beside it,
+   * and then have a Speed of 0. A friend lets it happen, and keeps its Speed.
+   */
   const branches = (c: C): void => {
-    for (const by of foes(c)) {
-      if (by.character === null || apart(by, c) > 30 || apart(by, c) <= 5) continue;
+    for (const by of e.combatants) {
+      if (by === c || by.character === null || !up(by) || !c.position) continue;
+      if (apart(by, c) > 30) continue;
       if (!knows(by, "branches_of_the_tree") || !active(by, "rage")) continue;
       if (!tools.hasReaction(by) || !tools.sees(by, c)) continue;
-      const beside = (at: { x: number; y: number }) => {
-        const d = apart(by, { ...c, position: at, altitude: by.altitude });
-        return d === 5 && tools.seesAt(by, c, at);
-      };
-      const at = tools.nearestPlace(c, 60, beside);
-      if (!at || !ask(by, "Branches of the Tree", c, true)) continue;
+      const seen = (at: { x: number; y: number }) => tools.seesAt(by, c, at);
+      const beside = (at: { x: number; y: number }) =>
+        apart(by, { ...c, position: at, altitude: by.altitude }) <= 5 && seen(at);
+      // Within 5 feet of the Barbarian, or else the nearest place to it that is free.
+      const at =
+        tools.nearestPlace(c, 60, beside) ??
+        tools.nearestPlace({ ...c, position: by.position }, 60, seen);
+      const friend = tools.allied(c.id, by);
+      const share = (x: C) => tools.view(x.id).hp / tools.view(x.id).max_hp;
+      const beset = (x: C) => foes(x).some((y) => apart(x, y) <= 5);
+      const wise =
+        apart(by, c) > 5 &&
+        (friend ? share(c) < 0.35 && beset(c) && !beset(by) : share(by) >= 0.35);
+      const ways = friend
+        ? [{ id: "pull", label: "Bring it here" }]
+        : [
+            { id: "hold", label: "Bring it here, and Speed 0" },
+            { id: "pull", label: "Bring it here" },
+          ];
+      const picked = at && ask(by, "Branches of the Tree", c, wise, ways);
+      if (!at || !picked) continue;
       by.used.reaction = true;
       says(by, "Branches of the Tree", c);
-      if (!fails(by, c, "str", dcOf(by, "str"), "Branches of the Tree")) continue;
+      if (!friend && !fails(by, c, "str", dcOf(by, "str"), "Branches of the Tree")) continue;
       tools.teleport(c, { ...at, altitude: by.altitude });
+      if (picked !== "hold") return;
       const modifier = ModifierSchema.parse({ speed_zero: true });
       tools.addModifiers(
         c,
@@ -238,12 +259,14 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
       if (!ids.includes(by.id) || by.character === null || !up(by)) continue;
       if (!knows(by, "tandem_footwork") || leftOf(by, "bardic-inspiration") < 1) continue;
       if (tools.conditionsOf(by).has("incapacitated")) continue;
-      if (!ask(by, "Tandem Footwork", null, true, undefined, "initiative_declared")) continue;
+      const band = friends(by).filter((y) => apart(by, y) <= 30 && kit.heeds(y, by));
+      // The last die is worth more later, unless several of them get ahead with it.
+      const wise = leftOf(by, "bardic-inspiration") > 1 || band.length > 1;
+      if (!ask(by, "Tandem Footwork", null, wise, undefined, "initiative_declared")) continue;
       spend(by, "bardic-inspiration");
       const rolled = rolls(by, bardicDie(by), "Tandem Footwork");
       says(by, "Tandem Footwork");
-      for (const x of [by, ...friends(by).filter((y) => apart(by, y) <= 30 && kit.heeds(y, by))])
-        out.set(x.id, Math.max(rolled, out.get(x.id) ?? 0));
+      for (const x of [by, ...band]) out.set(x.id, Math.max(rolled, out.get(x.id) ?? 0));
     }
     return out;
   };
@@ -356,6 +379,8 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
     return [t, ...friends(t)].flatMap((by) => {
       if (by.character === null || apart(by, t) > 10 || !tools.hasReaction(by)) return [];
       if (!knows(by, "glorious_defense") || !leftOf(by, "glorious-defense")) return [];
+      // "another creature you can see", or itself.
+      if (by !== t && !tools.sees(by, t)) return [];
       const bonus = Math.max(1, tools.view(by.id).modifiers.cha);
       const used = () => {
         by.used.reaction = true;
@@ -384,9 +409,9 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
       }
     }
   };
-  /** Undying Sentinel: the Hit Points it has instead of 0. */
-  const undying = (t: C): number | null => {
-    if (!knows(t, "undying_sentinel") || !leftOf(t, "undying-sentinel")) return null;
+  /** Undying Sentinel: the Hit Points it has instead of 0, unless it is killed outright. */
+  const undying = (t: C, died: boolean): number | null => {
+    if (died || !knows(t, "undying_sentinel") || !leftOf(t, "undying-sentinel")) return null;
     if (!ask(t, "Undying Sentinel", null, true)) return null;
     spend(t, "undying-sentinel");
     const hp = Math.min(1 + 3 * levelOf(t, "paladin"), tools.view(t.id).max_hp);
@@ -412,26 +437,36 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
     const fist = line?.name === FIST;
     const attuned = fist && active(c, "elemental-attunement");
     let harmed = false;
-    const boost = (total: number, ac: number): number => {
-      if (!line?.weapon || !active(c, "living-legend")) return 0;
-      if (tools.current()?.id !== c.id || c.features_used.includes(UNERRING)) return 0;
-      if (!ask(c, "Living Legend: Unerring Strike", aim(), true)) return 0;
+    /** Unerring Strike: a miss hits after all, a natural 1 too. */
+    const certain = (): boolean => {
+      if (!line?.weapon || !active(c, "living-legend")) return false;
+      if (tools.current()?.id !== c.id || c.features_used.includes(UNERRING)) return false;
+      if (!ask(c, "Living Legend: Unerring Strike", aim(), true)) return false;
       c.features_used.push(UNERRING);
       says(c, "Unerring Strike", aim());
-      return Math.max(0, ac - total);
+      return true;
     };
-    const on_hit = (): DamagePart[] => {
+    /** `expects`: what the hit should do without anything more. */
+    const on_hit = (expects?: number): DamagePart[] => {
       const parts: DamagePart[] = [];
       if (!line || !fist) return parts;
       const t = aim();
-      if (attuned && knows(c, "elemental_epitome") && !c.features_used.includes(EPITOME)) {
+      // Empowered Strikes: "once on each of your turns", of the same type as the strike.
+      const own = tools.current()?.id === c.id;
+      if (own && attuned && knows(c, "elemental_epitome") && !c.features_used.includes(EPITOME)) {
         c.features_used.push(EPITOME);
-        const type = isElement(line.damage_type) ? line.damage_type : elementFor(t);
-        parts.push({ dice: `1d${martialDie(c)}`, bonus: 0, type });
+        parts.push({ dice: `1d${martialDie(c)}`, bonus: 0, type: line.damage_type });
       }
       if (knows(c, "hand_of_harm") && !c.features_used.includes(HARM)) {
         const free = freely(c, facts.flurry);
-        if ((free || leftOf(c, "focus-points") > 0) && ask(c, "Hand of Harm", t, true)) {
+        const { defenses } = tools.view(t.id);
+        const shrugs =
+          defenses.immunities?.includes("necrotic") || defenses.resistances?.includes("necrotic");
+        const poisons = knows(c, "physicians_touch") && !kit.immune(c, t, "poisoned");
+        const wise = !shrugs || (poisons && !tools.conditionsOf(t).has("poisoned"));
+        const known = expects === undefined ? {} : { expects };
+        const able = free || leftOf(c, "focus-points") > 0;
+        if (able && ask(c, "Hand of Harm", t, wise, undefined, "attack_hits", known)) {
           c.features_used.push(HARM);
           if (free) merciful(c);
           else spend(c, "focus-points");
@@ -488,7 +523,7 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
         tools.applyTo(t, [{ type: "add_condition", condition: "prone" }]);
       }
     };
-    return { boost, on_hit, done };
+    return { certain, on_hit, done };
   };
   /** Advantage and Disadvantage: the wolf and the lion of a Wild Heart, and a Shadow Step. */
   const modes = (c: C, t: C, melee: boolean): ModeReason[] => {
@@ -510,16 +545,17 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
 
   // --- turns, and what is looked at after every action -----------------------------------------
   const turnStarts = (c: C): void => {
+    // Elder Champion: "At the start of each of your turns, you regain 10 Hit Points", at 0 too.
+    if (active(c, "elder-champion") && !tools.sheetOf(c)?.play.dead) {
+      tools.mends(c, 10);
+      notes.push(message("feature.heals", { name: c.name, amount: 10 }));
+    }
     branches(c);
     if (!up(c)) return;
     alacrity(c);
     if (c.character === null) return;
     vitality(c);
     attunes(c);
-    if (active(c, "elder-champion") && !tools.conditionsOf(c).has("incapacitated")) {
-      tools.mends(c, 10);
-      notes.push(message("feature.heals", { name: c.name, amount: 10 }));
-    }
   };
   const turnEnds = (c: C): void => {
     if (up(c)) dancesAway(c);
@@ -625,10 +661,13 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
           tools.fail(message("refusal.no_darkness", { name: c.name }));
           return true;
         }
+        if (c.features_used.includes(f.key))
+          tools.fail(message("refusal.once_each_turn", { feature: f.name }));
         const feet = apart(c, { ...c, position: { x: Math.floor(to.x), y: Math.floor(to.y) } });
         if (feet > 60)
           tools.fail(message("refusal.move_more_feet_turn", { name: c.name, left: 60 }));
         dark.point = { x: to.x, y: to.y };
+        c.features_used.push(f.key);
         return true;
       }
       case "cloak_of_shadows": {
@@ -664,6 +703,8 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
       case "inspiring_smite": {
         if (!c.features_used.includes(SMITTEN))
           tools.fail(message("refusal.after_a_smite", { name: c.name, feature: f.name }));
+        // Once for each Divine Smite.
+        c.features_used.splice(c.features_used.indexOf(SMITTEN), 1);
         const near = [c, ...friends(c)].filter((x) => apart(c, x) <= 30);
         const wanted = more.targets.length ? more.targets : near;
         if (wanted.some((x) => !near.includes(x)))

@@ -355,7 +355,7 @@ export function subclassFeatures(tools: SubclassTools) {
 
     const boost = (total: number, ac: number): number => {
       const next = !spent && rolls && knows(c, "maneuver_precision_attack") ? superiority(c) : null;
-      if (!next) return also.boost(total, ac);
+      if (!next) return 0;
       // The free d8 of Relentless when that will likely do, and else a bigger die of its own.
       const big = next.free && (next.own ?? 0) > next.die && ac - total > next.die / 2;
       const die = big ? (next.own as number) : next.die;
@@ -451,7 +451,7 @@ export function subclassFeatures(tools: SubclassTools) {
           else parts.push({ dice, bonus: 0, type: own });
         }
       }
-      parts.push(...dreadful(t, critical), ...also.on_hit(), ...lunar());
+      parts.push(...dreadful(t, critical), ...also.on_hit(expects(critical).expects), ...lunar());
       // Combat Inspiration, Offense: the die goes on the damage.
       const bard = inspirer(c);
       if (bard && c.inspiration && rolls) {
@@ -541,7 +541,7 @@ export function subclassFeatures(tools: SubclassTools) {
       third.landed(c, aim(), line, hit);
       avenges(c);
     };
-    return { boost, on_hit, done };
+    return { boost, certain: also.certain, on_hit, done };
   };
 
   /** Allies who could move with their Reaction (Maneuvering Attack). */
@@ -642,11 +642,11 @@ export function subclassFeatures(tools: SubclassTools) {
     };
   };
   /** Rage of the Gods: the Hit Points of someone who would drop to 0, or `null`. */
-  const rescues = (t: C): number | null => {
+  const rescues = (t: C, died: boolean): number | null => {
     if (e.round === 0) return null;
     const broken = wild.breaks(t);
     if (broken !== null) return broken;
-    const own = later.undying(t);
+    const own = later.undying(t, died);
     if (own !== null) return own;
     // The Zealot can save themselves too (Allen, 25 December 2026).
     for (const by of [t, ...friends(t)]) {

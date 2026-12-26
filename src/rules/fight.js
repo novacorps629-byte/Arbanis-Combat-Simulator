@@ -639,7 +639,8 @@ function spreadClouds(state) {
     squares: engine.zoneSquares(state.encounter, id, context(state)).map(({ x, y }) => key(x, y)),
     level: obscures === 'light' ? 'light' : 'heavy',
     magical: obscures === 'darkness',
-    ...(clear ? { zone: id } : {}),
+    // Whoever it is clear to looks through this one alone: Hallow, and a Warrior of Shadow's Darkness.
+    ...(clear || obscures === 'darkness' ? { zone: id } : {}),
   }));
   const { id, doors, clouds: were, ...rest } = state.map;
   const glows = glowsOf(state);

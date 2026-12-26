@@ -407,7 +407,7 @@ const SECOND = {
   },
   move_darkness({ state, me, offer }) {
     const zone = state.encounter.zones.find(({ by, spell, point }) => by === me.id && spell === 'darkness' && point);
-    if (!zone) return;
+    if (!zone || me.features_used.some((id) => id.endsWith(':move-darkness'))) return;
     const near = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
     for (const x of others(state, me, { ally: false }).filter((y) => near(y) <= 60 && !isHiddenFrom(state, me.id, y.id))) {
       const { position, size } = spaceOf(state, x.id);
@@ -509,7 +509,7 @@ export function inAttacks(state, me, spells) {
     .map((entry) => ({ ...entry, cost: 'attack', label: `${entry.label} (in place of ${catalog.spells[entry.action.spell].level ? 'two attacks' : 'an attack'})`, action: { ...entry.action, in_attack: true } }));
 }
 
-/** Elder Champion: the Paladin's spells that take an action, as a Bonus Action too (oath-of-the-ancients.json). */
+/** Elder Champion: its spells that take an action, as a Bonus Action too (oath-of-the-ancients.json). */
 export function swiftly(state, me, spells) {
   const { rules } = viewOf(state, me.id);
   // A Wild Magic Surge (wild-magic-sorcery.json) makes every spell that quick for a minute.
@@ -517,7 +517,7 @@ export function swiftly(state, me, spells) {
   if (me.character === null || !(quick || ['swift_spells', 'spell_breaker'].some((id) => rules.includes(id)))) return [];
   const { catalog } = around(state);
   // Dispel Magic for an Abjurer (abjurer.json).
-  const swift = (id) => quick || (rules.includes('swift_spells') && catalog.spells[id].lists.includes('paladin')) || (rules.includes('spell_breaker') && id === 'dispel-magic');
+  const swift = (id) => quick || rules.includes('swift_spells') || (rules.includes('spell_breaker') && id === 'dispel-magic');
   return spells
     .filter(({ cost, action }) => cost === 'action' && !action.metamagic && swift(action.spell))
     .map((entry) => ({ ...entry, cost: 'bonus_action', label: `${entry.label} as a Bonus Action`, action: { ...entry.action, bonus_action: true } }));

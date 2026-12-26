@@ -1,0 +1,29 @@
+{
+  "id": "glimmer-phial",
+  "name": "Glimmer Phial",
+  "source": "arbanis",
+  "category": "potion",
+  "rarity": "Potent",
+  "consumable": true,
+  "description": "A witch's brew. As an action you throw it up to 30 feet. Outlines the creatures in a 20-foot Cube, as for the Faerie Fire spell, without Concentration. The DC is 15, or 17 from witch level 15.",
+  "throws": {
+    "spell": "glimmer-phial",
+    "dc": 15
+  },
+  "brew": [
+    {
+      "level": 1,
+      "throws": {
+        "spell": "glimmer-phial",
+        "dc": 15
+      }
+    },
+    {
+      "level": 15,
+      "throws": {
+        "spell": "glimmer-phial",
+        "dc": 17
+      }
+    }
+  ]
+}

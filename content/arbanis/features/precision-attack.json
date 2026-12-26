@@ -1,0 +1,18 @@
+{
+  "id": "precision-attack",
+  "name": "Precision Attack",
+  "source": "arbanis",
+  "category": "maneuver",
+  "description": "When you miss with an attack roll, add a Superiority Die to the roll, which can turn the miss into a hit. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "grants": {
+    "rules": [
+      "maneuver_precision_attack"
+    ],
+    "traits": [
+      {
+        "name": "Precision Attack",
+        "text": "When you miss with an attack roll, add a Superiority Die to the roll, which can turn the miss into a hit."
+      }
+    ]
+  }
+}

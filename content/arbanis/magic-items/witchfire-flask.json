@@ -1,0 +1,36 @@
+{
+  "id": "witchfire-flask",
+  "name": "Witchfire Flask",
+  "source": "arbanis",
+  "category": "potion",
+  "rarity": "Common",
+  "consumable": true,
+  "description": "A witch's brew. As an action you throw it up to 30 feet. Each creature in a 10-foot-radius Sphere makes a Dexterity saving throw or takes 2d6 Fire damage (4d6 from witch level 9, 8d6 from 15). The DC is 13, or 15 from witch level 15.",
+  "throws": {
+    "spell": "witchfire-flask",
+    "dc": 13
+  },
+  "brew": [
+    {
+      "level": 1,
+      "throws": {
+        "spell": "witchfire-flask",
+        "dc": 13
+      }
+    },
+    {
+      "level": 9,
+      "throws": {
+        "spell": "witchfire-flask-strong",
+        "dc": 13
+      }
+    },
+    {
+      "level": 15,
+      "throws": {
+        "spell": "witchfire-flask-deep",
+        "dc": 15
+      }
+    }
+  ]
+}

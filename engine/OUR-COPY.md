@@ -456,7 +456,6 @@ A stat block's own text now works from structured fields, on `attack`, `save`, t
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
 - The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, and 3 in the turns it uses Hasten. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.
 - The Storm Giant's Lightning Storm had no area, and the Giant Ape's Boulder Toss no range. Both are corrected in `content/srd/patches.json`.
-- A Multiattack that can replace an attack with a use of Spellcasting still can't: that waits for P32. What else a Multiattack does besides attacks works since P31.
 - A dead character still makes the save at the end of its last turn against an effect such as Hold Person. It changes nothing.
 
 - A thin wall gives no cover to someone right behind it: two creatures on either side of one have no cover from each other, and further back it can count as Half. Our own grid gets this right, so it only matters without a `grid`.
@@ -612,3 +611,79 @@ The rules of a Rogue subclass that isn't in the SRD, from the sheet Allen checke
 - `schemas/`: regenerated with `npm run content`.
 
 The tests are in `test/rules/assassin.rules.js`, outside the engine.
+
+### Wands, staffs, rods and Spell Scrolls (P46, 2026-12-25)
+
+What each item does is data in `content/srd/magic-items.json`. These are the rules it can name. Pages are from the SRD 5.2.1.
+
+- **Spells from an item.** A power can say `changes`, for a spell that the item casts differently: Wand of Fear's Cone of 60 feet (p. 250). `addItemPowers` files that version as a spell of its own (`item_version`), on no class's list. Item spells take no Material components.
+- **Last charges (`last_charge`).** The d20 after the last charge: destroyed or turned into another item on a 1, charges back on a 20 (pp. 245 to 251). `regains` can be a number, and `starts` says how many charges a new item has.
+- **Powers used on a hit or a save (`reacts`).** Staff of Striking, Staff of Withering, Staff of Thunder and Lightning and Rod of Lordly Might ask after a hit (decision `item_hit`). Staff of Charming (p. 245) turns a failed save into a success (`resist_enchantment`) and a spell back on its caster (`reflect_enchantment`).
+- **Absorbing (`absorbs`).** Rod of Absorption (p. 241) and Staff of the Magi (p. 246) take in a spell cast at their holder alone, with the decision `absorb_spell`. `makes_slot` turns the rod's energy into a spell slot.
+- **Retributive Strike (`breaks`; pp. 245 and 246).** The staff breaks, for so many times its charges.
+- **Spell Scrolls (p. 244).** A scroll is a `variant` for each spell there is (`"$variant"`). `services/items.ts` has the table of save DCs and attack bonuses. A spell of too high a level takes a check (`readsScroll`), and one that takes longer than an action can't be read in a fight.
+- **Wand of Wonder (p. 251).** Its table is the new `services/wonder.ts`. Powers that only the table uses are `hidden`.
+- **Shapes of an item (`shifts`).** Rod of Lordly Might is a Mace, Longsword, Battleaxe or Spear (p. 241). Staff of the Python is called back with `recalls`, and `shatters` when its snake dies (p. 247).
+- **Rules.** `spells_past_half_cover` (Wands of the War Mage, p. 251), `resist_enchantment` and `use_magic_device` (Thief, p. 64: a d6 that can save the charges, and any scroll with Intelligence).
+- **Zones.** `clear_to_caster` (the cloud of the Staff of Swarming Insects, p. 246), and the space where a Rod of Alertness is planted is in its own light.
+
+The code is in `src/models`, `src/content/catalog.ts`, `src/rules` (`combatant.ts`, `grid.ts`, `items.ts`, `rng.ts`), `src/services` (`encounter.ts`, `items.ts`, `options.ts`, `play.ts`, `wonder.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/items-wands.rules.js` and `test/ai/items.rules.js`, outside the engine.
+
+### The Battle Master, Gloom Stalker, Oath of Vengeance, Path of the Zealot and College of Valor (P50, P51 and P53, 2026-12-25)
+
+The rules of five subclasses that aren't in the SRD, from the sheets Allen checked. The subclasses and the maneuvers are in `content/arbanis`, outside the engine. `src/services/subclasses.ts` is new and holds what they do. `encounter.ts` calls it where an attack, a save, a turn or a fall to 0 Hit Points needs it.
+
+- **New `rules`**, one for each maneuver (`maneuver_...`) and for the features that a fight has to know of, such as `umbral_sight`, `fanatical_focus` and `rage_of_the_gods`. An action's `subclass` says which of these features it starts.
+- **A damage rider can add half a level** (`half_level`), for Divine Fury.
+- **A question about any of these** is a `feature_choice`, with the best way first.
+- **New marks:** `vowed`, `feinted`, `lunging`, `known`, and `others` (Distracting Strike). `known` lasts for the whole fight.
+- **`free_move`** is a move that a feature gives outside a turn: Relentless Avenger, Maneuvering Attack.
+- **A cantrip in place of an attack** (`in_attack` on `cast`), for the College of Valor.
+- **Simplified:** whoever moves by Maneuvering Attack provokes no Opportunity Attack from anyone, not only from the target.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/sheet.ts`, `src/rules/combatant.ts`, `src/services/encounter.ts`, `src/services/lifetimes.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log. `src/index.ts`: `superiorityOf`.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-martial.rules.js`, outside the engine.
+
+### The witch to level 20 and the War Domain to 17 (P35, 2026-12-25)
+
+The rules are Allen's (the build kit V4, and the War Domain sheet, D177), so none has an SRD page. The data is in `content/arbanis`, outside the engine. New fields change nothing for content without them, and `src/models/content.ts` says what each one means.
+
+- **Charms.** `charm` names one of fourteen in the new `src/services/witchcraft.ts`, which `encounter.ts` calls when an attack, a save, damage, a spell or a Legendary Action happens. A charm costs a charge and the Reaction, or a use of Marked Fate, and asks with the decision `charm`. What answers a hit or damage waits until that is over.
+- **Curses.** Conditions can be `branded`, `fewer_attacks`, `wastes` and `dooms`, and a curse can last `until_its_turn_ends`.
+- **Withering, omens and One Shadow.** `withers` on a free casting, the rules `omens`, `threads_in_hand`, `one_shadow` and `old_magic_remembers`, and `recalls`. Omens use the foretelling rolls of P37. Without the feature, as in the form of a Shapechange, nobody can use the rolls.
+- **Brews.** `brew` on an item gives its doses by witch level.
+- **War God's Blessing.** `blessed` and `spends` on a free casting.
+- **Spells outside the SRD.** `drags`, `arrives`, `crowns`, `force.reach`, and `starts` on a zone. The decision `crown` asks whom someone under a Crown of Madness attacks.
+- **Choices.** Choices of one class with the same `tag` never offer the same option twice.
+- **Settings.** `charms_hurt` and `corn_dolly`.
+- **Changing shape.** Whoever had burrowed in a form that ends, and can't burrow itself, comes up out of the ground. The rules don't say what happens to it.
+
+The code is in `src/models`, `src/rules` (`build-resolution.ts`, `casting.ts`, `combatant.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `play.ts`, `witchcraft.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the saved list of public names are regenerated. The tests are in `test/rules/witch-levels.rules.js`, `witch-charms.rules.js`, `war-domain.rules.js` and `test/ai/arbanis.rules.js`, outside the engine.
+
+### Casters, shape-changers and summoners (P32, 2026-12-25)
+
+What monsters do with spells, forms and other creatures, as data in `content/srd/patches.json`. Pages are from the SRD 5.2.1.
+
+- **What a stat block can say.** `casts.twice` (Hellfire Spellcasting: two spells with one action, one of them this one), `casts.shuns_light` (Phantasms), the note "another creature" on a spell (Unicorn's Blessing), `stores` (Spell Storing), `escapes` (Misty Escape), `targets.or_charmed` (a vampire's Bite), and the deeds `shift`, `raise`, `animate` and `ethereal` with `brings`.
+- **Casting in a Multiattack.** `cast` takes `multiattack` and `replaces`, like `save_action`: the spell is one of the attacks, or goes beside them. Which spells may do that is for the caller, who reads the text.
+- **Shape-Shift.** A combatant's `form` is one of the forms of its own stat block. `formedMonster` in `src/rules/shapes.ts` gives that form's size, Speeds and abilities ("Bite (Wolf or Hybrid Form Only)"), and `formOf` says which it is. Hit Points and everything else stay. A vampire's mist takes no actions and resists everything but sunlight. The settings `mimic` and `shapes` say which form a creature starts in.
+- **Moonbeam (p. 151)** gives a shape-shifted creature that fails its save the true form back, also from Wild Shape and Polymorph, and keeps it so until it has left the light (`beamed`).
+- **Create Specter and Animate Trees.** `bring` has become `bringOne`, which can also say what the new creature lacks, its scores, and how far from its maker it lasts (`leash`). The caller says where the trees are.
+- **Shield as a monster's Reaction.** `shieldOf` and the Counterspell of a stat block share one count of uses (`reactionSpell`).
+- **The new action `store`** puts a spell in a Shield Guardian before the fight starts, with its caster's numbers. It keeps the caster's ability modifier (`casts.modifier`) and the spell's own casting time.
+- **After Antigravity's review of pull request 68.** The deed `ethereal` can be a spell (`spell`, the ghost's), can't be done in an Antimagic Field (p. 109) or while befuddled, and needs a save in a Forcecage (p. 134). Moonbeam holds only whoever was shape-shifted when it failed the save, and a vampire that it holds is destroyed at 0 Hit Points. A cloud of mist can't be on a water square, only above it (p. 336). The dryad's Charm Monster ends when it casts the spell again (p. 282).
+
+The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules` (`shapes.ts`, `rng.ts`), `src/services` (`encounter.ts`, `monster-effects.ts`, `options.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/casters-shapes.rules.js` and `test/ai/casters-shapes.rules.js`, outside the engine.
+
+### Corrections to the spells of levels 6 to 9 (P27, 2026-12-25)
+
+Found by a review of P27 and checked against the SRD 5.2.1. Tests: `test/rules/p27-corrections.rules.js`.
+
+- `services/highest-spells.ts`: what a globe or an Antimagic Field keeps out is now also left out of the Power Words, Maze, Mass Heal, Heal's cure and Conjure Celestial. Disintegrate reaches 60 feet when aimed at a creation of force, and makes a hole in a caged Forcecage (`breached`) instead of ending it. Mass Heal cures only whom it heals (`restores.cures`). Whoever falls into a fissure of an Earthquake has to climb out (modifier `pit`). Tsunami lasts six rounds. Storm of Vengeance is a circle, and its wind disperses gas from the fifth turn on (`gusts`). Prismatic Wall blinds only who sees it, and sheds light. An Antimagic Field lets time go on for what it suppresses, and puts forms and lasting spells aside too (`suppressed.shape`, `suppressed.lasting`).
+- `services/encounter.ts`: an effect that becomes permanent as its time runs out stays (Flesh to Stone). A simulacrum shares its caster's Initiative and can't cast Simulacrum. The target of Animal Shapes can end it with a Bonus Action. Reverse Gravity asks a save only of whoever has something fixed beside it. True Polymorph gives the creature type of the new form.
+- `rules/shapes.ts`, `services/play.ts`: Animal Shapes keeps Intelligence, Wisdom and Charisma. A form knows which spell it came from (`shape_source`).
+- `services/options.ts`: more spells among those that Wish is offered for.

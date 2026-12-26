@@ -7,6 +7,7 @@ import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { folderFiles } from '../../bin/pack-windows.js';
+import { viewCharacter } from '../../src/run/character-screen.js';
 import { check } from '../../src/run/check.js';
 import { loadContent } from '../../src/run/content.js';
 import { makeFight } from '../../src/run/quick.js';
@@ -196,23 +197,28 @@ test('caster with unfinished spell/item warnings, Wild Shape, going back to earl
   );
   assert.equal(wiz.build.forms, undefined);
   assert.equal(wiz.level, 7);
-  // Add a missing/unfinished magic item and confirm it is named before saving
+  // Add a magic item that works in a simpler way and confirm it is named before saving
   const parts = await get('api/character-parts');
-  const missingItem = parts.items.magicItems.find((m) => m.coverage === 'missing' && !m.variants.length && !m.bases.length);
-  assert.ok(missingItem);
-  wiz = await steps(wiz, { do: 'gear', item: missingItem.id, qty: 1 });
-  assert.ok(wiz.unfinished.missing.some((x) => x.what === missingItem.name));
+  const simplerItem = parts.items.magicItems.find((m) => m.coverage === 'simplified' && !m.variants.length && !m.bases.length);
+  assert.ok(simplerItem);
+  wiz = await steps(wiz, { do: 'gear', item: simplerItem.id, qty: 1 });
+  assert.ok(wiz.unfinished.simplified.some((x) => x.what === simplerItem.name));
+
+  // Nothing in the SRD is missing now, so one is marked that way here
+  const content = await loadContent(contentRoot);
+  const marked = { ...content, coverage: { ...content.coverage, items: { ...content.coverage.items, [simplerItem.id]: { ...content.coverage.items[simplerItem.id], mark: 'missing' } } } };
+  assert.ok(viewCharacter(wiz.build, wiz.carry, marked).unfinished.missing.some((x) => x.what === simplerItem.name));
 
   // Save, open, edit in place, and save as copy
   const saved = await post('api/character/save', { build: wiz.build, carry: wiz.carry, name: 'Lyra Starweaver' });
   assert.equal(saved.id, 'lyra-starweaver');
-  assert.ok(saved.unfinished.missing.some((x) => x.what === missingItem.name));
+  assert.ok(saved.unfinished.simplified.some((x) => x.what === simplerItem.name));
 
   const opened = await get('api/character/lyra-starweaver');
   assert.equal(opened.isOwn, true);
-  assert.equal(opened.carry[missingItem.id], 1);
+  assert.equal(opened.carry[simplerItem.id], 1);
 
-  const edited = await steps(opened, { do: 'gear', item: missingItem.id, qty: 0 }, { do: 'level', value: 8 }, { do: 'fillRest' });
+  const edited = await steps(opened, { do: 'gear', item: simplerItem.id, qty: 0 }, { do: 'level', value: 8 }, { do: 'fillRest' });
   const updated = await post('api/character/save', { build: edited.build, carry: edited.carry, name: 'Lyra Starweaver', from: 'lyra-starweaver' });
   assert.equal(updated.id, 'lyra-starweaver');
   assert.equal((await get('api/character/lyra-starweaver')).level, 8);

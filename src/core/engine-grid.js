@@ -5,8 +5,12 @@ import { placeArea } from './area.js';
 import { distance, drop, groundIn, inWater, isRough, jumpBends, offMap, pushBlocked, spaceSquares, standBlocked, stepBlocked, stepCost } from './grid.js';
 import { coverFrom, lightAt, look } from './sight.js';
 
-/** @param {object} grid from createGrid */
-export function engineGrid(grid) {
+/**
+ * @param {object} grid from createGrid
+ * @param {(zones: string[]) => object} [without] the same map without the clouds of these lasting
+ *   areas, for whoever sees through them (Staff of Swarming Insects)
+ */
+export function engineGrid(grid, without = () => grid) {
   const ours = (degree) => degree.replace('_', '-');
   return {
     distance: (a, b) => distance(grid, a, b),
@@ -31,6 +35,6 @@ export function engineGrid(grid) {
       const squares = Array.from({ length: size * size }, (_, i) => lightAt(grid, at.x + (i % size), at.y + Math.floor(i / size)));
       return ['bright', 'dim'].find((level) => squares.includes(level)) ?? 'dark';
     },
-    look: (viewer, senses, target, walls) => look(grid, viewer, senses, target, walls),
+    look: (viewer, senses, target, walls) => look(senses.sees_through ? without(senses.sees_through) : grid, viewer, senses, target, walls),
   };
 }

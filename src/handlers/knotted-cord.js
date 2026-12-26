@@ -1,6 +1,11 @@
-// The witch's Knotted Cord (witch_build_kit_rules.md V4): when an enemy moves into or out of her
-// reach of 5 feet, she can spend a charm charge and her Reaction. The enemy makes a Strength save,
-// or its Speed is 0 until the start of its next turn.
+// The witch's Knotted Cord and Iron Nail (witch_build_kit_rules.md V4), which answer an enemy's step:
+//
+//   Knotted Cord: when an enemy moves into or out of her reach of 5 feet, it makes a Strength save,
+//     or its Speed is 0 until the start of its next turn.
+//   Iron Nail: when a Fey, Fiend or Undead moves into her reach, it takes 3d8 Piercing damage and its
+//     Speed is 0 until the start of its next turn.
+//
+// Each costs a charm charge and her Reaction.
 //
 // D20: coming in is answered in the square it has just stepped into, and going out just before it
 // leaves. Being pushed or pulled never brings either moment (movement.js). It isn't an Opportunity
@@ -12,36 +17,39 @@ import { around, engineCheck, isDown, memberOf } from '../rules/fight.js';
 import { addReaction } from '../rules/moments.js';
 import { crosses } from '../rules/movement.js';
 
-const CORD = 'knotted-cord';
 const REACH = 5;
 
-function ways(state, who, moment) {
-  const { mover, corded = [] } = moment;
+function ways(state, who, moment, charm) {
+  const { mover, charmed = [] } = moment;
   const me = memberOf(state, who);
-  if (me.character === null || corded.includes(who) || isDown(state, me) || me.side === memberOf(state, mover).side) return [];
+  if (me.character === null || charmed.includes(`${who}:${charm}`) || isDown(state, me) || me.side === memberOf(state, mover).side) return [];
   if (crosses(state, who, moment, REACH) !== (moment.kind === 'enters_reach' ? 'in' : 'out')) return [];
   const { build, state: now } = state.characters[me.character];
-  const cord = engine.computePlaySheet(build, now, around(state).catalog).actions.find(({ key }) => key.endsWith(`:${CORD}`));
-  if (!cord) return [];
-  const action = { type: 'feature', id: who, feature: cord.key, target: mover };
-  const label = `${cord.name} on ${memberOf(state, mover).name}`;
+  const own = engine.computePlaySheet(build, now, around(state).catalog).actions.find(({ key }) => key.endsWith(`:${charm}`));
+  if (!own) return [];
+  const action = { type: 'feature', id: who, feature: own.key, target: mover };
+  const label = `${own.name} on ${memberOf(state, mover).name}`;
   return [
     { id: 'reaction', label, action },
     { id: 'fate', label: `${label} (Marked Fate, no Reaction)`, cost: 'free', action: { ...action, fate: true } },
   ].filter((way) => engineCheck(state, way.action).length === 0);
 }
 
-for (const [kind, name] of [['enters_reach', `${CORD}-in`], ['leaves_reach', `${CORD}-out`]]) {
+for (const [charm, kind, name] of [
+  ['knotted-cord', 'enters_reach', 'knotted-cord-in'],
+  ['knotted-cord', 'leaves_reach', 'knotted-cord-out'],
+  ['iron-nail', 'enters_reach', 'iron-nail'],
+]) {
   addReaction({
     id: name,
     moment: kind,
-    choices: (state, who, moment) => ways(state, who, moment).map(({ action, ...way }) => ({ ...way, target: moment.mover })),
+    choices: (state, who, moment) => ways(state, who, moment, charm).map(({ action, ...way }) => ({ ...way, target: moment.mover })),
     take(work, who, moment, choice) {
-      const { action } = ways(work.state, who, moment).find(({ id }) => id === choice);
+      const { action } = ways(work.state, who, moment, charm).find(({ id }) => id === choice);
       // One step is one chance: with Marked Fate she would still have her Reaction for another.
       const { asking } = work.state;
       const top = asking.at(-1);
-      work.state.asking = [...asking.slice(0, -1), { ...top, moment: { ...moment, corded: [...(moment.corded ?? []), who] } }];
+      work.state.asking = [...asking.slice(0, -1), { ...top, moment: { ...moment, charmed: [...(moment.charmed ?? []), `${who}:${charm}`] } }];
       work.act(action);
     },
   });

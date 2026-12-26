@@ -38,6 +38,9 @@ const doing = (more) => ({ roll: 'none', damage: { dice: 0, flat: 0, types: [] }
 const averageDice = (dice) => parseDice(dice).groups.reduce((sum, { sign, count, sides }) => sum + (sign * count * (sides + 1)) / 2, 0);
 const average = (dice) => averageDice(dice) + parseDice(dice).modifier;
 
+/** What Grasping Vine does to whoever it holds, for the tactics (P35). */
+export const GRIPPED = { condition: 'grappled', until: null, escape: 'either' };
+
 /** A lasting force's attack (Spiritual Weapon) with the slot it was cast with. */
 function forceDoes(state, me, spell, zone) {
   const known = sheetOf(state, me)?.spells.find(({ id }) => id === spell.id);
@@ -45,10 +48,11 @@ function forceDoes(state, me, spell, zone) {
   const [item, power] = spell.id.split('--');
   const casting = spell.item_power ? itemCasting(state, me.id, around(state).catalog.magic_items[item].powers.find(({ id }) => id === power))
     : spellcasting.find(({ source }) => source === known?.source) ?? spellcasting[0];
-  const { damage, upcast, attack } = spell.mechanics;
+  const { damage, upcast, attack, save, drags, grips } = spell.mechanics;
   const above = zone.force.slot_level - spell.level;
   return doing({
-    roll: 'attack', bonus: casting.attack_bonus, critical: 20, melee: attack === 'melee', range: zone.force.moves + 5,
+    roll: 'attack', bonus: casting.attack_bonus, critical: 20, melee: attack === 'melee', range: zone.force.moves + (zone.force.reach ?? 5),
+    ...(drags ? { drags } : {}), ...(grips ? { conditions: [GRIPPED] } : {}),
     damage: {
       dice: damage.reduce((sum, { dice }) => sum + averageDice(dice), 0) + above * (upcast?.damage ?? []).reduce((sum, { dice }) => sum + averageDice(dice), 0),
       flat: damage.reduce((sum, { bonus }) => sum + (bonus ?? 0), 0) + (damage.some((part) => part.add_modifier) ? casting.modifier : 0),
@@ -61,7 +65,7 @@ function forceDoes(state, me, spell, zone) {
 export const isHelpful = (mechanics) =>
   Boolean(mechanics) && !mechanics.save && !mechanics.attack && !mechanics.mark &&
   Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives || mechanics.forms
-    || mechanics.temp_hp || mechanics.lifts_curses || mechanics.cures || mechanics.rests || mechanics.restores_slot);
+    || mechanics.temp_hp || mechanics.lifts_curses || mechanics.cures || mechanics.rests || mechanics.restores_slot || mechanics.makes_slot);
 
 /**
  * The ways to cast a spell on one target: the word of a Command, the weapon of Magic Weapon, the
@@ -95,6 +99,17 @@ export function forcePoints(state, target, from, wide = 1) {
   return points.sort((a, b) => feet(a) - feet(b));
 }
 
+/**
+ * Where a vine that reaches so many feet can come up to pull a target: beside its caster or on the
+ * way to it, the nearest to the caster first (Grasping Vine).
+ */
+export function vinePoints(state, target, from, reach = 30) {
+  const { position } = spaceOf(state, target);
+  const points = forcePoints(state, target, from);
+  for (let feet = 10; feet <= reach; feet += 5) points.unshift(towards(position, from, feet / 5));
+  return points;
+}
+
 /** Where a Cube, `side` squares wide, starts from a creature and covers a square (Thunderwave), the most centred first. */
 export function cubesBeside(state, me, side, at) {
   const { position, size } = spaceOf(state, me.id);
@@ -123,6 +138,10 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
 
   // Offered at its own moment, as an attack's follow-up or after a roll.
   if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced || feature.spreads_mark || feature.protects) return;
+  if (feature.subclass) {
+    offerSubclass(state, me, feature, entry, { offer, canAimAt });
+    return;
+  }
   if (feature.key === 'druid:wild-companion') {
     offerCompanion(state, me, entry, add);
     return;
@@ -252,6 +271,45 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   }
 }
 
+/** What a subclass outside the SRD can do in its turn (P50 to P53): whom it is for, and whether it can now. */
+function offerSubclass(state, me, feature, entry, { offer, canAimAt }) {
+  const { subclass: what } = feature;
+  const sheet = sheetOf(state, me);
+  const from = spaceOf(state, me.id);
+  const on = (list) => {
+    for (const x of list.filter(({ id }) => canAimAt(id))) {
+      if (!x.position || (feature.range && feetBetween(state, from, spaceOf(state, x.id)) > feature.range)) continue;
+      offer({ target: x.id }, { label: `${entry.label} ${what === 'bait_and_switch' ? 'with' : 'on'} ${x.name}`, target: x.id });
+    }
+  };
+  if (MANEUVERS.includes(what) && !engine.superiorityOf(sheet, me.features_used)) return;
+  if (what === 'warrior_of_the_gods') {
+    // As many of its d12s as it takes to be whole again, on average.
+    const { spent, max } = sheet.play.uses.find(({ key }) => key.endsWith(':warrior-of-the-gods'));
+    const { hp, max_hp: most } = viewOf(state, me.id);
+    const amount = Math.min(max - spent, Math.ceil((most - hp) / 6.5));
+    if (amount > 0) offer({ amount }, { choose: { amount: max - spent }, does: doing({ heal: Math.min(6.5 * amount, most - hp), range: 0, limited: true, share: amount / (max - spent) }) });
+  } else if (what === 'rage_of_the_gods') {
+    if (me.toggled_on.some((key) => key.endsWith(':rage'))) offer();
+  } else if (what === 'battle_magic') {
+    if (me.features_used.includes('cast-with-an-action')) offer();
+  } else if (what === 'know_your_enemy') {
+    const known = new Set(state.encounter.marks.filter(({ kind }) => kind === 'known').map(({ on: id }) => id));
+    on(others(state, me, { ally: false }).filter(({ id }) => !known.has(id)));
+  } else if (feature.target === 'self') offer();
+  else on(others(state, me, { ally: ['rally', 'bait_and_switch', 'commanders_strike'].includes(what) }));
+}
+const MANEUVERS = ['evasive_footwork', 'feinting_attack', 'lunging_attack', 'rally', 'bait_and_switch', 'commanders_strike'];
+
+/** The College of Valor's cantrips in place of an attack, one in each Attack action (college-of-valor.json). */
+export function inAttacks(state, me, spells) {
+  if (me.character === null || !viewOf(state, me.id).rules.includes('cantrip_attack') || me.features_used.includes('cantrip-attack')) return [];
+  const { catalog } = around(state);
+  return spells
+    .filter(({ cost, action }) => cost === 'action' && catalog.spells[action.spell].level === 0 && !catalog.spells[action.spell].mechanics?.no_combat_effect)
+    .map((entry) => ({ ...entry, cost: 'attack', label: `${entry.label} (in place of an attack)`, action: { ...entry.action, in_attack: true } }));
+}
+
 /**
  * Our own rules on a feature. Martial Arts' Bonus Unarmed Strike is only for someone "unarmed or
  * wielding only Monk weapons" (page 50): the sheet knows about armor, and hands.js what is held.
@@ -268,7 +326,8 @@ const BRUTAL = { forceful: 'brutal_strike', hamstring: 'brutal_strike', staggeri
 /**
  * What can be chosen with an attack: Cunning Strikes (pages 62 to 64), Brutal Strikes (pages 29 and
  * 30), Open Hand Technique (page 52), Tactical Master (page 48). `usual` is what it has unless that
- * is changed: Frenzy's dice, which come with the first hit (page 30), and Force damage (page 51).
+ * is changed: Frenzy's dice, which come with the first hit (page 30), like the Zealot's Divine Fury,
+ * and Force damage (page 51).
  */
 export function attackChoices(state, me, { attack, granted }) {
   const view = viewOf(state, me.id);
@@ -290,8 +349,10 @@ export function attackChoices(state, me, { attack, granted }) {
     ...(line.pact_weapon ? { damage_type: [...new Set([line.damage_type, 'necrotic', 'psychic', 'radiant'])] } : {}),
     ...(canShine(state, me.id, attack) ? { radiant: [true, false] } : {}),
   };
+  const firsts = line.riders.filter(({ id }) => ['frenzy', 'divine-fury'].includes(id) && unused(id))
+    .map(({ id, type }) => ({ rider: id, ...(typeof type === 'string' ? {} : { type: type[0] }) }));
   const usual = {
-    ...(line.riders.some(({ id }) => id === 'frenzy') && unused('frenzy') ? { riders: [{ rider: 'frenzy' }] } : {}),
+    ...(firsts.length ? { riders: firsts } : {}),
     ...(choose.force_damage ? { force_damage: true } : {}),
   };
   return { ...(Object.keys(choose).length ? { choose: { choose } } : {}), usual };
@@ -493,6 +554,14 @@ function turnAreas(state, me, { add, canPay }) {
   }
 }
 
+/** What a magic item does: a brew as strong as its witch makes it (P35), or else as it is written. */
+export function doseOf(state, me, item) {
+  const magic = around(state).catalog.magic_items[item] ?? {};
+  if (!magic.brew) return magic;
+  const { temp_hp: temporary, witch, ...dose } = engine.brewDose(state.encounter, context(state), me, magic.brew);
+  return { ...dose, ...(temporary === undefined ? {} : { temp_hp: temporary + witch }) };
+}
+
 /** The brews a creature carries that are thrown, such as Sleep Dust, each as an action without its place. */
 export function brewsToThrow(state, me) {
   const { magic_items: brews } = around(state).catalog;
@@ -513,7 +582,7 @@ export function addMore(state, me, { add, canPay }) {
   const items = inventoryOf(state, me.id);
   const usable = (kind) => [...new Set(items.filter(({ item }) => kind(item)).map(({ item }) => item))];
   for (const { action, cost, label } of brewsToThrow(state, me).filter((brew) => canPay[brew.cost])) {
-    const { mechanics, range } = catalog.spells[catalog.magic_items[action.item].throws.spell];
+    const { mechanics, range } = catalog.spells[doseOf(state, me, action.item).throws.spell];
     const does = effectOf(state, action);
     const choose = { area: { ...mechanics.area, range: parseInt(range, 10) } };
     // Shown aimed at the first enemy it can reach, or else where it stands.
@@ -525,10 +594,27 @@ export function addMore(state, me, { add, canPay }) {
   const nameOf = (item) => (catalog.magic_items[item] ?? catalog.gear[item]).name;
   if (canPay.bonus_action) {
     for (const item of usable((id) => catalog.magic_items[id]?.category === 'potion' && (catalog.magic_items[id].heal || catalog.magic_items[id].temp_hp))) {
-      const { heal, temp_hp: temporary } = catalog.magic_items[item];
+      const { heal, temp_hp: temporary } = doseOf(state, me, item);
       const does = { ...(heal ? { heal: average(heal) } : { temporary }), range: 5, limited: true };
       use(item, 'bonus_action', `Drink a ${nameOf(item)}`, me.id, does);
       for (const x of allies) use(item, 'bonus_action', `Give a ${nameOf(item)} to ${x.name}`, x.id, does);
+    }
+    // The witch's other support brews (P35), for whoever has something to gain from them.
+    for (const item of usable((id) => catalog.magic_items[id]?.brew && !catalog.magic_items[id].throws && !catalog.magic_items[id].heal && !catalog.magic_items[id].temp_hp)) {
+      const { removes, all, modifiers } = doseOf(state, me, item);
+      const { variant } = items.find((x) => x.item === item);
+      const lays = modifiers.map((x) => ({ ...x, on: 'target', ...(x.resists?.includes('$variant') ? { resists: [variant] } : {}) }));
+      const kind = catalog.magic_items[item].variants.find(({ id }) => id === variant)?.name;
+      for (const x of [me, ...allies]) {
+        const label = `${x === me ? 'Drink' : 'Give'} a ${nameOf(item)}${kind ? ` (${kind})` : ''}${x === me ? '' : ` to ${x.name}`}`;
+        const has = removes.filter((id) => viewOf(state, x.id).conditions.includes(id));
+        const brew = (change, name, does) => add({
+          kind: 'feature', cost: 'bonus_action', label: name, target: x.id, does: doing({ range: 5, limited: true, ...does }),
+          action: { type: 'use_item', id: me.id, item, ...(x === me ? {} : { target: x.id }), ...change },
+        });
+        if (all || !removes.length) brew({}, label, { lays: catalog.magic_items[item].name, modifiers: lays, ...(has.length ? { removes: has } : {}) });
+        else for (const condition of has) brew({ condition }, `${label} against ${conditionName(state, condition)}`, { removes: [condition] });
+      }
     }
     for (const item of usable((id) => catalog.gear[id]?.restores)) use(item, 'bonus_action', `Eat a ${nameOf(item)}`, me.id, { heal: catalog.gear[item].restores, range: 0, limited: true });
   }

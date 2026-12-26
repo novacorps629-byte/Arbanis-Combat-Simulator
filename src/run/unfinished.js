@@ -19,7 +19,7 @@ const WORKING = ['attack', 'save', 'casts', 'aura', 'save_advantage', 'attack_ad
   'entering', 'harmed_by_water', 'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground', 'blurred', 'always_has', 'reactive', 'magic_proof', 'bound',
   'adhesive', 'origin',
   // What monsters do besides, and their Reactions and bodies.
-  'deed', 'reacts', 'heads', 'head_reactions', 'limbs', 'reflects_spells'];
+  'deed', 'reacts', 'heads', 'head_reactions', 'limbs', 'reflects_spells', 'stores', 'escapes'];
 /** Text that changes nothing in a fight on these maps, or that is handled without data. */
 const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Vampiric Connection|Forbiddance|Heart Sight|Inscrutable|.* Restoration)(?: \(.*)?$/;
 /** "The goblin takes the Disengage or Hide action.", which movement.js reads. */
@@ -156,8 +156,8 @@ function ofCreature(monster, { coverage, catalog }, found) {
         continue;
       }
       if (!isListed && entry.casts && section === 'reactions') {
-        const others = entry.casts.spells.filter(({ spell }) => spell !== 'counterspell').map(({ spell }) => catalog.spells[spell].name);
-        if (others.length) add(name, `As a Reaction, only Counterspell works, not ${listing(others)}.`);
+        const others = entry.casts.spells.filter(({ spell }) => !['counterspell', 'shield'].includes(spell)).map(({ spell }) => catalog.spells[spell].name);
+        if (others.length) add(name, `As a Reaction, only Counterspell and Shield work, not ${listing(others)}.`);
         continue;
       }
       if (unread) {
@@ -174,7 +174,7 @@ function ofCreature(monster, { coverage, catalog }, found) {
       if (WORKING.some((key) => (Array.isArray(entry[key]) ? entry[key].length : entry[key])) || entry.attacks?.length) continue;
       if (NOTHING_LOST.test(entry.name) || QUICK_ACTION.test(entry.text)) continue;
       if (name === 'Multiattack') {
-        if (!readMultiattack(entry.text, attacks, 'same', monster.multiattack, namedAbilities(monster))) add('Multiattack', entry.text);
+        if (!readMultiattack(entry.text, attacks, 'same', monster.multiattack, namedAbilities(monster, catalog.spells))) add('Multiattack', entry.text);
         continue;
       }
       add(name);

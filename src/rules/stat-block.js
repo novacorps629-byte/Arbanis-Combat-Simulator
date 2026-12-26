@@ -86,7 +86,7 @@ const WORKING_KEYS = [
   'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground',
   'blurred', 'always_has', 'reactive', 'magic_proof', 'opened_by', 'bound',
   'adhesive', 'origin', 'deed', 'reacts', 'heads', 'head_reactions', 'limbs',
-  'reflects_spells',
+  'reflects_spells', 'stores', 'escapes',
 ];
 
 const modifier = (score) => Math.floor((score - 10) / 2);
@@ -190,7 +190,7 @@ function buildSpellLookup(catalog) {
   const byPlain = new Map();
   const spells = catalog?.spells ?? {};
   for (const [id, spell] of Object.entries(spells)) {
-    if (spell?.item_power) continue;
+    if (spell?.item_power || spell?.item_version) continue;
     byPlain.set(id, id);
     if (spell?.name) {
       byPlain.set(plainKey(spell.name), id);

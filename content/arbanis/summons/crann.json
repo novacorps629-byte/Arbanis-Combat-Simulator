@@ -56,7 +56,7 @@
     "actions": [
       {
         "name": "Ill-Wishing",
-        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ {if(class_level >= 11, 3, if(class_level >= 5, 2, 1))}d6 Necrotic damage. Against a creature under one of its witch's curses it has Advantage and deals 2 (1d4) more Necrotic damage.",
+        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ {if(class_level >= 17, 4, if(class_level >= 11, 3, if(class_level >= 5, 2, 1)))}d6 Necrotic damage. Against a creature under one of its witch's curses it has Advantage and deals 2 (1d4) more Necrotic damage.",
         "attack": {
           "kind": "melee",
           "bonus": "=spell_attack",
@@ -65,8 +65,8 @@
           "spell_attack": true,
           "damage": [
             {
-              "average": "=if(class_level >= 11, 10, if(class_level >= 5, 7, 3))",
-              "dice": "{if(class_level >= 11, 3, if(class_level >= 5, 2, 1))}d6",
+              "average": "=if(class_level >= 17, 14, if(class_level >= 11, 10, if(class_level >= 5, 7, 3)))",
+              "dice": "{if(class_level >= 17, 4, if(class_level >= 11, 3, if(class_level >= 5, 2, 1)))}d6",
               "bonus": 0,
               "type": "necrotic"
             },
@@ -111,6 +111,49 @@
             {
               "spell": "inflict-wounds",
               "per_day": "=if(class_level >= 3, 2, 1)"
+            }
+          ]
+        }
+      },
+      {
+        "only": "class_level >= 6",
+        "name": "Conduit Spells (level 3 slot)",
+        "per_day": "=if(class_level >= 9, 2, 1)",
+        "text": "The familiar casts one of these spells with one of its own level 3 slots, with its witch's save DC: Feign Death, Remove Curse, or Inflict Wounds at level 3.",
+        "casts": {
+          "ability": "wis",
+          "save_dc": "=spell_dc",
+          "attack_bonus": "=spell_attack",
+          "spells": [
+            {
+              "spell": "feign-death"
+            },
+            {
+              "spell": "remove-curse"
+            },
+            {
+              "spell": "inflict-wounds",
+              "level": 3
+            }
+          ]
+        }
+      },
+      {
+        "only": "class_level >= 13",
+        "name": "Conduit Spells (level 5 slot)",
+        "per_day": 1,
+        "text": "The familiar casts one of these spells with its own level 5 slot, with its witch's save DC: Contagion, or Inflict Wounds at level 5.",
+        "casts": {
+          "ability": "wis",
+          "save_dc": "=spell_dc",
+          "attack_bonus": "=spell_attack",
+          "spells": [
+            {
+              "spell": "contagion"
+            },
+            {
+              "spell": "inflict-wounds",
+              "level": 5
             }
           ]
         }

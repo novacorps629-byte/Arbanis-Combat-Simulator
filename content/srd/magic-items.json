@@ -1792,6 +1792,130 @@
       "rules": [ "spell_resistance" ]
     }
   },
+  "rod-of-absorption": {
+    "page": 241,
+    "charges": 50,
+    "starts": 5,
+    "absorbs": {},
+    "powers": [
+      {
+        "id": "slot",
+        "name": "Make a spell slot",
+        "economy": "free",
+        "cost": 1,
+        "most": 5,
+        "does": { "range": "Self", "duration": "Instantaneous", "level": 1, "mechanics": { "targets": 1, "makes_slot": true } }
+      }
+    ]
+  },
+  "rod-of-alertness": {
+    "page": 241,
+    "grants": { "advantages": [ "initiative", "check.perception" ] },
+    "powers": [
+      { "id": "see-invisibility", "name": "See Invisibility", "spell": "see-invisibility" },
+      {
+        "id": "aura",
+        "name": "Protective Aura",
+        "uses": 1,
+        "does": {
+          "range": "Self",
+          "duration": "10 minutes",
+          "mechanics": {
+            "area": { "shape": "emanation", "size": 60 },
+            "zone": {
+              "triggers": [],
+              "on_cast": false,
+              "stays": true,
+              "light": { "bright": 60, "dim": 60 },
+              "aura": { "who": "allies", "modifier": { "ac": 1, "rolls": [ "save" ], "bonus": 1 } }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "rod-of-lordly-might": {
+    "page": 241,
+    "shifts": { "blade": "longsword", "axe": "battleaxe", "spear": "spear" },
+    "grants": {
+      "toggles": [
+        { "id": "blade", "name": "Fiery blade", "grants": {} },
+        { "id": "axe", "name": "Battleaxe", "grants": {} },
+        { "id": "spear", "name": "Spear", "grants": {} }
+      ]
+    },
+    "powers": [
+      { "id": "blade", "name": "Fiery blade", "toggles": "blade", "economy": "bonus_action" },
+      { "id": "axe", "name": "Battleaxe", "toggles": "axe", "economy": "bonus_action" },
+      { "id": "spear", "name": "Spear", "toggles": "spear", "economy": "bonus_action" },
+      { "id": "drain", "name": "Drain Life", "reacts": "hit", "uses": 1 },
+      { "id": "paralyze", "name": "Paralyze", "reacts": "hit", "uses": 1 },
+      {
+        "id": "terrify",
+        "name": "Terrify",
+        "dc": 17,
+        "uses": 1,
+        "does": {
+          "range": "Self",
+          "duration": "1 minute",
+          "mechanics": {
+            "save": { "ability": "wis", "spares": "caster" },
+            "area": { "shape": "emanation", "size": 30 },
+            "conditions": [ { "condition": "frightened", "on": "failed_save", "repeat_save": true } ]
+          }
+        }
+      }
+    ],
+    "on_hit": [
+      { "name": "Fiery blade", "while_active": "blade", "attack": -3, "bonus": -3 },
+      { "name": "Fiery blade", "while_active": "blade", "dice": "2d6", "type": "fire" },
+      {
+        "name": "Drain Life",
+        "power": "drain",
+        "save": { "ability": "con", "dc": 17, "damage": { "dice": "4d6", "type": "necrotic", "half": false }, "heals_half": true }
+      },
+      { "name": "Paralyze", "power": "paralyze", "save": { "ability": "con", "dc": 17, "conditions": [ "paralyzed" ], "rounds": 10, "repeats": true } }
+    ]
+  },
+  "rod-of-resurrection": {
+    "page": 242,
+    "regains": 1,
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [ { "id": "heal", "name": "Heal", "spell": "heal", "cost": 1 } ]
+  },
+  "rod-of-rulership": {
+    "page": 242,
+    "powers": [
+      {
+        "id": "rule",
+        "name": "Command obedience",
+        "dc": 15,
+        "uses": 1,
+        "does": {
+          "range": "Self",
+          "duration": "8 hours",
+          "mechanics": {
+            "save": { "ability": "wis", "spares": "chosen" },
+            "area": { "shape": "emanation", "size": 120 },
+            "conditions": [ { "condition": "charmed", "on": "failed_save", "rounds": 4800 } ],
+            "modifiers": [ { "on": "failed_save", "charmed": "friend" } ]
+          }
+        }
+      }
+    ]
+  },
+  "rod-of-security": {
+    "page": 242,
+    "powers": [
+      {
+        "id": "haven",
+        "name": "Go to the demiplane",
+        "uses": 1,
+        "recharge": "never",
+        "does": { "range": "300 feet", "duration": "Instantaneous", "mechanics": { "targets": 200, "willing": true, "within": 300, "leaves": true } }
+      }
+    ]
+  },
   "rope-of-entanglement": {
     "page": 242,
     "powers": [
@@ -1812,7 +1936,255 @@
   "sentinel-shield": { "page": 243, "grants": { "advantages": [ "initiative" ] } },
   "shield-of-missile-attraction": { "page": 243, "grants": { "rules": [ "missile_resistance" ] } },
   "slippers-of-spider-climbing": { "page": 244, "grants": { "effects": [ { "target": "speed.climb", "value": 0 } ] } },
+  "spell-scroll": { "page": 244, "powers": [ { "id": "read", "name": "Read", "spell": "$variant", "uses_up": true } ] },
   "spellguard-shield": { "page": 244, "grants": { "rules": [ "spell_resistance", "spell_guard" ] } },
+  "staff-of-charming": {
+    "page": 245,
+    "base": { "kind": "weapon", "ids": [ "quarterstaff" ] },
+    "regains": "1d8+2",
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [
+      { "id": "charm-person", "name": "Charm Person", "spell": "charm-person", "cost": 1 },
+      { "id": "command", "name": "Command", "spell": "command", "cost": 1 },
+      { "id": "resist", "name": "Resist Enchantment", "reacts": "resist_enchantment", "uses": 1 },
+      { "id": "reflect", "name": "Reflect Enchantment", "reacts": "reflect_enchantment", "cost": 1 }
+    ]
+  },
+  "staff-of-fire": {
+    "page": 245,
+    "base": { "kind": "weapon", "ids": [ "quarterstaff" ] },
+    "regains": "1d6+4",
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [
+      { "id": "burning-hands", "name": "Burning Hands", "spell": "burning-hands", "cost": 1 },
+      { "id": "fireball", "name": "Fireball", "spell": "fireball", "cost": 3 },
+      { "id": "wall-of-fire", "name": "Wall of Fire", "spell": "wall-of-fire", "cost": 4 }
+    ]
+  },
+  "staff-of-frost": {
+    "page": 245,
+    "base": { "kind": "weapon", "ids": [ "quarterstaff" ] },
+    "regains": "1d6+4",
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [
+      { "id": "cone-of-cold", "name": "Cone of Cold", "spell": "cone-of-cold", "cost": 5 },
+      { "id": "fog-cloud", "name": "Fog Cloud", "spell": "fog-cloud", "cost": 1 },
+      { "id": "ice-storm", "name": "Ice Storm", "spell": "ice-storm", "cost": 4 },
+      { "id": "wall-of-ice", "name": "Wall of Ice", "spell": "wall-of-ice", "cost": 4 }
+    ]
+  },
+  "staff-of-healing": {
+    "page": 245,
+    "base": { "kind": "weapon", "ids": [ "quarterstaff" ] },
+    "regains": "1d6+4",
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [
+      { "id": "cure-wounds", "name": "Cure Wounds", "spell": "cure-wounds", "cost": 1, "most": 4 },
+      { "id": "lesser-restoration", "name": "Lesser Restoration", "spell": "lesser-restoration", "economy": "bonus_action", "cost": 2 },
+      { "id": "mass-cure-wounds", "name": "Mass Cure Wounds", "spell": "mass-cure-wounds", "cost": 5 }
+    ]
+  },
+  "staff-of-power": {
+    "page": 245,
+    "base": { "kind": "weapon", "ids": [ "quarterstaff" ] },
+    "regains": "2d8+4",
+    "last_charge": { "on_1": "weapon-2", "on_20": "1d8+2" },
+    "powers": [
+      { "id": "cone-of-cold", "name": "Cone of Cold", "spell": "cone-of-cold", "cost": 5 },
+      { "id": "fireball", "name": "Fireball", "spell": "fireball", "cost": 5, "level": 5 },
+      { "id": "globe-of-invulnerability", "name": "Globe of Invulnerability", "spell": "globe-of-invulnerability", "cost": 6 },
+      { "id": "hold-monster", "name": "Hold Monster", "spell": "hold-monster", "cost": 5 },
+      { "id": "levitate", "name": "Levitate", "spell": "levitate", "cost": 2 },
+      { "id": "lightning-bolt", "name": "Lightning Bolt", "spell": "lightning-bolt", "cost": 5, "level": 5 },
+      { "id": "magic-missile", "name": "Magic Missile", "spell": "magic-missile", "cost": 1 },
+      { "id": "ray-of-enfeeblement", "name": "Ray of Enfeeblement", "spell": "ray-of-enfeeblement", "cost": 1 },
+      { "id": "wall-of-force", "name": "Wall of Force", "spell": "wall-of-force", "cost": 5 },
+      {
+        "id": "retributive-strike",
+        "name": "Retributive Strike",
+        "dc": 17,
+        "breaks": 4,
+        "does": {
+          "range": "Self",
+          "duration": "Instantaneous",
+          "mechanics": { "save": { "ability": "dex", "on_success": "half", "spares": "caster" }, "area": { "shape": "emanation", "size": 30 } }
+        }
+      }
+    ],
+    "bonus": { "attack": 2, "damage": 2, "spell_attack": 2 },
+    "grants": { "effects": [ { "target": "ac", "value": 2 }, { "target": "saves", "value": 2 } ] }
+  },
+  "staff-of-striking": {
+    "page": 246,
+    "base": { "kind": "weapon", "ids": [ "quarterstaff" ] },
+    "regains": "1d6+4",
+    "last_charge": { "on_1": "quarterstaff" },
+    "powers": [ { "id": "strike", "name": "Striking", "reacts": "hit", "cost": 1, "most": 3 } ],
+    "bonus": { "attack": 3, "damage": 3 },
+    "on_hit": [ { "name": "Striking", "power": "strike", "dice": "1d6", "type": "force" } ]
+  },
+  "staff-of-swarming-insects": {
+    "page": 246,
+    "base": { "kind": "weapon", "ids": [ "quarterstaff" ] },
+    "regains": "1d6+4",
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [
+      { "id": "giant-insect", "name": "Giant Insect", "spell": "giant-insect", "cost": 4 },
+      { "id": "insect-plague", "name": "Insect Plague", "spell": "insect-plague", "cost": 5 },
+      {
+        "id": "cloud",
+        "name": "Insect Cloud",
+        "cost": 1,
+        "does": {
+          "range": "Self",
+          "duration": "10 minutes",
+          "mechanics": {
+            "area": { "shape": "emanation", "size": 30 },
+            "zone": { "triggers": [], "on_cast": false, "obscures": "heavy", "gas": true, "clear_to_caster": true }
+          }
+        }
+      }
+    ]
+  },
+  "staff-of-the-magi": {
+    "page": 246,
+    "base": { "kind": "weapon", "ids": [ "quarterstaff" ] },
+    "regains": "4d6+2",
+    "last_charge": { "on_20": "1d12+1" },
+    "powers": [
+      { "id": "conjure-elemental", "name": "Conjure Elemental", "spell": "conjure-elemental", "cost": 7 },
+      { "id": "dispel-magic", "name": "Dispel Magic", "spell": "dispel-magic", "cost": 3 },
+      { "id": "enlarge-reduce", "name": "Enlarge/Reduce", "spell": "enlarge-reduce" },
+      { "id": "fireball", "name": "Fireball", "spell": "fireball", "cost": 7, "level": 7 },
+      { "id": "flaming-sphere", "name": "Flaming Sphere", "spell": "flaming-sphere", "cost": 2 },
+      { "id": "ice-storm", "name": "Ice Storm", "spell": "ice-storm", "cost": 4 },
+      { "id": "invisibility", "name": "Invisibility", "spell": "invisibility", "cost": 2 },
+      { "id": "lightning-bolt", "name": "Lightning Bolt", "spell": "lightning-bolt", "cost": 7, "level": 7 },
+      { "id": "passwall", "name": "Passwall", "spell": "passwall", "cost": 5 },
+      { "id": "plane-shift", "name": "Plane Shift", "spell": "plane-shift", "cost": 7 },
+      { "id": "protection-from-evil-and-good", "name": "Protection from Evil and Good", "spell": "protection-from-evil-and-good" },
+      { "id": "telekinesis", "name": "Telekinesis", "spell": "telekinesis", "cost": 5 },
+      { "id": "wall-of-fire", "name": "Wall of Fire", "spell": "wall-of-fire", "cost": 4 },
+      { "id": "web", "name": "Web", "spell": "web", "cost": 2 },
+      {
+        "id": "retributive-strike",
+        "name": "Retributive Strike",
+        "dc": 17,
+        "breaks": 6,
+        "does": {
+          "range": "Self",
+          "duration": "Instantaneous",
+          "mechanics": { "save": { "ability": "dex", "on_success": "half", "spares": "caster" }, "area": { "shape": "emanation", "size": 30 } }
+        }
+      }
+    ],
+    "bonus": { "attack": 2, "damage": 2, "spell_attack": 2 },
+    "grants": { "rules": [ "spell_resistance" ] },
+    "absorbs": { "explodes": "retributive-strike" }
+  },
+  "staff-of-the-python": {
+    "page": 247,
+    "base": { "kind": "weapon", "ids": [ "quarterstaff" ] },
+    "shatters": true,
+    "powers": [
+      {
+        "id": "snake",
+        "name": "Throw the staff",
+        "uses": 1,
+        "recharge": "short",
+        "does": {
+          "range": "10 feet",
+          "duration": "Until dispelled",
+          "mechanics": {
+            "summon": {
+              "forms": [ { "id": "giant-constrictor-snake", "name": "Giant Constrictor Snake", "monster": "giant-constrictor-snake" } ],
+              "ends": [ "zero_hp" ]
+            }
+          }
+        }
+      },
+      { "id": "staff", "name": "Turn the snake back into a staff", "recalls": "snake", "economy": "bonus_action" }
+    ]
+  },
+  "staff-of-the-woodlands": {
+    "page": 247,
+    "base": { "kind": "weapon", "ids": [ "quarterstaff" ] },
+    "regains": "1d6",
+    "last_charge": { "on_1": "quarterstaff" },
+    "powers": [
+      { "id": "animal-friendship", "name": "Animal Friendship", "spell": "animal-friendship", "cost": 1 },
+      { "id": "barkskin", "name": "Barkskin", "spell": "barkskin", "economy": "bonus_action", "cost": 2 },
+      { "id": "pass-without-trace", "name": "Pass without Trace", "spell": "pass-without-trace", "cost": 2 },
+      { "id": "speak-with-plants", "name": "Speak With Plants", "spell": "speak-with-plants", "cost": 3 },
+      { "id": "wall-of-thorns", "name": "Wall of Thorns", "spell": "wall-of-thorns", "cost": 6 }
+    ],
+    "bonus": { "attack": 2, "damage": 2, "spell_attack": 2 }
+  },
+  "staff-of-thunder-and-lightning": {
+    "page": 247,
+    "powers": [
+      { "id": "lightning", "name": "Lightning", "reacts": "hit", "uses": 1 },
+      { "id": "thunder", "name": "Thunder", "reacts": "hit", "uses": 1 },
+      { "id": "both", "name": "Thunder and Lightning", "reacts": "hit", "economy": "bonus_action", "uses": 1 },
+      {
+        "id": "lightning-strike",
+        "name": "Lightning Strike",
+        "dc": 17,
+        "uses": 1,
+        "does": {
+          "range": "Self",
+          "duration": "Instantaneous",
+          "mechanics": {
+            "save": { "ability": "dex", "on_success": "half" },
+            "area": { "shape": "line", "size": 120, "width": 5 },
+            "damage": [ { "dice": "9d6", "type": "lightning" } ]
+          }
+        }
+      },
+      {
+        "id": "thunderclap",
+        "name": "Thunderclap",
+        "dc": 17,
+        "uses": 1,
+        "does": {
+          "range": "Self",
+          "duration": "1 minute",
+          "mechanics": {
+            "save": { "ability": "con", "on_success": "half", "spares": "caster" },
+            "area": { "shape": "emanation", "size": 60 },
+            "damage": [ { "dice": "2d6", "type": "thunder" } ],
+            "conditions": [ { "condition": "deafened", "on": "failed_save", "rounds": 10 } ]
+          }
+        }
+      }
+    ],
+    "on_hit": [
+      { "name": "Lightning", "power": "lightning", "dice": "2d6", "type": "lightning" },
+      { "name": "Thunder", "power": "thunder", "save": { "ability": "con", "dc": 17, "conditions": [ "stunned" ] } },
+      { "name": "Lightning", "power": "both", "dice": "2d6", "type": "lightning" },
+      { "name": "Thunder", "power": "both", "save": { "ability": "con", "dc": 17, "conditions": [ "stunned" ] } }
+    ]
+  },
+  "staff-of-withering": {
+    "page": 248,
+    "base": { "kind": "weapon", "ids": [ "quarterstaff" ] },
+    "regains": "1d3",
+    "powers": [ { "id": "wither", "name": "Withering", "reacts": "hit", "cost": 1 } ],
+    "on_hit": [
+      {
+        "name": "Withering",
+        "power": "wither",
+        "dice": "2d10",
+        "type": "necrotic",
+        "save": {
+          "ability": "con",
+          "dc": 15,
+          "rounds": 600,
+          "modifiers": [ { "rolls": [ "save", "check" ], "abilities": [ "str", "con" ], "mode": "disadvantage" } ]
+        }
+      }
+    ]
+  },
   "stone-of-controlling-earth-elementals": {
     "page": 248,
     "powers": [
@@ -1928,6 +2300,150 @@
   "trident-of-fish-command": { "page": 250, "regains": "1d3", "powers": [ { "id": "dominate", "name": "Dominate Beast", "spell": "dominate-beast", "dc": 15, "cost": 1 } ] },
   "vicious-weapon": { "page": 250, "on_hit": [ { "name": "Vicious", "dice": "2d6" } ] },
   "vorpal-sword": { "page": 250, "weapon": { "ignores_resistance": true }, "on_hit": [ { "name": "Vorpal", "on_20": true, "beheads": 30 } ] },
+  "wand-of-binding": {
+    "page": 250,
+    "regains": "1d6+1",
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [
+      { "id": "hold-monster", "name": "Hold Monster", "spell": "hold-monster", "cost": 5, "dc": 17 },
+      { "id": "hold-person", "name": "Hold Person", "spell": "hold-person", "cost": 2, "dc": 17 }
+    ]
+  },
+  "wand-of-fear": {
+    "page": 250,
+    "regains": "1d6+1",
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [
+      { "id": "command", "name": "Command", "spell": "command", "cost": 1, "dc": 15, "changes": { "mechanics.commands": [ "flee", "grovel" ] } },
+      { "id": "fear", "name": "Fear", "spell": "fear", "cost": 3, "dc": 15, "changes": { "mechanics.area.size": 60 } }
+    ]
+  },
+  "wand-of-fireballs": {
+    "page": 250,
+    "regains": "1d6+1",
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [ { "id": "fireball", "name": "Fireball", "spell": "fireball", "cost": 1, "most": 3, "dc": 15 } ]
+  },
+  "wand-of-lightning-bolts": {
+    "page": 251,
+    "regains": "1d6+1",
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [ { "id": "lightning-bolt", "name": "Lightning Bolt", "spell": "lightning-bolt", "cost": 1, "most": 3, "dc": 15 } ]
+  },
+  "wand-of-magic-missiles": {
+    "page": 251,
+    "regains": "1d6+1",
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [ { "id": "magic-missile", "name": "Magic Missile", "spell": "magic-missile", "cost": 1, "most": 3 } ]
+  },
+  "wand-of-paralysis": {
+    "page": 251,
+    "regains": "1d6+1",
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [
+      {
+        "id": "ray",
+        "name": "Paralyzing ray",
+        "dc": 15,
+        "cost": 1,
+        "does": {
+          "range": "60 feet",
+          "duration": "1 minute",
+          "mechanics": { "save": { "ability": "con" }, "targets": 1, "conditions": [ { "condition": "paralyzed", "on": "failed_save", "repeat_save": true } ] }
+        }
+      }
+    ]
+  },
+  "wand-of-polymorph": {
+    "page": 251,
+    "regains": "1d6+1",
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [ { "id": "polymorph", "name": "Polymorph", "spell": "polymorph", "cost": 1, "dc": 15 } ]
+  },
+  "wand-of-the-war-mage-1": { "page": 251, "grants": { "rules": [ "spells_past_half_cover" ] } },
+  "wand-of-the-war-mage-2": { "page": 251, "grants": { "rules": [ "spells_past_half_cover" ] } },
+  "wand-of-the-war-mage-3": { "page": 251, "grants": { "rules": [ "spells_past_half_cover" ] } },
+  "wand-of-web": {
+    "page": 251,
+    "regains": "1d6+1",
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [ { "id": "web", "name": "Web", "spell": "web", "cost": 1, "dc": 13 } ]
+  },
+  "wand-of-wonder": {
+    "page": 251,
+    "regains": "1d6+1",
+    "last_charge": { "on_1": "destroyed" },
+    "powers": [
+      {
+        "id": "wonder",
+        "name": "Wand of Wonder",
+        "dc": 15,
+        "cost": 1,
+        "wonders": true,
+        "does": {
+          "range": "120 feet",
+          "duration": "Instantaneous",
+          "mechanics": { "area": { "shape": "sphere", "size": 20 }, "save": { "ability": "dex", "on_success": "half" } }
+        }
+      },
+      {
+        "id": "rain",
+        "name": "Heavy rain",
+        "hidden": true,
+        "does": {
+          "range": "120 feet",
+          "duration": "1 minute",
+          "mechanics": { "area": { "shape": "cylinder", "size": 60 }, "zone": { "triggers": [], "on_cast": false, "obscures": "light" } }
+        }
+      },
+      {
+        "id": "butterflies",
+        "name": "Butterflies",
+        "hidden": true,
+        "does": {
+          "range": "120 feet",
+          "duration": "10 minutes",
+          "mechanics": { "area": { "shape": "cylinder", "size": 30 }, "zone": { "triggers": [], "on_cast": false, "obscures": "heavy" } }
+        }
+      },
+      {
+        "id": "light",
+        "name": "Burst of light",
+        "dc": 15,
+        "hidden": true,
+        "does": {
+          "range": "Self",
+          "duration": "1 minute",
+          "mechanics": {
+            "save": { "ability": "con", "spares": "caster" },
+            "area": { "shape": "emanation", "size": 30 },
+            "conditions": [ { "condition": "blinded", "on": "failed_save", "repeat_save": true } ]
+          }
+        }
+      },
+      {
+        "id": "gems",
+        "name": "Stream of gems",
+        "hidden": true,
+        "does": { "range": "Self", "duration": "Instantaneous", "mechanics": { "area": { "shape": "line", "size": 30, "width": 5 } } }
+      },
+      {
+        "id": "stone",
+        "name": "Turning to stone",
+        "dc": 15,
+        "hidden": true,
+        "does": {
+          "range": "120 feet",
+          "duration": "Until dispelled",
+          "mechanics": {
+            "save": { "ability": "con" },
+            "targets": 1,
+            "conditions": [ { "condition": "restrained", "on": "failed_save", "repeat_save": true, "worsens_to": "petrified" } ]
+          }
+        }
+      }
+    ]
+  },
   "weapon-of-warning": { "page": 253, "grants": { "advantages": [ "initiative" ] } },
   "wind-fan": { "page": 253, "powers": [ { "id": "gust", "name": "Gust of Wind", "spell": "gust-of-wind", "dc": 13, "uses": 1 } ] },
   "winged-boots": {

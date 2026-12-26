@@ -18,7 +18,7 @@ import {
   UNIQUE_SPELLS,
 } from "./content";
 import { MessageSchema } from "./messages";
-import { ItemInstanceSchema, PlayActionSchema } from "./state";
+import { ItemInstanceSchema, PlayActionSchema, SPELL_SHAPES } from "./state";
 import { DocumentVersionSchema } from "./version";
 
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "ids are lowercase slugs");
@@ -45,6 +45,10 @@ const SummonedSchema = z.object({
   /** Concentration: it ends with the caster's Concentration on `label`. */
   concentration: z.boolean().default(false),
   cannot_attack: z.boolean().default(false),
+  /** What is different from its stat block, and how far from its caster it lasts (Animate Trees; P32). */
+  lacks: z.string().optional(),
+  abilities: z.partialRecord(z.enum(ABILITIES), z.int().min(1)).optional(),
+  leash: z.int().optional(),
   /** Investment of the Chain Master (SRD p. 73; P26): 40 ft Fly or Swim Speed, owner's save DC, Necrotic/Radiant, Reaction Resistance. */
   chain_master: z.object({ speed: z.enum(["fly", "swim"]) }).optional(),
 });
@@ -138,6 +142,9 @@ export const EncounterCombatantSchema = z.object({
    */
   /** The turn it last used one of its foretelling rolls on, as "round:turn" (P37). */
   foretold_on: z.string().optional(),
+  /** The turn Witch's Brand last hurt it, as "round:turn", and Death Knock's last round (P35). */
+  branded_on: z.string().optional(),
+  knocked: z.int().optional(),
   cast_this_turn: z
     .object({
       slot: z.boolean().default(false),
@@ -170,12 +177,28 @@ export const EncounterCombatantSchema = z.object({
     .object({
       effects: z.array(z.lazy(() => EncounterEffectSchema)),
       marks: z.array(z.lazy(() => SpellMarkSchema)),
+      /** The form a spell gave it, with the Temporary Hit Points it had. */
+      shape: z
+        .object({ form: z.string(), source: SPELL_SHAPES, temp_hp: z.int().min(0) })
+        .optional(),
+      /** What lasts for hours on a character (Mage Armor). */
+      lasting: z
+        .array(
+          z.object({
+            spell: z.string(),
+            slot_level: z.int().min(1).max(9),
+            rolled: z.int().min(1).optional(),
+          }),
+        )
+        .optional(),
     })
     .optional(),
   /** Its Cloak of Displacement does nothing until the start of its next turn (our addition). */
   seen_through: z.boolean().optional(),
   /** Monsters only: the Beast whose form Polymorph gives it, by id (our addition). */
   shape: z.string().optional(),
+  /** Monsters only: which spell gave it that form, when it isn't Polymorph. */
+  shape_source: SPELL_SHAPES.optional(),
   /** Monsters only: what it's concentrating on. */
   concentration: z.string().nullable().default(null),
   /** Toggles (Rage) switched on this turn, and whether one was extended this turn. */
@@ -263,6 +286,26 @@ export const EncounterCombatantSchema = z.object({
   turned: z.boolean().optional(),
   /** On the Ethereal Plane: out of everyone's reach there, and they out of its. */
   ethereal: z.boolean().optional(),
+  // P32.
+  /** The form its Shape-Shift gave it (`is` in the stat block); left out, the one it starts in. */
+  form: z.string().optional(),
+  /** Dead: its spirit has risen as something else since (Create Specter). */
+  risen: z.boolean().optional(),
+  /** The Moonbeam that has given it its true form back, and keeps it so. */
+  beamed: z.string().optional(),
+  /** The second spell of an action that casts two: through what, and which one, when only one can. */
+  casts_on: z.object({ via: z.string(), spell: z.string().nullable() }).optional(),
+  /** The spell somebody stored in it (Spell Storing), with that caster's numbers. */
+  stored: z
+    .object({
+      spell: z.string(),
+      level: z.int().min(0).max(9),
+      ability: z.enum(ABILITIES),
+      save_dc: z.int(),
+      attack_bonus: z.int(),
+      modifier: z.int(),
+    })
+    .optional(),
   /** What its reaction still has to do: move somewhere (Whirlwind of Sand), by the ability's name. */
   owed: z.string().optional(),
   // Our additions, for the martial classes (P21).
@@ -302,6 +345,12 @@ export const EncounterCombatantSchema = z.object({
     .default(null),
   /** Once-per-turn features used this turn. */
   features_used: z.array(z.string()).default([]),
+  // Our additions, for P50 to P53: a failed save was rerolled in this Rage (Fanatical Focus); a
+  // move it may make at once, up to half its Speed, without Opportunity Attacks (until the next
+  // action); and who is in its aura (Avenging Angel).
+  refocused: z.boolean().optional(),
+  free_move: z.string().optional(),
+  haunts: z.array(z.string()).optional(),
   // Our additions, for the Hunter (P25). Attacks with a weapon this turn, for Horde Breaker, and
   // everyone it attacked; whom it has just hurt with Hunter's Mark (Superior Hunter's Prey, until
   // the next action); who has hit it this turn (Multiattack Defense); what it resists until the
@@ -590,6 +639,8 @@ export const CUNNING_STRIKE_DICE: Readonly<Record<CunningStrike, number>> = {
 const half = z.number().multipleOf(0.5);
 
 export const SpellMarkSchema = z.object({
+  /** Kept going by War God's Blessing, until its caster is Incapacitated or casts it again (P35). */
+  blessed: z.boolean().optional(),
   // `quarry`: `by`'s attack hits on `on` deal `damage` more, while `by` concentrates on `label`
   // (Hunter's Mark, Hex).
   /**
@@ -647,6 +698,12 @@ export const SpellMarkSchema = z.object({
     "contingent",
     "rising",
     "violet",
+    // P50 to P53: `on` is under `by`'s Vow of Enmity; `by` has feinted at `on`; `on` is lunging; and
+    // `by` knows what `on` resists (Know Your Enemy).
+    "vowed",
+    "feinted",
+    "lunging",
+    "known",
   ]),
   /** What a `kept` spell needs to do the same again. */
   kept: z
@@ -666,6 +723,8 @@ export const SpellMarkSchema = z.object({
   dries: z.boolean().optional(),
   /** Whom a confused creature attacks (P24). */
   target: z.string().optional(),
+  /** `advantage_against` for anyone but `by` (Distracting Strike; our addition). */
+  others: z.boolean().optional(),
   /** The spell's name: `Guiding Bolt`. */
   label: z.string(),
   by: z.string(),
@@ -702,6 +761,8 @@ export type SpellMark = z.infer<typeof SpellMarkSchema>;
  * positions, `zone_save` makes the creatures the caller names save.
  */
 export const ZoneSchema = z.object({
+  /** As for a mark (War God's Blessing; P35). */
+  blessed: z.boolean().optional(),
   id: z.string(),
   /** The spell's id and name. */
   spell: z.string(),
@@ -799,7 +860,16 @@ export const ZoneSchema = z.object({
   /** It ends when its caster stops concentrating on `label`. */
   concentration: z.boolean().default(false),
   /** A force that attacks (Spiritual Weapon; our addition): the slot it was cast with. */
-  force: z.object({ slot_level: z.int(), moves: z.int(), space: z.int().optional() }).optional(),
+  force: z
+    .object({
+      slot_level: z.int(),
+      moves: z.int(),
+      space: z.int().optional(),
+      reach: z.int().optional(),
+    })
+    .optional(),
+  /** Damage for whoever starts its turn in it (Hunger of Hadar; P35). */
+  starts: z.object({ dice: z.string(), type: z.string() }).optional(),
   // Our additions: the level of its spell, while that can be dispelled; that it stops sight; and
   // the pieces of a wall that can be broken, whose lines `segments` has too.
   level: z.int().optional(),
@@ -814,6 +884,12 @@ export const ZoneSchema = z.object({
   pushes: z.int().optional(),
   wind: z.boolean().optional(),
   gas: z.boolean().optional(),
+  /** A strong wind blows in it, which disperses gas and vapor (Storm of Vengeance, from turn 5). */
+  gusts: z.boolean().optional(),
+  /** Disintegrate has made a hole in it: it keeps nobody in (a Forcecage's cage). */
+  breached: z.boolean().optional(),
+  /** Whoever made it sees through it (Staff of Swarming Insects; P46). */
+  clear_to_caster: z.boolean().optional(),
   /** The round and turn it was cast in, when it can only be moved on a later one. */
   since: z.object({ round: z.int(), turn: z.int() }).optional(),
   breaks: z
@@ -893,6 +969,11 @@ export const PendingSchema = z.object({
     "zone_force",
     "indomitable",
     "ring_of_evasion",
+    // Our additions, for staffs and rods (P46).
+    "item_hit",
+    "absorb_spell",
+    "resist_enchantment",
+    "reflect_enchantment",
     "deflect_attacks",
     "relentless_rage",
     "roll_reaction",
@@ -912,6 +993,8 @@ export const PendingSchema = z.object({
     // Our addition: what a monster does instead of its attack's damage (Smother).
     "instead",
     "monster_reaction",
+    "charm",
+    "crown",
     "new_target",
     // Our addition: cast Feather Fall as someone falls.
     "feather_fall",
@@ -924,6 +1007,8 @@ export const PendingSchema = z.object({
     "peerless_skill",
     "dark_ones_own_luck",
     "chain_resistance",
+    // P50 to P53: a feature of a subclass outside the SRD, with its name in `about`.
+    "feature_choice",
   ]),
   question: z.string(),
   /** `question` as a message (for translation); absent in documents saved before it. */
@@ -1129,6 +1214,8 @@ export const EncounterSettingsSchema = z
     amulet: z.enum(["first_ally", "nobody"]).optional(),
     /** Whether a Mimic fights as the object it looks like, so that it's Adhesive. */
     mimic: z.enum(["object", "own_form"]).optional(),
+    /** Whether a lycanthrope starts in its true form, as when left out, or in the one it fights in (P32). */
+    shapes: z.enum(["own", "fighting"]).optional(),
     /** Whether a melee hit with a Piercing weapon drives a stake into an Incapacitated vampire. */
     stake: z.enum(["melee_hit", "never"]).optional(),
     /** Whether the caster of an image sees through it, as when left out, or not (our addition). */
@@ -1143,6 +1230,13 @@ export const EncounterSettingsSchema = z
      * out, or only the `first` feature's.
      */
     raised: z.enum(["all", "first"]).optional(),
+    /**
+     * P35: whether a charm for someone hurt "while below" a number of Hit Points looks at those it
+     * had `before` the damage, as when left out, or `after` it.
+     */
+    charms_hurt: z.enum(["before", "after"]).optional(),
+    /** P35: a Corn Dolly works until the start of its witch's next turn, or for one damage only. */
+    corn_dolly: z.enum(["turn", "damage"]).optional(),
   })
   .meta({ id: "EncounterSettings" });
 export type EncounterSettings = z.infer<typeof EncounterSettingsSchema>;
@@ -1334,6 +1428,11 @@ const CastActionSchema = z.object({
   id: z.string(),
   spell: z.string(),
   via: z.string().optional(),
+  /** Part of a monster's Multiattack, in the place of `replaces` of its attacks (P32, our addition). */
+  multiattack: z.boolean().optional(),
+  replaces: z.int().min(0).optional(),
+  /** A cantrip in place of one attack of the Attack action (College of Valor; our addition). */
+  in_attack: z.boolean().optional(),
   targets: z.array(z.string()).optional(),
   /** An area spell or effect: its point (Sphere, Cube) or the square it's aimed toward (Cone,
    * Line); its targets are the positioned creatures in it. */
@@ -1859,6 +1958,20 @@ export const EncounterActionSchema = z
       target: z.string().optional(),
       /** Part of its Multiattack: it takes no action of its own. */
       multiattack: z.boolean().optional(),
+      /** The form it takes (Shape-Shift; P32). */
+      form: z.string().optional(),
+      /** Whom it takes along to the Ethereal Plane and back (Ethereal Stride; P32). */
+      targets: z.array(z.string()).optional(),
+      /** The trees it animates: the caller knows where they are (P32). */
+      trees: z.array(z.object({ x: n, y: n })).optional(),
+    }),
+    /** Before a fight: `by` stores a spell of its own in a creature (Spell Storing; P32). */
+    z.object({
+      type: z.literal("store"),
+      id: z.string(),
+      by: z.string(),
+      spell: z.string(),
+      level: n.min(0).max(9),
     }),
     /**
      * Use a carried item on itself or a creature within 5 feet (our addition): a potion or a
@@ -1874,6 +1987,8 @@ export const EncounterActionSchema = z
       /** As a Bonus Action, with Fast Hands (our addition). */
       bonus_action: z.boolean().optional(),
       target: z.string().optional(),
+      /** The condition it ends, when it can end one of several (Restoring Draught; P35). */
+      condition: z.string().optional(),
       /** Where a thrown item bursts. */
       area: z.object({ point: z.object({ x: half, y: half }).optional() }).optional(),
     }),

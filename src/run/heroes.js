@@ -15,6 +15,8 @@ import { bestForms } from '../rules/shapes.js';
 
 const { builder } = engine;
 
+/** A Battle Master's maneuvers, the ones that the computer gets the most out of first. */
+const MANEUVERS = ['trip-attack', 'precision-attack', 'riposte', 'menacing-attack', 'parry', 'sweeping-attack', 'feinting-attack', 'rally', 'evasive-footwork'];
 /**
  * What suits each class. `then` is what it raises after its main ability. Whoever isn't `back`
  * fights in front. The array itself is the SRD's own (page 21), and so are backgrounds and feats.
@@ -24,7 +26,7 @@ const CLASSES = {
   bard: { main: 'cha', then: 'dex', background: 'acolyte', back: true },
   cleric: { main: 'wis', then: 'con', background: 'sage', wants: ['protector', 'potent-spellcasting'] },
   druid: { main: 'wis', then: 'con', background: 'sage', back: true, wants: ['warden', 'potent-spellcasting', 'arid'] },
-  fighter: { main: 'str', then: 'con', background: 'soldier', wants: ['defense', 'greatsword', 'flail', 'javelin'] },
+  fighter: { main: 'str', then: 'con', background: 'soldier', wants: ['defense', 'greatsword', 'flail', 'javelin', ...MANEUVERS] },
   monk: { main: 'dex', then: 'wis', background: 'soldier' },
   paladin: { main: 'str', then: 'cha', background: 'soldier', wants: ['defense', 'longsword', 'javelin'] },
   ranger: { main: 'dex', then: 'wis', background: 'soldier', back: true, wants: ['archery', 'longbow', 'shortsword', 'colossus-slayer'] },
@@ -34,7 +36,7 @@ const CLASSES = {
   wizard: { main: 'int', then: 'con', background: 'sage', back: true },
 };
 /** For someone asked for with a bow or a light blade whose class would otherwise rely on Strength. */
-const ARCHER = { main: 'dex', then: 'con', background: 'soldier', back: true, equipment: 'b', wants: ['archery', 'longbow', 'shortsword', 'scimitar'] };
+const ARCHER = { main: 'dex', then: 'con', background: 'soldier', back: true, equipment: 'b', wants: ['archery', 'longbow', 'shortsword', 'scimitar', ...MANEUVERS] };
 const PREPARES = ['cleric', 'druid', 'paladin', 'ranger', 'wizard'];
 export const HERO_CLASSES = Object.keys(CLASSES);
 

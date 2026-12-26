@@ -1,0 +1,28 @@
+{
+  "id": "ironbark-tonic",
+  "name": "Ironbark Tonic",
+  "source": "arbanis",
+  "category": "potion",
+  "rarity": "Potent",
+  "consumable": true,
+  "description": "A witch's brew. As a Bonus Action you drink it, or give it to a creature within 5 feet, which has an AC of at least 17 (18 from witch level 15) for 1 minute (10 minutes from witch level 15).",
+  "brew": [
+    {
+      "level": 1,
+      "modifiers": [
+        {
+          "ac_min": 17
+        }
+      ]
+    },
+    {
+      "level": 15,
+      "modifiers": [
+        {
+          "ac_min": 18
+        }
+      ],
+      "rounds": 100
+    }
+  ]
+}

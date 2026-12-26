@@ -14,7 +14,7 @@ const COUNTS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', '
 const ORDINALS = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth',
   'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth'];
 /** The word between the two sides. "Two weapon fighting" isn't one. */
-const AGAINST = /(?<! weapon)\s(?:against|versus|vs|v|fighting|fights?|fought|facing|faces?|taking on|takes? on|battling|battles?)\s/;
+const AGAINST = /(?<! weapon)\s(?:against|versus|vs|v|fighting|fights?|fought|facing|faces?|taking on|takes? on|battling|battles?(?! ?-?masters?\b))\s/;
 const OPENING = /^(?:(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|make|do|see|test|a|the|one)\s+)*(?:fight|battle|combat|encounter|simulation)\b\s*(?:(?:with|of|where|for)\s+)?(?=\S)/;
 const POLITE = /^(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|make|do|see|test|what if|how would|how do|how does)\s+/;
 /** The party that "four characters" are, in this order. */
@@ -376,6 +376,7 @@ export function giveItems(members, words, content) {
 function isThing(words, { catalog }) {
   const { rest } = readCount(words);
   if (findCreature(rest, catalog).exact) return false;
+  if (/\bscrolls?\b/.test(rest) && findKind(rest, catalog)) return true;
   return singulars(rest).some((form) => [...GEAR, 'spells', 'feats'].some((table) => Object.values(catalog[table]).some(({ name }) => plain(name) === form)));
 }
 
@@ -387,7 +388,7 @@ function want(hero, said, { catalog }) {
     for (const form of singulars(words)) {
       for (const table of tables) {
         // What an item does is filed among the spells, and isn't one.
-        const all = Object.values(catalog[table]).filter((x) => !x.item_power);
+        const all = Object.values(catalog[table]).filter((x) => !x.item_power && !x.item_version);
         const found = all.find(({ id, name }) => plain(name) === form || plain(id) === form) ?? (table === 'armor' ? all.find(({ name }) => plain(name) === `${form} armor`) : undefined);
         if (found) return { id: found.id, table };
       }
@@ -397,6 +398,12 @@ function want(hero, said, { catalog }) {
   const add = (id, n = 1) => {
     hero.gear[id] = (hero.gear[id] ?? 0) + n;
   };
+  // "+2 wand of the war mage"
+  const numbered = forged && `${forged[2].replaceAll(' ', '-')}-${forged[1]}`;
+  if (forged && Object.hasOwn(catalog.magic_items, numbered) && !/^(?:weapon|armor|shield|ammunition)$/.test(forged[2])) {
+    add(numbered);
+    return;
+  }
   if (forged) {
     const [, bonus, what] = forged;
     const base = find(what, ['weapons', 'armor']);
@@ -410,6 +417,7 @@ function want(hero, said, { catalog }) {
     if (base && kind !== 'shield') add(base.id);
     return;
   }
+  if (/^(?:spell )?scrolls?$/.test(rest)) throw new Error('Say which spell is on the scroll, such as "scroll of fireball".');
   // "Two weapon fighting" isn't two of something.
   const whole = rest === said.trim() ? null : find(said.trim(), SKILLS);
   let found = whole ?? find(rest, [...GEAR, ...SKILLS]) ?? findKind(rest, catalog);
@@ -448,6 +456,9 @@ function baseNames(name, base) {
 /** A kind of a magic item, or one made of a certain weapon or armor: "arrow of dragon slaying". */
 function findKind(said, catalog) {
   const from = { ...catalog.weapons, ...catalog.armor, ...catalog.gear };
+  // "Scroll of Fireball" and "fireball scroll" are both a Spell Scroll.
+  const scroll = /^scrolls? of (.+)$/.exec(said)?.[1] ?? /^(?!spell )(.+?)(?: spell)? scrolls?$/.exec(said)?.[1];
+  if (scroll) said = `spell scroll of ${scroll}`;
   const forms = singulars(said.replace(/^(\w+) dragon scale mail$/, (all, color) => (DRAGONS[color] ? `${DRAGONS[color]} dragon scale mail` : all)));
   const isSaid = (names) => names.some((words) => forms.includes(words));
   for (const { id, name, variants, base } of Object.values(catalog.magic_items)) {

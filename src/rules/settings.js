@@ -46,6 +46,11 @@ const SETTINGS = {
   'guardian.amulet': { value: 'first_ally', isRight: (value) => ['first_ally', 'nobody'].includes(value) },
   // D135: whether a Mimic starts as the 'object' it looks like, so that whoever touches it sticks.
   'mimic.form': { value: 'object', isRight: (value) => ['object', 'own_form'].includes(value) },
+  // D190: whether a lycanthrope starts a fight in its 'own' humanoid form, or in the hybrid form for 'fighting'.
+  'shapes.start': { value: 'own', isRight: (value) => ['own', 'fighting'].includes(value) },
+  // D191: what spell a Shield Guardian starts a fight with: the 'best' one its amulet's wearer could have
+  // stored on an earlier day, or 'nothing'.
+  'guardian.stores': { value: 'best', isRight: (value) => ['best', 'nothing'].includes(value) },
   // D136: whether a 'melee_hit' with a Piercing weapon goes through an Incapacitated vampire's heart.
   'vampire.stake': { value: 'melee_hit', isRight: (value) => ['melee_hit', 'never'].includes(value) },
   // D149: whether the halves of a Black Pudding or Ochre Jelly that splits have 'half' of its Hit Points as
@@ -72,6 +77,11 @@ const SETTINGS = {
   // D143: whether Empowered Words raises 'all' the spells of a Warrior of the Weird Sisterhood, who has
   // to be heard for them, or only the 'first' three, from Weird Words itself.
   'weirdWords.covers': { value: 'all', isRight: (value) => ['all', 'first'].includes(value) },
+  // D196: whether a charm that answers damage to someone "at or below half" or "below one-quarter" of its Hit
+  // Points (Corn Dolly, Rekindling) goes by what it had 'before_damage', or has 'after_damage'.
+  'charms.hurt': { value: 'before_damage', isRight: (value) => ['before_damage', 'after_damage'].includes(value) },
+  // D195: whether a Corn Dolly keeps someone up 'until_her_turn' starts again, or only for 'that_damage'.
+  'cornDolly.lasts': { value: 'until_her_turn', isRight: (value) => ['until_her_turn', 'that_damage'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

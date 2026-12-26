@@ -21,6 +21,9 @@ export function departures(scene, options) {
 export function inStoppedTime({ me }, use) {
   if (!me.stopped) return use;
   const { does } = use.entry;
+  // A bead that waits hurts nobody yet, and grows with each of these turns. Nor does a globe do
+  // anything to anyone when only its caster is in it.
+  if (does.waits || (does.parts && !does.area && does.parts.every(({ target }) => target === me.id))) return use;
   if (does.area || does.parts) return { ...use, targets: [] };
   return { ...use, targets: use.targets.filter(({ x }) => x === me) };
 }
@@ -52,7 +55,7 @@ export function highestSteps(scene, { options, uses, elsewhere }) {
   const stop = options.find(({ does }) => does?.stops);
   if (stop && !me.stopped) {
     const own = uses.filter(({ slot }) => slot !== 'free')
-      .map(({ targets }) => Math.max(0, ...targets.filter(({ x }) => x === me).map(({ by }) => by[1])))
+      .map(({ entry, targets }) => Math.max(0, ...targets.filter(({ x }) => x === me || entry.does.waits).map(({ by }) => by[1])))
       .filter((value) => value > 0).sort((a, b) => b - a).slice(0, TURNS);
     const gain = own.reduce((sum, value) => sum + value, 0) - price(scene, stop.does);
     if (own.length > 1 && gain > elsewhere) steps.push({ value: gain, option: stop, why: `to do ${own.length} things for itself while nobody can stop it` });

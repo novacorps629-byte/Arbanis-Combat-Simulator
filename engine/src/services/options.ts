@@ -37,7 +37,6 @@ import {
   applyEncounterAction,
   carrierOf,
   castableWith,
-  usesFor,
   castingEconomy,
   characterRef,
   conditionsOf,
@@ -54,10 +53,11 @@ import {
   outOfFight,
   reachesFar,
   speedOf,
-  spellRangeFeet,
   spellRangeBonus,
+  spellRangeFeet,
   spellTargetRange,
   statBlockOf,
+  usesFor,
 } from "./encounter";
 import { carriedPowers } from "./items";
 import { computePlaySheet, spellSlots } from "./play";
@@ -239,6 +239,13 @@ const WISHES = [
   "power-word-stun",
   "fire-storm",
   "finger-of-death",
+  "forcecage",
+  "reverse-gravity",
+  "holy-aura",
+  "globe-of-invulnerability",
+  "antimagic-field",
+  "mind-blank",
+  "greater-restoration",
 ] as const;
 
 /** Everything combatant `id` can do now (see `CombatantOptions`). */
@@ -715,7 +722,12 @@ export function combatantOptions(
           ? "bonus_action"
           : line.section === "reactions"
             ? "reaction"
-            : "action";
+            : // The second of two spells with one action (P32).
+              c.casts_on?.via === line.action
+              ? "free"
+              : "action";
+      if (economy === "free" && c.casts_on?.spell && c.casts_on.spell !== spell.id) continue;
+      if (line.recharge && economy !== "free" && c.expended.includes(line.action)) continue;
       spells.push(
         entry(
           {
@@ -742,8 +754,11 @@ export function combatantOptions(
   // --- the powers of magic items (our addition, P45) -------------------------------------------
   const items: OptionEntry[] = [];
   for (const x of carriedPowers(carrierOf(ctx, c), ctx.catalog)) {
-    if (x.blocked) continue;
-    const { economy } = x.power;
+    if (x.blocked || x.power.reacts || x.power.hidden) continue;
+    const { economy, recalls } = x.power;
+    const from = recalls && `${x.instance.item}--${recalls}`;
+    if (from && !e.combatants.some((y) => y.summon?.by === c.id && y.summon.source === from))
+      continue;
     const cost: OptionCost = economy === "utilize" ? "action" : economy;
     const own = { id: c.id, item: x.instance.id, power: x.power.id };
     const label = message("label.item_power", { item: x.item.name, power: x.power.name, on: x.on });

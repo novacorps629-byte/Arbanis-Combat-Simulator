@@ -1,0 +1,18 @@
+{
+  "id": "riposte",
+  "name": "Riposte",
+  "source": "arbanis",
+  "category": "maneuver",
+  "description": "When a creature misses you with a melee attack roll, you can use your Reaction and a Superiority Die to make one melee attack against it, and add the die to the damage. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "grants": {
+    "rules": [
+      "maneuver_riposte"
+    ],
+    "traits": [
+      {
+        "name": "Riposte",
+        "text": "When a creature misses you with a melee attack roll, you can use your Reaction and a Superiority Die to make one melee attack against it, and add the die to the damage."
+      }
+    ]
+  }
+}

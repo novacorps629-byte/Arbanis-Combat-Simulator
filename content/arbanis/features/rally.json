@@ -1,0 +1,28 @@
+{
+  "id": "rally",
+  "name": "Rally",
+  "source": "arbanis",
+  "category": "maneuver",
+  "description": "As a Bonus Action, spend a Superiority Die: an ally within 30 feet who can see or hear you gains Temporary Hit Points equal to the die plus half your Fighter level. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "grants": {
+    "rules": [
+      "maneuver_rally"
+    ],
+    "actions": [
+      {
+        "id": "rally",
+        "name": "Rally",
+        "economy": "bonus_action",
+        "subclass": "rally",
+        "target": "other",
+        "range": 30
+      }
+    ],
+    "traits": [
+      {
+        "name": "Rally",
+        "text": "As a Bonus Action, spend a Superiority Die: an ally within 30 feet who can see or hear you gains Temporary Hit Points equal to the die plus half your Fighter level."
+      }
+    ]
+  }
+}

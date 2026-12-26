@@ -635,6 +635,15 @@
                   },
                   "heard": {
                     "type": "boolean"
+                  },
+                  "withers": {
+                    "type": "boolean"
+                  },
+                  "blessed": {
+                    "type": "boolean"
+                  },
+                  "spends": {
+                    "type": "string"
                   }
                 },
                 "additionalProperties": false
@@ -858,6 +867,9 @@
                   }
                 ]
               },
+              "half_level": {
+                "type": "boolean"
+              },
               "type": {
                 "default": "weapon",
                 "anyOf": [
@@ -1033,6 +1045,7 @@
                   "attacked",
                   "check.athletics",
                   "check.stealth",
+                  "check.perception",
                   "save_against.charmed",
                   "save_against.poisoned",
                   "save.str",
@@ -1061,6 +1074,7 @@
                       "attacked",
                       "check.athletics",
                       "check.stealth",
+                      "check.perception",
                       "save_against.charmed",
                       "save_against.poisoned",
                       "save.str",
@@ -1142,6 +1156,9 @@
               "free_action",
               "missile_proof",
               "evasion_charges",
+              "spells_past_half_cover",
+              "resist_enchantment",
+              "use_magic_device",
               "quick_heels",
               "warmth",
               "spell_turning",
@@ -1188,6 +1205,10 @@
               "improve_fate",
               "prescience",
               "uncanny_observation",
+              "omens",
+              "threads_in_hand",
+              "one_shadow",
+              "old_magic_remembers",
               "overcome_defenses",
               "overwhelming_strike",
               "merge_with_shadows",
@@ -1206,7 +1227,39 @@
               "lifedrinker",
               "pact_of_the_chain",
               "chain_master",
-              "gift_of_the_protectors"
+              "gift_of_the_protectors",
+              "maneuver_ambush",
+              "maneuver_bait_and_switch",
+              "maneuver_commanders_strike",
+              "maneuver_commanding_presence",
+              "maneuver_disarming_attack",
+              "maneuver_distracting_strike",
+              "maneuver_evasive_footwork",
+              "maneuver_feinting_attack",
+              "maneuver_goading_attack",
+              "maneuver_lunging_attack",
+              "maneuver_maneuvering_attack",
+              "maneuver_menacing_attack",
+              "maneuver_parry",
+              "maneuver_precision_attack",
+              "maneuver_pushing_attack",
+              "maneuver_rally",
+              "maneuver_riposte",
+              "maneuver_sweeping_attack",
+              "maneuver_tactical_assessment",
+              "maneuver_trip_attack",
+              "relentless_maneuvers",
+              "dread_ambusher",
+              "dreadful_strike",
+              "stalkers_flurry",
+              "umbral_sight",
+              "shadowy_dodge",
+              "relentless_avenger",
+              "soul_of_vengeance",
+              "fanatical_focus",
+              "rage_of_the_gods",
+              "combat_inspiration",
+              "cantrip_attack"
             ]
           }
         },
@@ -1395,6 +1448,23 @@
                   "spell",
                   "before_fight",
                   "initiative"
+                ]
+              },
+              "subclass": {
+                "type": "string",
+                "enum": [
+                  "know_your_enemy",
+                  "evasive_footwork",
+                  "feinting_attack",
+                  "lunging_attack",
+                  "rally",
+                  "bait_and_switch",
+                  "commanders_strike",
+                  "vow_of_enmity",
+                  "warrior_of_the_gods",
+                  "zealous_presence",
+                  "rage_of_the_gods",
+                  "battle_magic"
                 ]
               },
               "activates": {
@@ -1929,6 +1999,9 @@
                       "until_its_turn": {
                         "type": "boolean"
                       },
+                      "until_its_turn_ends": {
+                        "type": "boolean"
+                      },
                       "repeats": {
                         "type": "boolean"
                       }
@@ -1945,6 +2018,33 @@
                 ]
               },
               "marks_fate": {
+                "type": "boolean"
+              },
+              "per_turn": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 9007199254740991
+              },
+              "charm": {
+                "type": "string",
+                "enum": [
+                  "blackthorn",
+                  "evil_eye_bead",
+                  "witch_bottle",
+                  "iron_nail",
+                  "corn_dolly",
+                  "poppet",
+                  "hand_of_glory",
+                  "witchs_ladder",
+                  "puppet_thread",
+                  "rekindling",
+                  "wishbone",
+                  "broken_mirror",
+                  "coffin_nail",
+                  "straw_double"
+                ]
+              },
+              "recalls": {
                 "type": "boolean"
               },
               "needs_sight": {

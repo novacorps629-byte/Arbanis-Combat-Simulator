@@ -237,6 +237,7 @@ const Dice = z.string().regex(/^\d+d\d+$/, "dice like 8d6");
 /**
  * What a feature can give Advantage on: `save.<ability>`, `check.<ability>`, `initiative`,
  * `check.athletics` (Remarkable Athlete), `check.stealth` (Cloak of Elvenkind),
+ * `check.perception` (Rod of Alertness),
  * `save_against.poisoned` (Periapt of Health) and `save_against.charmed` (Fey Ancestry: saves to avoid
  * or end the Charmed condition), both our additions,
  * `attack.str` (attack rolls using Strength), or `attacked` (attack rolls against you: Reckless
@@ -247,6 +248,7 @@ export type AdvantageTarget =
   | `check.${Ability}`
   | "check.athletics"
   | "check.stealth"
+  | "check.perception"
   | "save_against.charmed"
   | "save_against.poisoned"
   | "initiative"
@@ -260,6 +262,7 @@ export const ADVANTAGE_TARGETS: readonly AdvantageTarget[] = [
   "attacked",
   "check.athletics",
   "check.stealth",
+  "check.perception",
   "save_against.charmed",
   "save_against.poisoned",
   ...ABILITIES.map((a) => `save.${a}` as const),
@@ -285,6 +288,8 @@ export const DamageRiderSchema = z.strictObject({
     z.string().regex(/^[+-]\d+$/, "a flat amount like +2"),
     z.strictObject({ progression: z.string(), die: z.int().min(2).optional() }),
   ]),
+  /** Half the source class's level on top, rounded down (Divine Fury; our addition). */
+  half_level: z.boolean().optional(),
   /** The weapon's damage type, a type, or a choice of types made when it's applied. */
   type: z
     .union([z.literal("weapon"), z.enum(DAMAGE_TYPES), z.array(z.enum(DAMAGE_TYPES)).min(2)])
@@ -384,6 +389,12 @@ export const FEATURE_RULES = [
   "missile_proof",
   // A failed Dexterity save can be a success, for a charge and its Reaction (Ring of Evasion).
   "evasion_charges",
+  // Half Cover doesn't help against its spell attacks (Wand of the War Mage; P46).
+  "spells_past_half_cover",
+  // A failed save can be a success; given by the engine while a Staff of Charming can do it (P46).
+  "resist_enchantment",
+  // A 6 on a d6 saves the charges it uses, and it can read any Spell Scroll (Use Magic Device; P46).
+  "use_magic_device",
   // Its Speed is doubled, and Opportunity Attacks against it have Disadvantage (Boots of Speed).
   "quick_heels",
   // Cold damage it takes is 2d8 less (Ring of Warmth).
@@ -444,6 +455,11 @@ export const FEATURE_RULES = [
   // P37: two foretelling rolls each Long Rest, and the Proficiency Bonus on Passive Perception.
   "prescience",
   "uncanny_observation",
+  // P35: the Seer's two or three omens, One Shadow, and The Old Magic Remembers.
+  "omens",
+  "threads_in_hand",
+  "one_shadow",
+  "old_magic_remembers",
   "overcome_defenses",
   "overwhelming_strike",
   "merge_with_shadows",
@@ -464,6 +480,40 @@ export const FEATURE_RULES = [
   "pact_of_the_chain",
   "chain_master",
   "gift_of_the_protectors",
+  // P50, P51 and P53, the first group: Battle Master (and its maneuvers), Gloom Stalker, Oath of
+  // Vengeance, Path of the Zealot, College of Valor.
+  "maneuver_ambush",
+  "maneuver_bait_and_switch",
+  "maneuver_commanders_strike",
+  "maneuver_commanding_presence",
+  "maneuver_disarming_attack",
+  "maneuver_distracting_strike",
+  "maneuver_evasive_footwork",
+  "maneuver_feinting_attack",
+  "maneuver_goading_attack",
+  "maneuver_lunging_attack",
+  "maneuver_maneuvering_attack",
+  "maneuver_menacing_attack",
+  "maneuver_parry",
+  "maneuver_precision_attack",
+  "maneuver_pushing_attack",
+  "maneuver_rally",
+  "maneuver_riposte",
+  "maneuver_sweeping_attack",
+  "maneuver_tactical_assessment",
+  "maneuver_trip_attack",
+  "relentless_maneuvers",
+  "dread_ambusher",
+  "dreadful_strike",
+  "stalkers_flurry",
+  "umbral_sight",
+  "shadowy_dodge",
+  "relentless_avenger",
+  "soul_of_vengeance",
+  "fanatical_focus",
+  "rage_of_the_gods",
+  "combat_inspiration",
+  "cantrip_attack",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -591,6 +641,41 @@ export const SummonOverridesSchema = z.strictObject({
 });
 export type SummonOverrides = z.infer<typeof SummonOverridesSchema>;
 
+/** The witch's charms that `modifies_roll` and `save` can't say (P35, our addition). */
+export const CHARMS = [
+  "blackthorn",
+  "evil_eye_bead",
+  "witch_bottle",
+  "iron_nail",
+  "corn_dolly",
+  "poppet",
+  "hand_of_glory",
+  "witchs_ladder",
+  "puppet_thread",
+  "rekindling",
+  "wishbone",
+  "broken_mirror",
+  "coffin_nail",
+  "straw_double",
+] as const;
+export type Charm = (typeof CHARMS)[number];
+
+/** Features of subclasses outside the SRD that you use in a turn (`services/subclasses.ts`). */
+export const SUBCLASS_FEATURES = [
+  "know_your_enemy",
+  "evasive_footwork",
+  "feinting_attack",
+  "lunging_attack",
+  "rally",
+  "bait_and_switch",
+  "commanders_strike",
+  "vow_of_enmity",
+  "warrior_of_the_gods",
+  "zealous_presence",
+  "rage_of_the_gods",
+  "battle_magic",
+] as const;
+
 /**
  * A feature you use in a turn (Second Wind, Action Surge, Flurry of Blows): its economy, the
  * resource it spends, and what it does. The encounter action `feature` resolves it; the play
@@ -615,6 +700,8 @@ export const FeatureActionSchema = z.strictObject({
     "initiative",
   ]),
   // Our additions, for the martial classes (P21).
+  /** What it does is in `services/subclasses.ts` (P50 to P53). */
+  subclass: z.enum(SUBCLASS_FEATURES).optional(),
   /** It switches on this toggle of the same source, which spends the toggle's own use (Rage). */
   activates: z.string().optional(),
   /** Only while this toggle of the same source is active (extending a Rage). */
@@ -771,6 +858,8 @@ export const FeatureActionSchema = z.strictObject({
       dazes: z.boolean().optional(),
       /** The conditions last until the start of the target's next turn (Knotted Cord; our addition). */
       until_its_turn: z.boolean().optional(),
+      /** The conditions last until the end of the target's next turn (Ill Omen; P35). */
+      until_its_turn_ends: z.boolean().optional(),
       /** The target repeats the save at the end of each of its turns (Intimidating Presence). */
       repeats: z.boolean().optional(),
     })
@@ -781,6 +870,12 @@ export const FeatureActionSchema = z.strictObject({
    * addition). Once a round, so also `once_per_turn`.
    */
   marks_fate: z.boolean().optional(),
+  /** How often it can be used in one turn, each time on another enemy (Twice-Marked Fate; P35). */
+  per_turn: z.int().min(2).optional(),
+  /** A witch's charm that answers something other than a roll's outcome (`witchcraft.ts`; P35). */
+  charm: z.enum(CHARMS).optional(),
+  /** It calls its user's familiar back beside them with all its Hit Points (One Shadow; P35). */
+  recalls: z.boolean().optional(),
   /** Its user has to see its target (Divine Spark; our addition). */
   needs_sight: z.boolean().optional(),
   /**
@@ -1034,6 +1129,18 @@ export const ResourceSchema = z.strictObject({
         .optional(),
       /** P37: its targets must be able to hear the caster. */
       heard: z.boolean().optional(),
+      /**
+       * P35: her Hit Point maximum drops by twice her class level, until she has finished three Long
+       * Rests (one with `old_magic_remembers`), and only then its use comes back (Withering).
+       */
+      withers: z.boolean().optional(),
+      /**
+       * P35: without Concentration, for 1 minute, until its caster casts that spell again, is
+       * Incapacitated or dies (War God's Blessing).
+       */
+      blessed: z.boolean().optional(),
+      /** P35: it spends a use of this other resource of the class (Channel Divinity), not its own. */
+      spends: z.string().optional(),
     })
     .optional(),
   /** For `long` resources that regain only this many uses on a Long Rest (our addition). */
@@ -1363,7 +1470,9 @@ export const GrantsSchema: z.ZodType<Grants, unknown> = z
           z.strictObject({
             spell: z.string(),
             feet: z.int().min(5),
-            max_size: z.enum(["tiny", "small", "medium", "large", "huge", "gargantuan"]).default("large"),
+            max_size: z
+              .enum(["tiny", "small", "medium", "large", "huge", "gargantuan"])
+              .default("large"),
           }),
         )
         .optional(),
@@ -1627,6 +1736,8 @@ export const ModifierSchema = z.object({
   move_or_action: z.boolean().optional(),
   /** One attack when it takes the Attack action (Slow). */
   one_attack: z.boolean().optional(),
+  /** It can't take Legendary Actions (Coffin Nail; P35). */
+  no_legendary: z.boolean().optional(),
   /** The chance in a hundred that a spell with a Somatic component fails (Slow). */
   spell_fails: z.int().min(1).max(100).optional(),
   /** What it has until the end of its next turn, once this ends for whatever reason (Haste). */
@@ -1635,6 +1746,8 @@ export const ModifierSchema = z.object({
   aloft: z.boolean().optional(),
   /** Dropping to 0 Hit Points leaves it at 1 instead, once (Death Ward). */
   wards: z.boolean().optional(),
+  /** Such a ward stays for as long as it lasts, however often it helps (Corn Dolly, P35). */
+  keeps_warding: z.boolean().optional(),
   // What the Cleric's and the Paladin's spells and auras do (P22).
   /** Resistance to these types, or to `all` (Protection from Energy, Warding Bond). */
   resists: z.array(z.string()).optional(),
@@ -1654,8 +1767,10 @@ export const ModifierSchema = z.object({
   save_from_types: z.array(z.string()).optional(),
   /** Temporary Hit Points at the start of each of its turns (Heroism). */
   temp_hp: z.union([z.int().min(0), z.literal("spellcasting")]).optional(),
-  /** Its hits with weapons deal this much more (Divine Favor). */
-  weapon_damage: z.strictObject({ dice: Dice, type: z.string() }).optional(),
+  /** Its hits with weapons deal this much more (Divine Favor), with `unarmed` its fists too (P35). */
+  weapon_damage: z
+    .strictObject({ dice: Dice, type: z.string(), unarmed: z.boolean().optional() })
+    .optional(),
   /** Dice that heal it count as their highest number (Beacon of Hope). */
   heals_most: z.boolean().optional(),
   /** Advantage on its Death Saving Throws (Beacon of Hope). */
@@ -1676,6 +1791,8 @@ export const ModifierSchema = z.object({
   indifferent: z.boolean().optional(),
   /** `mode` is only for rolls against whoever put this on it (Bestow Curse). */
   only_against_source: z.boolean().optional(),
+  /** On its attack rolls against anyone but whoever gave it (Goading Attack; our addition). */
+  spares_source: z.boolean().optional(),
   /** Hits and spells of whoever put this on it deal this much more (Bestow Curse). */
   suffers: z.strictObject({ dice: Dice, type: z.string() }).optional(),
   /** A failed save as its turn starts leaves it nothing but the Dodge action (Bestow Curse). */
@@ -1795,6 +1912,8 @@ export const ModifierSchema = z.object({
   radiates: z.union([z.int(), z.literal("spell_dc")]).optional(),
   /** Gravity pulls it up: it is held in the air, and only a Fly Speed moves it (Reverse Gravity). */
   upended: z.boolean().optional(),
+  /** Feet it still has to climb out of a fissure (Earthquake; our addition). */
+  pit: z.int().min(1).optional(),
   /** Named in this Warlock's Book of Shadows: drops to 1 HP instead of 0 once (Gift of the Protectors, SRD p. 73). */
   protector: z.string().optional(),
 });
@@ -2110,7 +2229,14 @@ export const SpellMechanicsSchema = z
     /** Its caster picks up to `targets` creatures in its area (Mass Cure Wounds). */
     picks: z.boolean().optional(),
     /** The creature it is on sheds this light, in feet (Shining Smite). */
-    glows: z.strictObject({ bright: z.int().min(0), dim: z.int().min(0) }).optional(),
+    glows: z
+      .strictObject({
+        bright: z.int().min(0),
+        dim: z.int().min(0),
+        /** This light is above its caster while the spell lasts, and it is sunlight (Sunbeam). */
+        sunlight: z.boolean().optional(),
+      })
+      .optional(),
     /** Clears fog out of its area (Create or Destroy Water). */
     clears_fog: z.boolean().optional(),
     /** Its targets get the benefits of a Short Rest too, once a day (Prayer of Healing). */
@@ -2192,6 +2318,8 @@ export const SpellMechanicsSchema = z
     slays: z.strictObject({ dice: Dice.nullable(), type: z.enum(DAMAGE_TYPES) }).optional(),
     /** Its caster regains a spent slot of this level or lower (Pearl of Power). */
     restores_slot: z.int().min(1).max(9).optional(),
+    /** …or one of exactly the level it is cast at, no higher than its own (Rod of Absorption; P46). */
+    makes_slot: z.boolean().optional(),
     /** Brings back a creature that died in the last `rounds` rounds (Revivify). */
     revives: z.strictObject({ hp: z.int().min(1), rounds: z.int().min(1) }).optional(),
     /** An item in the caster's inventory that casting it uses up (Revivify's diamond). */
@@ -2236,7 +2364,30 @@ export const SpellMechanicsSchema = z
      * within 5 feet of it, then again on later turns with `strike`, a Bonus Action that moves it
      * up to `moves` feet first (Spiritual Weapon; our addition).
      */
-    force: z.strictObject({ moves: z.int().min(5), space: z.int().min(1).optional() }).optional(),
+    force: z
+      .strictObject({
+        moves: z.int().min(0),
+        space: z.int().min(1).optional(),
+        /** How far it reaches, when that isn't 5 feet (Grasping Vine; P35). */
+        reach: z.int().min(5).optional(),
+      })
+      .optional(),
+    // Our additions, for the witch's and the War Domain's spells that aren't in the SRD (P35).
+    /** On a hit or a failed save its force pulls the target so many feet to itself (Grasping Vine). */
+    drags: z.int().min(5).optional(),
+    /**
+     * Its force then has a target of these sizes Grappled, one creature at a time and `upcast` more
+     * for each slot level above the spell's. With no room it lets go of the first (Grasping Vine).
+     */
+    grips: z.strictObject({ sizes: z.array(z.string()), upcast: z.int().min(0) }).optional(),
+    /** Its caster can appear in a free space within so many feet of a target (Steel Wind Strike). */
+    arrives: z.int().min(5).optional(),
+    /**
+     * As each of its turns starts, its target uses its action for a melee attack against a creature
+     * of the caster's choice, if one is in reach. The caster spends an action on each later turn to
+     * keep it up, or the spell ends (Crown of Madness).
+     */
+    crowns: z.boolean().optional(),
     /**
      * On a failed save its target takes the form of a Beast, picked with `form`, of its Challenge
      * Rating or level at most, for as long as the spell lasts (Polymorph; our addition).
@@ -2307,7 +2458,12 @@ export const SpellMechanicsSchema = z
      * among the targets in their order. `stands`: it can use its Reaction to stand up.
      */
     restores: z
-      .strictObject({ pool: z.int().min(1).optional(), stands: z.boolean().optional() })
+      .strictObject({
+        pool: z.int().min(1).optional(),
+        stands: z.boolean().optional(),
+        /** Conditions that end on whoever got any Hit Points back (Mass Heal). */
+        cures: z.array(z.string()).optional(),
+      })
       .optional(),
     /** Whoever has `most` Hit Points or fewer dies or is Stunned; `dice`: what others take. */
     power_word: z
@@ -2420,6 +2576,8 @@ export const SpellMechanicsSchema = z
          * own map has no sight, so only a caller's `grid` can act on it.
          */
         obscures: z.enum(["light", "heavy", "darkness"]).optional(),
+        /** Its caster sees through it (Staff of Swarming Insects; P46). */
+        clear_to_caster: z.boolean().optional(),
         /**
          * Light it sheds: `"dim"` fills its area with Dim Light (Moonbeam), or feet of Bright and
          * Dim Light from its middle (Daylight).
@@ -2525,6 +2683,13 @@ export const SpellMechanicsSchema = z
         wind: z.boolean().optional(),
         /** Gas or vapor, which wind disperses (Fog Cloud). */
         gas: z.boolean().optional(),
+        /**
+         * Damage without a save for whoever starts its turn in it (Hunger of Hadar; P35). `upcast`:
+         * dice per higher slot level, unless the caster picks the spell's own `upcast` instead.
+         */
+        starts: z
+          .strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES), upcast: Dice.optional() })
+          .optional(),
         // For the spells of levels 6 to 9 (P27).
         /** It stays where its caster was when it was cast (Globe of Invulnerability). */
         stays: z.boolean().optional(),
@@ -2643,6 +2808,10 @@ export const SpellDefSchema = z.strictObject({
   concentration: z.boolean().default(false),
   /** Not a spell, but what a magic item does, written like one (`ItemPowerSchema`; our addition). */
   item_power: z.boolean().optional(),
+  /** Not a spell, but what a witch's thrown brew does (P35, our addition). */
+  brew: z.boolean().optional(),
+  /** A spell as one magic item changes it, such as the longer Fear of a Wand of Fear (our addition, P46). */
+  item_version: z.boolean().optional(),
   /** What the spell does, as data; `null` while it's only text. */
   mechanics: SpellMechanicsSchema.nullable().default(null),
 });
@@ -2696,6 +2865,15 @@ export const ConditionSchema = z.strictObject({
   no_teleport: z.boolean().optional(),
   /** A curse: one creature has at most one of them from the same witch (our addition). */
   curse: z.boolean().optional(),
+  // Our additions, for the witch's curses (P35).
+  /** The first damage it takes each turn is this much more: its source's Proficiency Bonus. */
+  branded: z.boolean().optional(),
+  /** It makes one fewer attack with the Attack action or a Multiattack, but at least one. */
+  fewer_attacks: z.boolean().optional(),
+  /** It can't regain Hit Points, and has no Resistance to Necrotic damage. */
+  wastes: z.boolean().optional(),
+  /** The first attack each round that hits it while it is Bloodied is a Critical Hit. */
+  dooms: z.boolean().optional(),
 });
 export type ConditionDef = z.infer<typeof ConditionSchema>;
 
@@ -2738,6 +2916,28 @@ export const ItemPowerSchema = z
       .optional(),
     /** The toggle of the same item (its `grants.toggles`) that it switches. */
     toggles: z.string().optional(),
+    // For wands, staffs, rods and scrolls (P46).
+    /**
+     * What the item changes about that spell, by the path of what it changes: Wand of Fear's 60-foot
+     * Cone is `{"mechanics.area.size": 60}`.
+     */
+    changes: z.record(z.string(), z.unknown()).optional(),
+    /**
+     * Not something to do on a turn, but used when its moment comes: right after a hit with the item
+     * (`on_hit` says what it does), or when a spell targets only the holder (Staff of Charming).
+     */
+    reacts: z.enum(["hit", "resist_enchantment", "reflect_enchantment"]).optional(),
+    /** Whatever this other power of the item brought turns back into the item (Staff of the Python). */
+    recalls: z.string().optional(),
+    /** It happens by itself, as one of the effects of a Wand of Wonder. */
+    hidden: z.boolean().optional(),
+    /** Its effect comes from the Wand of Wonder's table (`services/wonder.ts`). */
+    wonders: z.boolean().optional(),
+    /**
+     * It breaks the item (Retributive Strike): this much Force damage for each charge left on a failed
+     * save, half of it on a success. Its user escapes it half the time, or takes 16 for each charge.
+     */
+    breaks: z.int().min(1).optional(),
     /** Only while this toggle is active. */
     while_active: z.string().optional(),
     /** The item's save DC and attack bonus; without them, the holder's own spellcasting. */
@@ -2764,14 +2964,20 @@ export const ItemPowerSchema = z
     variants: z.array(z.string()).optional(),
   })
   .refine(
-    (p) => [p.spell, p.does, p.toggles].filter((x) => x !== undefined).length === 1,
-    "a power casts a `spell`, `does` something, or `toggles` something: one of them",
+    (p) =>
+      [p.spell, p.does, p.toggles, p.reacts, p.recalls].filter((x) => x !== undefined).length === 1,
+    "a power casts a `spell`, `does`, `toggles`, `reacts` to or `recalls` something: one of them",
   );
 export type ItemPower = z.infer<typeof ItemPowerSchema>;
 
 /** What a hit with a magic weapon or a piece of magic ammunition does more (our addition, P45). */
 export const ItemHitSchema = z.strictObject({
   name: z.string(),
+  /**
+   * Only when the attacker uses this power of the item for the hit (Staff of Striking; P46). With
+   * more charges its dice are rolled as many times.
+   */
+  power: z.string().optional(),
   /** A bonus to the attack roll, and extra damage; `weapon`: of the weapon's type. */
   attack: z.int().default(0),
   dice: Dice.nullable().default(null),
@@ -2808,6 +3014,10 @@ export const ItemHitSchema = z.strictObject({
       ends_on_damage: z.boolean().default(false),
       /** What a success still does until the end of the attacker's next turn (Mace of Disruption). */
       on_success: z.array(z.string()).default([]),
+      /** What changes on it on a failed save, for as long (Staff of Withering; P46). */
+      modifiers: z.array(ModifierSchema).optional(),
+      /** The attacker regains half of the damage dealt (Rod of Lordly Might; P46). */
+      heals_half: z.boolean().optional(),
       /** The target dies. */
       kills: z.boolean().default(false),
       /** Pushed this far. */
@@ -2827,6 +3037,27 @@ export const ItemHitSchema = z.strictObject({
   drains: z.boolean().default(false),
 });
 export type ItemHit = z.infer<typeof ItemHitSchema>;
+
+/** What a brew does from a witch level on (P35, our addition). */
+export const BrewSchema = z.strictObject({
+  level: z.int().min(1).max(20),
+  /** Hit Points regained, as dice. */
+  heal: z.string().optional(),
+  /** Temporary Hit Points: this many, and the witch's level on top. */
+  temp_hp: z.int().min(0).optional(),
+  /** Thrown, as `throws`. */
+  throws: z.strictObject({ spell: z.string(), dc: z.int() }).optional(),
+  /** Whoever drinks it is rid of these conditions: of one of them, or with `all` of every one. */
+  removes: z.array(z.string()).default([]),
+  all: z.boolean().default(false),
+  /**
+   * What it changes for whoever drinks it, for so many rounds. A `resists` of `$variant` is the type
+   * that this kind of the item is named after (Warding Tonic).
+   */
+  modifiers: z.array(ModifierSchema).default([]),
+  rounds: z.int().min(1).default(10),
+});
+export type Brew = z.infer<typeof BrewSchema>;
 
 /**
  * A magic item. Armor, weapons and some staffs are magic versions of a mundane item: `base`
@@ -2882,11 +3113,42 @@ export const MagicItemSchema = z.strictObject({
    * (Smoke Pot, Sleep Dust; our addition).
    */
   throws: z.strictObject({ spell: z.string(), dc: z.int() }).optional(),
+  /**
+   * A witch's brew by the level of whoever brewed it: the last of these that isn't above it counts
+   * (strong brews at 9, deep-steeped ones at 15; P35, our addition).
+   */
+  brew: z.array(BrewSchema).min(1).optional(),
   /** What its holder can do with it, and what its hits do more (our additions, P45). */
   powers: z.array(ItemPowerSchema).optional(),
   on_hit: z.array(ItemHitSchema).optional(),
   /** Charges it regains with a Long Rest, which stands for the next dawn; `all`: every one. */
-  regains: z.union([z.literal("all"), z.string().regex(/^\d+d\d+(\+\d+)?$/)]).optional(),
+  regains: z
+    .union([z.literal("all"), z.int().min(1), z.string().regex(/^\d+d\d+(\+\d+)?$/)])
+    .optional(),
+  /** The charges it has when it is new, if not all of them (Rod of Absorption; P46). */
+  starts: z.int().min(0).optional(),
+  /**
+   * "If you expend the last charge, roll 1d20" (P46). On a 1 it is `destroyed`, or becomes another
+   * item with the same base weapon; on a 20 it regains some charges.
+   */
+  last_charge: z
+    .strictObject({
+      on_1: z.string().optional(),
+      on_20: z
+        .string()
+        .regex(/^\d+d\d+(\+\d+)?$/)
+        .optional(),
+    })
+    .optional(),
+  /**
+   * Its holder's Reaction takes in a spell that targets only the holder, for charges equal to its
+   * level (P46). `explodes`: with too many, it does what this power of it does.
+   */
+  absorbs: z.strictObject({ explodes: z.string().optional() }).optional(),
+  /** The item breaks when a creature that one of its powers brought dies (Staff of the Python; P46). */
+  shatters: z.boolean().optional(),
+  /** While one of these toggles is on, it is this weapon (Rod of Lordly Might; P46). */
+  shifts: z.record(z.string(), z.string()).optional(),
   /** What it changes about the weapon it is made from. */
   weapon: z
     .strictObject({
@@ -3129,6 +3391,8 @@ export const MonsterTargetsSchema = z.strictObject({
   /** It has one of these conditions, from the monster itself with `mine`. */
   conditions: z.array(z.string()).optional(),
   mine: z.boolean().optional(),
+  /** Or it's Charmed by the monster's spell of this name, and so willing (a vampire's Bite; P32). */
+  or_charmed: z.string().optional(),
   /** "each enemy": its own side is left out. */
   enemies: z.boolean().optional(),
   /** It can see the monster, or the monster can see it. */
@@ -3200,8 +3464,58 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
   }),
   /** It is Invisible while it concentrates, until it attacks or uses one of these (Vanish). */
   z.strictObject({ do: z.literal("vanish"), ends_with: z.array(z.string()).default([]) }),
-  /** It goes to the Ethereal Plane, or comes back. */
-  z.strictObject({ do: z.literal("ethereal") }),
+  /** It goes to the Ethereal Plane, or comes back, with this many willing creatures near it (P32). */
+  z.strictObject({
+    do: z.literal("ethereal"),
+    /** It casts this spell for it, without components (the ghost's Etherealness). */
+    spell: z.string().optional(),
+    brings: z.strictObject({ count: z.int().min(1), feet: z.int() }).optional(),
+  }),
+  /**
+   * Shape-Shift (P32): it takes one of these forms. The first is its true form. Abilities named
+   * "(… Form Only)" are there in the forms whose `is` those words name.
+   */
+  z.strictObject({
+    do: z.literal("shift"),
+    forms: z
+      .array(
+        z.strictObject({
+          is: z.string(),
+          name: z.string(),
+          /** Its size and Speeds in this form, when they aren't the stat block's. */
+          size: z.string().optional(),
+          speed: z.record(z.string(), z.int()).optional(),
+          hover: z.boolean().optional(),
+          /** A cloud of mist: no actions, in anyone's space, Resistance to all damage but sunlight's. */
+          mist: z.boolean().optional(),
+          /** The one a mimic lies in wait in, and the one to fight in (settings `mimic`, `shapes`). */
+          starts: z.enum(["hiding", "fighting"]).optional(),
+        }),
+      )
+      .min(2),
+    /** Not in sunlight or running water (the vampire). */
+    dry: z.boolean().optional(),
+  }),
+  /** A creature rises from a corpse near it and fights for it (Create Specter; P32). */
+  z.strictObject({
+    do: z.literal("raise"),
+    monster: z.string(),
+    type: z.string(),
+    feet: z.int(),
+    /** The corpse has been dead for no longer than this many rounds. */
+    rounds: z.int(),
+    /** It has no more than so many of them at a time. */
+    most: z.int().min(1),
+  }),
+  /** Trees near it rise and fight for it, with its own stat block (Animate Trees; P32). */
+  z.strictObject({
+    do: z.literal("animate"),
+    count: z.int().min(1),
+    feet: z.int(),
+    /** They take root again when they are farther away from it than this. */
+    leash: z.int(),
+    abilities: z.partialRecord(z.enum(ABILITIES), z.int().min(1)),
+  }),
   /** Temporary Hit Points and changed rolls for itself or a creature that sees or hears it. */
   z.strictObject({
     do: z.literal("bolster"),
@@ -3301,6 +3615,8 @@ export const MonsterActionSchema = z.strictObject({
       ability: z.enum(ABILITIES),
       save_dc: z.int().nullable(),
       attack_bonus: z.int().nullable(),
+      /** The ability modifier, when it is someone else's (Spell Storing; P32). */
+      modifier: z.int().optional(),
       spells: z.array(
         z.strictObject({
           spell: z.string(),
@@ -3312,6 +3628,10 @@ export const MonsterActionSchema = z.strictObject({
           note: z.string().default(""),
         }),
       ),
+      /** It casts two of them at once, and at least one is this spell (Hellfire Spellcasting; P32). */
+      twice: z.string().optional(),
+      /** Its spells end when it starts or ends its turn in Bright Light (Phantasms; P32). */
+      shuns_light: z.boolean().optional(),
     })
     .nullable()
     .default(null),
@@ -3566,6 +3886,11 @@ export const MonsterActionSchema = z.strictObject({
   barbed: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
   /** Bloodied at the start of its turn, it goes berserk on a 6 on 1d6 (Berserk). */
   berserk: z.boolean().optional(),
+  // P32.
+  /** A spell of this level or lower can be stored in it before a fight (Spell Storing). */
+  stores: z.int().min(0).max(9).optional(),
+  /** At 0 Hit Points it becomes mist and gets away, unless it can't shape-shift (Misty Escape). */
+  escapes: z.boolean().optional(),
   /** Damage of this type gives it Disadvantage on attack rolls and checks (Aversion to Fire). */
   averse_to: z.enum(DAMAGE_TYPES).optional(),
   /** Damage of this type slows it by so many feet (Freeze). */

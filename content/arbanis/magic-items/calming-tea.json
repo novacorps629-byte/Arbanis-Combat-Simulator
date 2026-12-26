@@ -1,0 +1,48 @@
+{
+  "id": "calming-tea",
+  "name": "Calming Tea",
+  "source": "arbanis",
+  "category": "potion",
+  "rarity": "Common",
+  "consumable": true,
+  "description": "A witch's brew. As a Bonus Action you drink it, or give it to a creature within 5 feet, which is no longer Frightened and has Advantage on Wisdom saving throws for 1 minute (10 minutes from witch level 15).",
+  "brew": [
+    {
+      "level": 1,
+      "removes": [
+        "frightened"
+      ],
+      "all": true,
+      "modifiers": [
+        {
+          "rolls": [
+            "save"
+          ],
+          "abilities": [
+            "wis"
+          ],
+          "mode": "advantage"
+        }
+      ]
+    },
+    {
+      "level": 15,
+      "removes": [
+        "frightened"
+      ],
+      "all": true,
+      "modifiers": [
+        {
+          "rolls": [
+            "save"
+          ],
+          "abilities": [
+            "wis"
+          ],
+          "mode": "advantage"
+        }
+      ],
+      "rounds": 100
+    }
+  ]
+}

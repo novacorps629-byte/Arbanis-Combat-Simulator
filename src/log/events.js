@@ -110,6 +110,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         parry: result.parry && { cause: result.parry.feature, ac: result.parry.bonus },
         cover: seen && { degree: seen.degree, by: seen.by ?? undefined, ac: COVER_AC[seen.degree] },
         hit: result.hit,
+        // It would have hit, but for a Puppet Thread.
+        thwarted: result.thwarted ? 'Puppet Thread' : undefined,
         critical: result.critical_hit || undefined,
         // The hit fell on one of the target's duplicates instead (Mirror Image).
         decoy: result.decoy && copies ? { cause: copies.why, dice: copies.dice } : undefined,
@@ -163,6 +165,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         success: result.success,
         automatic: result.automatic_failure ?? result.automatic_success ?? undefined,
         legendaryResistance: result.legendary_resistance || undefined,
+        // A charm turned it around.
+        turned: result.undone ? "Witch's Ladder" : result.rescued ? 'Wishbone' : undefined,
         cause: why ?? cause,
       });
     },
@@ -232,7 +236,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     },
     catches: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'falls', used: why, target, label: `${why} for ${view(target).name}` }),
     foretold: ({ by, dice: rolled, why }) => add({ type: 'roll', who: by ?? actor, cause: why, dice: rolled }),
-    chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: action.type === 'cast' && action.item === undefined ? `${why}, a d100 for a Somatic spell` : why, dice: rolled, total }),
+    chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: action.type === 'cast' && action.item === undefined && by === action.id ? `${why}, a d100 for a Somatic spell` : why, dice: rolled, total }),
+    item_does: ({ by, item, does }) => add({ type: 'item', who: by || actor, item, does }),
     fizzles: ({ by, why }) => add({ type: 'spell-stopped', who: by, cause: why }),
     aims_at: ({ by, target, why }) => add({ type: 'aims-at', who: by, target, cause: why }),
     away({ by, why, to, forever }) {
@@ -259,7 +264,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       }),
     severed: ({ by, target, why, dealt, left }) => add({ type: 'wall-damage', who: by, target, label: why, dealt, left }),
     // What damage does to a body: a pudding splits, a Hydra loses a head and grows two (P31).
-    changes: ({ by, what, count }) => add({ type: 'body', who: by, what, count }),
+    changes: ({ by, what, count, label }) => add({ type: 'body', who: by, what, count, label }),
     because({ by, why }) {
       cause = why;
       // Coming down from the air is told before what it did.

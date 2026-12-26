@@ -3,7 +3,7 @@
   "name": "War Domain",
   "source": "arbanis",
   "class": "cleric",
-  "description": "Allen's house rules for a cleric of war (house_rules.md). Levels 6 and 17 aren't written yet.",
+  "description": "Allen's house rules for a cleric of war (house_rules.md), and the levels Allen approved on 25 December 2026 (D177 in Rulings).",
   "features": {
     "3": {
       "spells": [
@@ -66,6 +66,64 @@
           "name": "Guided Strike",
           "text": "When you or a creature within 30 feet of you misses with an attack roll, you can spend one use of Channel Divinity to add 10 to that roll. Using it for another creature also takes your Reaction."
         }
+      ]
+    },
+    "5": {
+      "spells": [
+        "crusaders-mantle",
+        "spirit-guardians"
+      ]
+    },
+    "6": {
+      "resources": [
+        {
+          "id": "war-gods-blessing",
+          "name": "War God's Blessing",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "shield-of-faith",
+              "spiritual-weapon"
+            ],
+            "max_level": 2,
+            "blessed": true,
+            "spends": "channel-divinity"
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "War God's Blessing",
+          "text": "You can spend a use of Channel Divinity to cast Shield of Faith or Spiritual Weapon without a spell slot. Cast this way, it doesn't need Concentration and lasts for 1 minute, but it ends early if you cast that spell again, have the Incapacitated condition, or die."
+        }
+      ]
+    },
+    "7": {
+      "spells": [
+        "fire-shield",
+        "freedom-of-movement"
+      ]
+    },
+    "9": {
+      "spells": [
+        "hold-monster",
+        "steel-wind-strike"
+      ]
+    },
+    "17": {
+      "traits": [
+        {
+          "name": "Avatar of Battle",
+          "text": "You have Resistance to Bludgeoning, Piercing and Slashing damage."
+        }
+      ],
+      "resistances": [
+        "bludgeoning",
+        "piercing",
+        "slashing"
       ]
     }
   }

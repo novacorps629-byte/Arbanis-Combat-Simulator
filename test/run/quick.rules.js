@@ -68,12 +68,12 @@ test('one short request gives a saved setup and a result', async () => {
 });
 
 test('a fight with an unfinished ability names it, and its result is never called accurate', async () => {
-  // The Trolls have nothing unfinished any more. A Wraith's Create Specter waits for P32.
-  await sim('fight', 'four level 5 characters against a Wraith', '--fights', '2');
+  // The Trolls have nothing unfinished any more. A Unicorn's Legendary Actions wait for P33.
+  await sim('fight', 'four level 5 characters against a Unicorn', '--fights', '2');
   const { sentence, lines } = await sim('ask', 'latest', '--about', 'damage');
-  assert.match(sentence, /This isn't accurate yet: .*Create Specter for the Wraith/);
+  assert.match(sentence, /This isn't accurate yet: .*Legendary Actions for the Unicorn/);
   assert.match(sentence, /provisional/);
-  assert.ok(lines.some((line) => /The Wraith: Create Specter\./.test(line)));
+  assert.ok(lines.some((line) => /The Unicorn, Legendary Actions: Charging Horn/.test(line)));
   const replay = await sim('replay', 'latest');
   assert.match(replay.sentence, /isn't accurate yet.*provisional/);
 });
@@ -153,6 +153,7 @@ test('requests as people say them', () => {
     'What if a third level druid with two potions of healing fought a druid': ['1 druid 3 2xpotion-of-healing', '1 druid'],
     'level 5 bard with protection from evil and good and a longbow against a dozen wolves': ['1 bard 5 protection-from-evil-and-good 1xlongbow', '12 wolf'],
     'an archer against a level 6 wizard': ['1 fighter 6 1xlongbow', '1 wizard 6'],
+    'a level 5 battle master fighter against two ogres': ['1 fighter 5 battle-master', '2 ogre'],
     'a wizard against a wolf': ['1 wizard 3', '1 wolf'],
   };
   for (const [said, wanted] of Object.entries(cases)) assert.deepEqual(sidesOf(said), wanted, said);
@@ -282,8 +283,8 @@ test('unfinished abilities of creatures come from their stat blocks', () => {
   const missing = (use) => unfinishedIn({ sides: [{ members: [{ use }] }] }, content).missing.map(({ what }) => what);
   assert.deepEqual(missing('troll'), []);
   assert.deepEqual(missing('wolf'), []);
-  assert.deepEqual(missing('wraith'), ['Create Specter']);
-  assert.deepEqual(missing('doppelganger'), ['Shape-Shift']);
+  assert.deepEqual(missing('unicorn'), ['Legendary Actions']);
+  assert.deepEqual(missing('wraith'), []);
   assert.ok(missing('adult-red-dragon').includes('Legendary Actions'));
   // The stage 1 creatures were built and tested completely.
   const text = readFileSync(join(home, 'test/content/srd-stage-1-creatures.txt'), 'utf8');

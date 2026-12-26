@@ -9,6 +9,9 @@
 //              Speed without provoking Opportunity Attacks."
 //   forceful   Forceful Blow (page 29): "You can then move up to half your Speed straight toward the
 //              target without provoking Opportunity Attacks."
+//   avenger    Relentless Avenger (oath-of-vengeance.json): half its Speed, after an Opportunity
+//              Attack that hits, as part of the same Reaction.
+//   maneuver   Maneuvering Attack (maneuvering-attack.json): an ally's Reaction, for half its Speed.
 //
 // Boon of Dimensional Travel (page 87) is here too, as `blink { who }`: "Immediately after you take
 // the Attack action or the Magic action, you can teleport up to 30 feet to an unoccupied space you
@@ -111,6 +114,13 @@ function movesFrom(state, { action, events, before }) {
 
 addAfter((work, done) => {
   const { state } = work;
+  // What the engine gave someone, who needn't be the one who acted.
+  for (const { id, free_move: given, position } of state.encounter.combatants) {
+    if (!given || !position) continue;
+    const [why, target] = given.split(/:(.*)/);
+    const moment = { kind: 'free_move', who: id, from: { ...position }, why, ...(target ? { target } : {}) };
+    if (wouldAsk(state, moment)) ask(work, moment, { kind: 'went' });
+  }
   const { id: who } = done.action;
   const me = who === undefined ? undefined : memberOf(state, who);
   if (!me?.position || me.character === null) return;

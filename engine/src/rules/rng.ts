@@ -179,6 +179,14 @@ export type RollNote =
       readonly from: { readonly x: number; readonly y: number };
       readonly to: { readonly x: number; readonly y: number };
     }
+  /** Not a roll: something that a magic item of `by` does by itself ("is destroyed"; P46). */
+  | {
+      readonly kind: "item_does";
+      readonly by: string | undefined;
+      readonly dice: readonly [];
+      readonly item: string;
+      readonly does: string;
+    }
   /** The spell that `by` is casting comes to nothing. */
   | {
       readonly kind: "fizzles";
@@ -245,8 +253,19 @@ export type RollNote =
       readonly kind: "changes";
       readonly by: string;
       readonly dice: readonly [];
-      readonly what: "splits" | "head_dies" | "heads_grow" | "loses_limb" | "turns" | "suffocates";
+      readonly what:
+        | "splits"
+        | "head_dies"
+        | "heads_grow"
+        | "loses_limb"
+        | "turns"
+        | "suffocates"
+        | "escapes"
+        | "roots"
+        | "stores";
       readonly count?: number;
+      /** The spell that was stored (Spell Storing; P32). */
+      readonly label?: string;
     }
   | {
       readonly kind: "batters";

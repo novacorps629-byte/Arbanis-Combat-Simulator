@@ -119,7 +119,26 @@ export interface ContentPack {
   summons?: unknown[];
 }
 
-export const TABLE_SCHEMAS = {
+/** Named schema by schema: written out in full, the type is too long for a declaration file. */
+export const TABLE_SCHEMAS: {
+  readonly classes: typeof ClassSchema;
+  readonly species: typeof SpeciesSchema;
+  readonly backgrounds: typeof BackgroundSchema;
+  readonly feats: typeof FeatSchema;
+  readonly weapons: typeof WeaponSchema;
+  readonly armor: typeof ArmorSchema;
+  readonly gear: typeof GearSchema;
+  readonly tools: typeof ToolSchema;
+  readonly languages: typeof LanguageSchema;
+  readonly masteries: typeof MasterySchema;
+  readonly spells: typeof SpellDefSchema;
+  readonly subclasses: typeof SubclassSchema;
+  readonly features: typeof FeatSchema;
+  readonly magic_items: typeof MagicItemSchema;
+  readonly conditions: typeof ConditionSchema;
+  readonly monsters: typeof MonsterSchema;
+  readonly summons: typeof SummonSchema;
+} = {
   classes: ClassSchema,
   species: SpeciesSchema,
   backgrounds: BackgroundSchema,
@@ -137,7 +156,7 @@ export const TABLE_SCHEMAS = {
   conditions: ConditionSchema,
   monsters: MonsterSchema,
   summons: SummonSchema,
-} as const;
+};
 
 export type TableName = keyof typeof TABLE_SCHEMAS;
 export const TABLE_NAMES = Object.keys(TABLE_SCHEMAS) as TableName[];

@@ -134,7 +134,7 @@ export const saveOf = ({ save = 1, saves }, ability) => save + (saves ? clamp(-4
 
 /** Who grants Advantage by the state they are in (pages 178 to 191). */
 const OPEN = ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious'];
-const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'];
+const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained', 'manacled'];
 
 /** Crann's Ill-Wishing is better against someone under his witch's curse. */
 const hunts = (me, target) => Boolean(me.huntsFor) && target.cursedBy.includes(me.huntsFor);
@@ -162,6 +162,7 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally, t
   if (me.attackAdvantage === 'bloodied' && me.bloodied) up++;
   if (me.attackAdvantage === 'bloodied_melee' && me.bloodied && melee) up++;
   if (me.attackAdvantage === 'target_damaged' && target.damage > 0) up++;
+  if (me.attackAdvantage === 'avenges' && me.wronged.includes(target.id)) up++;
   if (favors && favored(scene, favors, target)) up++;
   if (has(me, ...HINDERED)) down++;
   if ((target.dodging && !has(me, 'invisible')) || has(target, 'invisible') || target.seen === false) down++;
@@ -231,7 +232,7 @@ const IDLE = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated
 const HOLDS = {
   paralyzed: 1.5, stunned: 1.2, unconscious: 1.3, petrified: 1, incapacitated: 1, restrained: 0.45,
   blinded: 0.5, frightened: 0.4, poisoned: 0.35, charmed: 0.3, prone: 0.25, grappled: 0.15, deafened: 0,
-  'evil-eye': 0.35, 'heavy-limbs': 0.25, aloft: 0.6,
+  'evil-eye': 0.35, 'heavy-limbs': 0.25, aloft: 0.6, manacled: 0.4,
   // The witch's other curses (P35). A brand hurts every turn, and a creature that attacks once loses
   // nothing to a Hag-Ridden's curse.
   'witchs-brand': 0.3, 'stolen-voice': 0.45, 'ill-omen': 0.2, 'hag-ridden': 0.45, wasting: 0.1, 'death-knock': 0.35,
@@ -934,8 +935,8 @@ export function bestBlow(scene) {
 
 /** The damage a creature can expect in a round when it stands in a space. */
 export function dangerAt(scene, who, space) {
-  // Nobody gets at someone who has burrowed.
-  if (space.altitude < 0) return 0;
+  // Nobody gets at someone who has burrowed, or whom a Banishment has taken off the map.
+  if (!space || space.altitude < 0) return 0;
   let sum = 0;
   for (const x of scene.standing) {
     if (has(x, 'paralyzed', 'stunned', 'unconscious', 'incapacitated', 'petrified')) continue;

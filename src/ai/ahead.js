@@ -21,7 +21,7 @@ const ROUNDS = 2;
 
 const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated', 'gone', 'calm', 'tamed'];
 const OPEN = ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious'];
-const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'];
+const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained', 'manacled'];
 const STUCK = ['aloft', 'grappled', 'restrained', 'paralyzed', 'stunned', 'unconscious', 'petrified', 'knotted'];
 
 // --- the board --------------------------------------------------------------------------------------

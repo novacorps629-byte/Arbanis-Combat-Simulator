@@ -1,0 +1,106 @@
+{
+  "id": "spinwheel",
+  "name": "Spinwheel",
+  "source": "arbanis",
+  "description": "An armored beast that rolls into its enemies. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Small",
+  "creature_type": "Monstrosity",
+  "alignment": "Unaligned",
+  "armor_class": 15,
+  "initiative": 1,
+  "hit_points": 22,
+  "hit_dice": "4d6+8",
+  "speed": {
+    "walk": 30,
+    "burrow": 10
+  },
+  "abilities": {
+    "str": 14,
+    "dex": 12,
+    "con": 14,
+    "int": 3,
+    "wis": 12,
+    "cha": 6
+  },
+  "saving_throws": {
+    "str": 2,
+    "dex": 1,
+    "con": 2,
+    "int": -4,
+    "wis": 1,
+    "cha": -2
+  },
+  "skills": {
+    "perception": 5
+  },
+  "senses": "Darkvision 60 ft., Passive Perception 15",
+  "passive_perception": 15,
+  "languages": "None",
+  "cr": "1/2",
+  "xp": 100,
+  "proficiency_bonus": 2,
+  "traits": [
+    {
+      "name": "Easily Stopped",
+      "text": "The spinwheel can't roll through Difficult Terrain. While it has the Prone condition, it must take an action to right itself.",
+      "easily_stopped": true
+    },
+    {
+      "name": "Ricochet",
+      "text": "After the spinwheel hits with Slam, it can turn and keep moving with whatever Speed it has left. This movement doesn't provoke Opportunity Attacks."
+    },
+    {
+      "name": "Trained Nose",
+      "text": "The spinwheel notices any halfling or dwarf within 60 feet of it, even through a wall."
+    }
+  ],
+  "actions": [
+    {
+      "name": "Slam",
+      "text": "_Melee Attack Roll:_ +4, reach 5 ft. _Hit:_ 5 (1d6 + 2) Bludgeoning damage. If the target is a Large or smaller creature and the spinwheel moved 20+ feet straight toward it immediately before the hit, the target takes an extra 3 (1d6) Bludgeoning damage and has the Prone condition.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 4,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 5,
+            "dice": "1d6",
+            "bonus": 2,
+            "type": "bludgeoning"
+          },
+          {
+            "average": 3,
+            "dice": "1d6",
+            "bonus": 0,
+            "type": "bludgeoning",
+            "when": "charge"
+          }
+        ],
+        "charge": 20,
+        "on_hit": [
+          {
+            "max_size": "Large",
+            "charge": 20,
+            "conditions": [
+              "prone"
+            ]
+          },
+          {
+            "slips_away": true
+          }
+        ]
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "Curl Up",
+      "text": "_Trigger:_ The spinwheel is hit by an attack roll. _Response:_ It adds 2 to its AC against that attack, possibly causing it to miss.",
+      "reacts": {
+        "to": "hit",
+        "ac": 2
+      }
+    }
+  ]
+}

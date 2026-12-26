@@ -167,6 +167,12 @@ function afterRoll(scene, asked, ways, no, ahead) {
     const x = find(target);
     return moment === 'attack_rolled' && x && !x.friend && (x.down || worth(x) * wanted(scene, x) < 6) ? null : yes;
   }
+  // Into the Wind (P38): the hit is better taken by whoever has more left to lose.
+  if (kind === 'monster_reaction' && target && target !== me.id && find(target)?.friend) {
+    const [aimed, damage] = [find(target), hitOf(find(by) ?? { power: 4 })];
+    const care = 0.5 + 0.5 * profile.teamwork;
+    return shareLost(damage, Math.max(1, aimed.left), aimed.max) * worth(aimed) * care > shareLost(damage, Math.max(1, me.left), me.max) * worth(me) ? yes : null;
+  }
   if (kind === 'roll_reaction') {
     const roller = find(by);
     if (moment === 'damage_rolled') {

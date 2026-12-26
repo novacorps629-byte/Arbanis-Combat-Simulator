@@ -1022,11 +1022,13 @@ export function ownPart(state, id) {
     flies: budgets.fly > 0,
     // A familiar can't attack, but it can take the Help action (page 130).
     helper: Boolean(c.summon?.cannot_attack),
-    // Told by a Suggestion to leave.
-    sent: isSentAway(state, id),
+    // Told by a Suggestion to leave, or its nerve has broken (Desperate, P38).
+    sent: isSentAway(state, id) || Boolean(c.routed),
     packTactics: traits.some((trait) => trait.pack_tactics),
     // The Berserker's Bloodied Frenzy and the like.
     attackAdvantage: traits.find((trait) => trait.attack_advantage)?.attack_advantage ?? null,
+    // Who has hurt its side since its last turn started (Answer in Kind, P38).
+    wronged: [...new Set([...(c.wronged?.now ?? []), ...(c.wronged?.before ?? [])])],
     ...traitPart(state, c),
     immunities: [...view.defenses.immunities],
     summoned: Boolean(c.summon),

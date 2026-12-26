@@ -228,6 +228,13 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         if (change) add({ type: 'move', who: id, ...places(change), feet: 0, cause: why });
       }
     },
+    // Someone comes to stand beside a friend, and takes the hit that was meant for them (P38).
+    takes_hit({ by, for: friend, why }) {
+      placed.add(by);
+      add({ type: 'reaction', who: by, moment: 'attack_hits', used: why, target: friend, label: `${why} for ${view(friend).name}` });
+      const change = changes.find(({ type, id }) => type === 'moved' && id === by);
+      if (change) add({ type: 'move', who: by, ...places(change), feet: 0, cause: why });
+    },
     // A Beast's form, or its own again when there is no `form`.
     drops: ({ who, why }) => add({ type: 'drops', who, cause: why }),
     shape: ({ who, form, why }) => add({ type: 'shape', who, form, cause: why }),

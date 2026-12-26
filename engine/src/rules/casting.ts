@@ -21,6 +21,7 @@ import {
   type HitReroll,
   inspire,
   lastingDice,
+  likelierSave,
   lucky,
   type ModeReason,
   modeReason,
@@ -36,6 +37,7 @@ import {
   rerollInspired,
   resistsMagic,
   rollD20,
+  rollLowAgain,
   rollSavingThrow,
   type SaveResult,
 } from "./combatant";
@@ -681,6 +683,16 @@ export function castSpell(
         hit = lands();
       };
       tryLuck();
+      // Rally the Corps (P38), for the attack roll of a spell as well.
+      const rally = hit ? null : (decide.rallies?.(caster) ?? null);
+      let lifted: HitReroll | null = null;
+      if (rally) {
+        const { from, again, ...now } = rollLowAgain(roll, total, rng);
+        ({ roll, total } = now);
+        lifted = { ...rally, from, again, d20: roll.d20 };
+        critical_miss = roll.d20 === 1;
+        hit = lands();
+      }
       let { critical_on_hit } = effective;
       const instead = hit ? redirect?.(index, total) : null;
       if (instead != null) {
@@ -738,6 +750,7 @@ export function castSpell(
         ...(peerless ? { peerless_skill: hit } : {}),
         ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
         ...(sought ? { reroll: sought } : {}),
+        ...(lifted ? { reroll: lifted } : {}),
         ...(reroll ? { reroll } : {}),
         ...(parry ? { parry } : {}),
         ...(decoy ? { decoy } : {}),
@@ -748,6 +761,7 @@ export function castSpell(
         ...first,
         ...(heroic ? [heroic.again] : []),
         ...(sought ? [sought.again] : []),
+        ...(lifted ? [lifted.again] : []),
         ...(reroll ? [reroll.again] : []),
       ];
       const names = { attacker: caster.name, target: target.name, attack: spell.name };
@@ -1039,6 +1053,10 @@ export interface SaveEffect {
   readonly dc: number;
   readonly on_success: "half" | "none";
   readonly conditions: readonly string[];
+  /** Another ability that each target can choose instead (Seize; P38). */
+  readonly or?: Ability;
+  /** What the save is to avoid, when `conditions` doesn't say it. */
+  readonly against?: readonly string[];
 }
 
 /**
@@ -1103,11 +1121,12 @@ function resolveSave(
     if (metamagic.magic && resistsMagic(t, metamagic.spell !== false)) {
       modes.push(modeReason("advantage", message("reason.magic_resistance", { name: t.name })));
     }
-    return rollSavingThrow(t, effect.ability, effect.dc, {
+    const ability = effect.or ? likelierSave(t, effect.ability, effect.or) : effect.ability;
+    return rollSavingThrow(t, ability, effect.dc, {
       rng,
       decide,
       modes,
-      against: effect.conditions,
+      against: effect.against ?? effect.conditions,
     });
   });
   const damageRoll = metamagic.damageRoll ?? rollDamage;
@@ -1182,7 +1201,9 @@ export function useSaveAction(
       message("rule.no_saving_throw_action", { name: user.name, action: name, known }),
     );
   }
-  const resolved = resolveSave(action, action.damage_parts, targets, rng, decide);
+  // What a failure brings is in its effects when it has any.
+  const against = action.effects?.flatMap((x) => x.conditions) ?? action.conditions;
+  const resolved = resolveSave({ ...action, against }, action.damage_parts, targets, rng, decide);
   return {
     action: action.name,
     ability: action.ability,

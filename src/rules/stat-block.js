@@ -86,7 +86,7 @@ const WORKING_KEYS = [
   'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground',
   'blurred', 'always_has', 'reactive', 'magic_proof', 'opened_by', 'bound',
   'adhesive', 'origin', 'deed', 'reacts', 'heads', 'head_reactions', 'limbs',
-  'reflects_spells', 'stores', 'escapes',
+  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped',
 ];
 
 const modifier = (score) => Math.floor((score - 10) / 2);

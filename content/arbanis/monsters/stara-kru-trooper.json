@@ -1,0 +1,152 @@
+{
+  "id": "stara-kru-trooper",
+  "name": "Stara Kru Trooper",
+  "source": "arbanis",
+  "description": "A soldier who takes prisoners. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid",
+  "alignment": "Neutral",
+  "armor_class": 13,
+  "initiative": 1,
+  "hit_points": 27,
+  "hit_dice": "5d8+5",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 14,
+    "dex": 12,
+    "con": 12,
+    "int": 10,
+    "wis": 11,
+    "cha": 10
+  },
+  "saving_throws": {
+    "str": 2,
+    "dex": 1,
+    "con": 1,
+    "int": 0,
+    "wis": 0,
+    "cha": 0
+  },
+  "skills": {
+    "intimidation": 2,
+    "perception": 2
+  },
+  "gear": "Light Crossbow, Mace, Manacles",
+  "senses": "Passive Perception 12",
+  "passive_perception": 12,
+  "languages": "Common",
+  "cr": "1/2",
+  "xp": 100,
+  "proficiency_bonus": 2,
+  "traits": [
+    {
+      "name": "Five Fingers",
+      "text": "The trooper has Advantage on an attack roll against a creature if at least one of the trooper's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "pack_tactics": true
+    },
+    {
+      "name": "Under the Banner",
+      "text": "While the trooper can see its company's banner within 60 feet, it has Advantage on saving throws to avoid or end the Charmed or Frightened condition.",
+      "save_against": {
+        "conditions": [
+          "charmed",
+          "frightened"
+        ],
+        "banner": true
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Mace",
+      "text": "_Melee Attack Roll:_ +4, reach 5 ft. _Hit:_ 5 (1d6 + 2) Bludgeoning damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 4,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 5,
+            "dice": "1d6",
+            "bonus": 2,
+            "type": "bludgeoning"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Light Crossbow",
+      "text": "_Ranged Attack Roll:_ +3, range 80/320 ft. _Hit:_ 5 (1d8 + 1) Piercing damage.",
+      "attack": {
+        "kind": "ranged",
+        "bonus": 3,
+        "range": "80/320",
+        "damage": [
+          {
+            "average": 5,
+            "dice": "1d8",
+            "bonus": 1,
+            "type": "piercing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Seize",
+      "text": "_Strength or Dexterity Saving Throw_ (the target's choice): DC 12, one Medium or smaller creature within 5 feet. _Failure:_ The target has the Grappled condition (escape DC 12).",
+      "save": {
+        "ability": "str",
+        "or": "dex",
+        "dc": 12,
+        "range": 5,
+        "targets": {
+          "max_size": "Medium"
+        },
+        "effects": [
+          {
+            "conditions": [
+              "grappled"
+            ],
+            "escape_dc": 12
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Manacles",
+      "text": "The trooper tries to lock manacles on a Small or Medium creature within 5 feet that has the Grappled, Incapacitated, or Restrained condition. It makes a DC 13 Dexterity (Sleight of Hand) check. _Success:_ The target is bound: it has Disadvantage on attack rolls until it escapes with an action and a DC 20 Dexterity (Sleight of Hand) check, or a DC 25 Strength (Athletics) check.",
+      "deed": {
+        "do": "bind",
+        "skill": "sleight-of-hand",
+        "dc": 13,
+        "conditions": [
+          "grappled",
+          "incapacitated",
+          "restrained"
+        ],
+        "sizes": [
+          "small",
+          "medium"
+        ],
+        "effect": {
+          "conditions": [
+            "manacled"
+          ],
+          "undo": {
+            "by": "target",
+            "skill": "sleight-of-hand",
+            "dc": 20,
+            "or": {
+              "skill": "athletics",
+              "dc": 25
+            }
+          }
+        }
+      }
+    }
+  ]
+}

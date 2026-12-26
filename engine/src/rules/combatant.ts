@@ -464,6 +464,8 @@ export type Decide = ((decision: Decision) => boolean) & {
   readonly thwarts?: (attacker: Combatant, target: Combatant, total: number) => boolean;
   /** An attack that hits is a Critical Hit whatever its roll (Death Knock). */
   readonly dooms?: (attacker: Combatant, target: Combatant) => boolean;
+  /** An attack roll that misses is made again: who allows it, and with what (Rally the Corps; P38). */
+  readonly rallies?: (attacker: Combatant) => { by: string; feature: string } | null;
   /** How an attack roll came out. */
   readonly attacked?: (
     attacker: Combatant,
@@ -1108,6 +1110,8 @@ export function attackMode(
 export interface SaveActionLine {
   readonly name: string;
   readonly ability: Ability;
+  /** Or this one, as the target chooses (P38). */
+  readonly or?: Ability;
   readonly dc: number;
   /** Damage on a failed save. */
   readonly damage_parts: readonly DamagePart[];
@@ -1295,14 +1299,7 @@ export function rerollInspired(
   rng: Rng,
 ): { roll: D20Roll; total: number; again: number; from: number } | null {
   if (!c.heroic_inspiration || !roll.rolls.length) return null;
-  const low = roll.rolls.indexOf(Math.min(...roll.rolls));
-  const other = roll.rolls.find((_, i) => i !== low);
-  const counts = (d: number) =>
-    other === undefined || roll.mode === "normal"
-      ? d
-      : roll.mode === "advantage"
-        ? Math.max(d, other)
-        : Math.min(d, other);
+  const { counts } = lowDie(roll);
   const best = counts(20);
   const wise = (kind === "attack" && best === 20) || total - roll.d20 + best >= target;
   const question = message("decision.heroic_inspiration", { name: c.name, what, total, target });
@@ -1314,6 +1311,29 @@ export function rerollInspired(
     total,
   } as const;
   if (!decide(decision("heroic_inspiration", c, question, wise, { about }))) return null;
+  return rollLowAgain(roll, total, rng);
+}
+
+/** The lower die of a roll, and which d20 would count with another number on it. */
+function lowDie(roll: D20Roll) {
+  const low = roll.rolls.indexOf(Math.min(...roll.rolls));
+  const other = roll.rolls.find((_, i) => i !== low);
+  const counts = (d: number) =>
+    other === undefined || roll.mode === "normal"
+      ? d
+      : roll.mode === "advantage"
+        ? Math.max(d, other)
+        : Math.min(d, other);
+  return { low, counts };
+}
+
+/** Rolls the lower die again: with Advantage "you can reroll only one" of the two (SRD p. 8). */
+export function rollLowAgain(
+  roll: D20Roll,
+  total: number,
+  rng: Rng,
+): { roll: D20Roll; total: number; again: number; from: number } {
+  const { low, counts } = lowDie(roll);
   const again = rng.int(1, 20);
   const d20 = counts(again);
   const rolls = roll.rolls.map((d, i) => (i === low ? again : d));
@@ -1606,6 +1626,17 @@ export function makeAttack(
     hit = lands();
   };
   tryLuck();
+  // Rally the Corps (P38): an ally's Reaction, when nothing of its own has helped.
+  const rally = hit ? null : (decide.rallies?.(attacker) ?? null);
+  let rallied: HitReroll | null = null;
+  if (rally) {
+    const { from, again, ...now } = rollLowAgain(roll, total, rng);
+    ({ roll, total } = now);
+    rallied = { ...rally, from, again, d20: roll.d20 };
+    critical_miss = roll.d20 === 1;
+    criticalRoll = crits();
+    hit = lands();
+  }
   let critical_on_hit = effective.critical_on_hit;
   const instead = hit ? options.redirect?.(total) : null;
   if (instead) {
@@ -1670,13 +1701,14 @@ export function makeAttack(
     inspiration,
     ...(peerless ? { peerless_skill: hit } : {}),
     ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
-    ...(reroll ? { reroll } : {}),
+    ...((reroll ?? rallied) ? { reroll: (reroll ?? rallied) as HitReroll } : {}),
     ...(parry ? { parry } : {}),
     ...(decoy ? { decoy } : {}),
     ...(thwarted ? { thwarted } : {}),
     ...(aimed_true ? { peerless_aim: true } : {}),
   };
-  const dice = [...first, ...(heroic ? [heroic.again] : []), ...(reroll ? [reroll.again] : [])];
+  const dice = [...first, ...(heroic ? [heroic.again] : [])];
+  if (reroll ?? rallied) dice.push((reroll ?? (rallied as HitReroll)).again);
   rng.note?.({ kind: "attack", by: attacker.id, target: target.id, dice, result: base });
   if (!hit) return { ...base, damage: null, riders: [], instances: [], outcome: null };
   let base_parts = line.damage_parts;
@@ -2231,6 +2263,16 @@ const PRIMAL: readonly string[] = [
   "stealth",
   "survival",
 ];
+
+/** Which of two saves a creature would rather make (Seize; P38): Advantage counts as 4. */
+export function likelierSave(c: Combatant, one: Ability, other: Ability): Ability {
+  const chance = (ability: Ability) => {
+    if (c.condition_rolls.fail_saves[ability]) return Number.NEGATIVE_INFINITY;
+    const { mode } = resolveMode("normal", saveModes(c, ability));
+    return c.saving_throws[ability] + { advantage: 4, normal: 0, disadvantage: -4 }[mode];
+  };
+  return chance(other) > chance(one) ? other : one;
+}
 
 /** Advantage or Disadvantage on `combatant`'s saving throws with `ability` (features, conditions). */
 function saveModes(combatant: Combatant, ability: Ability): ModeReason[] {
@@ -2828,6 +2870,7 @@ export function combatantFromMonster(
       ? {
           name: action.name,
           ability: action.save.ability,
+          ...(action.save.or ? { or: action.save.or } : {}),
           dc: action.save.dc,
           damage_parts: parts(action.save.damage),
           on_success: action.save.on_success,

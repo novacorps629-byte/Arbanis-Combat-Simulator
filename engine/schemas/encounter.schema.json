@@ -870,13 +870,35 @@
                           "type": "string",
                           "enum": [
                             "athletics",
-                            "medicine"
+                            "medicine",
+                            "sleight-of-hand"
                           ]
                         },
                         "dc": {
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "or": {
+                          "type": "object",
+                          "properties": {
+                            "skill": {
+                              "type": "string",
+                              "enum": [
+                                "athletics"
+                              ]
+                            },
+                            "dc": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "skill",
+                            "dc"
+                          ],
+                          "additionalProperties": false
                         },
                         "prone": {
                           "type": "boolean"
@@ -2518,6 +2540,30 @@
               "types",
               "by"
             ]
+          },
+          "wronged": {
+            "type": "object",
+            "properties": {
+              "now": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "before": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "now",
+              "before"
+            ]
+          },
+          "routed": {
+            "type": "boolean"
           },
           "hastened": {
             "type": "integer",
@@ -4559,13 +4605,35 @@
                 "type": "string",
                 "enum": [
                   "athletics",
-                  "medicine"
+                  "medicine",
+                  "sleight-of-hand"
                 ]
               },
               "dc": {
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              },
+              "or": {
+                "type": "object",
+                "properties": {
+                  "skill": {
+                    "type": "string",
+                    "enum": [
+                      "athletics"
+                    ]
+                  },
+                  "dc": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "skill",
+                  "dc"
+                ],
+                "additionalProperties": false
               },
               "prone": {
                 "type": "boolean"
@@ -9686,6 +9754,9 @@
               ]
             },
             "target": {
+              "type": "string"
+            },
+            "ally": {
               "type": "string"
             },
             "multiattack": {

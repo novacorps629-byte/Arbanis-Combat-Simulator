@@ -1,0 +1,100 @@
+{
+  "id": "grawlk-raider",
+  "name": "Grawlk Raider",
+  "source": "arbanis",
+  "description": "A raider with a spear. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid",
+  "alignment": "Chaotic Neutral",
+  "armor_class": 13,
+  "initiative": 1,
+  "hit_points": 15,
+  "hit_dice": "2d8+6",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 16,
+    "dex": 12,
+    "con": 16,
+    "int": 7,
+    "wis": 11,
+    "cha": 10
+  },
+  "saving_throws": {
+    "str": 3,
+    "dex": 1,
+    "con": 3,
+    "int": -2,
+    "wis": 0,
+    "cha": 0
+  },
+  "skills": {
+    "intimidation": 2
+  },
+  "gear": "Hide Armor, Spear",
+  "senses": "Darkvision 60 ft., Passive Perception 10",
+  "passive_perception": 10,
+  "languages": "Orc",
+  "cr": "1/2",
+  "xp": 100,
+  "proficiency_bonus": 2,
+  "traits": [
+    {
+      "name": "Desperate",
+      "text": "When half the band is down, the raider makes a DC 10 Wisdom saving throw at the start of its turn or flees.",
+      "breaks": {
+        "ability": "wis",
+        "dc": 10
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Spear",
+      "text": "_Melee or Ranged Attack Roll:_ +5, reach 5 ft. or range 20/60 ft. _Hit:_ 6 (1d6 + 3) Piercing damage.",
+      "attack": {
+        "kind": "melee_or_ranged",
+        "bonus": 5,
+        "reach": 5,
+        "range": "20/60",
+        "damage": [
+          {
+            "average": 6,
+            "dice": "1d6",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spear (Two-Handed)",
+      "text": "_Melee Attack Roll:_ +5, reach 5 ft. _Hit:_ 7 (1d8 + 3) Piercing damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 5,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 7,
+            "dice": "1d8",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Aggressive",
+      "text": "The raider moves up to its Speed toward an enemy it can see.",
+      "deed": {
+        "do": "move",
+        "share": 1,
+        "toward": true
+      }
+    }
+  ]
+}

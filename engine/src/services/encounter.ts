@@ -22,6 +22,7 @@ import {
   type MonsterDef,
   MonsterEffectSchema,
   type ResourceDef,
+  SKILL_ABILITY,
   type Skill,
   type SpellArea,
   type SpellDef,
@@ -134,6 +135,7 @@ import {
   type CoverDegree,
   coverDegree,
   findPath,
+  reachable,
   type Wall as GridWall,
   type Ground,
   gridDistance,
@@ -763,6 +765,29 @@ export function authorityOver(
   return null;
 }
 
+/** The conditions it has Advantage on saves against: Hold the Nest, Under the Banner (P38). */
+function steadiedAgainst(
+  ctx: EncounterContext,
+  e: Encounter,
+  c: EncounterCombatant,
+): readonly string[] {
+  const near = (feet: number) =>
+    e.combatants.some(
+      (x) =>
+        x.id !== c.id &&
+        x.side === c.side &&
+        !outOfFight(ctx, x) &&
+        (feetApart(ctx, c, x) ?? Number.POSITIVE_INFINITY) <= feet,
+    );
+  return (statBlockOf(ctx, c)?.traits ?? []).flatMap(({ save_against: rule }) =>
+    rule &&
+    (!rule.banner || ctx.settings?.banner === "flying") &&
+    (rule.ally_within === undefined || near(rule.ally_within))
+      ? rule.conditions
+      : [],
+  );
+}
+
 /** Condition rolls without one condition's entries (a creature that can't benefit from it). */
 function withoutCondition(rolls: ConditionRolls, id: string): ConditionRolls {
   const keep = (list: readonly ConditionMode[]) => list.filter((x) => x.id !== id);
@@ -1029,6 +1054,9 @@ function withDodge(
     () => groundUnder(ctx, c),
     () => lightOn(ctx, c),
   );
+  const steady = steadiedAgainst(ctx, encounter, c);
+  if (steady.length)
+    modified = { ...modified, save_against: [...(modified.save_against ?? []), ...steady] };
   // Conjure Animals: Advantage on Strength saves "while you're within 5 feet of the pack".
   const { position } = c;
   if (position) {
@@ -2662,6 +2690,59 @@ function run(
     return ally;
   };
   /**
+   * Into the Wind (P38): someone on `t`'s side that sees it, near enough, moves up to a part of its
+   * Speed there without provoking anyone, and takes the hit. Returns who does.
+   */
+  const takesHitFor = (c: EncounterCombatant, t: EncounterCombatant): EncounterCombatant | null => {
+    if (e.round === 0 || !t.position) return null;
+    for (const x of inTurnOrder()) {
+      if (x.monster === null || x.id === t.id || x.id === c.id || !alliesOf(e, x.id, t)) continue;
+      const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "ally_hit");
+      if (found?.reacts?.to !== "ally_hit" || !hasReaction(x) || !x.position) continue;
+      const { within, share } = found.reacts;
+      if ((feetApart(ctx, x, t) ?? 0) > within || !canSee(e, ctx, x, t)) continue;
+      const to = placeBeside(x, t, Math.floor((speedOf(ctx, x, e) * share) / 5) * 5);
+      if (!to) continue;
+      const view = encounterCombatant(e, x.id, ctx);
+      const question = message("decision.takes_hit", {
+        name: x.name,
+        reaction: found.name,
+        target: t.name,
+      });
+      const about = { moment: "attack_hits", by: c.id, target: t.id, feature: found.name } as const;
+      if (!decide(decision("monster_reaction", view, question, true, { about }))) continue;
+      x.used.reaction = true;
+      const from = { ...x.position };
+      const entered = zoneOccupants();
+      putAt(x, to);
+      if (from.x !== to.x || from.y !== to.y) zoneEntries(entered);
+      notes.push(
+        message("reaction.takes_hit", { name: x.name, reaction: found.name, target: t.name }),
+      );
+      rng.note?.({ kind: "takes_hit", by: x.id, for: t.id, dice: [], why: found.name });
+      if (!outOfFight(ctx, x)) return x;
+    }
+    return null;
+  };
+  /** The nearest place within 5 feet of `t` that `x` can walk to for so many feet, or where it is. */
+  const placeBeside = (
+    x: EncounterCombatant,
+    t: EncounterCombatant,
+    feet: number,
+  ): AirPoint | null => {
+    if (!x.position) return null;
+    const here = { ...x.position, altitude: x.altitude };
+    const beside = (at: AirPoint) => (feetApart(ctx, spaceAt(x, at), t) ?? 99) <= 5;
+    if (beside(here)) return here;
+    if (!canMove(ctx, x, e) || x.altitude) return null;
+    const terrain = terrainOf(e, ctx, x);
+    const ways = reachable(terrain, x.position, { size: spaceOf(ctx, x), maxCost: feet });
+    const found = [...ways.values()]
+      .filter(({ point }) => beside(point) && !spaceTaken(x, point))
+      .sort((a, b) => a.cost - b.cost || a.point.y - b.point.y || a.point.x - b.point.x)[0];
+    return found ? { ...found.point } : null;
+  };
+  /**
    * Sanctuary (p. 159): "any creature who targets the warded creature with an attack roll or a
    * damaging spell must succeed on a Wisdom saving throw or either choose a new target or lose the
    * attack or spell." Returns whom `c` may aim at after all, or `null` for a lost one.
@@ -2742,8 +2823,22 @@ function run(
     }
     return ids.flatMap((id) => aimed.get(id) ?? []);
   };
+  /** Rally the Corps (P38): someone who sees `roller`, an ally, miss lets it roll again. */
+  const rallies = (roller: Combatant): { by: string; feature: string } | null => {
+    const c = e.combatants.find((x) => x.id === roller.id);
+    if (!c || e.round === 0) return null;
+    for (const x of inTurnOrder()) {
+      if (x.monster === null || x.id === c.id || !alliesOf(e, x.id, c)) continue;
+      const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "ally_miss");
+      if (found?.reacts?.to !== "ally_miss") continue;
+      if ((feetApart(ctx, x, c) ?? 0) > found.reacts.within || !canSee(e, ctx, x, c)) continue;
+      if (reactsWith(x, found.name, c)) return { by: x.id, feature: found.name };
+    }
+    return null;
+  };
   const decide: Decide = Object.assign(answer, {
     reactions: rollReactions,
+    rallies,
     before: beforeReactions,
     thwarts: witch.thwarts,
     dooms: witch.dooms,
@@ -2969,6 +3064,11 @@ function run(
         ];
         const immunities = [...(t.defenses.immunities ?? []), ...(a.immunities ?? [])];
         const defenses = { ...t.defenses, resistances, immunities };
+        const shielded = drawsIn(c, instances, defenses);
+        if (shielded) {
+          shadowy = [...shadowy, shielded];
+          defenses.resistances.push(shielded);
+        }
         // A ward takes some of it (Arcane Ward, Bastion of Law; P53).
         const past = subclasses.absorbs(c, instances, defenses);
         if (past) {
@@ -4707,9 +4807,23 @@ function run(
     applyTo(t, [{ type: "damage", instances }]);
   };
   /** Sunlight, Barbed Hide and Berserk, at the start of a monster's turn (our addition). */
+  /** Desperate (P38): with half its band down it saves as its turn starts, or flees for good. */
+  const losesHeart = (c: EncounterCombatant, def: MonsterDef): void => {
+    const trait = def.traits.find((x) => x.breaks);
+    if (!trait?.breaks || c.routed) return;
+    const band = e.combatants.filter((x) => x.monster === c.monster && x.side === c.side);
+    if (band.filter((x) => outOfFight(ctx, x)).length * 2 < band.length) return;
+    const { ability, dc } = trait.breaks;
+    const view = encounterCombatant(e, c.id, ctx);
+    const save = rollSavingThrow(view, ability, dc, { rng, decide, why: trait.name });
+    const told = { name: c.name, label: trait.name, save: saveText(save) };
+    notes.push(message("monster.save", told));
+    if (!save.success) c.routed = true;
+  };
   const traitsAtTurnStart = (c: EncounterCombatant): void => {
     const def = defOf(ctx, c);
     if (!def || outOfFight(ctx, c)) return;
+    losesHeart(c, def);
     const sun = sunDamage(def, groundUnder(ctx, c));
     // Mist has "Resistance to all damage, except the damage it takes from sunlight" (P32).
     setDamage(c, sun.name, sun.amount * (isMist(ctx, c) ? 2 : 1), "radiant");
@@ -5933,6 +6047,7 @@ function run(
   /** The start of `c`'s turn: effects, recharges; once-per-turn riders reset for everyone. */
   const startTurn = (c: EncounterCombatant): void => {
     starting = c.id;
+    if (c.wronged) c.wronged = { now: [], before: c.wronged.now };
     // Blink: "You return to the other plane at the start of your next turn".
     const jar = e.marks.some((m) => m.kind === "kept" && m.on === c.id && m.label === "Magic Jar");
     if (c.away && c.away.by === c.id && !jar) comeBack(c, false);
@@ -7073,6 +7188,12 @@ function run(
         const target = encounterCombatant(e, t.id, ctx);
         if (target.hp < target.max_hp) out.push(why(trait.name));
       }
+      // "since the start of its last turn": during its own turn, that was the turn before this one.
+      if (when === "avenges") {
+        const { now = [], before = [] } = c.wronged ?? {};
+        const own = current()?.id === c.id;
+        if (now.includes(t.id) || (own && before.includes(t.id))) out.push(why(trait.name));
+      }
     }
     return out;
   };
@@ -7423,7 +7544,11 @@ function run(
           ? [{ dice: extra.dice, type: extra.type }]
           : [],
       ),
-      ...(melee ? modifiersOn(e, c.id).flatMap(({ modifier: m }) => m.melee_damage ?? []) : []),
+      ...(melee
+        ? modifiersOn(e, c.id).flatMap(({ modifier: m }) =>
+            m.melee_damage && (!m.once || current()?.id === c.id) ? [m.melee_damage] : [],
+          )
+        : []),
       ...suffered(c, t),
       ...boosted(c, t, options.element),
     ];
@@ -7535,10 +7660,18 @@ function run(
         redirected: t !== announced,
         redirect: (total) => {
           const ally = redirectAttack(c, t, attackName, total);
-          if (!ally) return null;
-          t = ally;
+          if (ally) {
+            t = ally;
+            target = targetView();
+            return target;
+          }
+          const { armor_class } = target;
+          const guard = takesHitFor(c, t);
+          if (!guard) return null;
+          // It "takes the hit instead", so its own AC makes no difference.
+          t = guard;
           target = targetView();
-          return target;
+          return { ...target, armor_class };
         },
       });
     } catch (error) {
@@ -7555,6 +7688,11 @@ function run(
       c.horde = [...(c.horde ?? []), from];
     }
     if (hit.hit) t.hit_by = [...(t.hit_by ?? []), c.id];
+    // Absorb Elements (P38): "the first time you hit".
+    if (hit.hit && melee && current()?.id === c.id)
+      e.marks = e.marks.filter(
+        (m) => !(m.on === c.id && m.modifier?.melee_damage && m.modifier.once),
+      );
     if (steady) c.steady = { advantage: false };
     if (hit.peerless_aim) c.aimed = true;
     if (hit.peerless_skill) spendUse(c, "bardic-inspiration", "peerless_skill");
@@ -12309,6 +12447,43 @@ function run(
     if (c.monster !== null) c.concentration = null;
     else play(c, { type: "set_concentration", spell: null });
   };
+  /**
+   * Absorb Elements (P38): its Reaction to damage of one of its types gives Resistance to it until
+   * the start of its next turn, and its first melee hit on that turn deals more of it.
+   */
+  const drawsIn = (
+    c: EncounterCombatant,
+    instances: readonly DamageInstance[],
+    defenses: Combatant["defenses"],
+  ): string | null => {
+    if (c.monster === null || e.round === 0) return null;
+    const found = monsterDef(ctx, c).reactions.find((a) => a.reacts?.to === "element");
+    if (found?.reacts?.to !== "element") return null;
+    const { types, dice } = found.reacts;
+    const kept = (type: string | null | undefined) =>
+      [...(defenses.resistances ?? []), ...(defenses.immunities ?? [])].some(
+        (x) => x === type || x === "all",
+      );
+    const worst = instances
+      .filter((d) => d.amount > 1 && types.includes(d.type as never) && !kept(d.type))
+      .sort((a, b) => b.amount - a.amount)[0]?.type;
+    if (!worst || !reactsWith(c, found.name, damager)) return null;
+    const turn = { of: c.id, count: 1, skip_current: false };
+    addModifiers(
+      c,
+      c.id,
+      found.name,
+      [
+        { modifier: ModifierSchema.parse({ resists: [worst] }), ends: { at: "start", ...turn } },
+        {
+          modifier: ModifierSchema.parse({ melee_damage: { dice, type: worst }, once: true }),
+          ends: { at: "end", ...turn },
+        },
+      ],
+      false,
+    );
+    return worst;
+  };
   /** Damage it takes, kept for what a whole turn's damage leads to (P31). */
   const hurt = (
     c: EncounterCombatant,
@@ -12327,6 +12502,21 @@ function run(
     }
     const was = c.taken?.total ?? 0;
     c.taken = taken;
+    // Answer in Kind (P38) remembers who hurt it or an ally.
+    const by = damager?.id;
+    if (by && taken.total > was) {
+      for (const x of e.combatants) {
+        if (
+          x.monster === null ||
+          !alliesOf(e, x.id, c) ||
+          alliesOf(e, x.id, damager as EncounterCombatant)
+        )
+          continue;
+        if (!statBlockOf(ctx, x)?.traits.some((y) => y.attack_advantage === "avenges")) continue;
+        const { now, before: old } = x.wronged ?? { now: [], before: [] };
+        if (!now.includes(by)) x.wronged = { now: [...now, by], before: old };
+      }
+    }
     if (damager && damager.id !== c.id && taken.total > was && before.bloodied)
       damager.bloodlust = true;
   };
@@ -12562,6 +12752,7 @@ function run(
     const r = saveAgainst(
       {
         ability: save.ability,
+        ...(save.or ? { or: save.or } : {}),
         dc: save.dc,
         on_success: save.on_success,
         conditions: save.effects?.length
@@ -12868,6 +13059,47 @@ function run(
       }
       return;
     }
+    // Take Them! (P38): its Reaction, and that of the one it calls, who moves first. The caller
+    // makes the move, and then this one's `owed` ability is used.
+    if (reaction?.to === "miss") {
+      const [x, t] = [find(action.ally ?? ""), find(action.target ?? "")];
+      const far = (a: EncounterCombatant, b: EncounterCombatant) => feetApart(ctx, a, b) ?? 0;
+      const able =
+        x !== c &&
+        alliesOf(e, x.id, c) &&
+        !alliesOf(e, t.id, c) &&
+        x.monster !== null &&
+        monsterDef(ctx, x).actions.some((a) => a.name === reaction.uses && a.save) &&
+        hasReaction(x) &&
+        !conditionsOf(ctx, x).has("deafened") &&
+        far(c, x) <= reaction.within &&
+        far(c, t) <= reaction.within &&
+        canSee(e, ctx, c, t);
+      if (!able) {
+        no();
+        return;
+      }
+      checkReaction(ctx, e, c, refuse);
+      canAct(c);
+      c.used.reaction = true;
+      x.used.reaction = true;
+      x.owed = reaction.uses;
+      notes.push(
+        message("reaction.calls", { name: c.name, reaction: action.ability, ally: x.name }),
+      );
+      return;
+    }
+    const called = def.actions.find((a) => a.name === action.ability && a.name === c.owed)?.save;
+    if (called) {
+      delete c.owed;
+      const t = find(action.target ?? "");
+      if (outOfFight(ctx, c) || (feetApart(ctx, c, t) ?? 0) > (called.range ?? 5)) {
+        no();
+        return;
+      }
+      monsterSave(c, action.ability, called, t);
+      return;
+    }
     // Pursuit: its Reaction to use Teleport, next to the creature that has moved.
     if (reaction?.to === "moved") {
       const t = find(action.target ?? "");
@@ -12941,6 +13173,21 @@ function run(
       });
       if (closed || highest.deadened(c)) fail(message("refusal.antimagic", { name: c.name }));
     }
+    if (deed.do === "bind") {
+      const t = find(action.target ?? "");
+      const has = conditionsOf(ctx, t);
+      const fits =
+        t !== c &&
+        !outOfFight(ctx, t) &&
+        (feetApart(ctx, c, t) ?? 0) <= 5 &&
+        deed.sizes.includes(sizeOf(ctx, t) ?? "medium") &&
+        deed.conditions.some((x) => has.has(x)) &&
+        !deed.effect.conditions.some((x) => has.has(x));
+      if (!fits) {
+        no();
+        return;
+      }
+    }
     // Part of its Multiattack, it costs nothing more (the Roper's Reel).
     const part = !!own && action.multiattack === true;
     if (!(part && c.used.action)) {
@@ -12998,6 +13245,13 @@ function run(
           return;
         }
         for (const x of who) displace(find(x.target), c, deed.feet, "pull");
+        break;
+      }
+      case "bind": {
+        const t = find(action.target ?? "");
+        const check = checkRoll(c, { skill: deed.skill }, deed.dc);
+        result = check;
+        if (check.success) special.apply(c, t, [deed.effect], { label: line.name });
         break;
       }
       case "vanish":
@@ -13751,6 +14005,8 @@ function run(
     );
     return check;
   };
+  const bonusOf = (view: Combatant, skill: Skill): number =>
+    view.skills[skill] ?? view.ability_checks[SKILL_ABILITY[skill]];
   /** Help on `c`'s next check with `skill`, used up by it. */
   const helpOnCheck = (c: EncounterCombatant, skill: string | null): ModeReason[] => {
     const help = skill ? e.helps.find((h) => h.on === c.id && h.skill === skill) : undefined;
@@ -14323,7 +14579,11 @@ function run(
             break;
           }
         }
-        c.run = [...(c.run ?? [{ x: at.x, y: at.y }]), { x: square.x, y: square.y }];
+        // Easily Stopped (P38): it "can't roll through Difficult Terrain", so its roll starts anew.
+        const stopped = (steps[i] ?? 5) > 5 && !!traitWith(defOf(ctx, c), "easily_stopped");
+        c.run = stopped
+          ? [{ x: square.x, y: square.y }]
+          : [...(c.run ?? [{ x: at.x, y: at.y }]), { x: square.x, y: square.y }];
         const last = i === path.length - 1 && !action.onward;
         // Those it drags make room before anyone looks whether it can stop there.
         if (last && !dragged.length) occupy(c, square);
@@ -14911,9 +15171,13 @@ function run(
       const d = t === c ? null : checkedFeet(c, t);
       if (d !== null && d > 5) refuse(message("refusal.feet_away_touch", { target: t.name, d }));
       takeAction(c, "undo");
-      const { skill, dc, prone } = x.undo;
+      const { prone, or } = x.undo;
+      let { skill, dc } = x.undo;
+      const me = encounterCombatant(e, c.id, ctx);
+      // Manacles (SRD p. 98; P38): the lock with Sleight of Hand, or bursting them.
+      if (or && skill && dc && bonusOf(me, or.skill) - or.dc > bonusOf(me, skill) - dc)
+        ({ skill, dc } = or);
       if (skill && dc) {
-        const me = encounterCombatant(e, c.id, ctx);
         const check = rollAbilityCheck(me, { skill }, dc, {
           rng,
           decide,
@@ -15599,6 +15863,13 @@ function run(
       if (laid) fail(message("refusal.cant_end_prone", { name: c.name, label: laid.label }));
       const speed = speedOf(ctx, c, e);
       if (speed === 0) refuse(message("refusal.cant_right_itself_speed", { name: c.name }));
+      // Easily Stopped (P38): "it must take an action to right itself".
+      if (traitWith(defOf(ctx, c), "easily_stopped")) {
+        takeAction(c, "stand");
+        applyTo(c, [{ type: "remove_condition", condition: "prone" }]);
+        notes.push(message("action.stand_up", { name: c.name, feet: 0 }));
+        break;
+      }
       // "spend an amount of movement equal to half your Speed (round down)"
       const cost = Math.floor(speed / 2);
       const budget = speed + c.extra_movement;

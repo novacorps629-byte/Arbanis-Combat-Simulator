@@ -82,6 +82,9 @@ const SETTINGS = {
   'charms.hurt': { value: 'before_damage', isRight: (value) => ['before_damage', 'after_damage'].includes(value) },
   // D195: whether a Corn Dolly keeps someone up 'until_her_turn' starts again, or only for 'that_damage'.
   'cornDolly.lasts': { value: 'until_her_turn', isRight: (value) => ['until_her_turn', 'that_damage'].includes(value) },
+  // P38: whether a Stara Kru company fights in sight of its banner, 'flying' within 60 feet of all of them,
+  // or has 'none' there. Nobody can take or burn it.
+  'company.banner': { value: 'none', isRight: (value) => ['none', 'flying'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

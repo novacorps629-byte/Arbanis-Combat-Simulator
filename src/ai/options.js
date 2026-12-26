@@ -235,7 +235,10 @@ export function likedRange(scene) {
 export function placeWorth(scene, space, goal, range = likedRange(scene), aid = null) {
   const { profile, me, standing, friends, grid, view } = scene;
   const { aggression, teamwork, cunning, priorities } = profile;
-  let sum = -harm(scene, dangerAt(scene, me, space)) * (cover(scene, space) ? 0.85 : 1) - groundHarm(scene, space);
+  // Someone who stays under the ground, or goes there too far away to strike on its next turn, only
+  // hides: that is no better than walking there (P38, the Spinwheel).
+  const idles = space.altitude < 0 && goal && (me.space.altitude < 0 || feetLeft(scene, goal, space.position) > me.speed);
+  let sum = -harm(scene, dangerAt(scene, me, idles ? { ...space, altitude: 0 } : space)) * (cover(scene, space) ? 0.85 : 1) - groundHarm(scene, space);
   // Fire Form: coming into an enemy's space burns it.
   if (me.minds?.burns) {
     const on = (at, x) => distance(grid, at, x.space) === 0;

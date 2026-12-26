@@ -1023,7 +1023,10 @@ export function combatantOptions(
     );
   }
   if (conditionsOf(ctx, c).has("prone")) {
-    standard.push(entry({ type: "stand", id: c.id }, message("label.stand"), "movement", null));
+    // Easily Stopped (P38): "it must take an action to right itself".
+    const slow = statBlockOf(ctx, c)?.traits.some((x) => x.easily_stopped);
+    const pays = slow ? "action" : "movement";
+    standard.push(entry({ type: "stand", id: c.id }, message("label.stand"), pays, null));
   }
   const move: EncounterAction = c.position
     ? { type: "move", id: c.id, to: { ...c.position } }

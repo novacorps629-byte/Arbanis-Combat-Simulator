@@ -143,6 +143,8 @@ export const MESSAGES_EN = {
     "Cunning Strike ({effect, select, poison {Poison} daze {Daze} knock_out {Knock Out} obscure {Obscure} other {Trip}}): {name} {success, select, true {succeeds} other {fails}} ({save}).",
   "cunning.envenomed": "Envenom Weapons: {name} takes {dealt}.",
   "subclass.uses": "{name} uses {feature}{target, select, none {} other { ({target})}}.",
+  "subclass.ward": "{name}'s {feature} has {left} Hit Points",
+  "subclass.absorbs": "{name}'s {feature} takes {amount} of the damage",
   "subclass.save": "{feature}: {name} {success, select, true {succeeds} other {fails}} ({save}).",
   "subclass.rescued": "Rage of the Gods: {name} keeps {target} up with {hp} Hit Points.",
   "subclass.dispels": "{feature} ends {spell}.",
@@ -973,6 +975,7 @@ export const MESSAGES_EN = {
   "reason.type": "{name} is a {type}",
   "reason.fighting": "{name} is in a fight with the caster",
   "reason.reaction": "{name}'s {feature}",
+  "reason.balanced": "A normal roll: {why}",
   "reason.lasting": "{label} on {name}",
   // The effects that many spells share (our additions).
   "decision.counterspell": "{name}: cast {feature} on {what} that {caster} is casting?",

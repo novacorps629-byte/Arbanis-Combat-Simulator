@@ -344,13 +344,16 @@ export type RollToCome = Pick<ReactableRoll, "roller" | "at"> & {
   readonly kind: ReactableRoll["kind"] | "initiative";
   /** What it has to reach, for a save (P37). */
   readonly dc?: number;
+  /** Advantage or Disadvantage it is about to be made with (Restore Balance; P53). */
+  readonly mode?: () => RollMode;
 };
 
 /** What a reaction before a roll does to it: Advantage or Disadvantage, a die, or a d20 set. */
 export interface BeforeReaction {
   readonly by: Combatant;
   readonly name: string;
-  readonly mode: "advantage" | "disadvantage" | null;
+  /** `normal`: neither Advantage nor Disadvantage counts (Restore Balance; P53). */
+  readonly mode: "advantage" | "disadvantage" | "normal" | null;
   /** `die` and `bonus` are added or subtracted (0: no change to the total). */
   readonly sign: 1 | -1 | 0;
   readonly die: number | null;
@@ -551,6 +554,28 @@ interface BeforeRoll {
   readonly modes: ModeReason[];
   readonly dice: RollDie[];
   readonly d20: { readonly value: number; readonly why: string } | null;
+  /** Why it is a normal roll whatever else there is, if it is. */
+  readonly balanced: Message | null;
+}
+
+/** A roll that a reaction made a normal one. */
+function balance<T extends { mode: RollMode; reasons: string[]; reason_messages: Message[] }>(
+  resolved: T,
+  why: Message | null | undefined,
+): T {
+  if (!why) return resolved;
+  const told = message("reason.balanced", { why });
+  return {
+    ...resolved,
+    mode: "normal",
+    reasons: [...resolved.reasons, told.text],
+    reason_messages: [...resolved.reason_messages, told],
+  };
+}
+
+/** Trance of Order (Clockwork Sorcery; P53): "you can treat a roll of 9 or lower on the d20 as a 10". */
+export function orderly(c: Combatant, roll: D20Roll): D20Roll {
+  return c.rules.includes("trance_of_order") && roll.d20 < 10 ? { ...roll, d20: 10 } : roll;
 }
 
 /** Ask who reacts to a roll about to be made, before any die of it is rolled. */
@@ -558,6 +583,7 @@ export function reactBefore(roll: RollToCome, what: Message, decide: Decide): Be
   const modes: ModeReason[] = [];
   const dice: RollDie[] = [];
   let d20: BeforeRoll["d20"] = null;
+  let balanced: Message | null = null;
   for (const r of decide.before?.(roll) ?? []) {
     if ((r.d20 !== null && d20) || r.gone?.()) continue;
     const question = message("decision.before_roll", {
@@ -575,7 +601,9 @@ export function reactBefore(roll: RollToCome, what: Message, decide: Decide): Be
       ...(r.d20 === null ? {} : { d20: r.d20 }),
     } as const;
     if (!decide(decision("before_roll", r.by, question, r.wise ?? true, { about }))) continue;
-    if (r.mode) {
+    if (r.mode === "normal") {
+      balanced = message("reason.reaction", { name: r.by.name, feature: r.name });
+    } else if (r.mode) {
       modes.push(
         modeReason(r.mode, message("reason.reaction", { name: r.by.name, feature: r.name })),
       );
@@ -594,7 +622,7 @@ export function reactBefore(roll: RollToCome, what: Message, decide: Decide): Be
     if (r.d20 !== null) d20 = { value: r.d20, why: r.name };
     r.used?.(r.sign * r.bonus);
   }
-  return { modes, dice, d20 };
+  return { modes, dice, d20, balanced };
 }
 
 /**
@@ -955,6 +983,8 @@ export interface AttackModeOptions {
   ability?: Ability | null;
   /** A spell attack (`attack.spell` Advantage: Innate Sorcery). */
   spell?: boolean;
+  /** A reaction made it a normal roll (Restore Balance; P53). */
+  balanced?: Message | null;
 }
 
 /** An Unarmed Strike's Damage option for a stat block, which doesn't list it (SRD p. 190). */
@@ -996,6 +1026,7 @@ export function attackMode(
     modes = [],
     ability = null,
     spell = false,
+    balanced = null,
   }: AttackModeOptions,
 ): {
   mode: RollMode;
@@ -1040,8 +1071,10 @@ export function attackMode(
   if (target) reasons.push(...lastingModes(target, "attack", null, true));
   // Elusive (p. 63; our addition): "No attack roll can have Advantage against you unless you have
   // the Incapacitated condition."
+  // Trance of Order (P53): "Attack rolls against you can't benefit from Advantage".
   const elusive =
-    target?.rules.includes("elusive") === true && !target.conditions.includes("incapacitated");
+    (target?.rules.includes("elusive") === true && !target.conditions.includes("incapacitated")) ||
+    target?.rules.includes("trance_of_order") === true;
   const resolved = elusive
     ? resolveMode(
         mode === "advantage" ? "normal" : mode,
@@ -1050,8 +1083,9 @@ export function attackMode(
     : resolveMode(mode, reasons);
   const critical_on_hit =
     target !== null && within_5ft && target.condition_rolls.critical_within_5ft.length > 0;
-  const hindered = mode === "disadvantage" || reasons.some((x) => x.mode === "disadvantage");
-  return { ...resolved, critical_on_hit, hindered };
+  const hindered =
+    !balanced && (mode === "disadvantage" || reasons.some((x) => x.mode === "disadvantage"));
+  return { ...balance(resolved, balanced), critical_on_hit, hindered };
 }
 
 /** A saving throw effect with a fixed DC (a monster's breath weapon or gaze). */
@@ -1175,6 +1209,8 @@ export interface AttackOptions {
   against_source_of?: readonly string[];
   /** More reasons for Advantage or Disadvantage (Help: `{ mode: "advantage", reason: "…" }`). */
   modes?: readonly ModeReason[];
+  /** A reaction made it a normal roll (Restore Balance; P53). */
+  balanced?: Message | null;
   /**
    * The Light property's extra attack: the line's `light_extra_damage_parts` (no positive ability
    * modifier). Throws for an attack that isn't with a Light weapon.
@@ -1321,6 +1357,7 @@ function prepareAttack(
     rider_bonus,
     extra_damage = [],
     forgo_advantage = false,
+    balanced = null,
   }: AttackOptions,
 ) {
   const line =
@@ -1337,6 +1374,7 @@ function prepareAttack(
     against_source_of,
     modes: [...modes, ...gearModes(attacker, line)],
     ability: abilityOf(attacker, line),
+    balanced,
   });
   // "The chosen attack roll mustn't have Disadvantage" (Brutal Strike, SRD p. 29): with the Advantage
   // forgone, nothing cancels a Disadvantage out any more (p. 8).
@@ -1471,12 +1509,17 @@ export function makeAttack(
     options,
   );
   const what = message("roll.attack_with", { attack: announced.line.name });
-  const before = reactBefore({ kind: "attack", roller: attacker, at: target }, what, decide);
+  const before = reactBefore(
+    { kind: "attack", roller: attacker, at: target, mode: () => announced.effective.mode },
+    what,
+    decide,
+  );
   const { line, effective, extra, riderNames } = prepareChanged(attacker, attack, target, {
     ...options,
     modes: [...(options.modes ?? []), ...before.modes],
+    balanced: before.balanced,
   });
-  let roll = d20Or(before.d20, effective.mode, rng);
+  let roll = orderly(attacker, d20Or(before.d20, effective.mode, rng));
   let total = roll.d20 + line.attack_bonus + bonus;
   total += lastingDice(attacker, "attack", line.ability, before.dice, rng);
   let critical_miss = roll.d20 === 1;
@@ -1496,6 +1539,9 @@ export function makeAttack(
       : null;
   if (heroic) {
     ({ roll, total } = heroic);
+    const least = orderly(attacker, roll);
+    total += least.d20 - roll.d20;
+    roll = least;
     critical_miss = roll.d20 === 1;
     criticalRoll = crits();
   }
@@ -1853,10 +1899,9 @@ export function rollSavingThrow(
     return noted(failed, []);
   }
   const what = message("roll.save", { ability: message(`ability.${ability}`) });
-  const before = reactBefore({ kind: "save", roller: combatant, dc }, what, decide);
-  const reasons = [...saveModes(combatant, ability), ...modes, ...before.modes];
+  const reasons = [...saveModes(combatant, ability), ...modes];
   if (
-    (["charmed", "poisoned"] as const).some(
+    (["charmed", "frightened", "poisoned"] as const).some(
       (x) => against.includes(x) && combatant.advantages.includes(`save_against.${x}`),
     )
   ) {
@@ -1865,8 +1910,14 @@ export function rollSavingThrow(
   if (combatant.save_against?.some((x) => against.includes(x))) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }
-  const resolved = resolveMode(mode, reasons);
-  let roll = d20Or(before.d20, resolved.mode, rng);
+  const plain = resolveMode(mode, reasons);
+  const before = reactBefore(
+    { kind: "save", roller: combatant, dc, mode: () => plain.mode },
+    what,
+    decide,
+  );
+  const resolved = balance(resolveMode(mode, [...reasons, ...before.modes]), before.balanced);
+  let roll = orderly(combatant, d20Or(before.d20, resolved.mode, rng));
   const dice = [...roll.rolls];
   // The Dragon of a Starry Form (Circle of the Stars; our addition).
   if (
@@ -1907,7 +1958,7 @@ export function rollSavingThrow(
     const kind = focus === null ? "indomitable" : "feature_choice";
     if (decide(decision(kind, combatant, question, dc - bonus - reroll - lasting <= 20))) {
       indomitable = true;
-      roll = rollD20({ mode: resolved.mode, rng });
+      roll = orderly(combatant, rollD20({ mode: resolved.mode, rng }));
       dice.push(...roll.rolls);
       total = roll.d20 + bonus + reroll + lasting;
     }
@@ -1924,7 +1975,7 @@ export function rollSavingThrow(
     const can = dc - bonus - lasting <= 20;
     if (decide(decision("disciplined_survivor", combatant, question, can))) {
       const more = indomitable ? (reroll ?? 0) : 0;
-      roll = rollD20({ mode: resolved.mode, rng });
+      roll = orderly(combatant, rollD20({ mode: resolved.mode, rng }));
       dice.push(...roll.rolls);
       total = roll.d20 + bonus + more + lasting;
     }
@@ -1959,7 +2010,7 @@ export function rollSavingThrow(
       } as const;
       if (!decide(decision("roll_reaction", r.by, question, !r.against, { about }))) continue;
       countercharmed = true;
-      roll = rollD20({ mode: "advantage", rng });
+      roll = orderly(combatant, rollD20({ mode: "advantage", rng }));
       dice.push(...roll.rolls);
       const more = indomitable ? (reroll ?? 0) : 0;
       total = roll.d20 + bonus + more + lasting;
@@ -2077,10 +2128,10 @@ export function rollDeathSave(
   const dc = 10;
   const what = message("roll.death_save");
   // A foretelling roll can be put in its place (P37), and so can whatever else comes before a save.
-  const before = reactBefore({ kind: "save", roller: c, dc }, what, decide);
-  const resolved = resolveMode(mode, [...before.modes]).mode;
+  const before = reactBefore({ kind: "save", roller: c, dc, mode: () => mode }, what, decide);
+  const resolved = balance(resolveMode(mode, [...before.modes]), before.balanced).mode;
   let bonus = lent + lastingDice(c, "save", null, before.dice, rng);
-  let roll = d20Or(before.d20, resolved, rng);
+  let roll = orderly(c, d20Or(before.d20, resolved, rng));
   const dice = [...roll.rolls];
   const total = () => roll.d20 + bonus + modifiers.trained + modifiers.tired;
   // A 1 fails and a 20 succeeds whatever the total; Defy Death's 18 or 19 counts as a 20, and a
@@ -2407,9 +2458,13 @@ export function rollAbilityCheck(
   }
   const label = message(skill ? `skill.${skill}` : `ability.${ability}`);
   const rolled = message("roll.check", { label });
-  const before = reactBefore({ kind: "check", roller: combatant }, rolled, decide);
-  const resolved = resolveMode(mode, [...reasons, ...before.modes]);
-  let roll = d20Or(before.d20, resolved.mode, rng);
+  const before = reactBefore(
+    { kind: "check", roller: combatant, mode: () => resolveMode(mode, reasons).mode },
+    rolled,
+    decide,
+  );
+  const resolved = balance(resolveMode(mode, [...reasons, ...before.modes]), before.balanced);
+  let roll = orderly(combatant, d20Or(before.d20, resolved.mode, rng));
   const dice = [...roll.rolls];
   // Reliable Talent: "treat a d20 roll of 9 or lower as a 10" with a proficient skill.
   const reliable =

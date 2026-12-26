@@ -28,7 +28,9 @@ import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
 import { secondSubclasses } from "./subclasses-second";
 import { fourthSubclasses } from "./subclasses-fourth";
+import { sorcererSubclasses } from "./subclasses-sorcerers";
 import { thirdSubclasses } from "./subclasses-third";
+import { wardingSubclasses } from "./subclasses-wards";
 
 type C = EncounterCombatant;
 type Sheet = ReturnType<typeof computePlaySheet>;
@@ -289,6 +291,8 @@ export function subclassFeatures(tools: SubclassTools) {
   const later = secondSubclasses(tools, kit);
   const third = thirdSubclasses(tools, kit);
   const fourth = fourthSubclasses(tools, kit);
+  const wards = wardingSubclasses(tools, kit);
+  const sorcerers = sorcererSubclasses(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -750,7 +754,8 @@ export function subclassFeatures(tools: SubclassTools) {
     more: { to?: AirPoint; targets: readonly C[] },
   ): void => {
     if (later.feature(c, t, f, amount, more) || third.feature(c, t, f, more)) return;
-    if (fourth.feature(c, t, f, amount)) return;
+    if (fourth.feature(c, t, f, amount) || wards.feature(c, t, f, amount, more)) return;
+    if (sorcerers.feature(c, f, amount, more)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -901,6 +906,8 @@ export function subclassFeatures(tools: SubclassTools) {
       sears: fourth.sears,
       steps: fourth.steps,
       taken: fourth.taken,
+      absorbs: wards.absorbs,
+      wards: wards.wards,
       flares: third.flares,
       majestic: third.majestic,
       majesty: third.majesty,
@@ -917,6 +924,7 @@ export function subclassFeatures(tools: SubclassTools) {
     enchants: (c: C, spell: SpellDef, level: number, action: boolean) => {
       third.enchants(c, spell);
       fourth.divines(c, spell, level);
+      wards.wards(c, spell, level);
       if (action) fourth.bewitches(c, spell);
     },
     attack,

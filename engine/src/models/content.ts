@@ -251,6 +251,7 @@ export type AdvantageTarget =
   | "check.stealth"
   | "check.perception"
   | "save_against.charmed"
+  | "save_against.frightened"
   | "save_against.poisoned"
   | "initiative"
   | "attack.str"
@@ -266,6 +267,7 @@ export const ADVANTAGE_TARGETS: readonly AdvantageTarget[] = [
   "check.stealth",
   "check.perception",
   "save_against.charmed",
+  "save_against.frightened",
   "save_against.poisoned",
   ...ABILITIES.map((a) => `save.${a}` as const),
   ...ABILITIES.map((a) => `check.${a}` as const),
@@ -564,6 +566,14 @@ export const FEATURE_RULES = [
   "misty_escape",
   "beguiling_defenses",
   "bewitching_magic",
+  "trance_of_order",
+  "arcane_ward",
+  "projected_ward",
+  "spell_breaker",
+  "spell_shell",
+  "wild_magic_surge",
+  "controlled_chaos",
+  "tamed_surge",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -743,6 +753,13 @@ export const SUBCLASS_FEATURES = [
   "oceanic_gift_for_both",
   "starry_form",
   "healing_light",
+  "revelation_in_flesh",
+  "warping_implosion",
+  "bastion_of_law",
+  "clockwork_cavalcade",
+  "arcane_ward",
+  "tides_of_chaos",
+  "surge_teleport",
 ] as const;
 
 /**
@@ -1006,7 +1023,7 @@ export const FeatureActionSchema = z.strictObject({
    * `damage` (our addition): a damage roll, only to `subtract` from it; `when` says nothing there.
    *
    * `when: before` (our addition) is offered before any die is rolled: `add` or `subtract` as
-   * above, `advantage` or `disadvantage`, or `replace`, where the d20 is `bonus` instead of being
+   * above, `advantage` or `disadvantage`, `normal` (neither counts; P53), or `replace`, where the d20 is `bonus` instead of being
    * rolled. `against` limits attack rolls to those aimed at you, or at you or an ally. The reactor
    * must see the creature the range is measured to, unless `sees` is false.
    */
@@ -1021,6 +1038,7 @@ export const FeatureActionSchema = z.strictObject({
         "reroll_advantage",
         "advantage",
         "disadvantage",
+        "normal",
         "replace",
       ]),
       against: z.enum(["any", "you", "ally"]).default("any"),
@@ -1173,6 +1191,10 @@ export const ResourceSchema = z.strictObject({
       chosen: z.strictObject({ choice: z.string(), second: z.boolean().optional() }).optional(),
       /** Its use isn't spent (Spell Mastery, Eldritch Invocations; P24, P26). */
       at_will: z.boolean().optional(),
+      /** Each casting takes as many uses of this resource as the spell's level (Psionic Sorcery; P53). */
+      points: z.string().optional(),
+      /** Without Verbal or Somatic components (Psionic Sorcery; P53). */
+      silent: z.boolean().optional(),
       /** Only targeting its caster ("on yourself", SRD pp. 72-74; P26). */
       self_only: z.boolean().optional(),
       /** Every die of its healing or Temporary Hit Points shows its highest number (Fiendish Vigor, SRD p. 73; P26). */

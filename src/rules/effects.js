@@ -330,6 +330,11 @@ function uniquePart(m) {
 /** A spell that is cast with points instead of a slot (Weird Words): how much of them it takes. */
 function pointsFor(state, me, spell, free, level) {
   const use = free && sheetOf(state, me.character).limited_uses.find(({ key }) => key === free);
+  if (use?.casts?.points) {
+    // Sorcery Points, as many as the spell's level (Psionic Sorcery).
+    const pool = sheetOf(state, me.character).play.uses.find(({ key }) => key.endsWith(`:${use.casts.points}`));
+    return { points: true, limited: true, share: level / Math.max(1, pool.max - pool.spent) };
+  }
   if (!use?.casts?.costs) return {};
   return { points: true, limited: true, share: engine.usesFor(use.casts, spell, level) / Math.max(1, poolOf(state, me, free).left) };
 }

@@ -655,11 +655,14 @@ export function combatantOptions(
       const left = use.max - (play.uses.find((u) => u.key === use.key)?.spent ?? 0);
       const { casts } = use;
       if (!casts || left < 1) continue;
+      // Points it takes, as many as the spell's level (Psionic Sorcery; P53).
+      const pool = casts.points && play.uses.find((u) => u.key.endsWith(`:${casts.points}`));
+      const points = pool ? pool.max - pool.spent : 0;
       for (const spell of Object.values(ctx.catalog.spells)) {
         const m = spell.mechanics;
         if (!m || m.no_combat_effect || m.counters) continue;
         if ((m.before_fight || m.short_rest) && !casts.magic_action) continue;
-        if (!castableWith(casts, spell)) continue;
+        if (!castableWith(casts, spell) || (casts.points && spell.level > points)) continue;
         // The levels its uses left can pay for (P37).
         const levels = casts.costs
           ? [...Array(10).keys()].filter((level) => {

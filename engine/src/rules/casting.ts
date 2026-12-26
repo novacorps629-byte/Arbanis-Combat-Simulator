@@ -30,6 +30,7 @@ import {
   parryHit,
   peerlessSkill,
   type RollMode,
+  orderly,
   reactBefore,
   rerollHit,
   rerollInspired,
@@ -569,22 +570,31 @@ export function castSpell(
       if (more) target = { ...target, armor_class: target.armor_class + more };
       const what = message("roll.spell_attack_with", { spell: spell.name });
       const strike = strikeFor?.(() => index);
-      const before = reactBefore({ kind: "attack", roller: caster, at: target }, what, decide);
       const shot = shots.get(index) ?? 0;
       shots.set(index, shot + 1);
       // Conditions change the roll like a weapon attack's; a melee spell attack is within 5 ft.
       const near = () => within_5ft?.[index] ?? m.attack === "melee";
-      const effective = attackMode(caster, target, {
+      const how = {
         spell: true,
         mode,
         within_5ft: near(),
         modes: [
           ...(m.attack === "ranged" ? modes : []),
           ...(modesFor?.(index, shot) ?? []),
-          ...before.modes,
         ],
+      };
+      const plain = attackMode(caster, target, how).mode;
+      const before = reactBefore(
+        { kind: "attack", roller: caster, at: target, mode: () => plain },
+        what,
+        decide,
+      );
+      const effective = attackMode(caster, target, {
+        ...how,
+        modes: [...how.modes, ...before.modes],
+        balanced: before.balanced,
       });
-      let roll = d20Or(before.d20, effective.mode, rng);
+      let roll = orderly(caster, d20Or(before.d20, effective.mode, rng));
       let critical_miss = roll.d20 === 1;
       let total = roll.d20 + bonus;
       total += lastingDice(caster, "attack", null, before.dice, rng);

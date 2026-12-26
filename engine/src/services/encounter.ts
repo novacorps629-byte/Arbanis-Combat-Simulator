@@ -1526,6 +1526,13 @@ function run(
     const c = e.combatants.find((x) => x.id === by);
     return c ? { by: c, what: spellNamed(label)?.brew ? "brew" : "spell" } : null;
   };
+  /** Whether a spell does the damage that `t` is taking now. */
+  const bySpell = (t: EncounterCombatant): boolean => {
+    if (tumbling) return false;
+    if (zoneOwner) return true;
+    const from = savingFrom();
+    return from?.what === "spell" && (damager === null || damager === from.by || from.by === t);
+  };
   /** By default a save is against what the creature whose action it is does. */
   const savingFrom = (): SaveSource | null => {
     if (saving !== undefined) return saving;
@@ -1846,7 +1853,12 @@ function run(
         if (m.who === "ally" ? !ally : m.who === "enemy" ? ally : self && !costless && !m.self_ok)
           return false;
         // Only in the reactor's interest: spoiling an enemy's roll, helping an ally's.
-        const helps = m.sign > 0 || m.mode === "advantage";
+        const helps =
+          m.sign > 0 ||
+          m.mode === "advantage" ||
+          (m.mode === "normal" && roll.mode?.() === "disadvantage");
+        // Restore Balance (Clockwork Sorcery; P53): nothing to put right.
+        if (m.mode === "normal" && (roll.mode?.() ?? "normal") === "normal") return false;
         if (!m.replaces && helps !== ally) return false;
         const use = a.uses ? sheet.play.uses.find((u) => u.key === a.uses) : null;
         if (a.uses && (!use || use.max - use.spent < a.cost)) return false;
@@ -2215,6 +2227,7 @@ function run(
           quickened: false,
         });
         if (stopped !== "countered") play(t, { type: "spend_slot", level: slot.level });
+        if (!stopped) subclasses.wards(t, spell, slot.level);
         if (stopped) {
           unhide(t, message("why.cast_spell", { spell: spell.name }));
           return false;
@@ -2257,6 +2270,8 @@ function run(
       return {
         spell,
         slotted: false,
+        slot: 0,
+        failed: undefined,
         dc: view.spellcasting.find((y) => y.source === line.action)?.save_dc ?? 0,
         // "If that spell was cast with a spell slot, the slot isn't expended": a use is.
         pay: (_countered: boolean) => {
@@ -2280,7 +2295,13 @@ function run(
     return {
       spell,
       slotted: true,
+      slot: slot?.level ?? pact?.slot_level ?? spell.level,
       dc: Math.max(0, ...(own.length ? own : lines).map((y) => y.save_dc)),
+      // Spell Breaker (Abjurer; P53): "the slot isn't expended" when the spell isn't stopped.
+      failed: () => {
+        if (view.rules.includes("spell_breaker"))
+          play(x, slot ? { type: "restore_slot", level: slot.level } : { type: "restore_pact_slot" });
+      },
       pay: (countered: boolean) => {
         x.cast_this_turn = afterCast(x.cast_this_turn, {
           level: spell.level,
@@ -2337,6 +2358,7 @@ function run(
       const stopped = spellStopped(x, way.spell, way.spell.components);
       slotting.delete(x.id);
       way.pay(stopped === "countered");
+      if (!stopped && way.slotted) subclasses.wards(x, way.spell, way.slot);
       if (stopped) continue;
       const target = warded(x.id, c, encounterCombatant(e, c.id, ctx));
       const save = rollSavingThrow(target, "con", way.dc, {
@@ -2352,6 +2374,7 @@ function run(
       const told = { name: c.name, spell: way.spell.name, save: saveText(save) };
       notes.push(message(save.success ? "spell.goes_on" : "spell.countered", told));
       if (!save.success) return true;
+      way.failed?.();
     }
     return false;
   };
@@ -2750,7 +2773,7 @@ function run(
       let shadowy: string[] = [];
       if (a.type === "damage") {
         const t = encounterCombatant(e, c.id, ctx);
-        const instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
+        let instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
         const vitals = { hp: t.hp, temp: t.temp_hp, max: t.max_hp };
         if (c.character !== null) {
           huntersDefense(c, before, instances);
@@ -2761,6 +2784,8 @@ function run(
           // Investment of the Chain Master (SRD p. 73; P26): Warlock Reaction grants familiar Resistance.
           if (chainResistance(c, before, instances)) shadowy = [...shadowy, "all"];
         }
+        // Spell Resistance (Abjurer; P53): "Resistance to the damage of spells".
+        if (t.rules.includes("spell_shell") && bySpell(c)) shadowy = [...shadowy, "all"];
         const resistances = [
           ...(t.defenses.resistances ?? []),
           ...(a.resistances ?? []),
@@ -2768,6 +2793,18 @@ function run(
         ];
         const immunities = [...(t.defenses.immunities ?? []), ...(a.immunities ?? [])];
         const defenses = { ...t.defenses, resistances, immunities };
+        // A ward takes some of it (Arcane Ward, Bastion of Law; P53).
+        const past = subclasses.absorbs(c, instances, defenses);
+        if (past) {
+          instances = past;
+          a = {
+            type: "damage",
+            instances,
+            ...(a.critical ? { critical: true } : {}),
+            ...(a.resistances ? { resistances: a.resistances } : {}),
+            ...(a.immunities ? { immunities: a.immunities } : {}),
+          };
+        }
         const taken = takeDamage(vitals, instances, defenses, { critical: a.critical });
         dc = taken.concentration_dc;
         dealt = taken.dealt;
@@ -8347,6 +8384,8 @@ function run(
     }
     return best;
   };
+  /** Whether the Dispel Magic being cast has ended something. */
+  let dispelled = false;
   /**
    * SRD "Dispel Magic" (p. 124): a spell of the slot's level or lower ends. "For each ongoing spell
    * of [a higher level] on the target, make an ability check using your spellcasting ability (DC 10
@@ -8361,7 +8400,10 @@ function run(
   ): boolean => {
     let ends = level <= slot;
     if (!ends) {
-      const dc = 10 + level;
+      // Spell Breaker (Abjurer; P53): "add your Proficiency Bonus to its ability check".
+      const view = encounterCombatant(e, c.id, ctx);
+      const more = view.rules.includes("spell_breaker") ? view.proficiency_bonus : 0;
+      const dc = 10 + level - more;
       const check = rollAbilityCheck(encounterCombatant(e, c.id, ctx), { ability }, dc, {
         rng,
         decide,
@@ -8369,8 +8411,10 @@ function run(
       useInspiration(c, check.inspiration);
       tacticalMind(c, check);
       ends = check.success === true;
-      notes.push(message("dispel.check", { name: c.name, label, total: check.total, dc }));
+      const told = { name: c.name, label, total: check.total + more, dc: dc + more };
+      notes.push(message("dispel.check", told));
     }
+    if (ends) dispelled = true;
     notes.push(message(ends ? "dispel.ends" : "dispel.holds", { label }));
     return ends;
   };
@@ -10491,6 +10535,9 @@ function run(
     heard: boolean;
     blessed: boolean;
     withers: number;
+    /** The points it takes, from which pool (Psionic Sorcery; P53). */
+    points: { key: string; amount: number } | null;
+    silent: boolean;
   } => {
     const ref = c.character === null ? null : characterRef(ctx, c);
     const sheet = ref ? computePlaySheet(ref.build, ref.state, ctx.catalog) : null;
@@ -10519,7 +10566,16 @@ function run(
     if (cost === null) {
       fail(message("refusal.fixed_level", { name: c.name, spell: spell.name, level: spell.level }));
     }
+    let points: { key: string; amount: number } | null = null;
+    if (casts.points) {
+      const pool = sheet?.play.uses.find((x) => x.key.endsWith(`:${casts.points}`));
+      if (!pool || pool.max - pool.spent < spell.level)
+        fail(message("refusal.none_left", { name: c.name, feature: use.name }));
+      points = { key: pool.key, amount: spell.level };
+    }
     return {
+      points,
+      silent: !!casts.silent,
       key,
       name: use.name,
       magic_action: casts.magic_action === true,
@@ -16285,7 +16341,11 @@ function run(
       const wish = action.wish ? (lookup(ctx.catalog.spells, "wish") as SpellDef) : null;
       if (wish && (spell === wish || spell.level > 8 || action.free || action.item))
         fail(message("refusal.wish", { spell: spell.name }));
-      if (/\bV\b/.test((wish ?? spell).components) && conditionSays(ctx, c, "no_verbal"))
+      const mute =
+        !!action.free &&
+        c.character !== null &&
+        !!characterRestSheet(c).limited_uses.find((x) => x.key === action.free)?.casts?.silent;
+      if (!mute && /\bV\b/.test((wish ?? spell).components) && conditionSays(ctx, c, "no_verbal"))
         refuse(message("refusal.no_verbal", { name: c.name, spell: spell.name }));
       // Through a magic item (our addition): no slot, no components, and the item pays.
       const through = action.item ? powerFor(c, action.item, action.power) : null;
@@ -16299,8 +16359,11 @@ function run(
       const swift =
         action.bonus_action === true &&
         !through &&
-        spell.lists.includes("paladin") &&
-        encounterCombatant(e, c.id, ctx).rules.includes("swift_spells");
+        // Spell Breaker (Abjurer; our addition): "you can cast Dispel Magic as a Bonus Action".
+        ((spell.lists.includes("paladin") &&
+          encounterCombatant(e, c.id, ctx).rules.includes("swift_spells")) ||
+          (spell.id === "dispel-magic" &&
+            encounterCombatant(e, c.id, ctx).rules.includes("spell_breaker")));
       if (action.bonus_action && !through && !swift)
         fail(message("refusal.not_an_action", { power: spell.name }));
       const charges = through ? (action.charges ?? through.power.cost) : 0;
@@ -16442,9 +16505,13 @@ function run(
       const lasts =
         longer ??
         (action.unbound || free?.blessed ? { duration: "1 minute", concentration: false } : null);
-      const cast: SpellDef = lasts
+      const lasting: SpellDef = lasts
         ? { ...plainCast, duration: lasts.duration, concentration: lasts.concentration }
         : plainCast;
+      // Psionic Sorcery (Aberrant Sorcery; P53): no Verbal or Somatic components, and Material ones
+      // only when the spell uses them up or they have a price.
+      const costly = /\bM\b.*(\bGP\b|consume)/i.exec(lasting.components)?.[0] ?? "";
+      const cast: SpellDef = free?.silent ? { ...lasting, components: costly } : lasting;
       // Extra Attack of the College of Valor: "you can cast one of your cantrips that has a casting
       // time of an action in place of one of those attacks" (our addition).
       const inAttack = action.in_attack === true;
@@ -16669,7 +16736,8 @@ function run(
         fail(message("refusal.indifferent", { name: c.name, target }));
       }
       if (free) {
-        const { key, rests } = free;
+        const { key, rests, points } = free;
+        if (points) play(c, { type: "use", ...points });
         if (!free.at_will)
           play(c, { type: "use", key, amount: free.uses, ...(rests ? { long_rests: rests } : {}) });
         if (free.withers) {
@@ -16757,6 +16825,7 @@ function run(
         break;
       }
       const had = new Set<unknown>([...e.marks, ...e.zones]);
+      dispelled = false;
       result = castBy(c, given, aimed, {
         toward: action.area?.toward,
         through: action.through,
@@ -16855,6 +16924,10 @@ function run(
       if (!outside && !through) c.cast_this_turn = afterCast(c.cast_this_turn, thisCast);
       afterCasting(c, spell, result as SpellCastResult, action.vitality);
       if (slotted) subclasses.enchants(c, spell, slot_level ?? spell.level, what === "action");
+      // "if … Dispel Magic … fails to stop a spell, that spell slot isn't expended" (Abjurer; P53)
+      const spared = slotted && spell.mechanics?.dispels && !dispelled && !action.pact;
+      if (spared && encounterCombatant(e, c.id, ctx).rules.includes("spell_breaker"))
+        play(c, { type: "restore_slot", level: paid });
       if (spell.mechanics?.summon) {
         summonCreatures(c, cast, result as SpellCastResult, action.summon);
         const steed = e.combatants.find(

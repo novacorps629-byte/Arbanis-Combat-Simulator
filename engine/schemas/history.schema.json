@@ -1095,7 +1095,8 @@
                                     "opened",
                                     "handed",
                                     "stolen",
-                                    "omen"
+                                    "omen",
+                                    "bastion"
                                   ]
                                 },
                                 "kept": {
@@ -4646,7 +4647,8 @@
                           "opened",
                           "handed",
                           "stolen",
-                          "omen"
+                          "omen",
+                          "bastion"
                         ]
                       },
                       "kept": {

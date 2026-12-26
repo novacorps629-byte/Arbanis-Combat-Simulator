@@ -572,6 +572,12 @@
                   "at_will": {
                     "type": "boolean"
                   },
+                  "points": {
+                    "type": "string"
+                  },
+                  "silent": {
+                    "type": "boolean"
+                  },
                   "self_only": {
                     "type": "boolean"
                   },
@@ -1056,6 +1062,7 @@
                   "check.stealth",
                   "check.perception",
                   "save_against.charmed",
+                  "save_against.frightened",
                   "save_against.poisoned",
                   "save.str",
                   "save.dex",
@@ -1086,6 +1093,7 @@
                       "check.stealth",
                       "check.perception",
                       "save_against.charmed",
+                      "save_against.frightened",
                       "save_against.poisoned",
                       "save.str",
                       "save.dex",
@@ -1312,7 +1320,19 @@
               "searing_vengeance",
               "portent",
               "greater_portent",
-              "expert_divination"
+              "expert_divination",
+              "steps_of_the_fey",
+              "misty_escape",
+              "beguiling_defenses",
+              "bewitching_magic",
+              "trance_of_order",
+              "arcane_ward",
+              "projected_ward",
+              "spell_breaker",
+              "spell_shell",
+              "wild_magic_surge",
+              "controlled_chaos",
+              "tamed_surge"
             ]
           }
         },
@@ -1536,7 +1556,14 @@
                   "oceanic_gift",
                   "oceanic_gift_for_both",
                   "starry_form",
-                  "healing_light"
+                  "healing_light",
+                  "revelation_in_flesh",
+                  "warping_implosion",
+                  "bastion_of_law",
+                  "clockwork_cavalcade",
+                  "arcane_ward",
+                  "tides_of_chaos",
+                  "surge_teleport"
                 ]
               },
               "activates": {
@@ -2346,6 +2373,7 @@
                           "reroll_advantage",
                           "advantage",
                           "disadvantage",
+                          "normal",
                           "replace"
                         ]
                       },

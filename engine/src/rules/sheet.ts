@@ -296,7 +296,7 @@ export interface FeatureActionLine {
     /** 0: it doesn't change the total (Advantage, or a number in place of the d20). */
     readonly sign: 1 | -1 | 0;
     /** Before the roll: what it gives it. */
-    readonly mode: "advantage" | "disadvantage" | null;
+    readonly mode: "advantage" | "disadvantage" | "normal" | null;
     readonly replaces: boolean;
     /** Attack rolls aimed at anyone, at the reactor, or at the reactor or an ally. */
     readonly against: "any" | "you" | "ally";
@@ -1376,7 +1376,9 @@ export function computeSheet(
                   a.modifies_roll.sign as "add"
                 ] ?? 0,
               mode:
-                a.modifies_roll.sign === "advantage" || a.modifies_roll.sign === "disadvantage"
+                a.modifies_roll.sign === "advantage" ||
+                a.modifies_roll.sign === "disadvantage" ||
+                a.modifies_roll.sign === "normal"
                   ? a.modifies_roll.sign
                   : null,
               replaces: a.modifies_roll.sign === "replace",
@@ -1758,7 +1760,9 @@ function limitedUses(
         const cls = lookup(catalog.classes, src.class_id);
         const value = cls?.progression[r.max.progression]?.[classLevel - 1];
         max = typeof value === "number" ? value : 0;
-      } else if (r.max.ability !== null) max = mod[r.max.ability];
+      } else if (r.max.ability !== null)
+        // "twice your Wizard level plus your Intelligence modifier" (Arcane Ward; P53)
+        max = mod[r.max.ability] + (r.max.per_class_level ?? 0) * classLevel;
       else if (r.max.proficiency) max = pb;
       else if (r.max.per_class_level !== null) max = r.max.per_class_level * classLevel;
       max = Math.max(max + (r.max.plus ?? 0), r.max.min);

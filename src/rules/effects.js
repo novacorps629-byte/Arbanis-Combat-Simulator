@@ -6,12 +6,12 @@ import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { spaceSquares } from '../core/grid.js';
 import { lightAt } from '../core/sight.js';
-import { around, blockOf, context, goesWith, memberOf, monsterOf, plain, viewOf } from './fight.js';
+import { around, blockOf, context, goesWith, isDown, memberOf, monsterOf, plain, viewOf } from './fight.js';
 import { holdsWeapon, readyHands } from './hands.js';
 import { holyEffect, holyPart, isWorthAUse } from './holy.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { GRIPPED, attackChoices, brewsToThrow, doseOf, recoverable } from './more-options.js';
-import { spaceOf } from './movement.js';
+import { feetBetween, spaceOf } from './movement.js';
 import { formOf } from './shapes.js';
 import { isHighest } from './highest-options.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
@@ -206,7 +206,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   const holy = holyEffect(state, me, spell, { free, above, casting });
   if (!holy) return null;
   const casts = free && me.character !== null ? sheetOf(state, me.character)?.limited_uses.find(({ key }) => key === free)?.casts : null;
-  const cantrip = spell.level === 0 && m.cantrip_scaling ? 1 + [5, 11, 17].filter((at) => view.level >= at).length : 1;
+  const cantrip = spell.level === 0 && m.cantrip_scaling ? 1 + [5, 11, 17].filter((at) => (casting.casterLevel ?? view.level) >= at).length : 1;
 
   // Potent Cantrip: a cantrip that misses, or is saved against, still does half its damage.
   const potent = spell.level === 0 && view.rules.includes('potent_cantrip');
@@ -383,15 +383,38 @@ function powerEffect(state, me, action) {
   const found = itemPowers(state, me.id).find(({ instance, power }) => instance.id === action.item && power.id === action.power);
   if (!found) return null;
   const { power, spell } = found;
-  if (power.recalls) return null;
+  if (power.recalls) return recalled(state, me, found);
   if (!spell) return found.on ? null : switchEffect(state, me, found);
   // Its table is mostly small surprises, some of them unpleasant (page 251).
   if (power.wonders) return { ...itemCost(state, me, action, {}), name: spell.name, roll: 'save', ability: 'dex', dc: power.dc, half: true, range: 120, area: { ...spell.mechanics.area }, damage: { dice: 6, flat: 0, types: ['fire'] } };
   const extra = Math.max(0, (action.charges ?? power.cost) - power.cost);
-  const casting = itemCasting(state, me.id, power);
+  const casting = itemCasting(state, me.id, power, found.item.magic.category === 'scroll');
+  const { aura, clear_to_caster: isClear } = spell.mechanics.zone ?? {};
+  if (aura || isClear) {
+    const does = aroundItself(state, me, spell);
+    return does && { ...itemCost(state, me, action, does), name: spell.name };
+  }
   const does = spellEffect(state, me, { spell: spell.id }, { casting, level: Math.max(spell.level, power.level ?? 0) + extra });
   if (!does) return null;
   return { ...itemCost(state, me, action, does), name: spell.name };
+}
+
+/** Staff of the Python (page 247): the snake that turns back into the staff, before it dies and breaks it. */
+function recalled(state, me, { instance, power }) {
+  const snake = state.encounter.combatants.find(({ summon }) => summon?.by === me.id && summon.source === `${instance.item}--${power.recalls}`);
+  return snake ? { roll: 'none', range: 0, damage: { ...NOTHING }, recalls: snake.id } : null;
+}
+
+/** What an item puts around its holder: a planted Rod of Alertness, or a Staff of Swarming Insects' cloud. */
+function aroundItself(state, me, { mechanics: { area, zone } }) {
+  const { encounter } = state;
+  const friends = encounter.combatants.filter((x) => x.side === me.side && x.position && !isDown(state, x));
+  const within = (feet) => friends.filter(({ id }) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, id)) <= feet);
+  const plain = { roll: 'none', range: 0, damage: { ...NOTHING } };
+  if (zone.aura) return { ...plain, parts: within(area.size).map(({ id }) => ({ target: id, does: { ...plain, modifiers: [zone.aura.modifier] } })) };
+  // Friends beside it couldn't see a thing, and one cloud is enough.
+  const isClear = within(area.size + 5).every((x) => x === me) && !encounter.zones.some((z) => z.clear_to_caster && z.by === me.id);
+  return isClear ? { ...plain, parts: [{ target: me.id, does: { ...plain, unseen: true } }] } : null;
 }
 
 /**
@@ -409,14 +432,45 @@ export function itemCost(state, me, action, { level: _level, above: _above, limi
   const written = magic.category === 'scroll' && spell.level > 0;
   // An effect of its own counts as a spell of level 2, or of the charges it takes.
   const cast = power.spell ? Math.max(spell.level, power.level ?? 0) + extra : Math.max(2, paid);
-  const charge = magic.regains && paid > 0 && left ? { level: cast, share: paid / left } : written ? { level: spell.level, gone: true } : null;
+  const charge = magic.regains && paid > 0 && left ? { level: cast, share: paid / left, ...(magic.last_charge && paid >= left ? { last: true } : {}) } : written ? { level: spell.level, gone: true } : null;
   return {
     ...does, level: 0, above: extra && !charge ? extra * 0.3 : 0, limited: Boolean(isSpent && !charge),
     ...(charge ? { charge } : {}),
+    ...(written ? { works: readsWell(state, me, spell) } : {}),
     ...(backfires ? { backfires: (backfires.chance / 100) * average(backfires.dice).dice } : {}),
     // Retributive Strike (page 245): half the time its user takes 16 Force damage for each charge.
     ...(breaks ? { backfires: 8 * left, damage: { dice: 0, flat: breaks * left, types: ['force'] } } : {}),
   };
+}
+
+/**
+ * How likely a creature is to get a spell off a scroll: surely, or with a check of DC 10 plus the
+ * spell's level when that is higher than it can cast (page 245; Use Magic Device, page 64).
+ */
+function readsWell(state, me, { level, lists }) {
+  const view = viewOf(state, me.id);
+  const [own] = [...view.spellcasting].sort((a, b) => b.save_dc - a.save_dc);
+  const { classes } = engine.carrierOf(context(state), me);
+  const thief = view.rules.includes('use_magic_device') && !(own && lists.some((list) => classes.includes(list)));
+  const { spells } = around(state).catalog;
+  let most = 1;
+  if (!thief && me.character !== null) {
+    const { play } = sheetOf(state, me.character);
+    most = Math.max(0, ...play.spell_slots.map((slot) => slot.level), play.pact_magic?.slot_level ?? 0);
+  } else if (!thief) most = Math.max(0, ...engine.monsterSpells(monsterOf(state, me)).map((line) => spells[line.spell]?.level ?? 0));
+  if (level <= most) return 1;
+  const bonus = thief ? view.skills.arcana ?? view.modifiers.int : view.ability_checks[own?.ability ?? 'int'];
+  return Math.min(1, Math.max(0, (21 - (10 + level - bonus)) / 20));
+}
+
+/** Reflect Enchantment (Staff of Charming, page 245): what the spell would do to whoever cast it. */
+export function castBack(state, who, { spell, level }) {
+  const me = memberOf(state, who);
+  const found = itemPowers(state, who).find(({ power, blocked }) => power.reacts === 'reflect_enchantment' && !blocked);
+  const does = found && spellEffect(state, me, { spell }, { casting: { ...itemCasting(state, who, found.power), casterLevel: undefined }, level });
+  if (!does) return null;
+  const { charges_left: left } = found.item;
+  return { ...does, level: 0, above: 0, charge: { level: 1, share: 1 / left, ...(left === 1 ? { last: true } : {}) } };
 }
 
 /**
@@ -445,14 +499,17 @@ export function hitPowers(state, who, target) {
 }
 
 /** The attack bonus and save DC of an item's power: the item's own, or its holder's (page 205). */
-export function itemCasting(state, id, power) {
+export function itemCasting(state, id, power, scroll = false) {
   const view = viewOf(state, id);
   const [own] = [...view.spellcasting].sort((a, b) => b.save_dc - a.save_dc);
   const plain = view.proficiency_bonus;
   return {
     save_dc: power.dc ?? own?.save_dc ?? 8 + plain,
     attack_bonus: power.attack_bonus ?? (power.attack_ability ? view.modifiers[power.attack_ability] + plain : own?.attack_bonus ?? plain),
-    modifier: own?.modifier ?? 0,
+    // Use Magic Device reads any scroll with Intelligence (page 64).
+    modifier: scroll && view.rules.includes('use_magic_device') ? view.modifiers.int : own?.modifier ?? 0,
+    // A cantrip from an item is "cast at the lowest possible … caster level" (page 206).
+    casterLevel: 1,
   };
 }
 
@@ -475,6 +532,10 @@ function switchEffect(state, me, { item, power, toggle }) {
   }
   const riders = (grants.damage_riders ?? []).reduce((sum, { damage }) => sum + average(damage).dice + average(damage).flat, 0);
   if (riders) does.boost = { hit: 0, damage: riders };
+  // What is only fire does less to those who shrug that off.
+  const typed = typeOf(hits);
+  if (does.boost && typed) does.boost.typed = typed;
+  if (magic.shifts?.[power.toggles]) does.boost = shiftedTo(state, me, item, power.toggles, names);
   const effect = (target) => (grants.effects ?? []).find((x) => x.target === target)?.value ?? 0;
   if (effect('ac')) does.modifiers = [{ ac: effect('ac'), ...(brief ? { until: 'start_of_your_next_turn' } : {}) }];
   if (effect('speed.fly')) does.flies = true;
@@ -487,6 +548,34 @@ function switchEffect(state, me, { item, power, toggle }) {
     if (both > one) does.boost = { hit: 0, damage: both - one };
   }
   return does.boost || does.modifiers || does.flies || does.reveals || does.hastens ? does : null;
+}
+
+/** The extra dice of a weapon that is switched on, when they are all of one damage type. */
+function typeOf(hits) {
+  const [first, ...others] = hits.filter(({ dice }) => dice);
+  if (!first || others.some(({ type }) => type !== first.type)) return null;
+  return { type: first.type, damage: [first, ...others].reduce((total, { dice }) => total + average(dice).dice, 0) };
+}
+
+/** Rod of Lordly Might (page 241): the difference between the weapon it is now and the one it would be. */
+function shiftedTo(state, me, { id, magic }, toggle, weapons) {
+  const { active } = engine.carrierOf(context(state), me);
+  const { weapons: known } = around(state).catalog;
+  const form = (name) => {
+    const weapon = known[name ? magic.shifts[name] : magic.base.ids[0]];
+    const hits = magic.on_hit.filter((hit) => name && hit.while_active === name);
+    const typed = typeOf(hits);
+    const more = typed?.damage ?? 0;
+    return { hit: hits.reduce((total, { attack }) => total + attack, 0), more, type: typed?.type, damage: average(weapon.damage).dice + more + hits.reduce((total, { bonus }) => total + bonus, 0), far: weapon.properties.includes('thrown') };
+  };
+  const now = form(Object.keys(magic.shifts).find((name) => active.includes(`item:${id}:${name}`)));
+  const then = form(toggle);
+  const type = then.type ?? now.type;
+  return {
+    weapons, hit: then.hit - now.hit, damage: then.damage - now.damage,
+    ...(type ? { typed: { type, damage: then.more - now.more } } : {}),
+    ...(then.far && !now.far ? { thrown: true } : {}),
+  };
 }
 
 export function featureEffect(state, me, { feature, familiar, attack: famAttack }) {
@@ -701,7 +790,7 @@ export function abilitiesOf(state, who, listed, idOf) {
         const id = idOf({ kind, named, action });
         const how = i && (way.charges ? `charges-${way.charges}` : `slot-${way.slot_level}`);
         const title = kind === 'item' ? `${label}${way.charges > 1 ? ` (${way.charges} charges)` : ''}` : label;
-        return [{ id: i ? `${id}:${how}` : id, kind, cost, ...(casts?.twice ? { twice: casts.twice } : {}), ...(['feature', 'item'].includes(kind) ? { label: title } : {}), action: rest, aim: does.summons ? 'self' : targets?.kind ?? 'self', does }];
+        return [{ id: i ? `${id}:${how}` : id, kind, cost, ...(casts?.twice ? { twice: casts.twice } : {}), ...(['feature', 'item'].includes(kind) ? { label: title } : {}), action: kind === 'item' && does.parts ? { ...rest, area: {} } : rest, aim: does.summons || (kind === 'item' && does.parts) ? 'self' : targets?.kind ?? 'self', does }];
       });
     }),
   );

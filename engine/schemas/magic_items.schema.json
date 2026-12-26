@@ -6000,6 +6000,7 @@
               "restoring_touch",
               "no_criticals",
               "spell_resistance",
+              "magic_resistance",
               "spell_guard",
               "displaced",
               "sure_footed",
@@ -8159,6 +8160,9 @@
                   }
                 },
                 "sighted": {
+                  "type": "boolean"
+                },
+                "seen": {
                   "type": "boolean"
                 }
               },
@@ -11549,6 +11553,9 @@
                   ]
                 },
                 "clear_to_caster": {
+                  "type": "boolean"
+                },
+                "planted": {
                   "type": "boolean"
                 },
                 "light": {

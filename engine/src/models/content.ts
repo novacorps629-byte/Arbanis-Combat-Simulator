@@ -380,6 +380,8 @@ export const FEATURE_RULES = [
   // spell attacks against it (Spellguard Shield).
   "no_criticals",
   "spell_resistance",
+  // The same against every magical effect (Spellguard Shield, Robe of the Archmagi; P46).
+  "magic_resistance",
   "spell_guard",
   // Attacks against it have Disadvantage until it takes damage (Cloak of Displacement).
   "displaced",
@@ -2048,6 +2050,8 @@ export const SpellMechanicsSchema = z
         fail_types: z.array(z.string()).optional(),
         /** Only creatures that can see it are in its area (Hypnotic Pattern). */
         sighted: z.boolean().optional(),
+        /** Only creatures its caster can see (Rod of Rulership, Terrify; P46). */
+        seen: z.boolean().optional(),
       })
       .nullable()
       .default(null),
@@ -2618,6 +2622,8 @@ export const SpellMechanicsSchema = z
         obscures: z.enum(["light", "heavy", "darkness"]).optional(),
         /** Its caster sees through it (Staff of Swarming Insects; P46). */
         clear_to_caster: z.boolean().optional(),
+        /** It comes from the item itself, until someone pulls that up (Rod of Alertness; P46). */
+        planted: z.boolean().optional(),
         /**
          * Light it sheds: `"dim"` fills its area with Dim Light (Moonbeam), or feet of Bright and
          * Dim Light from its middle (Daylight).

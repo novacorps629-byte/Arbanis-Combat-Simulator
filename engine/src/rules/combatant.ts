@@ -104,6 +104,8 @@ export interface Combatant {
   readonly condition_immunities: readonly string[];
   /** Advantage on saving throws against spells (Magic Resistance). */
   readonly magic_resistance?: boolean;
+  /** Whose Enchantment spell it saves against, for a Staff of Charming (our addition, P46). */
+  readonly enchanted?: { readonly by: string; readonly spell: string; readonly level: number };
   /** Its saves against magic succeed and spell attacks miss it, by this trait (our addition). */
   readonly magic_proof?: string;
   /** Saving throw effects it can use (a breath weapon), resolved by `useSaveAction`. */
@@ -311,6 +313,15 @@ export interface DecisionAbout {
   /** What the rest of a hit should do on average (our addition). */
   readonly expects?: number;
 }
+
+/**
+ * Whether it has Advantage on a save against magic: "against spells and other magical effects" (Magic
+ * Resistance, Spellguard Shield), or only against `spell`s (Mantle of Spell Resistance; P46).
+ */
+export const resistsMagic = (c: Combatant, spell: boolean): boolean =>
+  !!c.magic_resistance ||
+  c.rules.includes("magic_resistance") ||
+  (spell && c.rules.includes("spell_resistance"));
 
 /** A decision asking `message` (its text is the `question`). */
 export function decision(
@@ -2003,7 +2014,21 @@ export function rollSavingThrow(
   // the rule while it can, against an Enchantment spell at this creature alone.
   const resists = combatant.rules.includes("resist_enchantment") && !legendary && !evaded;
   const staff = message("decision.resist_enchantment", { name: combatant.name, what, total, dc });
-  const turned = resists && fails && decide(decision("resist_enchantment", combatant, staff, true));
+  const turned =
+    resists &&
+    fails &&
+    decide(
+      decision("resist_enchantment", combatant, staff, true, {
+        about: {
+          moment: "save_rolled",
+          by: combatant.enchanted?.by ?? null,
+          target: combatant.id ?? null,
+          feature: "resist_enchantment",
+          spell: combatant.enchanted?.spell,
+          level: combatant.enchanted?.level,
+        },
+      }),
+    );
   // Wishbone (P35, our addition).
   const rescued =
     fails && !legendary && !evaded && !turned && decide.rescues?.(combatant, total, dc) === true;

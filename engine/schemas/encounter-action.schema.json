@@ -104,6 +104,9 @@
                   "away": {
                     "type": "boolean"
                   },
+                  "gnawed": {
+                    "type": "boolean"
+                  },
                   "notes": {
                     "default": "",
                     "type": "string"
@@ -1611,6 +1614,9 @@
             },
             "multiattack": {
               "type": "boolean"
+            },
+            "item": {
+              "type": "string"
             },
             "form": {
               "type": "string"
@@ -3409,6 +3415,12 @@
                     "maximum": 9007199254740991
                   },
                   "locks": {
+                    "type": "string"
+                  },
+                  "gnaws": {
+                    "type": "string"
+                  },
+                  "with_item": {
                     "type": "string"
                   },
                   "overlooks": {
@@ -6588,6 +6600,26 @@
             "type",
             "id",
             "away"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "set_gnawed"
+            },
+            "id": {
+              "type": "string"
+            },
+            "gnawed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "gnawed"
           ]
         },
         {

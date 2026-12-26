@@ -1189,6 +1189,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -2014,6 +2020,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -3766,6 +3778,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -4591,6 +4609,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -6076,6 +6100,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -6901,6 +6931,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -8410,6 +8446,12 @@
                             "locks": {
                               "type": "string"
                             },
+                            "gnaws": {
+                              "type": "string"
+                            },
+                            "with_item": {
+                              "type": "string"
+                            },
                             "overlooks": {
                               "type": "boolean"
                             },
@@ -9792,6 +9834,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -10617,6 +10665,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -11555,6 +11609,68 @@
                     "properties": {
                       "do": {
                         "type": "string",
+                        "const": "nestle"
+                      },
+                      "dice": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "dice"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "gnaw"
+                      }
+                    },
+                    "required": [
+                      "do"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "prank"
+                      },
+                      "ability": {
+                        "type": "string",
+                        "enum": [
+                          "str",
+                          "dex",
+                          "con",
+                          "int",
+                          "wis",
+                          "cha"
+                        ]
+                      },
+                      "dc": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "ability",
+                      "dc"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
                         "const": "summon"
                       },
                       "monster": {
@@ -12166,6 +12282,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -12993,6 +13115,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -14498,6 +14626,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -15323,6 +15457,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -16912,6 +17052,12 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
+                                "type": "string"
+                              },
                               "overlooks": {
                                 "type": "boolean"
                               },
@@ -17737,6 +17883,12 @@
                                 "maximum": 9007199254740991
                               },
                               "locks": {
+                                "type": "string"
+                              },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
                                 "type": "string"
                               },
                               "overlooks": {
@@ -19793,6 +19945,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -20618,6 +20776,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -23233,6 +23397,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -24058,6 +24228,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -25810,6 +25986,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -26635,6 +26817,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -28120,6 +28308,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -28945,6 +29139,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -30454,6 +30654,12 @@
                             "locks": {
                               "type": "string"
                             },
+                            "gnaws": {
+                              "type": "string"
+                            },
+                            "with_item": {
+                              "type": "string"
+                            },
                             "overlooks": {
                               "type": "boolean"
                             },
@@ -31836,6 +32042,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -32661,6 +32873,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -33599,6 +33817,68 @@
                     "properties": {
                       "do": {
                         "type": "string",
+                        "const": "nestle"
+                      },
+                      "dice": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "dice"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "gnaw"
+                      }
+                    },
+                    "required": [
+                      "do"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "prank"
+                      },
+                      "ability": {
+                        "type": "string",
+                        "enum": [
+                          "str",
+                          "dex",
+                          "con",
+                          "int",
+                          "wis",
+                          "cha"
+                        ]
+                      },
+                      "dc": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "ability",
+                      "dc"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
                         "const": "summon"
                       },
                       "monster": {
@@ -34210,6 +34490,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -35037,6 +35323,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -36542,6 +36834,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -37367,6 +37665,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -38956,6 +39260,12 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
+                                "type": "string"
+                              },
                               "overlooks": {
                                 "type": "boolean"
                               },
@@ -39781,6 +40091,12 @@
                                 "maximum": 9007199254740991
                               },
                               "locks": {
+                                "type": "string"
+                              },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
                                 "type": "string"
                               },
                               "overlooks": {
@@ -41837,6 +42153,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -42662,6 +42984,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -45277,6 +45605,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -46102,6 +46436,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -47854,6 +48194,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -48679,6 +49025,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -50164,6 +50516,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -50989,6 +51347,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -52498,6 +52862,12 @@
                             "locks": {
                               "type": "string"
                             },
+                            "gnaws": {
+                              "type": "string"
+                            },
+                            "with_item": {
+                              "type": "string"
+                            },
                             "overlooks": {
                               "type": "boolean"
                             },
@@ -53880,6 +54250,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -54705,6 +55081,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -55643,6 +56025,68 @@
                     "properties": {
                       "do": {
                         "type": "string",
+                        "const": "nestle"
+                      },
+                      "dice": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "dice"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "gnaw"
+                      }
+                    },
+                    "required": [
+                      "do"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "prank"
+                      },
+                      "ability": {
+                        "type": "string",
+                        "enum": [
+                          "str",
+                          "dex",
+                          "con",
+                          "int",
+                          "wis",
+                          "cha"
+                        ]
+                      },
+                      "dc": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "ability",
+                      "dc"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
                         "const": "summon"
                       },
                       "monster": {
@@ -56254,6 +56698,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -57081,6 +57531,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -58586,6 +59042,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -59411,6 +59873,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -61000,6 +61468,12 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
+                                "type": "string"
+                              },
                               "overlooks": {
                                 "type": "boolean"
                               },
@@ -61825,6 +62299,12 @@
                                 "maximum": 9007199254740991
                               },
                               "locks": {
+                                "type": "string"
+                              },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
                                 "type": "string"
                               },
                               "overlooks": {
@@ -63881,6 +64361,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -64706,6 +65192,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -67321,6 +67813,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -68146,6 +68644,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -69898,6 +70402,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -70723,6 +71233,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -72208,6 +72724,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -73033,6 +73555,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -74542,6 +75070,12 @@
                             "locks": {
                               "type": "string"
                             },
+                            "gnaws": {
+                              "type": "string"
+                            },
+                            "with_item": {
+                              "type": "string"
+                            },
                             "overlooks": {
                               "type": "boolean"
                             },
@@ -75924,6 +76458,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -76749,6 +77289,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -77687,6 +78233,68 @@
                     "properties": {
                       "do": {
                         "type": "string",
+                        "const": "nestle"
+                      },
+                      "dice": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "dice"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "gnaw"
+                      }
+                    },
+                    "required": [
+                      "do"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "prank"
+                      },
+                      "ability": {
+                        "type": "string",
+                        "enum": [
+                          "str",
+                          "dex",
+                          "con",
+                          "int",
+                          "wis",
+                          "cha"
+                        ]
+                      },
+                      "dc": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "ability",
+                      "dc"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
                         "const": "summon"
                       },
                       "monster": {
@@ -78298,6 +78906,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -79125,6 +79739,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -80630,6 +81250,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -81455,6 +82081,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -83044,6 +83676,12 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
+                                "type": "string"
+                              },
                               "overlooks": {
                                 "type": "boolean"
                               },
@@ -83869,6 +84507,12 @@
                                 "maximum": 9007199254740991
                               },
                               "locks": {
+                                "type": "string"
+                              },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
                                 "type": "string"
                               },
                               "overlooks": {
@@ -85925,6 +86569,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -86750,6 +87400,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -89439,6 +90095,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -90264,6 +90926,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -92016,6 +92684,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -92841,6 +93515,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -94326,6 +95006,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -95151,6 +95837,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -96660,6 +97352,12 @@
                             "locks": {
                               "type": "string"
                             },
+                            "gnaws": {
+                              "type": "string"
+                            },
+                            "with_item": {
+                              "type": "string"
+                            },
                             "overlooks": {
                               "type": "boolean"
                             },
@@ -98042,6 +98740,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -98867,6 +99571,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -99805,6 +100515,68 @@
                     "properties": {
                       "do": {
                         "type": "string",
+                        "const": "nestle"
+                      },
+                      "dice": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "dice"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "gnaw"
+                      }
+                    },
+                    "required": [
+                      "do"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "prank"
+                      },
+                      "ability": {
+                        "type": "string",
+                        "enum": [
+                          "str",
+                          "dex",
+                          "con",
+                          "int",
+                          "wis",
+                          "cha"
+                        ]
+                      },
+                      "dc": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "ability",
+                      "dc"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
                         "const": "summon"
                       },
                       "monster": {
@@ -100416,6 +101188,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -101243,6 +102021,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -102748,6 +103532,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -103573,6 +104363,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -105162,6 +105958,12 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
+                                "type": "string"
+                              },
                               "overlooks": {
                                 "type": "boolean"
                               },
@@ -105987,6 +106789,12 @@
                                 "maximum": 9007199254740991
                               },
                               "locks": {
+                                "type": "string"
+                              },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
                                 "type": "string"
                               },
                               "overlooks": {
@@ -108043,6 +108851,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -108868,6 +109682,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -111800,6 +112620,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -112625,6 +113451,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -114377,6 +115209,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -115202,6 +116040,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -116687,6 +117531,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -117512,6 +118362,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -119021,6 +119877,12 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
+                                "type": "string"
+                              },
                               "overlooks": {
                                 "type": "boolean"
                               },
@@ -120403,6 +121265,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -121228,6 +122096,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -122166,6 +123040,68 @@
                       "properties": {
                         "do": {
                           "type": "string",
+                          "const": "nestle"
+                        },
+                        "dice": {
+                          "type": "string",
+                          "pattern": "^\\d+d\\d+$"
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "dice"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "gnaw"
+                        }
+                      },
+                      "required": [
+                        "do"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "prank"
+                        },
+                        "ability": {
+                          "type": "string",
+                          "enum": [
+                            "str",
+                            "dex",
+                            "con",
+                            "int",
+                            "wis",
+                            "cha"
+                          ]
+                        },
+                        "dc": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "ability",
+                        "dc"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
                           "const": "summon"
                         },
                         "monster": {
@@ -122777,6 +123713,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -123604,6 +124546,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -125109,6 +126057,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -125934,6 +126888,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -127523,6 +128483,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -128348,6 +129314,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -130404,6 +131376,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -131229,6 +132207,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -133844,6 +134828,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -134669,6 +135659,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -136421,6 +137417,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -137246,6 +138248,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -138731,6 +139739,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -139556,6 +140570,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -141065,6 +142085,12 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
+                                "type": "string"
+                              },
                               "overlooks": {
                                 "type": "boolean"
                               },
@@ -142447,6 +143473,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -143272,6 +144304,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -144210,6 +145248,68 @@
                       "properties": {
                         "do": {
                           "type": "string",
+                          "const": "nestle"
+                        },
+                        "dice": {
+                          "type": "string",
+                          "pattern": "^\\d+d\\d+$"
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "dice"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "gnaw"
+                        }
+                      },
+                      "required": [
+                        "do"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "prank"
+                        },
+                        "ability": {
+                          "type": "string",
+                          "enum": [
+                            "str",
+                            "dex",
+                            "con",
+                            "int",
+                            "wis",
+                            "cha"
+                          ]
+                        },
+                        "dc": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "ability",
+                        "dc"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
                           "const": "summon"
                         },
                         "monster": {
@@ -144821,6 +145921,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -145648,6 +146754,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -147153,6 +148265,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -147978,6 +149096,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -149567,6 +150691,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -150392,6 +151522,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -152448,6 +153584,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -153273,6 +154415,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -155888,6 +157036,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -156713,6 +157867,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -158465,6 +159625,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -159290,6 +160456,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -160775,6 +161947,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -161600,6 +162778,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -163109,6 +164293,12 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
+                                "type": "string"
+                              },
                               "overlooks": {
                                 "type": "boolean"
                               },
@@ -164491,6 +165681,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -165316,6 +166512,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -166254,6 +167456,68 @@
                       "properties": {
                         "do": {
                           "type": "string",
+                          "const": "nestle"
+                        },
+                        "dice": {
+                          "type": "string",
+                          "pattern": "^\\d+d\\d+$"
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "dice"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "gnaw"
+                        }
+                      },
+                      "required": [
+                        "do"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "prank"
+                        },
+                        "ability": {
+                          "type": "string",
+                          "enum": [
+                            "str",
+                            "dex",
+                            "con",
+                            "int",
+                            "wis",
+                            "cha"
+                          ]
+                        },
+                        "dc": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "ability",
+                        "dc"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
                           "const": "summon"
                         },
                         "monster": {
@@ -166865,6 +168129,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -167692,6 +168962,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -169197,6 +170473,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -170022,6 +171304,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -171611,6 +172899,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -172436,6 +173730,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -174492,6 +175792,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -175317,6 +176623,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -177932,6 +179244,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -178757,6 +180075,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -180509,6 +181833,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -181334,6 +182664,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -182819,6 +184155,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -183644,6 +184986,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -185153,6 +186501,12 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
+                                "type": "string"
+                              },
                               "overlooks": {
                                 "type": "boolean"
                               },
@@ -186535,6 +187889,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -187360,6 +188720,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -188298,6 +189664,68 @@
                       "properties": {
                         "do": {
                           "type": "string",
+                          "const": "nestle"
+                        },
+                        "dice": {
+                          "type": "string",
+                          "pattern": "^\\d+d\\d+$"
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "dice"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "gnaw"
+                        }
+                      },
+                      "required": [
+                        "do"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "prank"
+                        },
+                        "ability": {
+                          "type": "string",
+                          "enum": [
+                            "str",
+                            "dex",
+                            "con",
+                            "int",
+                            "wis",
+                            "cha"
+                          ]
+                        },
+                        "dc": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "ability",
+                        "dc"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
                           "const": "summon"
                         },
                         "monster": {
@@ -188909,6 +190337,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -189736,6 +191170,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -191241,6 +192681,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -192066,6 +193512,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -193655,6 +195107,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -194480,6 +195938,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -196536,6 +198000,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -197361,6 +198831,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -200050,6 +201526,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -200875,6 +202357,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -202627,6 +204115,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -203452,6 +204946,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -204937,6 +206437,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -205762,6 +207268,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {
@@ -207271,6 +208783,12 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "gnaws": {
+                                "type": "string"
+                              },
+                              "with_item": {
+                                "type": "string"
+                              },
                               "overlooks": {
                                 "type": "boolean"
                               },
@@ -208653,6 +210171,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -209478,6 +211002,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -210416,6 +211946,68 @@
                       "properties": {
                         "do": {
                           "type": "string",
+                          "const": "nestle"
+                        },
+                        "dice": {
+                          "type": "string",
+                          "pattern": "^\\d+d\\d+$"
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "dice"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "gnaw"
+                        }
+                      },
+                      "required": [
+                        "do"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "prank"
+                        },
+                        "ability": {
+                          "type": "string",
+                          "enum": [
+                            "str",
+                            "dex",
+                            "con",
+                            "int",
+                            "wis",
+                            "cha"
+                          ]
+                        },
+                        "dc": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "ability",
+                        "dc"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
                           "const": "summon"
                         },
                         "monster": {
@@ -211027,6 +212619,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -211854,6 +213452,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -213359,6 +214963,12 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
+                                    "type": "string"
+                                  },
                                   "overlooks": {
                                     "type": "boolean"
                                   },
@@ -214184,6 +215794,12 @@
                                     "maximum": 9007199254740991
                                   },
                                   "locks": {
+                                    "type": "string"
+                                  },
+                                  "gnaws": {
+                                    "type": "string"
+                                  },
+                                  "with_item": {
                                     "type": "string"
                                   },
                                   "overlooks": {
@@ -215773,6 +217389,12 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
+                                  "type": "string"
+                                },
                                 "overlooks": {
                                   "type": "boolean"
                                 },
@@ -216598,6 +218220,12 @@
                                   "maximum": 9007199254740991
                                 },
                                 "locks": {
+                                  "type": "string"
+                                },
+                                "gnaws": {
+                                  "type": "string"
+                                },
+                                "with_item": {
                                   "type": "string"
                                 },
                                 "overlooks": {
@@ -218654,6 +220282,12 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
+                                      "type": "string"
+                                    },
                                     "overlooks": {
                                       "type": "boolean"
                                     },
@@ -219479,6 +221113,12 @@
                                       "maximum": 9007199254740991
                                     },
                                     "locks": {
+                                      "type": "string"
+                                    },
+                                    "gnaws": {
+                                      "type": "string"
+                                    },
+                                    "with_item": {
                                       "type": "string"
                                     },
                                     "overlooks": {

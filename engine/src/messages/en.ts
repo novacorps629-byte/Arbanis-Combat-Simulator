@@ -1467,6 +1467,8 @@ export const MESSAGES_EN = {
   "monster.splits": "{name} splits in two, with {hp} Hit Points each.",
   "monster.turns_into": "{name} becomes a {monster} with {hp} Hit Points.",
   "monster.vanishes": "{name} vanishes ({label}).",
+  "monster.nestles": "{name} goes into {by}'s {item}.",
+  "monster.gnaws": "{name} gnaws at {by}'s {item}: its magic doesn't work until {name}'s next turn.",
   "monster.ethereal": "{name} goes to the Ethereal Plane.",
   "monster.back": "{name} is back from the Ethereal Plane.",
   "monster.shifts": "{name} shape-shifts: {form}.",

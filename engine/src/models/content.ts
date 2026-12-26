@@ -1847,6 +1847,10 @@ export const ModifierSchema = z.object({
   speed: z.int().default(0),
   /** It can't use this ability of its stat block (Doused; P38). */
   locks: z.string().optional(),
+  /** This item of its own, by its id, doesn't work and is only what it was made from (Gnaw; P38). */
+  gnaws: z.string().optional(),
+  /** Only attack rolls made with this item of its own, by its id (Prank; P38). */
+  with_item: z.string().optional(),
   /** It can't see whoever did this to it (Forget Me; P38). */
   overlooks: z.boolean().optional(),
   /** Its allies can't choose it for a helpful spell or action (Who?; P38). */
@@ -3752,6 +3756,12 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
     monsters: z.array(z.string()).min(1),
     called: z.boolean().optional(),
   }),
+  /** It goes into a magic item that a creature beside it carries (Nestle; P38). `dice`: a dispelling's Force damage. */
+  z.strictObject({ do: z.literal("nestle"), dice: Dice }),
+  /** A magic item beside it or around it doesn't work until its next turn, and loses a charge (Gnaw; P38). */
+  z.strictObject({ do: z.literal("gnaw") }),
+  /** Whoever uses the item that it is in saves, or has Disadvantage on the next attack with it (Prank; P38). */
+  z.strictObject({ do: z.literal("prank"), ability: z.enum(ABILITIES), dc: z.int() }),
   /**
    * One of these appears within so many feet, fights for it, and takes its turns right after the
    * creature whose turn it is now, so at once (Chewers from the Wall, Split Cocoon; P38).

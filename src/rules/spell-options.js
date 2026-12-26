@@ -86,6 +86,12 @@ function dispels(state, { targets, range, level }, offer) {
       offer(id, { targets: [id] }, { does: doing({ dispels: spells }) });
     }
   }
+  // Whoever is in a magic item, which a dispelling forces out and hurts (Nestle; P38).
+  for (const { source, target, label } of state.encounter.effects.filter(({ condition }) => condition === 'nestled')) {
+    const mite = memberOf(state, source);
+    if (feetBetween(state, spaceOf(state, viewer(state)), spaceOf(state, target)) > range) continue;
+    offer(undefined, { targets: [], zone: source }, { way: `${mite.name} in ${memberOf(state, target).name}'s item`, does: doing({ range: 500, dispels: [{ label, level: 1, side: mite.side }] }) });
+  }
   for (const zone of state.encounter.zones.filter((z) => z.level !== undefined)) {
     const side = state.encounter.combatants.find(({ id }) => id === zone.by)?.side ?? null;
     offer(undefined, { targets: [], zone: zone.id }, {
@@ -93,6 +99,7 @@ function dispels(state, { targets, range, level }, offer) {
     });
   }
 }
+const viewer = (state) => engine.currentCombatant(state.encounter)?.id;
 const viewSide = (state) => engine.currentCombatant(state.encounter)?.side;
 
 /** What a Wish can duplicate: "any other spell of level 8 or lower" that does something in a fight. */

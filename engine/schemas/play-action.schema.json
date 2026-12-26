@@ -984,6 +984,26 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "set_gnawed"
+            },
+            "id": {
+              "type": "string"
+            },
+            "gnawed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "gnawed"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "spend_power"
             },
             "id": {

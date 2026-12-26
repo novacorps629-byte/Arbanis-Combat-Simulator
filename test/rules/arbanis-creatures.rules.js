@@ -7,6 +7,7 @@ import { readdirSync } from 'node:fs';
 import { decide } from '../../src/ai/decide.js';
 import { applyOption, isOver, legalOptions, viewOf } from '../../src/rules/fight.js';
 import { speedsOf } from '../../src/rules/movement.js';
+import { afterFight } from '../../src/rules/rest.js';
 import { unfinishedIn } from '../../src/run/unfinished.js';
 import {
   attackWith, change, conditionsOf, dice, feetApart, fight, find, from, hitting, hold, hurtBy, roll, standing, taking, turnOf, untilTurnOf, uses, yes,
@@ -487,4 +488,86 @@ test("the Mimic of the SRD bites the same way: 7 (1d8 + 3) Piercing, or 12 (2d8 
   const pierces = (state) => hitting(state, 'mimic', 'Bite').events.find(({ type }) => type === 'damage').parts.find(({ type }) => type === 'piercing').formula;
   assert.equal(pierces(free), '1d8');
   assert.equal(pierces(held), '2d8');
+});
+
+// --- Wickmite -------------------------------------------------------------------------------------
+
+const magic = (id, item, base = null) => ({ id, item, base, variant: null, qty: 1, equipped: true, attuned: true, charges_spent: 0, notes: '' });
+/** A wickmite beside a Fighter with a Greatsword, +1, a Ring of Protection and a Wand of Magic Missiles. */
+const infested = (more = () => {}, others = []) => turnOf(fight(['wickmite A1', ...others], ['fighter B1', 'cleric E1']), 'wickmite', (copy, get) => {
+  copy.characters.fighter.state.inventory = [magic('sword', 'weapon-1', 'greatsword'), magic('ring', 'ring-of-protection'), magic('wand', 'wand-of-magic-missiles')];
+  more(copy, get);
+});
+const trick = (state, name, item) => uses(state, name).find(({ action }) => action.item === item);
+const swordOf = (state) => viewOf(state, 'fighter').attacks.find(({ name }) => /Greatsword/.test(name));
+const itemOf = (state, id) => state.characters.fighter.state.inventory.find((x) => x.id === id);
+
+test('Gnaw: the magic of an item stops until the start of its next turn, and a charge is gone', () => {
+  const start = infested();
+  assert.deepEqual(uses(start, 'Gnaw').map(({ action }) => action.item).sort(), ['ring', 'sword', 'wand']);
+  const { attack_bonus: bonus } = swordOf(start);
+  const blunted = taking(start, trick(start, 'Gnaw', 'sword')).state;
+  assert.equal(swordOf(blunted).attack_bonus, bonus - 1);
+  assert.ok(!itemOf(blunted, 'sword').charges_spent);
+  const later = untilTurnOf(blunted, 'wickmite').state;
+  assert.equal(swordOf(later).attack_bonus, bonus, 'it works again');
+  const bare = taking(start, trick(start, 'Gnaw', 'ring')).state;
+  assert.equal(viewOf(bare, 'fighter').armor_class, viewOf(start, 'fighter').armor_class - 1);
+  const wand = taking(start, trick(start, 'Gnaw', 'wand')).state;
+  assert.equal(itemOf(wand, 'wand').charges_spent, 1);
+  assert.ok(!legalOptions(turnOf(wand, 'fighter')).some(({ action }) => action.item === 'wand'), 'no power of it can be used');
+  assert.ok(legalOptions(turnOf(start, 'fighter')).some(({ action }) => action.item === 'wand'));
+  assert.ok(afterFight(blunted, 'right').fighter.state.inventory.every((x) => !('gnawed' in x)), 'after the fight it is what it was');
+});
+const nestled = (item = 'sword', more, others) => { const start = infested(more, others); return taking(start, trick(start, 'Nestle', item)).state; };
+test('Nestle: nothing gets at it in an item, it goes where the item goes, and it can come out', () => {
+  const inside = nestled();
+  assert.ok(conditionsOf(inside, 'fighter').includes('nestled'));
+  const foe = turnOf(inside, 'fighter');
+  assert.ok(!legalOptions(foe).some(({ target }) => target === 'wickmite'));
+  const moved = taking(foe, legalOptions(foe).find(({ kind, to }) => kind === 'move' && to === 'B3')).state;
+  assert.deepEqual(find(moved, 'wickmite').position, find(moved, 'fighter').position);
+  const again = turnOf(inside, 'wickmite', (_, get) => { get('wickmite').used.bonus_action = false; });
+  assert.ok(!legalOptions(again).some(({ kind }) => ['move', 'attack'].includes(kind)), 'it neither walks nor bites in there');
+  assert.deepEqual(uses(again, 'Gnaw').map(({ action }) => action.item), ['sword'], 'only the item it is in');
+  const out = taking(again, legalOptions(again).find(({ action }) => action.type === 'let_go')).state;
+  assert.ok(!conditionsOf(out, 'fighter').includes('nestled'));
+  assert.equal(feetApart(out, 'wickmite', 'fighter'), 5);
+});
+test('Dispel Magic forces it out of the item and hurts it', () => {
+  const before = turnOf(change(fight(['wickmite A1'], ['fighter B1', 'priest F1']), (copy, get) => {
+    copy.characters.fighter.state.inventory = [magic('sword', 'weapon-1', 'greatsword')];
+    get('wickmite').hp = 7;
+  }), 'wickmite');
+  const start = turnOf(taking(before, trick(before, 'Nestle', 'sword')).state, 'priest');
+  const way = legalOptions(start).find(({ action }) => action.spell === 'dispel-magic' && action.zone === 'wickmite');
+  if (!way) assert.fail('no way to dispel it');
+  const { state, events } = taking(start, way);
+  assert.ok(hurtBy(events, 'wickmite') >= 2);
+  assert.ok(!conditionsOf(state, 'fighter').includes('nestled'));
+});
+test('Prank: only from inside a weapon, and only the next attack with it', () => {
+  assert.equal(uses(infested(), 'Prank').length, 0);
+  const inside = turnOf(nestled(), 'wickmite');
+  const pranked = taking(dice(inside, [20, 1]), trick(inside, 'Prank', 'sword'));
+  assert.equal(roll(pranked.events, 'save', 'fighter').dc, 11);
+  const foe = change(standing(pranked.state, 'fighter'), (_, get) => { get('cleric').side = 'left'; get('cleric').position = { x: 2, y: 0 }; });
+  const swing = (state) => taking(state, attackWith(state.encounter.order[state.encounter.turn], swordOf(state).name, 'cleric'));
+  const first = swing(foe);
+  assert.equal(attackOf(first.events, 'fighter').mode, 'disadvantage');
+  const next = swing(standing(change(first.state, () => {}), 'fighter', (_, get) => { get('fighter').used.action = false; }));
+  assert.notEqual(attackOf(next.events, 'fighter')?.mode, 'disadvantage');
+});
+test('The computer hides a wickmite in an item only while others of its side fight on', () => {
+  const chosen = (state) => decide(state, from.profiles, 'fast');
+  let state = infested(() => {}, ['ogre A3']);
+  const did = [];
+  for (let i = 0; i < 6 && state.encounter.order[state.encounter.turn] === 'wickmite'; i++) {
+    const option = chosen(state);
+    did.push(option.action.ability ?? option.action.type);
+    state = taking(state, option).state;
+  }
+  assert.ok(did.includes('Nestle') || did.includes('Gnaw'), did.join());
+  const alone = turnOf(nestled(), 'wickmite', (_, get) => { get('wickmite').used.bonus_action = false; });
+  assert.equal(chosen(alone).action.type, 'let_go');
 });

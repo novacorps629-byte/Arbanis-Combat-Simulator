@@ -298,6 +298,24 @@ function addDeed(state, me, deed, { cost, action }, add) {
         if (way) offer({ named: `${action.ability}:${x.id}:move`, label: `${label}: ${x.name} moves to ${way.to}`, orders: x.id, nearer: way.nearer, ...(way.provokes ? { provokes: way.provokes } : {}) }, { ally: x.id, to: way.action.path.at(-1) });
       }
       return;
+    // The magic items of whoever stands beside it, or the one that it is in (Nestle, Gnaw, Prank; P38).
+    case 'nestle':
+    case 'gnaw':
+    case 'prank': {
+      const nest = nestOf(state, me.id);
+      if (deed.do === 'nestle' ? nest : deed.do === 'prank' && !nest) return;
+      for (const x of nest ? enemies.filter(({ id }) => id === nest.target) : enemies) {
+        for (const item of magicOn(state, x).filter(({ id }) => !nest || id === nest.item)) {
+          const change = { target: x.id, item: item.id };
+          const isWeapon = Boolean(around(state).catalog.weapons[item.base]);
+          // Only an attack is a roll made with an item, so a prank with anything else does nothing.
+          if (deed.do === 'prank' && !isWeapon) continue;
+          if (engineCheck(state, { ...action, ...change }).length) continue;
+          offer({ named: `${action.ability}:${x.id}:${item.id}`, label: `${label}: ${x.name}'s ${item.name}`, target: x.id, trick: { does: deed.do, weapon: isWeapon, charges: Boolean(item.charges_left), dc: deed.dc } }, change);
+        }
+      }
+      return;
+    }
     case 'swallow':
       for (const x of enemies) offer({ label: `${label} ${x.name}`, target: x.id, does: swallowing(deed.effect) }, { target: x.id });
       return;
@@ -357,6 +375,11 @@ function inForm(state, me, form) {
   };
   return { near: does(true), far: does(false), speed, flies };
 }
+
+/** The effect that says in whose magic item a creature is (Nestle; P38). */
+export const nestOf = (state, id) => state.encounter.effects.find(({ source, condition }) => source === id && condition === 'nestled');
+/** The magic items of a creature that work now. */
+const magicOn = (state, x) => engine.carriedItems(engine.carrierOf(context(state), x), around(state).catalog).filter(({ magic, active }) => magic && active);
 
 /** The trees that a treant can animate: near enough, in sight, and still rooted. */
 function treesNear(state, me, { ability }) {
@@ -498,7 +521,7 @@ function addEndings(state, me, { add, canPay }) {
     if (me.monster !== null && x.source === me.id && (x.condition === 'grappled' || x.object || ['attached', 'possessing'].includes(x.place))) {
       const bonus = x.object || x.place === 'possessing';
       if (bonus && !canPay.bonus_action) continue;
-      add({ kind: 'action', cost: bonus ? 'bonus_action' : x.place ? 'movement' : 'free', label: `Let go of ${t.name}${x.place || x.object ? ` (${x.label})` : ''}`, target: x.target, action: { type: 'let_go', id: me.id, effect: x.id } });
+      add({ kind: 'action', cost: bonus ? 'bonus_action' : x.place ? 'movement' : 'free', label: x.condition === 'nestled' ? `${x.label}: come out of ${t.name}'s item` : `Let go of ${t.name}${x.place || x.object ? ` (${x.label})` : ''}`, target: x.target, action: { type: 'let_go', id: me.id, effect: x.id } });
     }
   }
 }

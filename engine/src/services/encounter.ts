@@ -215,6 +215,8 @@ import {
 } from "./lifetimes";
 import {
   attachedTo,
+  EMPTY,
+  nestledIn,
   chargedFeet,
   hangsOn,
   heldBy,
@@ -4102,6 +4104,27 @@ function run(
         return x.id !== id ? x : away ? { ...rest, away } : rest;
       });
   };
+  /** The magic items that someone carries and that work, by their ids. */
+  const magicOn = (t: EncounterCombatant) =>
+    carriedItems(carrierOf(ctx, t), ctx.catalog).filter((x) => x.magic && x.active);
+  /** Gnaw (P38): what has been gnawed stops working, and works again once that is over. */
+  const settleGnawed = (): void => {
+    for (const c of e.combatants) {
+      const all = c.character === null ? c.items : characterRef(ctx, c).state.inventory;
+      if (!all?.length) continue;
+      const gnawed = new Set(modifiersOn(e, c.id).map(({ modifier: m }) => m.gnaws));
+      for (const { id, gnawed: was = false } of [...all]) {
+        const now = gnawed.has(id);
+        if (now === was) continue;
+        if (c.character !== null) play(c, { type: "set_gnawed", id, gnawed: now });
+        else
+          c.items = c.items?.map((x) => {
+            const { gnawed: _, ...rest } = x;
+            return x.id !== id ? x : now ? { ...rest, gnawed: true } : rest;
+          });
+      }
+    }
+  };
   /** Gives an item charges back. */
   const fillItem = (c: EncounterCombatant, id: string, charges: number): void => {
     const item = carrierOf(ctx, c).inventory.find((x) => x.id === id);
@@ -4747,9 +4770,12 @@ function run(
     }
     return true;
   };
-  /** What changes only `c`'s next attack roll (Vicious Mockery). */
-  const onceMarks = (c: EncounterCombatant): SpellMark[] =>
-    e.marks.filter((m) => m.on === c.id && m.modifier?.once && m.modifier.mode);
+  /** What changes only `c`'s next attack roll (Vicious Mockery), or the next with this item (Prank). */
+  const onceMarks = (c: EncounterCombatant, item?: string): SpellMark[] =>
+    e.marks.filter(
+      ({ on, modifier: m }) =>
+        on === c.id && m?.once && m.mode && (m.with_item === undefined || m.with_item === item),
+    );
   const onceReason = (c: EncounterCombatant, m: SpellMark): ModeReason =>
     modeReason(
       m.modifier?.mode ?? "disadvantage",
@@ -7641,7 +7667,7 @@ function run(
     if (options.opportunity && target.rules.includes("escape_the_horde"))
       modes.push(modeReason("disadvantage", message("reason.escape_the_horde")));
     // Vicious Mockery: Disadvantage on c's next attack roll.
-    const once = onceMarks(c);
+    const once = onceMarks(c, line?.item);
     modes.push(...once.map((m) => onceReason(c, m)));
     modes.push(...curseModes(c, t));
     // Radiant Strikes (p. 56): "a Melee weapon or an Unarmed Strike"; Divine Favor: "Your attacks
@@ -10894,7 +10920,15 @@ function run(
     }
     if (m.dispels) {
       const zone = e.zones.find((x) => x.id === options.dispelled);
-      if (!zone === !targets.length) {
+      // The item that a wickmite is in (Nestle; P38).
+      const mite = options.dispelled ? nestledIn(e, options.dispelled) : undefined;
+      if (mite) {
+        const range = spellRangeFeet(spell);
+        const holder = find(mite.target);
+        const d = feetApart(ctx, c, holder);
+        if (range !== null && d !== null && d > range)
+          refuse(message("refusal.feet_away_out_range", { target: holder.name, d, spell: spell.name, range }));
+      } else if (!zone === !targets.length) {
         fail(message("refusal.dispel_what", { spell: spell.name }));
       }
       if (zone) {
@@ -11727,6 +11761,16 @@ function run(
         encounterCombatant(e, c.id, ctx).spellcasting.find((x) => x.source === r.spellcasting)
           ?.ability ?? "int";
       if (zone) dispelZone(c, zone, level, ability);
+      const mite = options.dispelled ? nestledIn(e, options.dispelled) : undefined;
+      if (mite) {
+        dispelled = true;
+        const x = find(options.dispelled as string);
+        const nestle = monsterDef(ctx, x).bonus_actions.find((a) => a.deed?.do === "nestle")?.deed;
+        endEffect(mite, message("why.dispelled"));
+        const { dice } = nestle as { dice: string };
+        const { total: amount } = rollDamage([{ dice, bonus: 0, type: "force" }], { rng });
+        applyTo(x, [{ type: "damage", instances: [{ amount, type: "force" }] }]);
+      }
       for (const t of reached) dispel(c, t, level, ability);
     }
     if (m.clears_fog && options.point && m.area) {
@@ -13453,6 +13497,54 @@ function run(
         if (!action.attack && !deed.called) x.used.reaction = true;
         const told = { name: c.name, reaction: line.name, ally: x.name };
         notes.push(message("reaction.calls", told));
+        break;
+      }
+      case "nestle": {
+        const t = find(action.target ?? "");
+        const item = magicOn(t).find((x) => x.id === action.item);
+        if (!item || nestledIn(e, c.id) || t === c || (feetApart(ctx, c, t) ?? 0) > 5) {
+          no();
+          return;
+        }
+        const nestles: typeof EMPTY = {
+          ...EMPTY,
+          conditions: ["nestled"],
+          ends_on: ["target_down", "source_down"],
+          place: "possessing",
+        };
+        special.apply(c, t, [nestles], { label: line.name });
+        const now = nestledIn(e, c.id);
+        if (now) now.item = item.id;
+        notes.push(message("monster.nestles", { name: c.name, item: item.name, by: t.name }));
+        break;
+      }
+      case "gnaw":
+      case "prank": {
+        const nest = nestledIn(e, c.id);
+        const t = find(action.target ?? "");
+        const item = magicOn(t).find((x) => x.id === action.item);
+        const near = nest
+          ? nest.target === t.id && nest.item === action.item
+          : deed.do === "gnaw" && t !== c && (feetApart(ctx, c, t) ?? 0) <= 5;
+        if (!item || !near) {
+          no();
+          return;
+        }
+        if (deed.do === "gnaw") {
+          const gnaws = ModifierSchema.parse({ gnaws: item.id });
+          const effect = { ...EMPTY, until: "start_of_mine" as const, modifiers: [gnaws] };
+          if (item.charges_left) fillItem(t, item.id, -1);
+          special.apply(c, t, [effect], { label: `${line.name}: ${item.name}` });
+          notes.push(message("monster.gnaws", { name: c.name, item: item.name, by: t.name }));
+          break;
+        }
+        const prank = { rolls: ["attack" as const], mode: "disadvantage" as const, once: true };
+        const effect = {
+          ...EMPTY,
+          save: { ability: deed.ability, dc: deed.dc },
+          modifiers: [ModifierSchema.parse({ ...prank, with_item: item.id })],
+        };
+        special.apply(c, t, [effect], { label: line.name });
         break;
       }
       case "summon": {
@@ -18633,6 +18725,7 @@ function run(
   for (const done of spellStrikes.splice(0)) done();
   if (subclasses.settle()) sweep();
   if (highest.suppress()) sweep();
+  settleGnawed();
   const still = timeless();
   if (still && (disturbed || outOfFight(ctx, still))) {
     delete still.time_stop;
@@ -18945,6 +19038,7 @@ export function speedOf(
   const steed = c.rides ? e.combatants.find((x) => x.id === c.rides) : undefined;
   if (steed) return speedOf(ctx, steed, e, kind);
   // Possession: "it uses the possessed target's Speed" (P31).
+  if (nestledIn(e, c.id)) return 0;
   const held = e.effects.find((x) => x.source === c.id && x.place === "possessing");
   const body = held && e.combatants.find((x) => x.id === held.target);
   if (body) return speedOf(ctx, body, e, kind);

@@ -59,6 +59,8 @@ export function swallowedApart(e: Encounter, a: string, b: string): boolean {
     )
   )
     return true;
+  // Total Cover inside an item, and nothing it could reach from there (Nestle; P38).
+  if (a !== b && (nestledIn(e, a) || nestledIn(e, b))) return true;
   // Its own jaws are outside its stomach too.
   if (e.effects.some((z) => z.target === b && z.source === a && z.condition === "swallowed"))
     return true;
@@ -69,6 +71,10 @@ export function swallowedApart(e: Encounter, a: string, b: string): boolean {
 /** An effect that takes its source along with its target, not the other way round. */
 export const hangsOn = (x: EncounterEffect): boolean =>
   x.place === "attached" || x.place === "possessing";
+
+/** The magic item that a creature has nestled in, and who carries it (Nestle; P38). */
+export const nestledIn = (e: Encounter, id: string): EncounterEffect | undefined =>
+  e.effects.find((x) => x.source === id && x.condition === "nestled");
 
 /** Whether a creature hangs on to another one, whose space it shares. */
 export const attachedTo = (e: Encounter, id: string): string | null =>
@@ -751,7 +757,7 @@ export function monsterEffects(tools: MonsterTools) {
     if (effect.suffocates) breathe(effect.target);
     if (effect.place) comeOut(effect);
     // "the target is immune to this ghost's Possession for 24 hours"
-    if (effect.place === "possessing" && effect.source) {
+    if (effect.place === "possessing" && effect.source && effect.condition !== "nestled") {
       const [c, t] = [effect.source, effect.target].map((id) =>
         e.combatants.find((x) => x.id === id),
       );
@@ -871,7 +877,7 @@ export function monsterEffects(tools: MonsterTools) {
 }
 
 /** An effect that does nothing yet. */
-const EMPTY: MonsterEffect = {
+export const EMPTY: MonsterEffect = {
   conditions: [],
   ends_on: [],
   modifiers: [],

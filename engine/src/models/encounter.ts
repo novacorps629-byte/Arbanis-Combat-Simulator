@@ -549,6 +549,8 @@ export const EncounterEffectSchema = z.object({
   undo: MonsterEffectSchema.shape.undo,
   object: MonsterEffectSchema.shape.object,
   place: MonsterEffectSchema.shape.place,
+  /** The magic item that its source is in, by its id (Nestle; P38). */
+  item: z.string().optional(),
   spits: MonsterEffectSchema.shape.spits,
   shares_damage: z.boolean().optional(),
   /** Its target fights for the source's side meanwhile, as with `dominates` (Dominate Mind). */
@@ -2044,6 +2046,8 @@ export const EncounterActionSchema = z
       attack: z.string().optional(),
       /** Part of its Multiattack: it takes no action of its own. */
       multiattack: z.boolean().optional(),
+      /** The magic item of the target's, by its id (Nestle, Gnaw, Prank; P38). */
+      item: z.string().optional(),
       /** The form it takes (Shape-Shift; P32). */
       form: z.string().optional(),
       /** Whom it takes along to the Ethereal Plane and back (Ethereal Stride; P32). */

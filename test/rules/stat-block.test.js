@@ -148,6 +148,42 @@ Dread Word. The sovereign uses Spellcasting to cast Fear. The sovereign can't ta
   assert.equal(m.legendary_actions[1].casts.spells[0].spell, 'fear');
 });
 
+test('reads Legendary Actions that move, teleport or give back Hit Points, and names what it can\'t read', () => {
+  const lines = (text) => {
+    const { monster, unfinished } = readStatBlock(`
+Dusk Regent
+Large Monstrosity, Neutral
+AC 15 Initiative +2 (12)
+HP 95 (10d10 + 40)
+Speed 40 ft., Fly 60 ft.
+MOD SAVE MOD SAVE MOD SAVE
+Str 18 +4 +4 Dex 14 +2 +2 Con 18 +4 +4
+Int 10 +0 +0 Wis 12 +1 +1 Cha 14 +2 +2
+Senses Passive Perception 11
+Languages Common
+CR 6 (XP 2,300; PB +3)
+Actions
+Claw. Melee Attack Roll: +7, reach 5 ft. Hit: 13 (2d8 + 4) Slashing damage.
+Sap Will. Wisdom Saving Throw: DC 13, one creature the regent can see within 30 feet. Failure: 14 (4d6) Psychic damage.
+Legendary Actions
+Legendary Action Uses: 3. Immediately after another creature's turn, the regent can expend a use to take one of the following actions.
+${text}
+`, MOCK_CATALOG);
+    return { made: monster.legendary_actions, left: unfinished.map(({ name }) => name) };
+  };
+  const { made, left } = lines(`Prowl. The regent moves up to half its Speed, and it makes one Claw attack.
+Slip. The regent moves up to its Speed without provoking Opportunity Attacks.
+Blink. The regent teleports up to 30 feet to an unoccupied space it can see.
+Feast. The regent uses Sap Will and regains 5 (1d10) Hit Points.
+Moon Rite. The regent hums, and the moon hums back.`);
+  assert.deepEqual([made[0].deed.do, made[0].deed.share, made[0].attacks], ['move', 0.5, ['Claw']]);
+  assert.deepEqual([made[1].deed.share, made[1].deed.safe], [1, true]);
+  assert.deepEqual([made[2].deed.do, made[2].deed.feet], ['teleport', 30]);
+  assert.deepEqual([made[3].uses, made[3].regains], ['Sap Will', '1d10']);
+  assert.ok(left.some((name) => name.startsWith('Moon Rite')));
+  assert.ok(!left.some((name) => /Prowl|Slip|Blink|Feast/.test(name)), left.join());
+});
+
 test('reads a 2014 stat block safely, flagging 2014-only details without guessing silently', () => {
   const text2014 = `
 Cinder Drake

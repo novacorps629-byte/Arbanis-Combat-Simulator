@@ -255,6 +255,8 @@ const setupFormat = group(
               {
                 profile: id,
                 carry: table(itemName, number({ min: 1, max: 1000, whole: true })),
+                // Whether it is in its lair, where some creatures have more uses (SRD page 255).
+                lair: yesNo,
                 // Where a familiar starts, and its own tactics. One from the Find Familiar spell also
                 // has a form, such as "owl", and is a Celestial, Fey (unless said) or Fiend.
                 familiar: group({}, { at: square, profile: id, form: id, type: oneOf('celestial', 'fey', 'fiend') }),
@@ -280,6 +282,9 @@ const setupFormat = group(
     characters: table(id, madeCharacter),
   },
 );
+
+/** Whether a creature has more uses of its Legendary Actions or Legendary Resistance in its lair. */
+export const gainsInLair = (monster) => Boolean(monster?.legendary_uses?.in_lair || monster?.legendary_resistance?.in_lair);
 
 /** The squares on a side of a creature's space (SRD 5.2.1 p. 14, "Creature Size and Space"). */
 const spaceOf = (size = '') => ({ large: 2, huge: 3, gargantuan: 4 })[size.toLowerCase()] ?? 1;
@@ -324,6 +329,7 @@ export function checkSetup(setup, known) {
       const who = `${member.use} at ${member.at}`;
       profile(member.profile, who);
       profile(member.familiar?.profile, `the familiar of ${who}`);
+      if (member.lair && known.creatures && !gainsInLair(known.creatures[member.use])) problems.push(`${who} gets nothing more in a lair, so leave out "lair".`);
       if (!sizes.has(member.use)) {
         problems.push(`There is no creature or character called "${member.use}".`);
       }

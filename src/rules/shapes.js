@@ -78,7 +78,7 @@ function healingOf(state, me) {
   let best = null;
   for (const { action, cost, slot_levels: levels = [], uses } of engine.combatantOptions(state.encounter, me.id, context(own), { check: false }).spells) {
     const spell = catalog.spells[action.spell];
-    if (cost !== 'action' || !spell.mechanics?.heal || (uses ? uses.left < 1 : action.slot_level && !levels.length)) continue;
+    if (cost !== 'action' || !spell.mechanics?.heal || (uses ? uses.left < 1 : action.slot_level && !action.pact && !levels.length)) continue;
     const { heal = 0, range, reach } = effectOf(own, action) ?? {};
     if (heal > (best?.heal ?? 0)) best = { heal, range: range || reach || 5, level: action.slot_level ?? 0 };
   }

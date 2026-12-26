@@ -7,7 +7,7 @@ import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { distance, key } from '../core/grid.js';
 import { effectOf, typesOf } from './effects.js';
-import { around, context, isDead, isDown, memberOf, viewOf } from './fight.js';
+import { around, comesBack, context, isDead, isDown, memberOf, viewOf } from './fight.js';
 import { castWays, isHelpful } from './more-options.js';
 import { spaceOf } from './movement.js';
 import { canReact, isHiddenFrom } from './senses.js';
@@ -219,7 +219,7 @@ export function addArcane(state, me, listed, { add, canPay }) {
   const { encounter } = state;
   const { spells } = around(state).catalog;
   if (canPay.action) {
-    const enemies = enemiesOf(state, me).filter((x) => !isDown(state, x) || state.settings.attackDowned || state.ruthless.includes(me.id));
+    const enemies = enemiesOf(state, me).filter((x) => !isDown(state, x) || comesBack(x) || state.settings.attackDowned || state.ruthless.includes(me.id));
     for (const { cost, label, action, targets } of wieldsOf(state, me)) {
       if (targets.kind === 'area') {
         const choose = { area: targets.area };

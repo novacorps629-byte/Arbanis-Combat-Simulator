@@ -233,6 +233,7 @@ import {
   subclassFeatures,
   superiorityOf,
 } from "./subclasses";
+import { neededComponents, psychicSpell, UNBOUND } from "./subclasses-fifth";
 import { ELEMENTS, isRooted, SMITTEN } from "./subclasses-second";
 import { brewDose, type SaveSource, witchcraft } from "./witchcraft";
 import { wonderOf } from "./wonder";
@@ -2880,6 +2881,9 @@ function run(
         if (dealt > 0 && damager && damager.id !== c.id) {
           acted.add(damager.id);
           subclasses.wounded(c, damager);
+          const psychic = instances.filter((d) => d.type === "psychic");
+          const felt = psychic.reduce((sum, d) => sum + adjustDamage(d, defenses).amount, 0);
+          subclasses.reflects(c, damager, felt);
         }
       }
       if (c.monster !== null) {
@@ -6561,7 +6565,7 @@ function run(
     if (!spell.mechanics?.area) fail(message("refusal.no_area_place", { spell: spell.name }));
     const area = spellSize(spell, slot);
     const { areas } = spell.mechanics;
-    const range = spellRangeFeet(spell);
+    const range = spellAreaFeet(ctx, c, spell);
     const ids = areas
       ? severalAreas(c, spell, area, placement.points ?? [], areas, range)
       : areaTargets(c, area, placement, range, spell.name);
@@ -6636,7 +6640,8 @@ function run(
   /** A zone's point out of a positioned caster's spell range is refused. */
   const checkZonePoint = (c: EncounterCombatant, spell: SpellDef, point?: GridPoint) => {
     // Before a fight its caster had the time to walk there (Glyph of Warding).
-    const reach = e.round === 0 && spell.mechanics?.before_fight ? null : spellRangeFeet(spell);
+    const reach =
+      e.round === 0 && spell.mechanics?.before_fight ? null : spellAreaFeet(ctx, c, spell);
     const shape = spell.mechanics?.area?.shape;
     if (!point && c.position && (shape === "sphere" || shape === "cylinder" || shape === "cube")) {
       fail(
@@ -10058,6 +10063,10 @@ function run(
     return {
       ...plain,
       ...(chosen_ability && picked.ability ? { abilities: [picked.ability] } : {}),
+      // Eldritch Hex (Great Old One; P53): saves with that ability too.
+      ...(spell.id === "hex" && encounterCombatant(e, c.id, ctx).rules.includes("eldritch_hex")
+        ? { rolls: [...plain.rolls, "save" as const] }
+        : {}),
       ...(chosen_type && type && plain.resists ? { resists: [type] } : {}),
       ...(chosen_type && type && plain.reduces ? { reduces: { ...plain.reduces, type } } : {}),
       ...(plain.temp_hp === "spellcasting" ? { temp_hp: modifier } : {}),
@@ -12284,6 +12293,7 @@ function run(
         // From beside one tree to beside another within so many feet of it: up to 5 feet more on
         // either side, and the first tree's own space. The caller knows where the trees are.
         jump(other, deed.feet + (deed.trees ? 15 : 0), line.name, deed.trees);
+        if (deed.then) subclasses.moods(c, deed.then);
         break;
       }
       case "move":
@@ -16426,6 +16436,9 @@ function run(
           encounterCombatant(e, c.id, ctx).rules.includes("swift_spells")) ||
           (spell.id === "dispel-magic" &&
             encounterCombatant(e, c.id, ctx).rules.includes("spell_breaker")) ||
+          // Improved Illusions (Illusionist; P53): Minor Illusion "as a Bonus Action".
+          (spell.id === "minor-illusion" &&
+            encounterCombatant(e, c.id, ctx).rules.includes("improved_illusions")) ||
           // "spells with a casting time of an action have one of a Bonus Action" (P53).
           subclasses.surging(c, "quick"));
       if (action.bonus_action && !through && !swift)
@@ -16524,7 +16537,20 @@ function run(
         }
       };
       const quickened = !!metaOf("quickened");
-      const plainCast: SpellDef = second?.spell ?? first?.spell ?? spell;
+      const changed: SpellDef = second?.spell ?? first?.spell ?? spell;
+      // Psychic Spells (Great Old One; P53): "you can change its damage type to Psychic".
+      const ofPact =
+        c.character !== null &&
+        !outside &&
+        !through &&
+        characterRestSheet(c).spells.some((x) => x.id === spell.id && x.source === "Warlock");
+      const minds =
+        ofPact &&
+        action.damage_type === "psychic" &&
+        !!spell.mechanics?.damage.length &&
+        !spell.mechanics.damage_types.includes("psychic") &&
+        encounterCombatant(e, c.id, ctx).rules.includes("psychic_spells");
+      const plainCast = minds ? psychicSpell(changed) : changed;
       // Divine Intervention and the like cast it with a use of their own, not with a slot (P22).
       const free = action.free ? freeCast(c, spell, action.free, slot_level) : null;
       if (free?.magic_action) what = "action";
@@ -16561,10 +16587,9 @@ function run(
       // Dragon Companion (Draconic Sorcery, p. 70; P24): "you can modify it so that it doesn't
       // require Concentration. If you do so, the spell's duration becomes 1 minute".
       if (action.unbound) {
-        const may =
-          c.character !== null && characterRestSheet(c).rules.includes("dragon_companion");
-        if (!may || spell.id !== "summon-dragon")
-          fail(message("refusal.needs_concentration", { name: c.name, spell: spell.name }));
+        const lets = UNBOUND[spell.id];
+        const may = c.character !== null && lets && characterRestSheet(c).rules.includes(lets);
+        if (!may) fail(message("refusal.needs_concentration", { name: c.name, spell: spell.name }));
       }
       const lasts =
         longer ??
@@ -16575,7 +16600,9 @@ function run(
       // Psionic Sorcery (Aberrant Sorcery; P53): no Verbal or Somatic components, and Material ones
       // only when the spell uses them up or they have a price.
       const costly = /\bM\b.*(\bGP\b|consume)/i.exec(lasting.components)?.[0] ?? "";
-      const cast: SpellDef = free?.silent ? { ...lasting, components: costly } : lasting;
+      const { rules: known } = encounterCombatant(e, c.id, ctx);
+      const needed = through ? lasting.components : neededComponents(lasting, known, ofPact);
+      const cast: SpellDef = { ...lasting, components: free?.silent ? costly : needed };
       // Extra Attack of the College of Valor: "you can cast one of your cantrips that has a casting
       // time of an action in place of one of those attacks" (our addition).
       const inAttack = action.in_attack === true;
@@ -16923,7 +16950,10 @@ function run(
         nearby: action.nearby,
         // `growing` has seen to what the caster of Hunger of Hadar picks.
         damage_type:
-          transmuted ?? (spell.mechanics?.zone?.starts?.upcast ? undefined : action.damage_type),
+          minds && !spell.mechanics?.damage_types.length
+            ? undefined
+            : (transmuted ??
+              (spell.mechanics?.zone?.starts?.upcast ? undefined : action.damage_type)),
         condition: action.condition,
         weapon: action.weapon,
         word: action.word,
@@ -16994,7 +17024,10 @@ function run(
       if (spared && encounterCombatant(e, c.id, ctx).rules.includes("spell_breaker"))
         play(c, { type: "restore_slot", level: paid });
       if (spell.mechanics?.summon) {
+        const there = new Set(e.combatants);
         summonCreatures(c, cast, result as SpellCastResult, action.summon);
+        const them = e.combatants.filter((x) => !there.has(x));
+        subclasses.called(c, spell, them, !!action.unbound, free?.key);
         const steed = e.combatants.find(
           (x) => x.summon?.by === c.id && x.summon.source === spell.id,
         );
@@ -17931,7 +17964,20 @@ export function spellRangeBonus(
   for (const r of sheet.spell_range ?? []) {
     if (r.spell === spell.id && base >= r.min_range) bonus += r.bonus;
   }
+  // Improved Illusions (P53): "an Illusion spell … has a range of 10+ feet": 60 feet more.
+  if (sheet.rules.includes("improved_illusions") && spell.school.toLowerCase() === "illusion")
+    bonus += base >= 10 ? 60 : 0;
   return bonus;
+}
+
+/** How far from its caster a spell's area can be placed. `null` without a range in feet. */
+export function spellAreaFeet(
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  spell: SpellDef,
+): number | null {
+  const base = spellRangeFeet(spell);
+  return base === null ? null : base + spellRangeBonus(ctx, c, spell);
 }
 
 /** Feet between two positioned combatants (nearest squares of their spaces), else `null`. */

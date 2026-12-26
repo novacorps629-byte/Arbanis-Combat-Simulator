@@ -7649,6 +7649,14 @@
                       },
                       "trees": {
                         "type": "boolean"
+                      },
+                      "then": {
+                        "type": "string",
+                        "enum": [
+                          "fuming",
+                          "mirthful",
+                          "tricksy"
+                        ]
                       }
                     },
                     "required": [
@@ -21566,6 +21574,14 @@
                       },
                       "trees": {
                         "type": "boolean"
+                      },
+                      "then": {
+                        "type": "string",
+                        "enum": [
+                          "fuming",
+                          "mirthful",
+                          "tricksy"
+                        ]
                       }
                     },
                     "required": [
@@ -35483,6 +35499,14 @@
                       },
                       "trees": {
                         "type": "boolean"
+                      },
+                      "then": {
+                        "type": "string",
+                        "enum": [
+                          "fuming",
+                          "mirthful",
+                          "tricksy"
+                        ]
                       }
                     },
                     "required": [
@@ -49400,6 +49424,14 @@
                       },
                       "trees": {
                         "type": "boolean"
+                      },
+                      "then": {
+                        "type": "string",
+                        "enum": [
+                          "fuming",
+                          "mirthful",
+                          "tricksy"
+                        ]
                       }
                     },
                     "required": [
@@ -63391,6 +63423,14 @@
                       },
                       "trees": {
                         "type": "boolean"
+                      },
+                      "then": {
+                        "type": "string",
+                        "enum": [
+                          "fuming",
+                          "mirthful",
+                          "tricksy"
+                        ]
                       }
                     },
                     "required": [
@@ -77625,6 +77665,14 @@
                         },
                         "trees": {
                           "type": "boolean"
+                        },
+                        "then": {
+                          "type": "string",
+                          "enum": [
+                            "fuming",
+                            "mirthful",
+                            "tricksy"
+                          ]
                         }
                       },
                       "required": [
@@ -91542,6 +91590,14 @@
                         },
                         "trees": {
                           "type": "boolean"
+                        },
+                        "then": {
+                          "type": "string",
+                          "enum": [
+                            "fuming",
+                            "mirthful",
+                            "tricksy"
+                          ]
                         }
                       },
                       "required": [
@@ -105459,6 +105515,14 @@
                         },
                         "trees": {
                           "type": "boolean"
+                        },
+                        "then": {
+                          "type": "string",
+                          "enum": [
+                            "fuming",
+                            "mirthful",
+                            "tricksy"
+                          ]
                         }
                       },
                       "required": [
@@ -119376,6 +119440,14 @@
                         },
                         "trees": {
                           "type": "boolean"
+                        },
+                        "then": {
+                          "type": "string",
+                          "enum": [
+                            "fuming",
+                            "mirthful",
+                            "tricksy"
+                          ]
                         }
                       },
                       "required": [
@@ -133367,6 +133439,14 @@
                         },
                         "trees": {
                           "type": "boolean"
+                        },
+                        "then": {
+                          "type": "string",
+                          "enum": [
+                            "fuming",
+                            "mirthful",
+                            "tricksy"
+                          ]
                         }
                       },
                       "required": [

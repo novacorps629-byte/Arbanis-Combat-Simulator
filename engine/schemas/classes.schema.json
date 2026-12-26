@@ -1509,7 +1509,13 @@
               "spell_breaker",
               "spell_shell",
               "wild_magic_surge",
-              "controlled_chaos"
+              "controlled_chaos",
+              "psychic_spells",
+              "eldritch_hex",
+              "thought_shield",
+              "create_thrall",
+              "improved_illusions",
+              "illusory_self"
             ]
           }
         },
@@ -1739,7 +1745,8 @@
                   "bastion_of_law",
                   "clockwork_cavalcade",
                   "arcane_ward",
-                  "surge_teleport"
+                  "surge_teleport",
+                  "clairvoyant_combatant"
                 ]
               },
               "activates": {

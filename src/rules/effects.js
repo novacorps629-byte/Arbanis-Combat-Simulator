@@ -90,6 +90,16 @@ const sheetOf = (state, id) => {
  *   restores?: number, flies?: boolean, hastens?: boolean, reveals?: boolean, backfires?: number } | null}
  *   distances are in feet. The last line is what magic items do (item-options.js)
  */
+/** Psychic Spells (Great Old One, P53): whether this Warlock spell can deal Psychic damage instead. */
+export function turnsPsychic(state, me, spell) {
+  const m = spell?.mechanics;
+  if (me.character === null || !m?.damage?.length || m.damage_types?.includes('psychic') || m.damage.every(({ type }) => type === 'psychic')) return false;
+  const sheet = sheetOf(state, me.character);
+  return sheet.rules.includes('psychic_spells') && sheet.spells.some(({ id, source }) => id === spell.id && source === 'Warlock');
+}
+/** The damage types to choose from for a spell that has several. */
+export const typesOf = (state, me, spell) => [...spell.mechanics.damage_types, ...(turnsPsychic(state, me, spell) ? ['psychic'] : [])];
+
 export function effectOf(state, action) {
   const who = action.id;
   const me = memberOf(state, who);
@@ -268,7 +278,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...(heal ? { heal } : {}),
     ...(temporary ? { temporary } : {}),
     ...(m.half_on_miss ? { onMiss: splash } : {}),
-    ...(m.damage_types?.length ? { choices: [...m.damage_types] } : {}),
+    ...(m.damage_types?.length ? { choices: typesOf(state, me, spell) } : turnsPsychic(state, me, spell) ? { minds: true } : {}),
     ...(m.pushes ? { pushes: m.pushes } : {}),
     ...(m.drags ? { drags: m.drags } : {}),
     ...(m.grips ? { conditions: [GRIPPED] } : {}),
@@ -646,7 +656,7 @@ function martialPart(state, c) {
     aimsMoving: viewOf(state, c.id).rules.includes('roving_aim'),
     // Vex and Studied Attacks: Advantage on the next attack against these.
     // So has a Vow of Enmity, for a minute, and a Feinting Attack.
-    sureOf: [...marks('vex', 'studied'), ...state.encounter.marks.filter(({ kind, by }) => ['vowed', 'feinted'].includes(kind) && by === c.id).map(({ on }) => on)],
+    sureOf: [...marks('vex', 'studied'), ...state.encounter.marks.filter(({ kind, by }) => ['vowed', 'feinted', 'linked'].includes(kind) && by === c.id).map(({ on }) => on)],
     dice: superiority(sheetOf(state, c.character), c),
     sapped: marks('sap'),
     isHidden: c.hidden !== null,

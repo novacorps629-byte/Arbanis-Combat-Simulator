@@ -221,7 +221,11 @@ export function witchcraft(tools: WitchTools) {
     const known = tools
       .sheetOf(x)
       .actions.filter((a) => a.save?.curse && a.save.rounds)
-      .map((a) => ({ id: a.save?.conditions[0] ?? "", label: a.name, conditions: a.save?.conditions ?? [] }))
+      .map((a) => ({
+        id: a.save?.conditions[0] ?? "",
+        label: a.name,
+        conditions: a.save?.conditions ?? [],
+      }))
       .sort((a, b) => Number(b.id === "evil-eye") - Number(a.id === "evil-eye"));
     const eye = { id: "evil-eye", label: "Evil Eye", conditions: ["evil-eye"] };
     return (known.length ? known : [eye]).filter((a) => !resisted(t, a.label));
@@ -240,7 +244,8 @@ export function witchcraft(tools: WitchTools) {
     if (!by || !t || e.round === 0) return;
     for (const { by: x, attacker: who } of beads) {
       // Evil-Eye Bead: "if the attack misses, the attacker takes 1d6 psychic damage".
-      if (who === by.id && !how.hit) owed.push(() => damage(x, by, "1d6", "psychic", "Evil-Eye Bead"));
+      if (who === by.id && !how.hit)
+        owed.push(() => damage(x, by, "1d6", "psychic", "Evil-Eye Bead"));
     }
     beads = [];
     const about = { moment: "attack_hits", by: by.id, target: t.id } as const;
@@ -257,7 +262,8 @@ export function witchcraft(tools: WitchTools) {
   const blackthorn = (by: C, t: C, about: Omit<DecisionAbout, "feature">): void => {
     for (const h of holders("blackthorn", by)) {
       const { x, f } = h;
-      if ((x !== t && !isFamiliar(x, t)) || tools.outOfFight(by) || tools.allied(x.id, by)) continue;
+      if ((x !== t && !isFamiliar(x, t)) || tools.outOfFight(by) || tools.allied(x.id, by))
+        continue;
       const curses = layable(x, by);
       const picked = ask(h, about, true, curses.length ? curses : undefined);
       if (picked === null) continue;
@@ -302,7 +308,11 @@ export function witchcraft(tools: WitchTools) {
       if (x === by || tools.allied(x.id, by) || !within(x, by, 30)) continue;
       const near = e.combatants.filter(
         (t) =>
-          t !== x && !tools.allied(x.id, t) && !tools.outOfFight(t) && within(x, t, SLEEP_FEET) && !t.away,
+          t !== x &&
+          !tools.allied(x.id, t) &&
+          !tools.outOfFight(t) &&
+          within(x, t, SLEEP_FEET) &&
+          !t.away,
       );
       const awake = near.filter((t) => !tools.conditionsOf(t).has("unconscious"));
       if (!awake.length) continue;
@@ -467,11 +477,15 @@ export function witchcraft(tools: WitchTools) {
     const free = tools.places(t, 60);
     if (free.length) {
       // Without anyone to ask: as far from the enemies as it gets.
-      const foes = e.combatants.filter((y) => !tools.allied(t.id, y) && y !== t && !tools.outOfFight(y));
+      const foes = e.combatants.filter(
+        (y) => !tools.allied(t.id, y) && y !== t && !tools.outOfFight(y),
+      );
       const room = ({ x, y }: GridPoint) =>
         Math.min(
           99,
-          ...foes.flatMap(({ position: p }) => (p ? [Math.max(Math.abs(p.x - x), Math.abs(p.y - y))] : [])),
+          ...foes.flatMap(({ position: p }) =>
+            p ? [Math.max(Math.abs(p.x - x), Math.abs(p.y - y))] : [],
+          ),
         );
       const sorted = [...free].sort((a, b) => room(b) - room(a));
       const options = sorted.map(({ x, y }) => ({ id: `${x},${y}`, label: `${x},${y}` }));
@@ -491,7 +505,8 @@ export function witchcraft(tools: WitchTools) {
    */
   const cornDolly = (t: C, amount: number, by: C | null): (() => void) | null => {
     const { hp, temp_hp, max_hp, bloodied } = tools.view(t.id);
-    const low = tools.settings.charms_hurt === "after" ? hp + temp_hp - amount <= max_hp / 2 : bloodied;
+    const low =
+      tools.settings.charms_hurt === "after" ? hp + temp_hp - amount <= max_hp / 2 : bloodied;
     if (amount <= 0 || hp <= 0 || !low) return null;
     if (e.marks.some((m) => m.on === t.id && m.modifier?.wards)) return null;
     for (const h of holders("corn_dolly", by && by !== t ? by : null)) {
@@ -525,7 +540,10 @@ export function witchcraft(tools: WitchTools) {
         const about = { moment: "damage", by: by?.id ?? null, target: t.id } as const;
         if (ask(h, about, own.hp < own.max_hp / 2) === null) continue;
         const pet = familiarOf(x);
-        for (const y of [x, ...(pet && !tools.outOfFight(pet) && within(x, pet, 100) ? [pet] : [])]) {
+        for (const y of [
+          x,
+          ...(pet && !tools.outOfFight(pet) && within(x, pet, 100) ? [pet] : []),
+        ]) {
           const view = tools.view(y.id);
           const amount = view.max_hp - view.hp;
           if (amount <= 0) continue;
@@ -548,8 +566,7 @@ export function witchcraft(tools: WitchTools) {
     const witch = byId(by?.source);
     if (!witch) return null;
     t.branded_on = now;
-    const amount =
-      witch.character === null ? 2 : tools.sheetOf(witch).proficiency_bonus;
+    const amount = witch.character === null ? 2 : tools.sheetOf(witch).proficiency_bonus;
     notes.push(message("curse.brands", { name: t.name, amount }));
     return { amount, type: "necrotic" };
   };
@@ -626,7 +643,8 @@ export function witchcraft(tools: WitchTools) {
   const recall = (x: C): Message | null => {
     const pet = familiarOf(x);
     if (!pet) return message("refusal.no_familiar", { name: x.name });
-    const at = x.position && tools.places({ ...pet, position: x.position, altitude: x.altitude }, 5)[0];
+    const at =
+      x.position && tools.places({ ...pet, position: x.position, altitude: x.altitude }, 5)[0];
     if (x.position && !at) return message("refusal.no_room", { name: pet.name });
     pet.defeated = false;
     delete pet.died;

@@ -53,6 +53,7 @@ import {
   outOfFight,
   reachesFar,
   speedOf,
+  spellAreaFeet,
   spellRangeBonus,
   spellRangeFeet,
   spellTargetRange,
@@ -576,7 +577,13 @@ export function combatantOptions(
   const spellTargets = (spell: SpellDef): TargetSpec => {
     const m = spell.mechanics;
     if (m?.area) {
-      return { kind: "area", count: null, range: spellRangeFeet(spell), ids: [], area: m.area };
+      return {
+        kind: "area",
+        count: null,
+        range: spellAreaFeet(ctx, c, spell),
+        ids: [],
+        area: m.area,
+      };
     }
     // Eyebite: "One creature of your choice within 60 feet of you", with a range of Self (P27).
     if (m?.within && !m.leaves && spell.range.startsWith("Self"))

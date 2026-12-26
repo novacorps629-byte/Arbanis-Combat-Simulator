@@ -1097,7 +1097,8 @@
                                     "stolen",
                                     "omen",
                                     "bastion",
-                                    "surge"
+                                    "surge",
+                                    "linked"
                                   ]
                                 },
                                 "kept": {
@@ -4650,7 +4651,8 @@
                           "stolen",
                           "omen",
                           "bastion",
-                          "surge"
+                          "surge",
+                          "linked"
                         ]
                       },
                       "kept": {

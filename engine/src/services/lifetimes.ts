@@ -137,6 +137,7 @@ export function sweepOutcome(facts: {
         "stolen",
         "omen",
         "bastion",
+        "linked",
         "surge",
       ].includes(m.kind)
     )

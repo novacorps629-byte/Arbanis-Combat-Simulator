@@ -573,6 +573,13 @@ export const FEATURE_RULES = [
   "spell_shell",
   "wild_magic_surge",
   "controlled_chaos",
+  // P53, group 5.
+  "psychic_spells",
+  "eldritch_hex",
+  "thought_shield",
+  "create_thrall",
+  "improved_illusions",
+  "illusory_self",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -758,6 +765,7 @@ export const SUBCLASS_FEATURES = [
   "clockwork_cavalcade",
   "arcane_ward",
   "surge_teleport",
+  "clairvoyant_combatant",
 ] as const;
 
 /**
@@ -3515,6 +3523,8 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
     or_ally: z.string().optional(),
     /** From one tree to another, which it needn't see (the dryad's Tree Stride): the caller knows where they are. */
     trees: z.boolean().optional(),
+    /** What a Fey Spirit does right after it (Summon Fey, P53): its mood. */
+    then: z.enum(["fuming", "mirthful", "tricksy"]).optional(),
   }),
   /** A move of part of its Speed. */
   z.strictObject({

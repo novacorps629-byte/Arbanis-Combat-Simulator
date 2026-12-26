@@ -1,0 +1,120 @@
+{
+  "id": "great-old-one-patron",
+  "name": "Great Old One Patron",
+  "source": "arbanis",
+  "class": "warlock",
+  "description": "A Warlock whose patron is an unknowable mind, and who turns that mind on others. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "spells": [
+        "detect-thoughts",
+        "dissonant-whispers",
+        "phantasmal-force",
+        "hideous-laughter"
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "clairvoyance",
+              "hunger-of-hadar"
+            ]
+          }
+        },
+        {
+          "level": 7,
+          "grants": {
+            "spells": [
+              "confusion",
+              "summon-aberration"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "modify-memory",
+              "telekinesis"
+            ]
+          }
+        }
+      ],
+      "rules": [
+        "psychic_spells"
+      ],
+      "traits": [
+        {
+          "name": "Awakened Mind",
+          "text": "As a Bonus Action, link your mind with a creature you can see within 30 feet, and speak with it for as many minutes as your Warlock level. This does nothing by itself in a fight."
+        },
+        {
+          "name": "Psychic Spells",
+          "text": "A Warlock spell of yours that deals damage can deal Psychic damage instead of its own type. Your Warlock spells of Enchantment or Illusion need no Verbal or Somatic components."
+        }
+      ]
+    },
+    "6": {
+      "resources": [
+        {
+          "id": "clairvoyant-combatant",
+          "name": "Clairvoyant Combatant",
+          "max": {
+            "value": 1
+          },
+          "recharge": "short"
+        }
+      ],
+      "actions": [
+        {
+          "id": "clairvoyant-combatant",
+          "name": "Clairvoyant Combatant",
+          "economy": "bonus_action",
+          "target": "other",
+          "range": 30,
+          "subclass": "clairvoyant_combatant"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Clairvoyant Combatant",
+          "text": "When you link minds with Awakened Mind, the creature makes a Wisdom save. On a failure it has Disadvantage on attack rolls against you, and you have Advantage on yours against it, for as long as the link lasts. Once in each Short or Long Rest, or again for a Pact Magic slot."
+        }
+      ]
+    },
+    "10": {
+      "spells": [
+        "hex"
+      ],
+      "rules": [
+        "eldritch_hex",
+        "thought_shield"
+      ],
+      "resistances": [
+        "psychic"
+      ],
+      "traits": [
+        {
+          "name": "Eldritch Hex",
+          "text": "You always have Hex prepared. Its target has Disadvantage on saves with the ability you choose too."
+        },
+        {
+          "name": "Thought Shield",
+          "text": "Nobody can read your thoughts against your will. You have Resistance to Psychic damage, and a creature that deals Psychic damage to you takes as much as you do."
+        }
+      ]
+    },
+    "14": {
+      "rules": [
+        "create_thrall"
+      ],
+      "traits": [
+        {
+          "name": "Create Thrall",
+          "text": "You can cast Summon Aberration so that it lasts 1 minute without Concentration. The spirit then has Temporary Hit Points equal to your Warlock level plus your Charisma modifier. Once per turn, a hit of the spirit on the target of your Hex deals the extra damage of that spell."
+        }
+      ]
+    }
+  }
+}

@@ -37,7 +37,10 @@ const named = ({ second }, option) => ({ [second ? 'metamagic_more' : 'metamagic
 
 /** A spell whose damage type a target shrugs off, with one that it doesn't (Transmuted Spell). */
 export function transmuted(scene, does, x) {
-  const { tricks, damage: { types }, choices } = does;
+  const { tricks, damage: { types }, choices, minds } = does;
+  // Psychic Spells of the Great Old One (P53) cost nothing.
+  const psychic = { ...does, damage: { ...does.damage, types: ['psychic'] } };
+  if (minds && getsThrough(scene, does, x) < getsThrough(scene, psychic, x)) return { does: psychic, cost: 0, change: { damage_type: 'psychic' } };
   if (!tricks?.can.includes('transmuted') || choices || !types.length || !types.every((type) => TRANSMUTABLE.includes(type))) return null;
   if (getsThrough(scene, does, x) >= 1) return null;
   const type = TRANSMUTABLE.find((one) => getsThrough(scene, { ...does, damage: { ...does.damage, types: [one] } }, x) >= 1);

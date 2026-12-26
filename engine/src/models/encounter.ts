@@ -677,6 +677,8 @@ export const SpellMarkSchema = z.object({
     "bastion",
     // P53: what `word` says of a Wild Magic Surge is still going on for `on`.
     "surge",
+    // P53: `by` sees through `on` (Clairvoyant Combatant).
+    "linked",
   ]),
   /** What a `kept` spell needs to do the same again. */
   kept: z

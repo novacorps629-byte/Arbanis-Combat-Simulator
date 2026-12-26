@@ -4339,6 +4339,13 @@ const MonsterActionObject = z.strictObject({
    * Vulnerable to this type of damage from them (P38).
    */
   worded: z.enum(DAMAGE_TYPES).optional(),
+  /**
+   * It senses vibration: whoever stays completely still it notices only within so many feet, whatever
+   * its other senses are (The Humming; P38). Not someone who hums along with it, by the setting.
+   */
+  senses_moving: z.int().min(5).optional(),
+  /** Those in any stage of the hum, by the setting, have Disadvantage on their saves (Hum; P38). */
+  preys: z.enum(["dreaming"]).optional(),
   /** Once per turn, a hit of its deals this much more damage (Charged; P38). */
   charged: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
   /** Its `save`, at the end of its turn, is for one enemy, with damage of one of these types at random (Spell-Flowers; P38). */

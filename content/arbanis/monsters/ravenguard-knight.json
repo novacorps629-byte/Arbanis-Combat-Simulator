@@ -1,0 +1,123 @@
+{
+  "id": "ravenguard-knight",
+  "name": "Ravenguard Knight",
+  "source": "arbanis",
+  "description": "An armored guard who also studies magic. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium or Small",
+  "creature_type": "Humanoid",
+  "alignment": "Lawful Neutral",
+  "armor_class": 20,
+  "initiative": 0,
+  "hit_points": 52,
+  "hit_dice": "8d8+16",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 16,
+    "dex": 10,
+    "con": 14,
+    "int": 13,
+    "wis": 11,
+    "cha": 10
+  },
+  "saving_throws": {
+    "str": 5,
+    "dex": 0,
+    "con": 4,
+    "int": 1,
+    "wis": 0,
+    "cha": 0
+  },
+  "skills": {
+    "athletics": 5
+  },
+  "gear": "Longsword, Plate Armor, Shield",
+  "senses": "Passive Perception 10",
+  "passive_perception": 10,
+  "languages": "Common plus one other language",
+  "cr": "3",
+  "xp": 700,
+  "proficiency_bonus": 2,
+  "multiattack": 2,
+  "traits": [
+    {
+      "name": "Bonded Weapon",
+      "text": "The knight's longsword can't be disarmed from it while it is conscious, and it can call the sword back to its hand as a Bonus Action."
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The knight makes two Longsword attacks."
+    },
+    {
+      "name": "Longsword",
+      "text": "_Melee Attack Roll:_ +5, reach 5 ft. _Hit:_ 7 (1d8 + 3) Slashing damage plus 4 (1d8) Force damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 5,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 7,
+            "dice": "1d8",
+            "bonus": 3,
+            "type": "slashing"
+          },
+          {
+            "average": 4,
+            "dice": "1d8",
+            "bonus": 0,
+            "type": "force"
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Battle Surge (1/Day)",
+      "per_day": 1,
+      "text": "The knight makes two more Longsword attacks with its Multiattack this turn.",
+      "deed": {
+        "do": "actions",
+        "actions": [],
+        "attacks": 2
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "Shield (2/Day)",
+      "per_day": 2,
+      "text": "The knight casts Shield in response to that spell's trigger, using Intelligence as the spellcasting ability.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 11,
+        "attack_bonus": null,
+        "spells": [
+          {
+            "spell": "shield"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Absorb Elements (2/Day)",
+      "per_day": 2,
+      "text": "_Trigger:_ The knight takes Acid, Cold, Fire, Lightning, or Thunder damage. _Response:_ The knight has Resistance to that damage type until the start of its next turn, and its first melee hit on that turn deals an extra 3 (1d6) damage of that type.",
+      "reacts": {
+        "to": "element",
+        "types": [
+          "acid",
+          "cold",
+          "fire",
+          "lightning",
+          "thunder"
+        ],
+        "dice": "1d6"
+      }
+    }
+  ]
+}

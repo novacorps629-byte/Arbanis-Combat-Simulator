@@ -170,7 +170,7 @@ function checkAction(action, averageOf, hasSpell, problems, origin) {
   }
   if (save) {
     mustSay(`DC ${save.dc}`, 'the save is');
-    mustSay(`${SAVES[save.ability]} Saving Throw`, 'the save is a', 'i');
+    mustSay(`${SAVES[save.ability]}${save.or ? ` or ${SAVES[save.or]}` : ''} Saving Throw`, 'the save is a', 'i');
     mustDeal(save.damage, /Failure:\s*/);
     // "If the target has 20 Hit Points or fewer, ... Otherwise, the target takes 18 (4d8) Psychic damage."
     mustDeal(save.damage, /Otherwise, the target takes |It otherwise takes /);

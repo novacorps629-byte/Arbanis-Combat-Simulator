@@ -76,6 +76,14 @@ export type RollNote =
       readonly dice: readonly [];
       readonly why: string;
     }
+  /** Not a roll: `by` came to stand beside `for`, and takes the hit instead (Into the Wind; P38). */
+  | {
+      readonly kind: "takes_hit";
+      readonly by: string;
+      readonly for: string;
+      readonly dice: readonly [];
+      readonly why: string;
+    }
   /** Not a roll: a target's cover against the roll that comes next. */
   | {
       readonly kind: "cover";

@@ -934,3 +934,35 @@ From Antigravity's stress test of 196 fights, and the same mistakes in other pla
 - `src/services/encounter.ts`, `monster-effects.ts`, `highest-spells.ts` and `subclasses-fourth.ts`, `src/models/encounter.ts` and `src/messages/en.ts` have the changes. `schemas/` is regenerated.
 
 The tests are in `test/rules/stress-corrections.rules.js`, outside the engine.
+
+### The creatures of Arbanis, batch 1 (P38, 2026-12-26)
+
+What the first ten creatures from the sheets Allen approved (D178) do that no SRD monster does. Their stat blocks are in `content/arbanis/monsters`, outside the engine.
+
+- **Traits:** `save_against` (Advantage on saves against some conditions, with an ally near or in sight of the banner), `breaks` (a save once half the band is down, or it flees), `easily_stopped`, and `avenges` for `attack_advantage`.
+- **Reactions:** `ally_miss` (Rally the Corps), `ally_hit` (Into the Wind), `element` (Absorb Elements) and `miss` (Take Them!).
+- **`bind`** as a deed (Manacles), `or` for a second way out of what holds someone, and `or` for a second ability on a save (Seize).
+- **`slips_away`** on a hit (Ricochet).
+- **The setting `banner`**, for a company that sees its banner.
+- **Advantage against conditions** now counts for the saves that monsters' abilities ask for as well, not only for those of spells.
+- **`TABLE_SCHEMAS`** has its type written out, because the inferred one became too long to compile.
+- **Simplified:**
+  - The banner can't be taken or burned.
+  - Half the band is counted by creatures of the same stat block on one side. Whoever fails the save flees for the rest of the fight.
+  - Into the Wind and Rally the Corps answer attack rolls. Into the Wind doesn't answer those of spells.
+  - Absorb Elements can't be stopped with Counterspell, and what it adds is always 1d6.
+  - Battle Surge is a Bonus Action that adds two attacks to the Multiattack.
+  - A spinwheel doesn't bounce off walls. After a hit, the rest of its movement provokes nothing.
+  - Doubled jumps (Stoop) and calling a weapon back (Bonded Weapon) do nothing. A Longsword is never swung two-handed, because the knight and the captain carry a Shield.
+- **After the review of 26 December:**
+  - Both dice are told when a hit is rerolled after a miss was (Rally the Corps, then a Hagstone). Rally the Corps is also offered when a Shield, a Parry or a Hagstone turns the hit into a miss.
+  - Whoever takes a hit for someone else is asked after the target's own Shield or Parry, not before.
+  - Advantage against conditions also counts against a Grapple, a Shove, the Topple mastery, the Open Hand Technique and Cunning Strike.
+  - Absorb Elements on its own turn keeps the extra damage for the next turn, and 1 damage is enough for it. Battle Surge adds its attacks to a Multiattack that has begun. Take Them! isn't called at someone too big to seize. A Blinded trooper doesn't see the banner.
+
+- `src/content/catalog.ts`, `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/rng.ts`, `src/services/encounter.ts`, `src/services/monster-effects.ts`, `src/services/options.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules/arbanis-creatures.rules.js` and `test/ai/arbanis-creatures.rules.js`, outside the engine.

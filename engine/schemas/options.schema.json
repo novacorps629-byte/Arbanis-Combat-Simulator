@@ -6455,6 +6455,9 @@
             "target": {
               "type": "string"
             },
+            "ally": {
+              "type": "string"
+            },
             "multiattack": {
               "type": "boolean"
             },

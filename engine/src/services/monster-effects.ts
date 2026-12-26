@@ -541,6 +541,8 @@ export function monsterEffects(tools: MonsterTools) {
           false,
         );
       }
+      // Ricochet (P38): the rest of its own turn's movement provokes nothing.
+      if (x.slips_away && tools.current()?.id === c.id) c.disengaged = true;
       const down = t.monster !== null && tools.outOfFight(t);
       if (down && !x.drains) continue;
       if (x.save) {

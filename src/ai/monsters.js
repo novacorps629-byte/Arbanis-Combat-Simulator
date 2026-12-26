@@ -84,6 +84,16 @@ export function monsterSteps(scene, { options, here, acted, moves }) {
     const reaches = nearest <= 2 * me.speed + 5;
     if (!acted && reaches) add(strikeFrom(scene, standing.find(({ near }) => near === nearest).space) * (far ? 2 : 1) + 0.1, option, 'to strike once more', true);
   }
+  // Battle Surge (P38): two more attacks, once a day, when there is someone beside it to use them on.
+  for (const option of deed((name) => name.startsWith('Battle Surge'))) {
+    const more = 2 * strikeFrom(scene, me.space);
+    if (!acted && more > 0) add(more - 0.5 * price(scene, { limited: true }), option, 'to strike twice more', true);
+  }
+  // Manacles (P38): whoever is held or helpless beside it.
+  for (const option of options.filter(({ action, chance }) => action.type === 'deed' && chance !== undefined)) {
+    const x = find(option.target);
+    if (x && !x.down) add(option.chance * worthOn(scene, option.does, x), option, `to bind ${x.name}`);
+  }
   // Reel: whoever it holds from afar comes within reach of its bite.
   for (const option of deed((name) => name.startsWith('Reel'))) {
     const held = option.target ? [find(option.target)] : standing.filter((x) => x.conditions.includes('grappled') && x.near > 5);

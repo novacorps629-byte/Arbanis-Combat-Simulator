@@ -1,0 +1,130 @@
+{
+  "id": "junior-inquisitor",
+  "name": "Junior Inquisitor",
+  "source": "arbanis",
+  "description": "A wizard who hunts and captures. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium or Small",
+  "creature_type": "Humanoid",
+  "alignment": "Neutral",
+  "armor_class": 15,
+  "initiative": 2,
+  "hit_points": 33,
+  "hit_dice": "6d8+6",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 9,
+    "dex": 14,
+    "con": 12,
+    "int": 16,
+    "wis": 13,
+    "cha": 10
+  },
+  "saving_throws": {
+    "str": -1,
+    "dex": 2,
+    "con": 1,
+    "int": 3,
+    "wis": 1,
+    "cha": 0
+  },
+  "skills": {
+    "arcana": 5,
+    "investigation": 5,
+    "insight": 3
+  },
+  "senses": "Passive Perception 11",
+  "passive_perception": 11,
+  "languages": "Common, Elvish",
+  "cr": "2",
+  "xp": 450,
+  "proficiency_bonus": 2,
+  "actions": [
+    {
+      "name": "Binding Bolt",
+      "text": "_Ranged Attack Roll:_ +5, range 120 ft. _Hit:_ 13 (3d6 + 3) Force damage, and the target's Speed decreases by 10 feet until the start of the Inquisitor's next turn. If this damage reduces the target to 0 Hit Points, the target becomes Stable.",
+      "attack": {
+        "kind": "ranged",
+        "bonus": 5,
+        "range": "120",
+        "damage": [
+          {
+            "average": 13,
+            "dice": "3d6",
+            "bonus": 3,
+            "type": "force"
+          }
+        ],
+        "on_hit": [
+          {
+            "until": "start_of_mine",
+            "modifiers": [
+              {
+                "speed": -10
+              }
+            ]
+          },
+          {
+            "drops": true,
+            "kills": "stable"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spellcasting",
+      "text": "The Inquisitor casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 13): At Will: Detect Magic, Mage Hand, Message. 2/Day Each: Hold Person, Web. 1/Day Each: Identify, Mage Armor (included in AC).",
+      "casts": {
+        "ability": "int",
+        "save_dc": 13,
+        "attack_bonus": 5,
+        "spells": [
+          {
+            "spell": "detect-magic"
+          },
+          {
+            "spell": "mage-hand"
+          },
+          {
+            "spell": "message"
+          },
+          {
+            "spell": "hold-person",
+            "per_day": 2
+          },
+          {
+            "spell": "web",
+            "per_day": 2
+          },
+          {
+            "spell": "identify",
+            "per_day": 1
+          },
+          {
+            "spell": "mage-armor",
+            "per_day": 1,
+            "note": "included in AC"
+          }
+        ]
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "Shield (2/Day)",
+      "per_day": 2,
+      "text": "The Inquisitor casts Shield in response to that spell's trigger, using Intelligence as the spellcasting ability.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 13,
+        "attack_bonus": null,
+        "spells": [
+          {
+            "spell": "shield"
+          }
+        ]
+      }
+    }
+  ]
+}

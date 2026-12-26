@@ -108,11 +108,11 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         mods: settle(bonus, result.roll.d20, result.total),
         total: result.total,
         ac: result.target_ac,
-        parry: result.parry && { cause: result.parry.feature, ac: result.parry.bonus },
+        parry: result.parry && !result.parry.misses ? { cause: result.parry.feature, ac: result.parry.bonus } : undefined,
         cover: seen && { degree: seen.degree, by: seen.by ?? undefined, ac: COVER_AC[seen.degree] },
         hit: result.hit,
         // It would have hit, but for a Puppet Thread.
-        thwarted: result.thwarted ? 'Puppet Thread' : undefined,
+        thwarted: result.thwarted ? 'Puppet Thread' : result.parry?.misses ? result.parry.feature : undefined,
         critical: result.critical_hit || undefined,
         // The hit fell on one of the target's duplicates instead (Mirror Image).
         decoy: result.decoy && copies ? { cause: copies.why, dice: copies.dice } : undefined,

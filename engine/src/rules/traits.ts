@@ -103,6 +103,7 @@ export function withTraits(
   def: MonsterDef | null,
   ground: () => Ground | null,
   light: () => "bright" | "dim" | "dark" | null,
+  soaked: () => boolean = () => false,
 ): Combatant {
   let out = view;
   if (c.corroded) {
@@ -124,7 +125,8 @@ export function withTraits(
     modes.push({ label: weak.name, mode: "disadvantage", rolls, abilities: [], against: false });
   }
   const blurred = traitWith(def, "blurred");
-  const shows = blurred?.blurred !== "dim" || light() === "dim";
+  const shows =
+    (blurred?.blurred !== "dim" || light() === "dim") && !(blurred?.washes_off && soaked());
   if (blurred && shows && !view.conditions.includes("incapacitated")) {
     const what = { mode: "disadvantage", rolls: ["attack"], abilities: [], against: true } as const;
     modes.push({ label: blurred.name, ...what });

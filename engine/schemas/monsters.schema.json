@@ -3415,6 +3415,9 @@
             }
           ]
         },
+        "washes_off": {
+          "type": "boolean"
+        },
         "save_against": {
           "type": "object",
           "properties": {

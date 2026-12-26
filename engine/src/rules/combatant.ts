@@ -838,15 +838,17 @@ export function parryHit(
   decide: Decide,
 ): { feature: string; bonus: number; misses?: boolean } | null {
   if (!parry || (d20 === 20 && !parry.misses)) return null;
-  const question = message("decision.parry", {
+  const hit = {
     name: target.name,
     feature: parry.name,
     roller: attacker.name,
     what,
     total,
     ac: target.armor_class,
-    bonus: parry.bonus,
-  });
+  };
+  const question = parry.misses
+    ? message("decision.parry_misses", hit)
+    : message("decision.parry", { ...hit, bonus: parry.bonus });
   const about = {
     moment: "attack_hits",
     by: attacker.id ?? null,

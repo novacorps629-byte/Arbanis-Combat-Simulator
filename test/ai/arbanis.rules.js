@@ -7,7 +7,7 @@ import { applyOption, legalOptions } from '../../src/rules/fight.js';
 import { decide } from '../../src/ai/decide.js';
 import { onTurnOf, withDice } from '../rules/arena.js';
 import { hero } from '../rules/heroes.js';
-import { playOut, scene } from './tactics.js';
+import { playOut, scene, turn } from './tactics.js';
 
 const steady = { aggression: 0.6, cunning: 0.6, spending: 0.6 };
 const keeper = (charm) => hero('witch', 17, { wanted: [charm, 'evil-eye'], name: `ai-${charm}` });
@@ -102,4 +102,83 @@ test("a War Domain cleric fights with War God's Blessing", () => {
     blessed += Number(used(events, 'uses:cleric:channel-divinity'));
   }
   assert.ok(blessed > 0);
+});
+
+/** What she answers about a charm when this spell's target makes, or fails, its save. */
+const turns = (made, choose, face, charm) => {
+  const option = legalOptions(made.state).find(choose);
+  assert.ok(option, 'the spell is offered');
+  let { state } = applyOption(withDice(made.state, [20, face]), option);
+  while (state.encounter.pending) {
+    const answer = decide(state, made.profiles, 'fast');
+    if (state.encounter.pending.about?.feature?.startsWith(charm)) return answer.id;
+    ({ state } = applyOption(state, legalOptions(state).at(-1)));
+  }
+  return 'not asked';
+};
+const spell = (id, target) => ({ action, target: at }) => action.type === 'cast' && action.spell === id && at === target;
+
+test("a Witch's Ladder is for a spell that matters, and not for a cantrip on a Bandit", () => {
+  const me = hero('witch', 17, { wanted: ['witchs-ladder', 'evil-eye', 'vicious-mockery', 'hold-person'], name: 'ai-ladder' });
+  const made = () => placed([`${me} C5`], ['bandit F5', 'gladiator F7'], me);
+  assert.equal(turns(made(), spell('vicious-mockery', 'bandit'), 20, "Witch's Ladder"), 'decline');
+  assert.match(turns(made(), spell('hold-person', 'gladiator'), 20, "Witch's Ladder"), /^use:/);
+});
+
+test('a Wishbone is for a save that would hurt, and not for a scratch', () => {
+  const me = keeper('wishbone');
+  const foe = hero('cleric', 5, { wanted: ['sacred-flame', 'hold-person'], name: 'ai-wish-foe' });
+  const made = () => placed([`${me} C5`], [`${foe} F5`, 'fire-giant H7'], foe);
+  assert.equal(turns(made(), spell('sacred-flame', me), 2, 'Wishbone'), 'decline');
+  assert.match(turns(made(), spell('hold-person', me), 2, 'Wishbone'), /^use:/);
+});
+
+test('Withering is for a fight that needs it', () => {
+  const me = hero('witch', 17, { name: 'ai-witch-17' });
+  const withers = (foes) => turn(placed([`${me} C5`, 'fighter D5'], foes, me), 'fast').done.some(({ action }) => action.free === 'witch:withering');
+  assert.equal(withers(['bandit H5', 'bandit H7']), false);
+  assert.equal(withers(['fire-giant I5', 'fire-giant I9']), true);
+});
+
+test('Crown of Madness is kept up only while there is somebody its target can get at', () => {
+  const me = hero('witch', 9, { wanted: ['crown-of-madness'], name: 'ai-crown' });
+  const keeps = (other) => {
+    const made = placed([`${me} C5`], ['gladiator G5', `tough ${other}`], me);
+    const cast = legalOptions(made.state).find(spell('crown-of-madness', 'gladiator'));
+    let { state } = applyOption(withDice(made.state, [20, 2]), cast);
+    while (state.encounter.pending) ({ state } = applyOption(state, legalOptions(state).at(-1)));
+    made.state = onTurnOf(state, me, (_, get) => Object.assign(get(me), { used: { action: false, bonus_action: false, reaction: false } }), made.from);
+    return turn(made, 'fast').ids.includes('spell:again:crown-of-madness');
+  };
+  assert.equal(keeps('G6'), true);
+  assert.equal(keeps('M11'), false);
+});
+
+test('a cleric with a blessed Spiritual Weapon strikes with it, and casts no second one', () => {
+  const me = hero('cleric', 17, { name: 'ai-war-17', wanted: ['war-domain'] });
+  const made = placed([`${me} C5`, 'fighter D5'], ['ogre E5', 'fire-giant L9'], me);
+  const free = (o) => o.action.spell === 'spiritual-weapon' && o.action.free;
+  const cast = legalOptions(made.state).find((o) => free(o) && o.target === 'ogre');
+  let { state } = applyOption(made.state, cast);
+  while (state.encounter.pending) ({ state } = applyOption(state, legalOptions(state).at(-1)));
+  made.state = onTurnOf(state, me, (_, get) => {
+    Object.assign(get(me), { used: { action: false, bonus_action: false, reaction: false }, cast_this_turn: { slot: false, quickened: false, leveled: false } });
+    get('ogre').hp = 0;
+    get('ogre').defeated = true;
+  }, made.from);
+  assert.equal(turn(made, 'fast').done.some(free), false);
+});
+
+test('Vigor Broth is for someone other than her familiar, and Rekindling is for the familiar too', () => {
+  const me = hero('witch', 5, { wanted: ['vigor-broth'], name: 'ai-broth' });
+  const made = placed([`${me} C5`, 'fighter D5'], ['ogre I5'], me, (copy, get) => {
+    get('crann').position = { x: 2, y: 5 };
+    const { inventory } = copy.characters[me].state;
+    inventory.push({ ...inventory[0], id: 'test-broth', item: 'vigor-broth', variant: null, base: null, qty: 1, equipped: false });
+  });
+  const given = turn(made, 'fast').done.find(({ action }) => action.item === 'vigor-broth');
+  assert.notEqual(given?.action.target, 'crann');
+  const she = keeper('rekindling');
+  const low = (copy, get) => { get('crann').position = { x: 3, y: 5 }; get('crann').hp = 7; };
+  assert.match(answers(placed([`${she} C5`], ['bandit D7'], 'bandit', low), 'Scimitar', 'crann', 19, 'Rekindling'), /^use:/);
 });

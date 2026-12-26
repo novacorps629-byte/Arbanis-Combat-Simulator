@@ -3,7 +3,7 @@
 
 import { distance } from '../core/grid.js';
 import { hitOf } from './react.js';
-import { price, shareLost, TURNS, wanted, worth, worthOn } from './score.js';
+import { easeOf, price, shareLost, TURNS, wanted, worth, worthOn } from './score.js';
 
 const nothing = { dice: 0, flat: 0, types: [] };
 const saving = (more) => ({ roll: 'save', dc: 0, damage: nothing, range: 60, ...more });
@@ -11,8 +11,19 @@ const damage = (dice, type) => ({ dice, flat: 0, types: [type] });
 /** What a saved, or failed, saving throw of anyone's is worth, as foresight.js judges it. */
 const SAVE = 0.35;
 
+/**
+ * What turning a save round is worth: what the spell does on a failure, less the half of its damage that
+ * a success leaves. When it isn't a spell that is known, such as a curse at the end of a turn, `usual`.
+ */
+function turned(stake, usual, does) {
+  if (!stake) return usual;
+  const { half, damage: { dice, flat, ...damage } } = stake;
+  const part = half ? 0.5 : 1;
+  return does({ ...stake, roll: 'none', half: false, damage: { ...damage, dice: dice * part, flat: flat * part } });
+}
+
 /** What a charm is worth to the witch now, against what answers it. */
-function charmWorth(scene, { feature, by, target, total = 0 }, choice) {
+function charmWorth(scene, { feature, by, target, total = 0, stake }, choice) {
   const { me, foes, friends, profile } = scene;
   const find = (id) => [...foes, ...friends].find((x) => x.id === id);
   const dc = me.dc ?? 14;
@@ -39,15 +50,20 @@ function charmWorth(scene, { feature, by, target, total = 0 }, choice) {
       return (aimed?.friend ? shareLost(hitOf(foe), Math.max(1, aimed.left), aimed.max) * kept(aimed) : 0) + worthOn(scene, hurt, foe);
     }
     // The enemy's save fails after all, or a friend's is made.
-    case "Witch's Ladder": return foe ? SAVE * worth(foe) : 0;
-    case 'Wishbone': return aimed?.friend ? SAVE * kept(aimed) : 0;
+    // One on a Bandit is lost to the giant beside it.
+    case "Witch's Ladder": return foe && worth(foe) >= 0.4 * Math.max(...scene.standing.map(worth)) ? turned(stake, SAVE * worth(foe), (does) => worthOn(scene, does, foe)) : 0;
+    case 'Wishbone': return aimed?.friend
+      ? turned(stake, SAVE * kept(aimed), ({ damage: { dice, flat }, conditions, modifiers }) => shareLost(dice + flat, Math.max(1, aimed.left), aimed.max) * kept(aimed)
+        + (conditions?.length || modifiers?.length ? SAVE * kept(aimed) * (stake.level > 0 ? 1 : 0.2) : 0)) : 0;
     // A spell gone wrong is a whole turn of its caster's, and so is what it does to it.
     case 'Broken Mirror': return foe ? 2 * foe.power : 0;
     case 'Coffin Nail': return foe ? 0.6 * foe.power : 0;
     // The engine recommends these when the damage would take someone down, or a good part of it.
     case 'Corn Dolly': return aimed?.friend && total >= aimed.left ? 1.2 * kept(aimed) : 0;
     case 'Straw Double': return shareLost(total, Math.max(1, me.left), me.max) * kept(me);
-    case 'Rekindling': return Math.max(0, 1 - me.left / me.max) * kept(me);
+    // It heals her familiar as well, when that is within 100 feet.
+    case 'Rekindling': return [me, ...friends.filter((x) => x.huntsFor === me.id && !x.down && x.space && me.space && distance(scene.grid, me.space, x.space) <= 100)]
+      .reduce((sum, x) => sum + Math.max(0, 1 - x.left / x.max) * kept(x), 0);
     default: return 0;
   }
 }
@@ -68,7 +84,8 @@ export function arbanisAnswer(scene, ways) {
     return next[0]?.option ?? null;
   }
   if (asked?.kind === 'charm') {
-    const cost = chargeCost(scene);
+    // The strong ones that turn a save round are for fights that need them.
+    const cost = chargeCost(scene) * (/^save_/.test(asked.moment) ? easeOf(scene) : 1);
     let best = null;
     for (const option of ways) {
       const [, way, choice] = option.id.split(':');
@@ -121,7 +138,9 @@ export function arbanisSteps(scene, { options }) {
   if (keep) {
     const held = standing.find(({ id }) => id === keep.target);
     const beside = held && standing.some((x) => x !== held && distance(grid, held.space, x.space) <= 5);
-    if (held) steps.push({ value: (beside ? 1.6 : 0.6) * held.power, option: keep, why: 'to keep control of it' });
+    // With nobody in reach it acts as it likes, so only who can still come near it is worth something.
+    const near = held && standing.some((x) => x !== held && distance(grid, held.space, x.space) <= 15);
+    if (held && near) steps.push({ value: (beside ? 1.6 : 0.3) * held.power, option: keep, why: 'to keep control of it' });
   }
   return steps;
 }

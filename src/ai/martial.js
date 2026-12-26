@@ -129,7 +129,7 @@ const isTucked = ({ standing, tucked }) => standing.length > 0 && tucked === tru
  * @returns {{ first?: boolean, value: number, option: object, why: string }[]} with `first`, `value`
  *   is what it adds to everything after it
  */
-export function martialSteps(scene, { options, strikes, elsewhere, acted, reached, stay }) {
+export function martialSteps(scene, { options, strikes, elsewhere, main, acted, reached, stay }) {
   const { me, standing, profile } = scene;
   const steps = [];
   if (!standing.length) return steps;
@@ -161,7 +161,7 @@ export function martialSteps(scene, { options, strikes, elsewhere, acted, reache
     if ((me.aimsMoving || steady > strikes()) && gain > 0) steps.push({ first: true, value: gain, option: aim, why: 'to attack with Advantage' });
   }
 
-  steps.push(...subclassSteps(scene, { options, strikes, acted, reached }));
+  steps.push(...subclassSteps(scene, { options, strikes, main, acted, reached }));
 
   const superior = find('monk:superior-defense');
   if (superior) {
@@ -191,7 +191,7 @@ export function martialSteps(scene, { options, strikes, elsewhere, acted, reache
  * The Battle Master, Zealot, Oath of Vengeance and the second group (P50 to P53, from Allen's sheets). Rally, Evasive
  * Footwork and Warrior of the Gods are weighed like spells, by what effects.js says of them.
  */
-function subclassSteps(scene, { options, strikes, acted, reached }) {
+function subclassSteps(scene, { options, strikes, main, acted, reached }) {
   const { me, friends, standing } = scene;
   const steps = [];
   const all = (name) => options.filter(({ action }) => action.feature?.endsWith(`:${name}`));
@@ -247,7 +247,7 @@ function subclassSteps(scene, { options, strikes, acted, reached }) {
       if (leap) steps.push({ value: 0.03 * worth(me) + 0.1, option: leap, why });
     }
   }
-  thirdSteps(scene, { all, best, lasting, strikes, acted, reached, threat, steps });
+  thirdSteps(scene, { main, all, best, lasting, strikes, acted, reached, threat, steps });
   fifthSteps(scene, { all, best, threat, steps });
   // One of the strikes of a Flurry of Blows, for a friend who needs it more.
   const mercy = best(all('hand-of-healing-in-flurry'), (x) => worthOn(scene, { roll: 'none', damage: { dice: 0, flat: 0, types: [] }, range: 5, heal: me.martialDie + 3 }, x));
@@ -286,21 +286,21 @@ function fifthSteps(scene, { all, best, threat, steps }) {
 }
 
 /** The third group (P53): the Colleges, Domains and Circles that do something in their own turn. */
-function thirdSteps(scene, { all, best, lasting, strikes, acted, reached, threat, steps }) {
+function thirdSteps(scene, { main, all, best, lasting, strikes, acted, reached, threat, steps }) {
   const { me, friends, standing } = scene;
   const gap = (a, b) => (a.space && b.space ? distance(scene.grid, a.space, b.space) : Infinity);
   const top = (does, list) => Math.max(0, ...list.map((x) => worthOn(scene, does, x)));
 
-  lasting('unbreakable-majesty', 0.25 * threat * TURNS, 0, 'to be hard to hit');
+  lasting('unbreakable-majesty', 0.4 * threat * TURNS, 0, 'to be hard to hit');
   const [mantle] = all('mantle-of-inspiration');
   if (mantle) {
-    const gets = { roll: 'none', damage: { dice: 0, flat: 0, types: [] }, range: 60, temporary: 9 };
+    const gets = { roll: 'none', damage: { dice: 0, flat: 0, types: [] }, range: 60, temporary: mantle.does?.temporary ?? 9 };
     const gain = friends.filter(({ id }) => mantle.action.targets.includes(id)).reduce((sum, x) => sum + worthOn(scene, gets, x), 0) - price(scene, { limited: true });
     if (gain > 0) steps.push({ value: gain, option: mantle, why: 'to shield its friends' });
   }
   const [corona] = all('corona-of-light');
   const lit = standing.filter((x) => gap(me, x) <= 60).length;
-  if (corona && lit >= 3) steps.push({ value: 0.06 * lit * worth(me), option: corona, why: 'to make its light harder to withstand' });
+  if (corona && lit >= 3) steps.push({ value: 0.1 * lit * worth(me), option: corona, why: 'to make its light harder to withstand' });
   // Whom a Trip should also bring down, once the attacks of this turn are made.
   const hand = best(all('mage-hand-legerdemain'), (x) => 1 / (1 + x.near));
   if (hand && acted) steps.push({ value: 0.05, option: hand.option, why: `to trip ${hand.x.name} as well` });
@@ -329,7 +329,8 @@ function thirdSteps(scene, { all, best, lasting, strikes, acted, reached, threat
   // The place beside an enemy that it is already at, for the Advantage.
   const [step] = all('moonlight-step');
   if (step && reached && !acted) {
-    const gain = strikes({ steady: true }) - strikes() - 0.5 * price(scene, { limited: true, share: 1 / Math.max(1, circle.steps?.left) });
+    // Only when attacking is what it will do: Advantage is nothing to a spell that heals or asks for a save.
+    const gain = strikes({ steady: true }) - Math.max(strikes(), main) - 0.5 * price(scene, { limited: true, share: 1 / Math.max(1, circle.steps?.left) });
     if (gain > 0) steps.push({ first: true, value: gain, option: step, why: 'to strike with Advantage' });
   }
 }

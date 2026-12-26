@@ -46,6 +46,9 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         },
+        "fixed_hit_points": {
+          "type": "boolean"
+        },
         "complexity": {
           "type": "string"
         },
@@ -181,6 +184,9 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "fixed_hit_points": {
+            "type": "boolean"
           },
           "complexity": {
             "type": "string"
@@ -1352,6 +1358,7 @@
               "restoring_touch",
               "no_criticals",
               "spell_resistance",
+              "magic_resistance",
               "spell_guard",
               "displaced",
               "sure_footed",
@@ -1462,6 +1469,7 @@
               "rage_of_the_gods",
               "combat_inspiration",
               "cantrip_attack",
+              "war_magic",
               "rage_of_the_wilds",
               "power_of_the_wilds",
               "vitality_of_the_tree",

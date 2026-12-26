@@ -202,9 +202,28 @@ export async function loadContent(root = HOME) {
     const [tableName, id] = key.split('/');
     if (tableName === 'monsters' && !sizes.has(id)) sizes.set(id, undefined);
   }
-  for (const id of characterFiles.keys()) {
-    if (sizes.has(id)) report(characterFiles.get(id).file, `A creature is also called "${id}". Setups couldn't tell them apart.`);
+  for (const [id, found] of characterFiles) {
+    if (sizes.has(id)) report(found.file, `A creature is also called "${id}". Setups couldn't tell them apart.`);
     sizes.set(id, 'Medium');
+    if (found.isGood && found.data.carry !== undefined) {
+      const carry = found.data.carry;
+      if (carry === null || typeof carry !== 'object' || Array.isArray(carry)) {
+        report(found.file, `"carry" should be a group of items and counts in { }, not ${show(carry)}.`);
+        found.isGood = false;
+      } else {
+        for (const [written, qty] of Object.entries(carry)) {
+          if (!Number.isInteger(qty) || qty < 1) {
+            report(found.file, `"carry.${written}" should be a whole number, 1 or more.`);
+            found.isGood = false;
+          }
+          const { problem } = itemOf(written, catalog);
+          if (problem) {
+            report(found.file, problem);
+            found.isGood = false;
+          }
+        }
+      }
+    }
   }
   const itemTables = ['weapons', 'armor', 'gear', 'tools', 'magic_items'];
   const items = new Set(itemTables.flatMap((name) => Object.keys(catalog[name])));

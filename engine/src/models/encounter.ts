@@ -18,7 +18,7 @@ import {
   UNIQUE_SPELLS,
 } from "./content";
 import { MessageSchema } from "./messages";
-import { ItemInstanceSchema, PlayActionSchema } from "./state";
+import { ItemInstanceSchema, PlayActionSchema, SPELL_SHAPES } from "./state";
 import { DocumentVersionSchema } from "./version";
 
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "ids are lowercase slugs");
@@ -45,6 +45,10 @@ const SummonedSchema = z.object({
   /** Concentration: it ends with the caster's Concentration on `label`. */
   concentration: z.boolean().default(false),
   cannot_attack: z.boolean().default(false),
+  /** What is different from its stat block, and how far from its caster it lasts (Animate Trees; P32). */
+  lacks: z.string().optional(),
+  abilities: z.partialRecord(z.enum(ABILITIES), z.int().min(1)).optional(),
+  leash: z.int().optional(),
   /** Investment of the Chain Master (SRD p. 73; P26): 40 ft Fly or Swim Speed, owner's save DC, Necrotic/Radiant, Reaction Resistance. */
   chain_master: z.object({ speed: z.enum(["fly", "swim"]) }).optional(),
 });
@@ -173,12 +177,28 @@ export const EncounterCombatantSchema = z.object({
     .object({
       effects: z.array(z.lazy(() => EncounterEffectSchema)),
       marks: z.array(z.lazy(() => SpellMarkSchema)),
+      /** The form a spell gave it, with the Temporary Hit Points it had. */
+      shape: z
+        .object({ form: z.string(), source: SPELL_SHAPES, temp_hp: z.int().min(0) })
+        .optional(),
+      /** What lasts for hours on a character (Mage Armor). */
+      lasting: z
+        .array(
+          z.object({
+            spell: z.string(),
+            slot_level: z.int().min(1).max(9),
+            rolled: z.int().min(1).optional(),
+          }),
+        )
+        .optional(),
     })
     .optional(),
   /** Its Cloak of Displacement does nothing until the start of its next turn (our addition). */
   seen_through: z.boolean().optional(),
   /** Monsters only: the Beast whose form Polymorph gives it, by id (our addition). */
   shape: z.string().optional(),
+  /** Monsters only: which spell gave it that form, when it isn't Polymorph. */
+  shape_source: SPELL_SHAPES.optional(),
   /** Monsters only: what it's concentrating on. */
   concentration: z.string().nullable().default(null),
   /** Toggles (Rage) switched on this turn, and whether one was extended this turn. */
@@ -266,6 +286,26 @@ export const EncounterCombatantSchema = z.object({
   turned: z.boolean().optional(),
   /** On the Ethereal Plane: out of everyone's reach there, and they out of its. */
   ethereal: z.boolean().optional(),
+  // P32.
+  /** The form its Shape-Shift gave it (`is` in the stat block); left out, the one it starts in. */
+  form: z.string().optional(),
+  /** Dead: its spirit has risen as something else since (Create Specter). */
+  risen: z.boolean().optional(),
+  /** The Moonbeam that has given it its true form back, and keeps it so. */
+  beamed: z.string().optional(),
+  /** The second spell of an action that casts two: through what, and which one, when only one can. */
+  casts_on: z.object({ via: z.string(), spell: z.string().nullable() }).optional(),
+  /** The spell somebody stored in it (Spell Storing), with that caster's numbers. */
+  stored: z
+    .object({
+      spell: z.string(),
+      level: z.int().min(0).max(9),
+      ability: z.enum(ABILITIES),
+      save_dc: z.int(),
+      attack_bonus: z.int(),
+      modifier: z.int(),
+    })
+    .optional(),
   /** What its reaction still has to do: move somewhere (Whirlwind of Sand), by the ability's name. */
   owed: z.string().optional(),
   // Our additions, for the martial classes (P21).
@@ -853,6 +893,10 @@ export const ZoneSchema = z.object({
   pushes: z.int().optional(),
   wind: z.boolean().optional(),
   gas: z.boolean().optional(),
+  /** A strong wind blows in it, which disperses gas and vapor (Storm of Vengeance, from turn 5). */
+  gusts: z.boolean().optional(),
+  /** Disintegrate has made a hole in it: it keeps nobody in (a Forcecage's cage). */
+  breached: z.boolean().optional(),
   /** Whoever made it sees through it (Staff of Swarming Insects; P46). */
   clear_to_caster: z.boolean().optional(),
   /** The round and turn it was cast in, when it can only be moved on a later one. */
@@ -1181,6 +1225,8 @@ export const EncounterSettingsSchema = z
     amulet: z.enum(["first_ally", "nobody"]).optional(),
     /** Whether a Mimic fights as the object it looks like, so that it's Adhesive. */
     mimic: z.enum(["object", "own_form"]).optional(),
+    /** Whether a lycanthrope starts in its true form, as when left out, or in the one it fights in (P32). */
+    shapes: z.enum(["own", "fighting"]).optional(),
     /** Whether a melee hit with a Piercing weapon drives a stake into an Incapacitated vampire. */
     stake: z.enum(["melee_hit", "never"]).optional(),
     /** Whether the caster of an image sees through it, as when left out, or not (our addition). */
@@ -1395,6 +1441,9 @@ const CastActionSchema = z.object({
   id: z.string(),
   spell: z.string(),
   via: z.string().optional(),
+  /** Part of a monster's Multiattack, in the place of `replaces` of its attacks (P32, our addition). */
+  multiattack: z.boolean().optional(),
+  replaces: z.int().min(0).optional(),
   /** A cantrip in place of one attack of the Attack action (College of Valor; our addition). */
   in_attack: z.boolean().optional(),
   targets: z.array(z.string()).optional(),
@@ -1922,6 +1971,20 @@ export const EncounterActionSchema = z
       target: z.string().optional(),
       /** Part of its Multiattack: it takes no action of its own. */
       multiattack: z.boolean().optional(),
+      /** The form it takes (Shape-Shift; P32). */
+      form: z.string().optional(),
+      /** Whom it takes along to the Ethereal Plane and back (Ethereal Stride; P32). */
+      targets: z.array(z.string()).optional(),
+      /** The trees it animates: the caller knows where they are (P32). */
+      trees: z.array(z.object({ x: n, y: n })).optional(),
+    }),
+    /** Before a fight: `by` stores a spell of its own in a creature (Spell Storing; P32). */
+    z.object({
+      type: z.literal("store"),
+      id: z.string(),
+      by: z.string(),
+      spell: z.string(),
+      level: n.min(0).max(9),
     }),
     /**
      * Use a carried item on itself or a creature within 5 feet (our addition): a potion or a

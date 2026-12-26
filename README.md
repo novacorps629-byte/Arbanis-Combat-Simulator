@@ -227,7 +227,7 @@ A state is plain JSON and never changes. After reading one from a file, give it 
 
 When someone may react, the fight stops and `legalOptions` gives that creature's choices, one of them to do nothing. `src/rules/moments.js` holds the moments between actions, such as a turn ending or a creature falling to 0 Hit Points. The ones inside a roll come from the engine. `src/rules/senses.js` says who can see whom and who can still react.
 
-The settings, with the rulings they come from, are in `src/rules/settings.js` (including `split.maximum` and `suffocating.starts` for monsters' special abilities, and `guardian.amulet`, `mimic.form`, `vampire.stake`, `insects.speed` and `halfDragon.origin` for monster traits, `shapes.start` for the form a lycanthrope starts in, `guardian.stores` for the spell in a Shield Guardian, and `polymorph.unrated` for what a spell called) and `src/core/grid.js` (including `burrow.under`, whether a burrower passes under thin walls and doors).
+The settings, with the rulings they come from, are in `src/rules/settings.js` (including `split.maximum` and `suffocating.starts` for monsters' special abilities, and `guardian.amulet`, `mimic.form`, `vampire.stake`, `insects.speed` and `halfDragon.origin` for monster traits, `shapes.start` for the form a lycanthrope starts in, `guardian.stores` for the spell in a Shield Guardian, `polymorph.unrated` for what a spell called, and `falling.lands` for where a creature that falls onto another one lands) and `src/core/grid.js` (including `burrow.under`, whether a burrower passes under thin walls and doors).
 
 `src/rules/movement.js` has everything about moving. A move stops whenever another creature may react, such as with an Opportunity Attack. `legalOptions` then gives that creature's choices, each with `kind: 'reaction'`, and always one to do nothing. The move goes on after the answer. A move option goes the safest way. When it isn't safe, `provokes` names the enemies whose reach it leaves, and a cheaper but more dangerous way is an option of its own, with an `id` that ends in `:short`. `src/rules/moments.js` explains how other rules can add Reactions.
 
@@ -300,7 +300,9 @@ A profile says how a creature likes to fight. Name one in a setup for a side or 
 
 A profile can leave settings out. The words that `target` and `rules` may use are in `src/ai/profile.js`, and `sim check` names any it doesn't know. `ruthless: true` lets a creature attack someone who is already down.
 
-`npm run tactics:speed` times 100 fights with each kind of tactics on both sides.
+`test/ai/class-positions.js` has positions with one clearly best move for each class, at levels 5 to 17, in the same form as `positions.js` (P28). What a side learns from a fight goes further since then: it counts which saves an enemy makes and fails with each ability, knows a creature that gets up again at 0 Hit Points unless fire or acid stops it, and applies what one creature has shown to others that are plainly of the same kind. It also guesses that a creature that isn't Humanoid minds the acid, cold, fire or lightning it deals itself less than others do, until that damage has once got through in full. Whoever has sent away the last enemies with Concentration, as with Banishment, ends it once there is nothing left to get ready (SRD page 179), unless they would stay away for good. When two casters each hold one, only the first lets go. `test/ai/stalemates.rules.js` has the fights that once stood still: when everyone left is asleep, charmed or laughing, the side goes for one of them and lets the others be, and a flyer comes down when nobody else fights.
+
+`npm run tactics:speed` times 100 fights with each kind of tactics on both sides. `node test/ai/speed.js 20 4 full 11` times a whole party of level 11 instead, or of level 5 or 17.
 
 ## The official comparison
 

@@ -501,6 +501,7 @@ export const context = (state, rng) => ({
     blindsight: state.settings['blindsight.blinded'],
     dash: state.settings['dash.special'],
     swimming: state.settings['water.swimmers'],
+    landing: state.settings['falling.lands'],
     ...(state.settings['halfDragon.origin'] === 'as_written' ? {} : { origin: state.settings['halfDragon.origin'] }),
     insects: state.settings['insects.speed'],
     amulet: state.settings['guardian.amulet'],
@@ -727,6 +728,8 @@ export const isDown = (state, c) => {
   const { hp, dead } = state.characters[c.character].state;
   return dead || hp.current === 0;
 };
+/** A Troll at 0 Hit Points gets up again unless something stops it, so it can still be struck (P28). */
+export const comesBack = (c) => c.character === null && c.hp === 0 && !c.defeated;
 export const isDead = (state, c) => (c.character === null ? c.defeated : state.characters[c.character].state.dead);
 // One whom Banishment has sent home for good is neither dead nor in the fight any more (page 112).
 const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) && !c.departed && !viewOf(state, c.id).conditions.includes('unconscious');
@@ -777,6 +780,7 @@ const ALLOWED = {
   search: [],
   stand: [],
   lie: [],
+  end_concentration: [],
   leave: [],
   ready: ['trigger', 'action'],
 };
@@ -851,6 +855,7 @@ function refusal(state, action) {
     if (why) return why;
   }
   if (action.type === 'lie') return lyingRefusal(state, me);
+  if (action.type === 'end_concentration') return bringsBack(state, me) ? null : `${me.name} is not keeping its last enemies away with a spell.`;
   if (action.type === 'open') return openRefusal(state, me, action);
   if (action.type === 'leave') return leavingRefusal(state, me);
   if (action.type === 'ready') return readyRefusal(state, who, action);
@@ -888,7 +893,7 @@ export function targetRefusal(state, who, action) {
       if (!prey.includes(id)) return `${me.name} is berserk, and attacks the nearest creature it can see.`;
     } else if (target.side === me.side) {
       if (attacks) return `${target.name} is on ${me.name}'s side.`;
-    } else if (isDown(state, target) && !(action.type === 'deed' && isDead(state, target)) && !state.settings.attackDowned && !state.ruthless.includes(who)) {
+    } else if (isDown(state, target) && !(action.type === 'deed' && isDead(state, target)) && !comesBack(target) && !state.settings.attackDowned && !state.ruthless.includes(who)) {
       // D15: only ruthless enemies attack someone who is down. An area can still catch them. Create Specter wants a corpse.
       return `${target.name} is at 0 Hit Points, and this fight's settings leave the fallen alone.`;
     }
@@ -915,6 +920,27 @@ function lyingRefusal(state, me) {
   if (viewOf(state, me.id).conditions.includes('prone')) return `${me.name} is already Prone.`;
   const { budgets } = engine.moverOf(state.encounter, context(state), me, { extra: 0 });
   return Object.values(budgets).some((feet) => feet > 0) ? null : `${me.name}'s Speed is 0.`;
+}
+
+/**
+ * "You can end Concentration at any time (no action required)" (page 179). It is only an option when
+ * every enemy that is left is away by a spell that this side concentrates on, as with Banishment,
+ * this one's among them, and comes back when it ends. One from another plane stays away once the
+ * minute is over, so then it is better to wait. When two casters each hold one, the first to act
+ * lets go, and the other holds on.
+ */
+function bringsBack(state, me) {
+  const spellOf = (c) => (c.monster === null ? state.characters[c.character].state.concentration : c.concentration);
+  if (!spellOf(me)) return false;
+  const left = state.encounter.combatants.filter((c) => c.side !== me.side && !c.defeated && !c.departed && !isDead(state, c) && !(isDown(state, c) && !comesBack(c)));
+  const { catalog } = around(state);
+  const holds = ({ away }) => {
+    const by = away?.by ? memberOf(state, away.by) : null;
+    return by?.side === me.side && spellOf(by) === away.spell;
+  };
+  const stays = (c) => (Object.values(catalog.spells).find(({ name }) => name === c.away.spell)?.mechanics?.banishes?.forever_types ?? [])
+    .some((type) => type.toLowerCase() === engine.creatureTypeOf(context(state), c).toLowerCase());
+  return left.some(({ away }) => away?.by === me.id) && left.every((c) => holds(c) && !stays(c));
 }
 
 /**
@@ -978,7 +1004,7 @@ export function whyNot(state, option) {
   const action = actionOf(option);
   const ours = refusal(state, action);
   if (ours) return [ours];
-  if (['decide', 'react', 'next_turn', 'lie', 'leave', 'open'].includes(action.type)) return [];
+  if (['decide', 'react', 'next_turn', 'lie', 'end_concentration', 'leave', 'open'].includes(action.type)) return [];
   return engineCheck(state, action);
 }
 
@@ -1148,6 +1174,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     if (!viewOf(state, who).conditions.includes('prone')) {
       add({ kind: 'move', cost: 'none', label: 'Drop Prone', action: { type: 'lie', id: who } });
     }
+    if (bringsBack(state, me)) add({ kind: 'action', cost: 'none', label: 'End Concentration', action: { type: 'end_concentration', id: who } });
     const steps = me.fleet && !canPay.bonus_action ? listed.features.filter(({ action }) => action.feature.endsWith(':step-of-the-wind')) : [];
     for (const entry of [...payable(listed.features), ...steps]) addFeature(state, me, entry, { add, canAimAt });
     addMore(state, me, { add, canPay });
@@ -1369,6 +1396,9 @@ export function applyOption(state, option) {
   else if (action.type === 'lie') {
     work.events.push({ type: 'action', who: action.id, does: 'Drop Prone' });
     work.act({ type: 'effects', id: action.id, actions: [{ type: 'add_condition', condition: 'prone' }] });
+  } else if (action.type === 'end_concentration') {
+    work.events.push({ type: 'action', who: action.id, does: 'End Concentration' });
+    work.act({ type: 'effects', id: action.id, actions: [{ type: 'set_concentration', spell: null }] });
   } else {
     // A creature that the spell brings gets its place once it is cast.
     if (action.summon && action.to) doNext(work, { kind: 'arrives', by: action.id, spell: action.spell ?? (action.feature === BOIL_OVER ? BOIL_OVER : 'find-familiar'), to: action.to });
@@ -1542,15 +1572,19 @@ export function isOver(state) {
  * `damage` is what it has lost, `whole` the most it had lost without being Bloodied and
  * `bloodiedAt` what it had lost when it was. `dealt` is the damage it has done to this side,
  * `deals` how much of each type, `spells` whether it has been seen casting, and `shrugs` the damage types it takes less of.
+ * `regrows`, once it has been seen: what stops its wounds from closing, how many Hit Points come
+ * back on each of its turns, whether they are stopped for its next one, and how many it has in
+ * all, once it has dropped (P28). `saves` counts what it made of its saves with each ability: up by
+ * one for each that it made, and down by one for each that it failed.
  */
-const UNKNOWN = { damage: 0, acAbove: null, acAtMost: null, whole: 0, bloodiedAt: null, dealt: 0, deals: {}, spells: false, shrugs: [] };
+const UNKNOWN = { damage: 0, acAbove: null, acAtMost: null, whole: 0, bloodiedAt: null, dealt: 0, deals: {}, spells: false, shrugs: [], takes: [], saves: {} };
 
 /** What the attacks in these events teach each side about the creatures they were aimed at. */
 function learn(state, events, action) {
   let { learnt, hurtBy } = state;
   const sideOf = (id) => memberOf(state, id).side;
   const update = (side, id, change) => {
-    const old = learnt[side][id] ?? { ...UNKNOWN };
+    const old = { ...UNKNOWN, ...learnt[side][id] };
     learnt = { ...learnt, [side]: { ...learnt[side], [id]: change(old) } };
   };
   let dealer = null;
@@ -1571,12 +1605,23 @@ function learn(state, events, action) {
         return { ...old, acAbove: Math.max(total, old.acAbove ?? total), acAtMost: old.acAtMost !== null && old.acAtMost <= total ? null : old.acAtMost };
       });
     }
+    // Who rolled how well is seen by everyone. One made by Legendary Resistance had failed (P28).
+    if (event.type === 'save' && event.ability && event.success !== undefined) {
+      const by = event.success && !event.legendaryResistance ? 1 : -1;
+      for (const side of foes(event.who)) update(side, event.who, (old) => ({ ...old, saves: { ...old.saves, [event.ability]: (old.saves[event.ability] ?? 0) + by } }));
+    }
     if (event.type === 'hp') {
       const lost = event.from - event.to;
       const { bloodied } = viewOf(state, event.who);
       // Fire does less to anyone underwater, which says nothing about the creature itself.
       const wet = engine.isUnderwater(context(state), memberOf(state, event.who));
+      // A troll that gets Hit Points back, or drops without dying, shows what it is.
+      const hurt = memberOf(state, event.who);
+      const regrowth = hurt.monster !== null && monsterOf(state, hurt).traits.find((trait) => trait.regeneration)?.regeneration;
+      const shows = regrowth && !regrowth.needs_life && ((lost < 0 && !event.cause) || (event.to === 0 && !isDead(state, hurt)));
       const shrugs = (event.parts ?? []).filter(({ amount, taken, type }) => taken < amount && !(wet && type === 'fire')).map(({ type }) => type);
+      // What did all of its damage once: then it has no Resistance to it (P28).
+      const takes = (event.parts ?? []).filter(({ amount, taken, type }) => type && amount > 0 && taken >= amount).map(({ type }) => type);
       for (const side of foes(event.who)) {
         update(side, event.who, (old) => {
           const damage = Math.max(0, old.damage + lost);
@@ -1584,7 +1629,9 @@ function learn(state, events, action) {
             ...old,
             damage,
             ...(bloodied ? { bloodiedAt: old.bloodiedAt ?? damage } : { whole: Math.max(old.whole, damage) }),
+            ...(shows ? { regrows: { amount: regrowth.amount, stoppedBy: [...regrowth.stopped_by], max: event.to === 0 ? damage : old.regrows?.max ?? null } } : {}),
             ...(shrugs.length ? { shrugs: [...new Set([...old.shrugs, ...shrugs])] } : {}),
+            ...(takes.length ? { takes: [...new Set([...old.takes, ...takes])] } : {}),
           };
         });
       }
@@ -1619,6 +1666,25 @@ function loreOf(state, side, c, learnt = UNKNOWN) {
   const { defenses, condition_immunities: immune } = viewOf(state, c.id);
   const { resistances = [], immunities = [], vulnerabilities = [] } = defenses;
   return { shrugs: [...new Set([...learnt.shrugs, ...resistances, ...immunities])], weakTo: [...vulnerabilities], immuneTo: [...immune] };
+}
+
+/**
+ * What a side has learnt about a creature, with what it has seen of others that are plainly of the
+ * same kind (P28): when poison does nothing to one Glabrezu, nobody tries it on the next.
+ */
+function knownOf(state, side, c) {
+  const own = { ...UNKNOWN, ...state.learnt[side][c.id] };
+  if (c.monster === null || c.form) return own;
+  const alike = state.encounter.combatants.filter((x) => x.id !== c.id && x.side === c.side && x.monster === c.monster && !x.form)
+    .map(({ id }) => ({ ...UNKNOWN, ...state.learnt[side][id] }));
+  if (!alike.length) return own;
+  const seen = alike.find(({ regrows }) => regrows)?.regrows;
+  const saves = { ...own.saves };
+  for (const other of alike) for (const [ability, count] of Object.entries(other.saves)) saves[ability] = (saves[ability] ?? 0) + count;
+  return {
+    ...own, saves, shrugs: [...new Set([own, ...alike].flatMap(({ shrugs }) => shrugs))], takes: [...new Set([own, ...alike].flatMap(({ takes }) => takes))],
+    ...(own.regrows || !seen ? {} : { regrows: { ...seen, max: null } }),
+  };
 }
 
 /** The monster that a creature is inside of, if there is one. */
@@ -1714,9 +1780,11 @@ export function observe(state, side) {
     if (c.side === side) {
       return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, ...ownPart(state, c.id), ...(shut && opensDoors(state, c.id) ? { opens: true } : {}) };
     }
-    const known = { ...(state.learnt[side][c.id] ?? UNKNOWN), ...loreOf(state, side, c, state.learnt[side][c.id]) };
+    const learnt = knownOf(state, side, c);
+    const known = { ...learnt, ...loreOf(state, side, c, learnt) };
     // Anyone can see who is in deep water, where Fire does half.
     if (!lost && engine.isUnderwater(context(state), c)) known.shrugs = [...new Set([...known.shrugs, 'fire'])];
+    if (known.regrows) known.regrows = { ...known.regrows, stopped: c.regeneration_blocked === true };
     // Being Invisible from hiding would say more than the side knows.
     if (lost) shared.conditions = [];
     return { ...shared, own: false, seen: sees(c), ...known };

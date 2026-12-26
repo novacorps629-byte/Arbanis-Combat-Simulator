@@ -1540,6 +1540,9 @@ function run(
     displace: (t, from, feet, way) => displace(t, from, feet, way),
     raise: (t, altitude) => raise(t, altitude),
     putAt: (c, to) => putAt(c, to),
+    placeWith: (c, t, place) => placeWith(c, t, place),
+    sheds: (t, condition) => sheds(t, condition),
+    canHeal: (t) => !noHealingOf(t),
     isFree: (c, to) => {
       const size = spaceOf(ctx, c);
       if (ctx.grid?.standBlocked(to, size)) return false;
@@ -1575,7 +1578,7 @@ function run(
       if (c.monster !== null) applyTo(c, [{ type: "set_concentration", spell: label }]);
       else play(c, { type: "set_concentration", spell: label });
     },
-    lashOut: (c) => {
+    lashOut: (c, why) => {
       const near = e.combatants.filter((x) => {
         const d = feetApart(ctx, c, x);
         const reach = meleeReach(ctx, e, c);
@@ -1589,7 +1592,16 @@ function run(
         );
       });
       if (!near.length) return;
-      const t = near[rng.int(1, near.length) - 1] as EncounterCombatant;
+      const whom = near.length > 1 ? rng.int(1, near.length) : 1;
+      if (near.length > 1)
+        rng.note?.({
+          kind: "chance",
+          by: c.id,
+          dice: [whom],
+          total: whom,
+          why: `${why}, which one`,
+        });
+      const t = near[whom - 1] as EncounterCombatant;
       const d = feetApart(ctx, c, t) ?? 0;
       const line = encounterCombatant(e, c.id, ctx).attacks.find(
         (x) => x.kind === "melee" && (x.reach ?? 5) >= d,
@@ -2885,8 +2897,10 @@ function run(
     c: EncounterCombatant,
     spell: SpellDef,
     components: string,
+    /** Weird Words: "They are ki, not magic … Counterspell can't stop them". */
+    ki = false,
   ): "countered" | "failed" | null => {
-    if (countered(c, spell, components)) {
+    if (!ki && countered(c, spell, components)) {
       rng.note?.({ kind: "fizzles", by: c.id, dice: [], why: "Counterspell" });
       return "countered";
     }
@@ -4682,8 +4696,8 @@ function run(
     // "If an effect has multiple possible subjects, the GM determines randomly which".
     const most = spell.mechanics?.targets;
     while (most && hit.length > most) {
-      const out = rng.int(0, hit.length - 1);
-      hit = hit.filter((_, i) => i !== out);
+      const out = die(hit.length, `${name}, which one isn't affected`);
+      hit = hit.filter((_, i) => i !== out - 1);
     }
     if (effect.gems) {
       const each = hit.length ? Math.floor((die(4, `${name}, tens of gems`) * 10) / hit.length) : 0;
@@ -5528,7 +5542,7 @@ function run(
       }
       if (m.modifier.aloft && t.altitude > 0 && !lastingSays(e, t.id, "aloft")) {
         if (speedOf(ctx, t, e, "fly") > 0) continue;
-        t.altitude = 0;
+        comeDown(t);
         notes.push(message("move.floats_down", { name: t.name }));
       }
     }
@@ -6817,18 +6831,66 @@ function run(
     if (taken) fail(message("refusal.space", { taken: taken.name }));
     putAt(c, to);
   };
-  const putAt = (c: EncounterCombatant, to: AirPoint): void => {
-    c.position = { x: to.x, y: to.y };
-    c.altitude = to.altitude ?? 0;
-    // Whom it swallowed, and what hangs on to it, come along (P31).
+  /** Who goes where `c` goes by the effect `x`: whom it swallowed, or what hangs on to it (P31). */
+  const carriedBy = (c: EncounterCombatant, x: EncounterEffect): EncounterCombatant | undefined => {
+    if (!x.place) return undefined;
+    const id = hangsOn(x) ? x.target === c.id && x.source : x.source === c.id && x.target;
+    return id ? e.combatants.find((y) => y.id === id) : undefined;
+  };
+  /**
+   * Where `t`, which shares the space of `c`, is in it: over the same corner, or shifted as far as it
+   * takes to keep out of a third creature's space. `kept` is the place it would like to keep. When
+   * there is no such place, it stays right beside `c`.
+   */
+  const placeWith = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    place: EncounterEffect["place"],
+    kept?: GridPoint,
+  ): GridPoint => {
+    const at = c.position as GridPoint;
+    // Nobody can be in its way there.
+    if (place === "inside" || place === "possessing" || !t.position) return at;
+    const [size, own] = [spaceOf(ctx, c), spaceOf(ctx, t)];
+    const blocked = new Set(e.map.blocked.map(squareKey));
+    const free = (p: GridPoint, besides: readonly string[]) =>
+      !ctx.grid?.standBlocked({ ...p, altitude: c.altitude }, own) &&
+      !spaceKeys(p, own).some((sq) => blocked.has(sq)) &&
+      !spaceTakenBy(e, ctx, t, { ...p, altitude: c.altitude }, besides);
+    const spots: GridPoint[] = [];
+    for (let dx = 1 - own; dx < size; dx++)
+      for (let dy = 1 - own; dy < size; dy++) spots.push({ x: at.x + dx, y: at.y + dy });
+    const far = (p: GridPoint) => Math.hypot(p.x - at.x, p.y - at.y);
+    spots.sort((a, b) => far(a) - far(b));
+    if (kept && gridDistance(at, size, kept, own) === 0) spots.unshift(kept);
+    // Its steed or rider is there too, and so are others that `c` carries, if need be.
+    const pair = e.combatants.filter((x) => x.id === c.rides || x.rides === c.id).map((x) => x.id);
+    const fellows = e.effects.flatMap((x) => carriedBy(c, x)?.id ?? []);
+    const within =
+      spots.find((p) => free(p, pair)) ?? spots.find((p) => free(p, [...pair, ...fellows]));
+    if (within) return within;
+    const beside = gridDistance(at, size, t.position, own) <= 5 && free(t.position, []);
+    return (beside ? t.position : special.nearestSpace(t, c, 5)) ?? at;
+  };
+  /** Whom it swallowed, and what hangs on to it, come along from where `c` was (P31). */
+  const carryAlong = (c: EncounterCombatant, from: GridPoint | null): void => {
+    const at = c.position;
+    if (!at) return;
     for (const x of e.effects) {
-      const follows = hangsOn(x) ? x.target === c.id && x.source : x.source === c.id && x.target;
-      const other = x.place && follows ? e.combatants.find((y) => y.id === follows) : undefined;
+      const other = carriedBy(c, x);
       if (!other?.position) continue;
-      if (other.position.x === to.x && other.position.y === to.y && other.altitude === c.altitude)
-        continue;
+      const { x: ox, y: oy } = other.position;
+      const kept = from ? { x: ox + at.x - from.x, y: oy + at.y - from.y } : undefined;
+      const to = placeWith(c, other, x.place, kept);
+      if (ox === to.x && oy === to.y && other.altitude === c.altitude) continue;
       putAt(other, { x: to.x, y: to.y, altitude: c.altitude });
     }
+  };
+  const putAt = (c: EncounterCombatant, to: AirPoint): void => {
+    const from = c.position;
+    c.position = { x: to.x, y: to.y };
+    c.altitude = to.altitude ?? 0;
+    carryAlong(c, from);
     // Find Steed: the two stay together (P22).
     const steed = c.rides ? e.combatants.find((x) => x.id === c.rides) : undefined;
     if (steed) {
@@ -7011,6 +7073,40 @@ function run(
     }
     return false;
   };
+  /**
+   * Down to the ground, straight below. The SRD doesn't say what happens when someone is there: it
+   * lands in the same space, or with the setting `landing` in the nearest free one.
+   */
+  const comeDown = (c: EncounterCombatant): void => {
+    const from = c.position;
+    c.altitude = 0;
+    if (!from) return;
+    const below = { ...from, altitude: 0 };
+    if (ctx.settings?.landing === "nearest" && !outOfFight(ctx, c) && spaceTaken(c, below)) {
+      const size = spaceOf(ctx, c);
+      const terrain = { ...terrainOf(e, ctx, c), creatures: new Map<string, Occupant>() };
+      // Not on the other side of a wall, if there is room on this one.
+      const near = nearestPlace(c, 60, (to) => {
+        let at: AirPoint = below;
+        for (const p of straightPath(from, to)) {
+          const next = { x: p.x, y: p.y, altitude: 0 };
+          if (stepBlocked(terrain, at, next, size)) return false;
+          at = next;
+        }
+        return true;
+      });
+      const to = near ?? nearestPlace(c, 60, () => true);
+      if (to) {
+        c.position = to;
+        notes.push(message("move.lands_beside", { name: c.name }));
+        // A steed and its rider stay together.
+        for (const x of e.combatants)
+          if (x.id === c.rides || x.rides === c.id) x.position = { ...to };
+      }
+    }
+    carryAlong(c, from);
+    lendAuras();
+  };
   /** SRD "Flying": it falls when Incapacitated, Prone or without a Fly Speed, unless it hovers. */
   const fallFromAir = (): boolean => {
     let fell = false;
@@ -7044,8 +7140,14 @@ function run(
           x.target === c.id && x.condition === "grappled" && x.source && find(x.source).altitude,
       );
       if (held) continue;
+      // It is in the air for as long as whoever it hangs on to, or is held in, is there.
+      if (
+        !gone &&
+        e.combatants.some((x) => x.altitude > 0 && e.effects.some((y) => carriedBy(x, y) === c))
+      )
+        continue;
       const feet = c.altitude;
-      c.altitude = 0;
+      comeDown(c);
       if (!gone) fall(c, feet);
       fell = true;
     }
@@ -7060,7 +7162,7 @@ function run(
     if (!from) return;
     c.leap = undefined;
     if (up) {
-      c.altitude = 0;
+      comeDown(c);
       return;
     }
     if (!c.position) return;
@@ -9851,7 +9953,7 @@ function run(
       const trait = shiny(t);
       if (!trait) continue;
       const d6 = rng.int(1, 6);
-      rng.note?.({ kind: "bonus_die", by: t.id, dice: [d6], total: d6, why: trait.name });
+      rng.note?.({ kind: "chance", by: t.id, dice: [d6], total: d6, why: trait.name });
       back.set(t.id, d6 === 6);
       const told = { name: t.name, spell: spell.name, caster: c.name };
       notes.push(message("monster.reflects", { ...told, reflected: d6 === 6 ? "yes" : "no" }));
@@ -10481,8 +10583,9 @@ function run(
       useInspiration(c, hit.attack?.inspiration);
       spendLegendaryResistance(t, hit.save);
       notes.push(targetNote(t.name, hit, views[hit.target]?.armor_class));
-      // Darts and rays after the one that defeated it (Magic Missile, Scorching Ray) are lost.
-      if (struck.has(t.id) && t.monster !== null && t.defeated) continue;
+      // Darts and rays after the one that defeated it (Magic Missile, Scorching Ray) are lost. So are
+      // those after the one that killed a character, who can still be hit at 0 Hit Points.
+      if (struck.has(t.id) && outOfFight(ctx, t)) continue;
       struck.add(t.id);
       if (hit.attack?.hit) c.hits.push(t.id);
       const { rules } = encounterCombatant(e, t.id, ctx);
@@ -10705,6 +10808,8 @@ function run(
       );
       for (const hit of r.follow_up.targets) {
         const t = all[hit.target] as EncounterCombatant;
+        // The attack itself has defeated it already, so the burst does nothing more to it.
+        if (outOfFight(ctx, t)) continue;
         spendLegendaryResistance(t, hit.save);
         notes.push(targetNote(t.name, hit));
         hunts(c, t, () => applyTo(t, hit.actions));
@@ -11736,6 +11841,9 @@ function run(
     rests: number;
     uses: number;
     heard: boolean;
+    ki: boolean;
+    /** The other resource that a casting takes a use of (Weird Mastery). */
+    limit: string | null;
     blessed: boolean;
     withers: number;
     /** The points it takes, from which pool (Psionic Sorcery; P53). */
@@ -11765,6 +11873,9 @@ function run(
       const left = use.max - (sheet?.play.uses.find((x) => x.key === key)?.spent ?? 0);
       if (cost > left) fail(message("refusal.uses_left_count", { name: use.name, left }));
     }
+    const limit = limitOf(casts, spell, sheet?.play.uses ?? []);
+    if (limit && limit.spent >= limit.max)
+      fail(message("refusal.uses_left_count", { name: limit.name, left: 0 }));
     // "you can cast them at their lowest level without expending a spell slot" (p. 79; P24)
     if (cost === null) {
       fail(message("refusal.fixed_level", { name: c.name, spell: spell.name, level: spell.level }));
@@ -11790,6 +11901,8 @@ function run(
       rests,
       uses: cost ?? 1,
       heard: !!casts.heard && (settings.raised !== "first" || !costOf(casts, spell)?.later),
+      ki: !!casts.ki,
+      limit: limit?.key ?? null,
       blessed: !!casts.blessed,
       withers: casts.withers ? 2 * levels : 0,
     };
@@ -11847,14 +11960,23 @@ function run(
         notes.push(message("effect.repeat_save", { name: t.name, label, save: saveText(save) }));
         return save.success;
       });
+  /**
+   * Takes a condition off a creature that has it itself. One that only comes with another condition,
+   * as Prone does with Unconscious, stays for as long as that one. Returns whether it is gone.
+   */
+  const sheds = (t: EncounterCombatant, condition: string): boolean => {
+    const own = t.monster !== null ? t.conditions : characterRef(ctx, t).state.conditions;
+    if (!own.includes(condition)) return false;
+    applyTo(t, [{ type: "remove_condition", condition }]);
+    return true;
+  };
   /** Ends a condition on a creature for good, whatever gave it. */
   const cure = (t: EncounterCombatant, condition: string, why: Message): void => {
     if (!cures(t, condition)) return;
     for (const x of e.effects.filter((y) => y.target === t.id && y.condition === condition)) {
       endEffect(x, why);
     }
-    const own = t.monster !== null ? t.conditions : characterRef(ctx, t).state.conditions;
-    if (own.includes(condition)) applyTo(t, [{ type: "remove_condition", condition }]);
+    sheds(t, condition);
   };
   /** Polymorph: "any Beast you choose that has a Challenge Rating equal to or less than the target's". */
   const checkForm = (t: EncounterCombatant, spell: SpellDef, id: string | undefined): void => {
@@ -12393,7 +12515,13 @@ function run(
         const modifier = ModifierSchema.parse({ wields });
         addModifiers(t, c.id, spell.name, [{ modifier, ends: whole }], spell.concentration);
       }
-      if (m.levitates && failed) raise(t, options.to?.altitude ?? t.altitude + m.levitates);
+      if (m.levitates && failed) {
+        // "rises vertically up to 20 feet": less far when someone is in the air above it.
+        let up = options.to?.altitude ?? t.altitude + m.levitates;
+        while (t.position && up > t.altitude && spaceTaken(t, { ...t.position, altitude: up }))
+          up -= 5;
+        raise(t, Math.max(up, t.altitude));
+      }
       if (m.carries) {
         // "If you switch targets, the prior target is no longer affected by the spell."
         const others = e.effects.filter(
@@ -18477,8 +18605,7 @@ function run(
         notes.push(message("feature.heals", { name: t.name, amount }));
       }
       for (const condition of f.removes) {
-        if (!cures(t, condition)) continue;
-        applyTo(t, [{ type: "remove_condition", condition }]);
+        if (!cures(t, condition) || !sheds(t, condition)) continue;
         const name = lookup(ctx.catalog.conditions, condition)?.name ?? condition;
         notes.push(message("feature.removes", { name: t.name, condition: name }));
       }
@@ -19129,6 +19256,7 @@ function run(
         if (points) play(c, { type: "use", ...points });
         if (!free.at_will)
           play(c, { type: "use", key, amount: free.uses, ...(rests ? { long_rests: rests } : {}) });
+        if (free.limit) play(c, { type: "use", key: free.limit });
         if (free.withers) {
           play(c, { type: "wither", amount: free.withers });
           notes.push(message("feature.withers", { name: c.name, amount: free.withers }));
@@ -19154,7 +19282,7 @@ function run(
       if (!(released && releasing?.held) && !through) {
         const components = said;
         if (slotted) slotting.add(c.id);
-        const stopped = spellStopped(c, cast, components);
+        const stopped = spellStopped(c, cast, components, free?.ki);
         slotting.delete(c.id);
         if (stopped) {
           castInVain(c, spell, components);
@@ -20719,6 +20847,16 @@ export function castableWith(casts: NonNullable<ResourceDef["casts"]>, spell: Sp
 const costOf = (casts: NonNullable<ResourceDef["casts"]>, spell: SpellDef) =>
   casts.costs?.find((x) => x.spells.includes(spell.id));
 
+/** The other resource that a casting of this spell takes a use of, or `undefined` (Weird Mastery). */
+export function limitOf<T extends { key: string }>(
+  casts: NonNullable<ResourceDef["casts"]>,
+  spell: SpellDef,
+  uses: readonly T[],
+): T | undefined {
+  const limit = costOf(casts, spell)?.limit;
+  return limit === undefined ? undefined : uses.find((x) => x.key.endsWith(`:${limit}`));
+}
+
 /**
  * The uses it takes to cast a spell at this level, or `null` when it can't be cast at it. More uses
  * raise "a spell … provided that the spell has an enhanced effect at higher level" (P37).
@@ -20901,11 +21039,14 @@ export function spaceTakenBy(
   ctx: EncounterContext,
   c: EncounterCombatant,
   to: AirPoint,
+  /** Creatures that aren't in the way. */
+  besides: readonly string[] = [],
 ): EncounterCombatant | undefined {
   if (lastingSays(e, c.id, "vapor")) return undefined;
   return e.combatants.find(
     (x) =>
       x.id !== c.id &&
+      !besides.includes(x.id) &&
       !lastingSays(e, x.id, "vapor") &&
       x.id !== c.rides &&
       x.rides !== c.id &&

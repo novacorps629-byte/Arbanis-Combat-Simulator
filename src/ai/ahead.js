@@ -12,7 +12,7 @@
 // the dice of the fight, and the same situation always gives the same answer.
 
 import { createRng, nextUint32 } from '../core/rng.js';
-import { countsAgainst, STRANGERS, TURNS, wanted } from './score.js';
+import { countsAgainst, saveOf, STRANGERS, TURNS, wanted } from './score.js';
 
 /** How often each turn is played forward: every face of a d20 comes up twice for its first roll. */
 export const TRIES = 40;
@@ -79,6 +79,7 @@ export function boardOf(scene) {
     ac: x.ac,
     under: x.under ?? [],
     save: x.own ? 2 : x.save,
+    saves: x.own ? undefined : x.saves,
     speed: x.own ? x.speed : 30,
     power: Math.max(x.power, x.friend ? 4 : 1),
     ...habitsOf(scene, x),
@@ -241,7 +242,7 @@ function fails(dice, p, { dc, ability }, cover = 0) {
   const mode = modes(p, 'save');
   let face = dice.d20();
   if (mode) face = mode > 0 ? Math.max(face, dice.d20()) : Math.min(face, dice.d20());
-  return face + p.save + shift(p, 'save') + cover < dc;
+  return face + saveOf(p, ability) + shift(p, 'save') + cover < dc;
 }
 
 const averageOf = (text) => {

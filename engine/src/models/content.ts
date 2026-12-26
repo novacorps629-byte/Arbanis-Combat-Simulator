@@ -1844,6 +1844,8 @@ export const ModifierSchema = z.object({
   ac_min: z.int().nullable().default(null),
   /** Feet added to its Speed; negative to take away. */
   speed: z.int().default(0),
+  /** It can't use this ability of its stat block (Doused; P38). */
+  locks: z.string().optional(),
   /** Special speeds it has meanwhile: feet, or `speed` for "equal to its Speed" (Fly). */
   speeds: z
     .partialRecord(
@@ -4152,6 +4154,10 @@ export const MonsterActionSchema = z.strictObject({
   averse_to: z.enum(DAMAGE_TYPES).optional(),
   /** Damage of this type slows it by so many feet (Freeze). */
   slowed_by: z.strictObject({ type: z.enum(DAMAGE_TYPES), feet: z.int().min(5) }).optional(),
+  /** Damage of this type keeps it from using this ability until the end of its next turn (Doused; P38). */
+  doused_by: z.strictObject({ type: z.enum(DAMAGE_TYPES), ability: z.string() }).optional(),
+  /** Immune to these conditions while an ally with this stat block is still up (Hive Mind; P38). */
+  hive: z.strictObject({ monster: z.string(), conditions: z.array(z.string()).min(1) }).optional(),
   /** The ground in an Emanation of so many feet is Difficult Terrain (Aberrant Ground). */
   rough_ground: z.int().min(5).optional(),
   /** Attack rolls against it have Disadvantage unless it's Incapacitated (Blurred Form). */

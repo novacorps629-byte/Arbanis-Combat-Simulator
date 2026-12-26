@@ -1186,6 +1186,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -2003,6 +2006,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -3736,6 +3742,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -4553,6 +4562,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -6028,6 +6040,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -6845,6 +6860,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -8335,6 +8353,9 @@
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
                             },
+                            "locks": {
+                              "type": "string"
+                            },
                             "speeds": {
                               "type": "object",
                               "propertyNames": {
@@ -9708,6 +9729,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -10525,6 +10549,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -12023,6 +12050,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -12840,6 +12870,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -14419,6 +14452,9 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "locks": {
+                                "type": "string"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -15236,6 +15272,9 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "locks": {
+                                "type": "string"
                               },
                               "speeds": {
                                 "type": "object",
@@ -17282,6 +17321,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -18099,6 +18141,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -19537,6 +19582,57 @@
                 "required": [
                   "type",
                   "feet"
+                ],
+                "additionalProperties": false
+              },
+              "doused_by": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "acid",
+                      "bludgeoning",
+                      "cold",
+                      "fire",
+                      "force",
+                      "lightning",
+                      "necrotic",
+                      "piercing",
+                      "poison",
+                      "psychic",
+                      "radiant",
+                      "slashing",
+                      "thunder"
+                    ]
+                  },
+                  "ability": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "ability"
+                ],
+                "additionalProperties": false
+              },
+              "hive": {
+                "type": "object",
+                "properties": {
+                  "monster": {
+                    "type": "string"
+                  },
+                  "conditions": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "monster",
+                  "conditions"
                 ],
                 "additionalProperties": false
               },
@@ -20567,6 +20663,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -21384,6 +21483,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -23117,6 +23219,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -23934,6 +24039,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -25409,6 +25517,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -26226,6 +26337,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -27716,6 +27830,9 @@
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
                             },
+                            "locks": {
+                              "type": "string"
+                            },
                             "speeds": {
                               "type": "object",
                               "propertyNames": {
@@ -29089,6 +29206,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -29906,6 +30026,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -31404,6 +31527,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -32221,6 +32347,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -33800,6 +33929,9 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "locks": {
+                                "type": "string"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -34617,6 +34749,9 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "locks": {
+                                "type": "string"
                               },
                               "speeds": {
                                 "type": "object",
@@ -36663,6 +36798,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -37480,6 +37618,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -38918,6 +39059,57 @@
                 "required": [
                   "type",
                   "feet"
+                ],
+                "additionalProperties": false
+              },
+              "doused_by": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "acid",
+                      "bludgeoning",
+                      "cold",
+                      "fire",
+                      "force",
+                      "lightning",
+                      "necrotic",
+                      "piercing",
+                      "poison",
+                      "psychic",
+                      "radiant",
+                      "slashing",
+                      "thunder"
+                    ]
+                  },
+                  "ability": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "ability"
+                ],
+                "additionalProperties": false
+              },
+              "hive": {
+                "type": "object",
+                "properties": {
+                  "monster": {
+                    "type": "string"
+                  },
+                  "conditions": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "monster",
+                  "conditions"
                 ],
                 "additionalProperties": false
               },
@@ -39948,6 +40140,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -40765,6 +40960,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -42498,6 +42696,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -43315,6 +43516,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -44790,6 +44994,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -45607,6 +45814,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -47097,6 +47307,9 @@
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
                             },
+                            "locks": {
+                              "type": "string"
+                            },
                             "speeds": {
                               "type": "object",
                               "propertyNames": {
@@ -48470,6 +48683,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -49287,6 +49503,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -50785,6 +51004,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -51602,6 +51824,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -53181,6 +53406,9 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "locks": {
+                                "type": "string"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -53998,6 +54226,9 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "locks": {
+                                "type": "string"
                               },
                               "speeds": {
                                 "type": "object",
@@ -56044,6 +56275,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -56861,6 +57095,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -58299,6 +58536,57 @@
                 "required": [
                   "type",
                   "feet"
+                ],
+                "additionalProperties": false
+              },
+              "doused_by": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "acid",
+                      "bludgeoning",
+                      "cold",
+                      "fire",
+                      "force",
+                      "lightning",
+                      "necrotic",
+                      "piercing",
+                      "poison",
+                      "psychic",
+                      "radiant",
+                      "slashing",
+                      "thunder"
+                    ]
+                  },
+                  "ability": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "ability"
+                ],
+                "additionalProperties": false
+              },
+              "hive": {
+                "type": "object",
+                "properties": {
+                  "monster": {
+                    "type": "string"
+                  },
+                  "conditions": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "monster",
+                  "conditions"
                 ],
                 "additionalProperties": false
               },
@@ -59329,6 +59617,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -60146,6 +60437,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -61879,6 +62173,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -62696,6 +62993,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -64171,6 +64471,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -64988,6 +65291,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -66478,6 +66784,9 @@
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
                             },
+                            "locks": {
+                              "type": "string"
+                            },
                             "speeds": {
                               "type": "object",
                               "propertyNames": {
@@ -67851,6 +68160,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -68668,6 +68980,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -70166,6 +70481,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -70983,6 +71301,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -72562,6 +72883,9 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "locks": {
+                                "type": "string"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -73379,6 +73703,9 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "locks": {
+                                "type": "string"
                               },
                               "speeds": {
                                 "type": "object",
@@ -75425,6 +75752,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -76242,6 +76572,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -77680,6 +78013,57 @@
                 "required": [
                   "type",
                   "feet"
+                ],
+                "additionalProperties": false
+              },
+              "doused_by": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "acid",
+                      "bludgeoning",
+                      "cold",
+                      "fire",
+                      "force",
+                      "lightning",
+                      "necrotic",
+                      "piercing",
+                      "poison",
+                      "psychic",
+                      "radiant",
+                      "slashing",
+                      "thunder"
+                    ]
+                  },
+                  "ability": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "ability"
+                ],
+                "additionalProperties": false
+              },
+              "hive": {
+                "type": "object",
+                "properties": {
+                  "monster": {
+                    "type": "string"
+                  },
+                  "conditions": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "monster",
+                  "conditions"
                 ],
                 "additionalProperties": false
               },
@@ -78784,6 +79168,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -79601,6 +79988,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -81334,6 +81724,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -82151,6 +82544,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -83626,6 +84022,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -84443,6 +84842,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -85933,6 +86335,9 @@
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
                             },
+                            "locks": {
+                              "type": "string"
+                            },
                             "speeds": {
                               "type": "object",
                               "propertyNames": {
@@ -87306,6 +87711,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -88123,6 +88531,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -89621,6 +90032,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -90438,6 +90852,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -92017,6 +92434,9 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "locks": {
+                                "type": "string"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -92834,6 +93254,9 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "locks": {
+                                "type": "string"
                               },
                               "speeds": {
                                 "type": "object",
@@ -94880,6 +95303,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -95697,6 +96123,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -97135,6 +97564,57 @@
                 "required": [
                   "type",
                   "feet"
+                ],
+                "additionalProperties": false
+              },
+              "doused_by": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "acid",
+                      "bludgeoning",
+                      "cold",
+                      "fire",
+                      "force",
+                      "lightning",
+                      "necrotic",
+                      "piercing",
+                      "poison",
+                      "psychic",
+                      "radiant",
+                      "slashing",
+                      "thunder"
+                    ]
+                  },
+                  "ability": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "ability"
+                ],
+                "additionalProperties": false
+              },
+              "hive": {
+                "type": "object",
+                "properties": {
+                  "monster": {
+                    "type": "string"
+                  },
+                  "conditions": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "monster",
+                  "conditions"
                 ],
                 "additionalProperties": false
               },
@@ -98482,6 +98962,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -99299,6 +99782,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -101032,6 +101518,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -101849,6 +102338,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -103324,6 +103816,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -104141,6 +104636,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -105631,6 +106129,9 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "locks": {
+                                "type": "string"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -107004,6 +107505,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -107821,6 +108325,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -109319,6 +109826,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -110136,6 +110646,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -111715,6 +112228,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -112532,6 +113048,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -114578,6 +115097,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -115395,6 +115917,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -116833,6 +117358,57 @@
                   "required": [
                     "type",
                     "feet"
+                  ],
+                  "additionalProperties": false
+                },
+                "doused_by": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    },
+                    "ability": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "ability"
+                  ],
+                  "additionalProperties": false
+                },
+                "hive": {
+                  "type": "object",
+                  "properties": {
+                    "monster": {
+                      "type": "string"
+                    },
+                    "conditions": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "monster",
+                    "conditions"
                   ],
                   "additionalProperties": false
                 },
@@ -117863,6 +118439,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -118680,6 +119259,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -120413,6 +120995,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -121230,6 +121815,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -122705,6 +123293,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -123522,6 +124113,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -125012,6 +125606,9 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "locks": {
+                                "type": "string"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -126385,6 +126982,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -127202,6 +127802,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -128700,6 +129303,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -129517,6 +130123,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -131096,6 +131705,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -131913,6 +132525,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -133959,6 +134574,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -134776,6 +135394,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -136214,6 +136835,57 @@
                   "required": [
                     "type",
                     "feet"
+                  ],
+                  "additionalProperties": false
+                },
+                "doused_by": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    },
+                    "ability": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "ability"
+                  ],
+                  "additionalProperties": false
+                },
+                "hive": {
+                  "type": "object",
+                  "properties": {
+                    "monster": {
+                      "type": "string"
+                    },
+                    "conditions": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "monster",
+                    "conditions"
                   ],
                   "additionalProperties": false
                 },
@@ -137244,6 +137916,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -138061,6 +138736,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -139794,6 +140472,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -140611,6 +141292,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -142086,6 +142770,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -142903,6 +143590,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -144393,6 +145083,9 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "locks": {
+                                "type": "string"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -145766,6 +146459,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -146583,6 +147279,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -148081,6 +148780,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -148898,6 +149600,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -150477,6 +151182,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -151294,6 +152002,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -153340,6 +154051,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -154157,6 +154871,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -155595,6 +156312,57 @@
                   "required": [
                     "type",
                     "feet"
+                  ],
+                  "additionalProperties": false
+                },
+                "doused_by": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    },
+                    "ability": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "ability"
+                  ],
+                  "additionalProperties": false
+                },
+                "hive": {
+                  "type": "object",
+                  "properties": {
+                    "monster": {
+                      "type": "string"
+                    },
+                    "conditions": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "monster",
+                    "conditions"
                   ],
                   "additionalProperties": false
                 },
@@ -156625,6 +157393,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -157442,6 +158213,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -159175,6 +159949,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -159992,6 +160769,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -161467,6 +162247,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -162284,6 +163067,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -163774,6 +164560,9 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "locks": {
+                                "type": "string"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -165147,6 +165936,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -165964,6 +166756,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -167462,6 +168257,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -168279,6 +169077,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -169858,6 +170659,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -170675,6 +171479,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -172721,6 +173528,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -173538,6 +174348,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -174976,6 +175789,57 @@
                   "required": [
                     "type",
                     "feet"
+                  ],
+                  "additionalProperties": false
+                },
+                "doused_by": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    },
+                    "ability": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "ability"
+                  ],
+                  "additionalProperties": false
+                },
+                "hive": {
+                  "type": "object",
+                  "properties": {
+                    "monster": {
+                      "type": "string"
+                    },
+                    "conditions": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "monster",
+                    "conditions"
                   ],
                   "additionalProperties": false
                 },
@@ -176080,6 +176944,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -176897,6 +177764,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -178630,6 +179500,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -179447,6 +180320,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -180922,6 +181798,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -181739,6 +182618,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -183229,6 +184111,9 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "locks": {
+                                "type": "string"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -184602,6 +185487,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -185419,6 +186307,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -186917,6 +187808,9 @@
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
                                   },
+                                  "locks": {
+                                    "type": "string"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -187734,6 +188628,9 @@
                                     "type": "integer",
                                     "minimum": -9007199254740991,
                                     "maximum": 9007199254740991
+                                  },
+                                  "locks": {
+                                    "type": "string"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -189313,6 +190210,9 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "locks": {
+                                  "type": "string"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -190130,6 +191030,9 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "locks": {
+                                  "type": "string"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -192176,6 +193079,9 @@
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
                                     },
+                                    "locks": {
+                                      "type": "string"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -192993,6 +193899,9 @@
                                       "type": "integer",
                                       "minimum": -9007199254740991,
                                       "maximum": 9007199254740991
+                                    },
+                                    "locks": {
+                                      "type": "string"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -194431,6 +195340,57 @@
                   "required": [
                     "type",
                     "feet"
+                  ],
+                  "additionalProperties": false
+                },
+                "doused_by": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    },
+                    "ability": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "ability"
+                  ],
+                  "additionalProperties": false
+                },
+                "hive": {
+                  "type": "object",
+                  "properties": {
+                    "monster": {
+                      "type": "string"
+                    },
+                    "conditions": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "monster",
+                    "conditions"
                   ],
                   "additionalProperties": false
                 },

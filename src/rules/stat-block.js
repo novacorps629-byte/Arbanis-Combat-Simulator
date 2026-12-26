@@ -86,7 +86,7 @@ const WORKING_KEYS = [
   'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground',
   'blurred', 'always_has', 'reactive', 'magic_proof', 'opened_by', 'bound',
   'adhesive', 'origin', 'deed', 'reacts', 'heads', 'head_reactions', 'limbs',
-  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped',
+  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive',
 ];
 
 const modifier = (score) => Math.floor((score - 10) / 2);
@@ -1107,7 +1107,10 @@ export function unreadPart(entry, origin = null) {
   if (!again) return traitLeft(entry);
   const here = entry.attack ? entry.attack.on_hit : entry.save.effects;
   const read = entry.attack ? again.attack.on_hit : again.save.effects;
-  return (here?.length ?? 0) > (read?.length ?? 0) ? '' : again.left;
+  if ((here?.length ?? 0) > (read?.length ?? 0)) return '';
+  // Ring Bite (P38): `busy` and `advantage` hold what the reader leaves as text.
+  const { busy, advantage } = entry.attack ?? {};
+  return busy?.others && advantage === 'grappled' ? again.left.replace(/While grappling, the [\w -]+ can bite only that target, and has Advantage on attack rolls against it\.\s*/, '') : again.left;
 }
 
 // How a Legendary Action begins that moves: "The dragon moves up to half its Speed, and it makes ...",

@@ -443,7 +443,8 @@ export function encounterCombatant(
       { conditions: ctx.catalog.conditions },
     );
     // An ability waiting to recharge can't be used.
-    const ready = (name: string) => !c.expended.includes(name);
+    const locked = modifiersOn(encounter, c.id).flatMap(({ modifier: m }) => m.locks ?? []);
+    const ready = (name: string) => !c.expended.includes(name) && !locked.includes(name);
     // Investment of the Chain Master (SRD p. 73; P26): familiar uses Warlock's spell save DC.
     let ownerDc: number | null = null;
     if (c.summon?.chain_master) {
@@ -765,6 +766,20 @@ export function authorityOver(
   return null;
 }
 
+/** The conditions it can't have while the one who leads its hive is still up (Hive Mind; P38). */
+function hiveImmunities(
+  ctx: EncounterContext,
+  e: Encounter,
+  c: EncounterCombatant,
+): readonly string[] {
+  return (statBlockOf(ctx, c)?.traits ?? []).flatMap(({ hive }) =>
+    hive &&
+    e.combatants.some((x) => x.monster === hive.monster && x.side === c.side && !outOfFight(ctx, x))
+      ? hive.conditions
+      : [],
+  );
+}
+
 /** The conditions it has Advantage on saves against: Hold the Nest, Under the Banner (P38). */
 function steadiedAgainst(
   ctx: EncounterContext,
@@ -1057,6 +1072,12 @@ function withDodge(
   const steady = steadiedAgainst(ctx, encounter, c);
   if (steady.length)
     modified = { ...modified, save_against: [...(modified.save_against ?? []), ...steady] };
+  const minded = hiveImmunities(ctx, encounter, c);
+  if (minded.length)
+    modified = {
+      ...modified,
+      condition_immunities: [...modified.condition_immunities, ...minded],
+    };
   // Conjure Animals: Advantage on Strength saves "while you're within 5 feet of the pack".
   const { position } = c;
   if (position) {
@@ -2931,7 +2952,7 @@ function run(
     const worn = grantsOf(c, ctx.catalog).some(({ grants }) =>
       grants.condition_immunities.some((x) => x.condition === id),
     );
-    if (!lent && !worn) return false;
+    if (!lent && !worn && !hiveImmunities(ctx, e, c).includes(id)) return false;
     const condition = lookup(ctx.catalog.conditions, id)?.name ?? id;
     notes.push(message("monster.immune", { name: c.name, condition }));
     return true;
@@ -4783,6 +4804,11 @@ function run(
     if (slowed && took(slowed.slowed_by.type)) {
       const modifier = ModifierSchema.parse({ speed: -slowed.slowed_by.feet });
       addModifiers(c, c.id, slowed.name, [{ modifier, ends }], false);
+    }
+    const doused = traitWith(def, "doused_by");
+    if (doused && took(doused.doused_by.type)) {
+      const modifier = ModifierSchema.parse({ locks: doused.doused_by.ability });
+      addModifiers(c, c.id, doused.name, [{ modifier, ends }], false);
     }
   };
   /** Damage from a monster's trait, rolled. */

@@ -217,3 +217,25 @@ test('Rally the Corps: an ally within 30 feet rolls a miss again', () => {
   assert.ok(!attackOf(swing('B7').events, 'tough').hit);
   assert.ok(!attackOf(swing('B8', yes).events, 'tough').hit, '35 feet is too far');
 });
+
+// --- batch 2 --------------------------------------------------------------------------------------
+
+test('Doused: Cold damage keeps an Ember Drake from using Brand until the end of its next turn', () => {
+  const start = turnOf(fight(['ember-drake A1'], ['weak C1']), 'weak');
+  const chilled = taking(dice(start, [20, 15]), attackWith('weak', 'cold', 'ember-drake')).state;
+  assert.ok(uses(turnOf(start, 'ember-drake'), 'Brand').length);
+  const next = untilTurnOf(chilled, 'ember-drake').state;
+  assert.equal(uses(next, 'Brand').length, 0);
+  assert.ok(uses(untilTurnOf(untilTurnOf(next, 'weak').state, 'ember-drake').state, 'Brand').length, 'over at the end of that turn');
+  assert.ok(uses(untilTurnOf(taking(dice(start, [20, 15]), attackWith('weak', 'acid', 'ember-drake')).state, 'ember-drake').state, 'Brand').length, 'acid does nothing');
+});
+
+test('Ring Bite: a chewer holds on, and bites only whoever it holds, with Advantage', () => {
+  const start = turnOf(fight(['deep-chewer B2'], ['weak C2', 'strong B1']), 'deep-chewer');
+  const { state } = hitting(start, 'deep-chewer', 'Ring Bite');
+  assert.ok(conditionsOf(state, 'weak').includes('grappled'));
+  const again = turnOf(state, 'deep-chewer', (_, get) => { Object.assign(get('deep-chewer').used, { action: false }); });
+  const bites = legalOptions(again, { moves: false }).filter(({ kind, action }) => kind === 'attack' && action.attack === 'Ring Bite');
+  assert.deepEqual(bites.map(({ target }) => target), ['weak']);
+  assert.equal(attackOf(taking(again, bites[0]).events, 'deep-chewer').mode, 'advantage');
+});

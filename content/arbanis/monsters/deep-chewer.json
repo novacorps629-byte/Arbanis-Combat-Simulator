@@ -1,0 +1,91 @@
+{
+  "id": "deep-chewer",
+  "name": "Deep Chewer",
+  "source": "arbanis",
+  "description": "A blind thing that gnaws its way through stone. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Aberration",
+  "alignment": "Unaligned",
+  "armor_class": 11,
+  "initiative": -1,
+  "hit_points": 60,
+  "hit_dice": "8d8+24",
+  "speed": {
+    "walk": 30,
+    "burrow": 20
+  },
+  "abilities": {
+    "str": 16,
+    "dex": 8,
+    "con": 16,
+    "int": 1,
+    "wis": 10,
+    "cha": 3
+  },
+  "saving_throws": {
+    "str": 3,
+    "dex": -1,
+    "con": 3,
+    "int": -5,
+    "wis": 0,
+    "cha": -4
+  },
+  "senses": "Blindsight 10 ft., Tremorsense 60 ft., Passive Perception 10",
+  "passive_perception": 10,
+  "languages": "None",
+  "cr": "2",
+  "xp": 450,
+  "proficiency_bonus": 2,
+  "traits": [
+    {
+      "name": "Hive Mind",
+      "text": "While a Deep Listener is within 1 mile, the chewer can't have the Charmed or Frightened condition and never retreats. Without one, it attacks the nearest creature it senses.",
+      "hive": {
+        "monster": "deep-listener",
+        "conditions": [
+          "charmed",
+          "frightened"
+        ]
+      }
+    },
+    {
+      "name": "Stone Eater",
+      "text": "The chewer burrows through solid rock and deals double damage to objects.",
+      "burrows_rock": "full"
+    }
+  ],
+  "actions": [
+    {
+      "name": "Ring Bite",
+      "text": "_Melee Attack Roll:_ +5, reach 5 ft. _Hit:_ 10 (2d6 + 3) Piercing damage. If the target is a Medium or smaller creature, it has the Grappled condition (escape DC 13). While grappling, the chewer can bite only that target, and has Advantage on attack rolls against it.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 5,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 10,
+            "dice": "2d6",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ],
+        "advantage": "grappled",
+        "busy": {
+          "label": "Ring Bite",
+          "others": true
+        },
+        "on_hit": [
+          {
+            "max_size": "medium",
+            "conditions": [
+              "grappled"
+            ],
+            "escape_dc": 13,
+            "holds": 1
+          }
+        ]
+      }
+    }
+  ]
+}

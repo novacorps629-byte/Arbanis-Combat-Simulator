@@ -1,0 +1,74 @@
+{
+  "id": "bouldervale-stonehorn",
+  "name": "Bouldervale Stonehorn",
+  "source": "arbanis",
+  "description": "The Rhinoceros of the SRD under another name. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Large",
+  "creature_type": "Beast",
+  "alignment": "Unaligned",
+  "armor_class": 13,
+  "initiative": -1,
+  "hit_points": 45,
+  "hit_dice": "6d10+12",
+  "speed": {
+    "walk": 40
+  },
+  "abilities": {
+    "str": 21,
+    "dex": 8,
+    "con": 15,
+    "int": 2,
+    "wis": 12,
+    "cha": 6
+  },
+  "saving_throws": {
+    "str": 5,
+    "dex": -1,
+    "con": 2,
+    "int": -4,
+    "wis": 1,
+    "cha": -2
+  },
+  "senses": "Passive Perception 11",
+  "passive_perception": 11,
+  "languages": "None",
+  "cr": "2",
+  "xp": 450,
+  "proficiency_bonus": 2,
+  "actions": [
+    {
+      "name": "Gore",
+      "text": "_Melee Attack Roll:_ +7, reach 5 ft. _Hit:_ 14 (2d8 + 5) Piercing damage. If the target is a Large or smaller creature and the stonehorn moved 20+ feet straight toward it immediately before the hit, the target takes an extra 9 (2d8) Piercing damage and has the Prone condition.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 7,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 14,
+            "dice": "2d8",
+            "bonus": 5,
+            "type": "piercing"
+          },
+          {
+            "average": 9,
+            "dice": "2d8",
+            "bonus": 0,
+            "type": "piercing",
+            "when": "charge"
+          }
+        ],
+        "charge": 20,
+        "on_hit": [
+          {
+            "max_size": "large",
+            "conditions": [
+              "prone"
+            ],
+            "charge": 20
+          }
+        ]
+      }
+    }
+  ]
+}

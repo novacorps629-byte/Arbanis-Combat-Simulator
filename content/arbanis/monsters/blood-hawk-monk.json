@@ -1,0 +1,103 @@
+{
+  "id": "blood-hawk-monk",
+  "name": "Blood Hawk Monk",
+  "source": "arbanis",
+  "description": "A monk who stands between danger and those it threatens. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium or Small",
+  "creature_type": "Humanoid",
+  "alignment": "Lawful Good",
+  "armor_class": 16,
+  "initiative": 3,
+  "hit_points": 58,
+  "hit_dice": "9d8+18",
+  "speed": {
+    "walk": 40
+  },
+  "abilities": {
+    "str": 12,
+    "dex": 16,
+    "con": 14,
+    "int": 10,
+    "wis": 16,
+    "cha": 11
+  },
+  "saving_throws": {
+    "str": 3,
+    "dex": 5,
+    "con": 2,
+    "int": 0,
+    "wis": 3,
+    "cha": 0
+  },
+  "skills": {
+    "acrobatics": 5,
+    "insight": 5,
+    "stealth": 5
+  },
+  "senses": "Passive Perception 13",
+  "passive_perception": 13,
+  "languages": "Common plus one other language",
+  "cr": "2",
+  "xp": 450,
+  "proficiency_bonus": 2,
+  "multiattack": 2,
+  "traits": [
+    {
+      "name": "Answer in Kind",
+      "text": "The monk has Advantage on attack rolls against any creature that has dealt damage to the monk or one of its allies since the start of the monk's last turn.",
+      "attack_advantage": "avenges"
+    },
+    {
+      "name": "Hold the Nest",
+      "text": "While an ally is within 5 feet of the monk, the monk has Advantage on saving throws to avoid or end the Frightened, Grappled, or Prone condition.",
+      "save_against": {
+        "conditions": [
+          "frightened",
+          "grappled",
+          "prone"
+        ],
+        "ally_within": 5
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The monk makes two Talon Strike attacks."
+    },
+    {
+      "name": "Talon Strike",
+      "text": "_Melee Attack Roll:_ +5, reach 5 ft. _Hit:_ 7 (1d8 + 3) Bludgeoning damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 5,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 7,
+            "dice": "1d8",
+            "bonus": 3,
+            "type": "bludgeoning"
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Stoop",
+      "text": "The monk takes the Dash or Disengage action."
+    }
+  ],
+  "reactions": [
+    {
+      "name": "Into the Wind",
+      "text": "_Trigger:_ A creature the monk can see within 20 feet is hit by an attack roll. _Response:_ The monk moves up to half its Speed toward that creature without provoking Opportunity Attacks. If it ends the move within 5 feet of the creature, the monk takes the hit instead.",
+      "reacts": {
+        "to": "ally_hit",
+        "within": 20,
+        "share": 0.5
+      }
+    }
+  ]
+}

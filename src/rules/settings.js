@@ -87,6 +87,9 @@ const SETTINGS = {
   'cornDolly.lasts': { value: 'until_her_turn', isRight: (value) => ['until_her_turn', 'that_damage'].includes(value) },
   // D228: who can open a closed door: those 'able' to, by their body and their wits (doors.js), or 'anyone'.
   'doors.who': { value: 'able', isRight: (value) => ['able', 'anyone'].includes(value) },
+  // P38: whether a Stara Kru company fights in sight of its banner, 'flying' within 60 feet of all of them,
+  // or has 'none' there. Nobody can take or burn it.
+  'company.banner': { value: 'none', isRight: (value) => ['none', 'flying'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

@@ -262,6 +262,18 @@ function addDeed(state, me, deed, { cost, action }, add) {
         offer({ label: `${label} for ${x.name}`, target: x.id, does }, { target: x.id });
       }
       return;
+    // Manacles: the check it makes, and what a creature that is bound can do about it.
+    case 'bind': {
+      const view = viewOf(state, me.id);
+      const bonus = view.skills[deed.skill] ?? view.ability_checks.dex;
+      const chance = Math.min(1, Math.max(0, (21 + bonus - deed.dc) / 20));
+      const does = { roll: 'none', damage: { ...NOTHING }, conditions: deed.effect.conditions.map((condition) => ({ condition, repeat_save: true })), range: 5 };
+      for (const x of enemies) {
+        const change = { target: x.id };
+        if (!engineCheck(state, { ...action, ...change }).length) offer({ label: `${label} on ${x.name}`, target: x.id, chance, does }, change);
+      }
+      return;
+    }
     case 'swallow':
       for (const x of enemies) offer({ label: `${label} ${x.name}`, target: x.id, does: swallowing(deed.effect) }, { target: x.id });
       return;

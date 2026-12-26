@@ -1480,6 +1480,9 @@ export const MESSAGES_EN = {
   "monster.bolsters": "{name} uses {label}: {target} has {amount} Temporary Hit Points.",
   "reaction.uses": "{name} uses {reaction}.",
   "decision.monster_reaction": "{name}: use {reaction}?",
+  "decision.takes_hit": "{name}: use {reaction} to take the hit for {target}?",
+  "reaction.takes_hit": "{name} uses {reaction} and takes the hit for {target}.",
+  "reaction.calls": "{name} uses {reaction}: {ally} acts at once.",
   "monster.uses": "{name} uses {label}.",
   "monster.misses_now": "{name} uses {feature}: +{bonus} AC, and the attack misses.",
   "monster.reflects":

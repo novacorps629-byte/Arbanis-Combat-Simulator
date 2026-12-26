@@ -1096,7 +1096,8 @@
                                     "handed",
                                     "stolen",
                                     "omen",
-                                    "bastion"
+                                    "bastion",
+                                    "surge"
                                   ]
                                 },
                                 "kept": {
@@ -4648,7 +4649,8 @@
                           "handed",
                           "stolen",
                           "omen",
-                          "bastion"
+                          "bastion",
+                          "surge"
                         ]
                       },
                       "kept": {

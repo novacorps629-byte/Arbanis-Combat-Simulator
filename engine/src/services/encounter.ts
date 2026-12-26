@@ -212,7 +212,6 @@ import {
   placeOf,
   swallowedApart,
 } from "./monster-effects";
-import { brewDose, type SaveSource, witchcraft } from "./witchcraft";
 import {
   applyAction,
   carriedItems,
@@ -226,15 +225,16 @@ import {
 import { refusalCode } from "./refusals";
 import { afterCast, castTurnRefusals, dazeRefusal, planMetamagic, turnUses } from "./spell-turn";
 import {
+  ATTACK_ACTION,
   CANTRIP_ATTACK,
   CAST_ACTION,
+  isGranted,
   maneuverSkills,
   subclassFeatures,
-  ATTACK_ACTION,
-  isGranted,
   superiorityOf,
 } from "./subclasses";
 import { ELEMENTS, isRooted, SMITTEN } from "./subclasses-second";
+import { brewDose, type SaveSource, witchcraft } from "./witchcraft";
 import { wonderOf } from "./wonder";
 
 export class EncounterError extends Error {
@@ -1501,6 +1501,61 @@ function run(
     checkTeleport: (c, name, feet, to) =>
       checkTeleport(c, { name, mechanics: { teleports: feet } } as unknown as SpellDef, to),
     teleport: (c, to) => teleport(c, to),
+    comesBack: (c) => comeBack(c, false),
+    isDead: (c) => c.character !== null && characterRef(ctx, c).state.dead,
+    revives: (c, hp, label) => revive(c, hp, { name: label } as SpellDef),
+    visits: (c, monster, label, ends) => {
+      if (!c.position) return;
+      const had = new Set(e.combatants);
+      wider.bring(c, monster, c.position, label);
+      const guest = e.combatants.find((x) => !had.has(x));
+      if (!guest) return;
+      e.marks.push({
+        kind: "surge",
+        label,
+        by: c.id,
+        on: guest.id,
+        ends,
+        damage: null,
+        word: "visitor",
+      });
+    },
+    castWildly: (c, id, targets, slot_level, form) => {
+      const found = lookup(ctx.catalog.spells, id);
+      if (!found || !c.position) return;
+      const duration = found.duration.replace(/^Concentration, up to /i, "");
+      const spell: SpellDef = { ...found, concentration: false, duration };
+      const how = { no_slot: true, no_materials: true, slot_level, form };
+      if (targets) {
+        castBy(c, spell, targets, how);
+        return;
+      }
+      // Only where nobody is asked, and nothing is noted yet.
+      const said = notes.length;
+      const caught = (point: GridPoint): string[] | null => {
+        try {
+          return spellArea(c, spell, { point }, [], slot_level);
+        } catch (error) {
+          if (error instanceof EncounterError || error instanceof RangeError) return null;
+          throw error;
+        }
+      };
+      const worth = (ids: readonly string[]) =>
+        ids.reduce((sum, x) => sum + (alliesOf(e, x, c) ? -2 : 1), 0);
+      const best = e.combatants
+        .filter((x) => x.position && !outOfFight(ctx, x) && !alliesOf(e, x.id, c))
+        .flatMap(({ position }) => {
+          const point = { ...(position as GridPoint) };
+          const ids = caught(point);
+          return ids ? [{ point, worth: worth(ids) }] : [];
+        })
+        .sort((a, b) => b.worth - a.worth)[0];
+      notes.length = said;
+      if (!best) return;
+      const { zone } = spell.mechanics ?? {};
+      const ids = zone && !zone.on_cast ? [] : (caught(best.point) ?? []);
+      castBy(c, spell, ids, { ...how, area: true, point: best.point });
+    },
     goesTo: (c, label, feet, spoken) => {
       if (!c.position || conditionSays(ctx, c, "no_teleport") || highest.deadened(c)) return null;
       const mute = modifiersOn(e, c.id).some(({ modifier: m }) => m.no_verbal);
@@ -1857,6 +1912,8 @@ function run(
           m.sign > 0 ||
           m.mode === "advantage" ||
           (m.mode === "normal" && roll.mode?.() === "disadvantage");
+        // Tides of Chaos (Wild Magic Sorcery; P53) would add nothing.
+        if (a.key.endsWith(":tides-of-chaos") && roll.mode?.() === "advantage") return false;
         // Restore Balance (Clockwork Sorcery; P53): nothing to put right.
         if (m.mode === "normal" && (roll.mode?.() ?? "normal") === "normal") return false;
         if (!m.replaces && helps !== ally) return false;
@@ -2009,7 +2066,7 @@ function run(
   };
   /** The same before a roll is made (`when: before`). */
   const beforeReactions = (roll: RollToCome): BeforeReaction[] => [
-    ...reactors(roll, true).map(({ x, f, m }) => ({
+    ...reactors(roll, true).map(({ x, f, m, free }) => ({
       by: encounterCombatant(e, x.id, ctx),
       name: f.name,
       mode: m.mode,
@@ -2025,6 +2082,7 @@ function run(
           amount: 0,
           sign: 1,
           before: true,
+          free,
           at: roll.at?.id,
         }),
     })),
@@ -2300,7 +2358,10 @@ function run(
       // Spell Breaker (Abjurer; P53): "the slot isn't expended" when the spell isn't stopped.
       failed: () => {
         if (view.rules.includes("spell_breaker"))
-          play(x, slot ? { type: "restore_slot", level: slot.level } : { type: "restore_pact_slot" });
+          play(
+            x,
+            slot ? { type: "restore_slot", level: slot.level } : { type: "restore_pact_slot" },
+          );
       },
       pay: (countered: boolean) => {
         x.cast_this_turn = afterCast(x.cast_this_turn, {
@@ -7314,8 +7375,7 @@ function run(
       }
       // Beguiling Defenses (Archfey Patron; our addition).
       const beguiled = instances.some((d) => d.amount > 0) && subclasses.beguiles(t, c);
-      if (beguiled)
-        instances = instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));
+      if (beguiled) instances = instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));
       // Deflect Attacks: the target's reaction takes 1d10 + modifiers off the attack's damage.
       const deflect: (Reducing & { pays?: () => number }) | null =
         reactionThatReduces(t, !!line && withWeapon(line), melee) ?? subclasses.parries(t, melee);
@@ -10912,8 +10972,7 @@ function run(
       const from = c.position && { ...c.position, altitude: c.altitude };
       teleport(c, options.to);
       if (from && spell.id === "misty-step") subclasses.steps(c, from);
-    }
-    else if (m.arrives && options.to) teleport(c, options.to);
+    } else if (m.arrives && options.to) teleport(c, options.to);
     if (m.restores_slot && c.character !== null) {
       const { spell_slots_spent: spent } = characterRef(ctx, c).state;
       const best = [...spent.slice(0, m.restores_slot).keys()].reverse().find((i) => spent[i]);
@@ -14791,7 +14850,10 @@ function run(
       else canAct(c);
       const skill = action.skill ?? "perception";
       const target = action.target ? find(action.target) : null;
-      const pace = paceModes(e)[0]?.mode;
+      // An extra eye on its forehead (Wild Magic Surge; P53).
+      const eye = subclasses.surging(c, "eye") ? "advantage" : undefined;
+      const slow = paceModes(e)[0]?.mode;
+      const pace = eye && slow && eye !== slow ? undefined : (eye ?? slow);
       const check = checkRoll(
         c,
         { skill },
@@ -16363,7 +16425,9 @@ function run(
         ((spell.lists.includes("paladin") &&
           encounterCombatant(e, c.id, ctx).rules.includes("swift_spells")) ||
           (spell.id === "dispel-magic" &&
-            encounterCombatant(e, c.id, ctx).rules.includes("spell_breaker")));
+            encounterCombatant(e, c.id, ctx).rules.includes("spell_breaker")) ||
+          // "spells with a casting time of an action have one of a Bonus Action" (P53).
+          subclasses.surging(c, "quick"));
       if (action.bonus_action && !through && !swift)
         fail(message("refusal.not_an_action", { power: spell.name }));
       const charges = through ? (action.charges ?? through.power.cost) : 0;
@@ -16843,7 +16907,7 @@ function run(
         heightened: metaOf("heightened")?.targets,
         effective_levels: metaOf("twinned") ? 1 : 0,
         ...afterRolls(c, spell, owed),
-        maximized: !!action.overchannel,
+        maximized: !!action.overchannel || subclasses.surging(c, "greatest"),
         radiance: subclasses.radiance(c),
         wall: wall ?? undefined,
         // A Critical Hit doubles a smite's extra damage, not a saving throw's.
@@ -16923,6 +16987,7 @@ function run(
       if (channel) overchannelHurts(c, channel, slot_level ?? spell.level);
       if (!outside && !through) c.cast_this_turn = afterCast(c.cast_this_turn, thisCast);
       afterCasting(c, spell, result as SpellCastResult, action.vitality);
+      subclasses.spent(c, spell);
       if (slotted) subclasses.enchants(c, spell, slot_level ?? spell.level, what === "action");
       // "if … Dispel Magic … fails to stop a spell, that spell slot isn't expended" (Abjurer; P53)
       const spared = slotted && spell.mechanics?.dispels && !dispelled && !action.pact;

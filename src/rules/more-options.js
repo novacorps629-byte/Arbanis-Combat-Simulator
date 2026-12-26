@@ -316,7 +316,14 @@ const clear = (state, me, at) => Math.min(60, ...others(state, me, { ally: false
 }));
 /** Whether someone stands in the square area, `side` squares wide, that starts at a point. */
 const touches = (at, side, { position: { x, y }, size }) => x < at.x + side && x + size > at.x && y < at.y + side && y + size > at.y;
+/** What a Wild Magic Surge has left going on for someone. */
+const surging = (state, { id }, word) => state.encounter.marks.some((m) => m.kind === 'surge' && m.on === id && m.word === word);
 const SECOND = {
+  surge_teleport({ state, me, offer }) {
+    if (!surging(state, me, 'hops')) return;
+    const squares = squaresToAppear(state, me, 20);
+    if (squares.length) offer({ to: squares[0] }, { choose: { to: { feet: 20, squares: squares.map(squareName) } } });
+  },
   revelation_in_flesh({ sheet, entry, offer }) {
     // One change to the body for a point; more at once when they are chosen by hand.
     const most = Math.min(4, pointsOf(sheet));
@@ -505,10 +512,12 @@ export function inAttacks(state, me, spells) {
 /** Elder Champion: the Paladin's spells that take an action, as a Bonus Action too (oath-of-the-ancients.json). */
 export function swiftly(state, me, spells) {
   const { rules } = viewOf(state, me.id);
-  if (me.character === null || !['swift_spells', 'spell_breaker'].some((id) => rules.includes(id))) return [];
+  // A Wild Magic Surge (wild-magic-sorcery.json) makes every spell that quick for a minute.
+  const quick = surging(state, me, 'quick');
+  if (me.character === null || !(quick || ['swift_spells', 'spell_breaker'].some((id) => rules.includes(id)))) return [];
   const { catalog } = around(state);
   // Dispel Magic for an Abjurer (abjurer.json).
-  const swift = (id) => (rules.includes('swift_spells') && catalog.spells[id].lists.includes('paladin')) || (rules.includes('spell_breaker') && id === 'dispel-magic');
+  const swift = (id) => quick || (rules.includes('swift_spells') && catalog.spells[id].lists.includes('paladin')) || (rules.includes('spell_breaker') && id === 'dispel-magic');
   return spells
     .filter(({ cost, action }) => cost === 'action' && !action.metamagic && swift(action.spell))
     .map((entry) => ({ ...entry, cost: 'bonus_action', label: `${entry.label} as a Bonus Action`, action: { ...entry.action, bonus_action: true } }));

@@ -573,7 +573,6 @@ export const FEATURE_RULES = [
   "spell_shell",
   "wild_magic_surge",
   "controlled_chaos",
-  "tamed_surge",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -758,7 +757,6 @@ export const SUBCLASS_FEATURES = [
   "bastion_of_law",
   "clockwork_cavalcade",
   "arcane_ward",
-  "tides_of_chaos",
   "surge_teleport",
 ] as const;
 

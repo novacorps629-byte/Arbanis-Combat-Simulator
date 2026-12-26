@@ -151,9 +151,7 @@ export function wardingSubclasses(tools: SubclassTools, kit: SubclassKit) {
    */
   const cavalcade = (c: C, at: AirPoint | undefined): void => {
     if (!at || !c.position) {
-      tools.fail(
-        message("refusal.teleport_where", { spell: CAVALCADE, example: "`to: {x, y}`" }),
-      );
+      tools.fail(message("refusal.teleport_where", { spell: CAVALCADE, example: "`to: {x, y}`" }));
     }
     const wide = tools.spaceOf(c);
     const gap = Math.max(
@@ -167,9 +165,7 @@ export function wardingSubclasses(tools: SubclassTools, kit: SubclassKit) {
       if (!x.position || tools.outOfFight(x)) return false;
       const size = tools.spaceOf(x);
       const { x: left, y: top } = x.position;
-      return (
-        left < at.x + CUBE && left + size > at.x && top < at.y + CUBE && top + size > at.y
-      );
+      return left < at.x + CUBE && left + size > at.x && top < at.y + CUBE && top + size > at.y;
     });
     const mine = [c, ...inside.filter((x) => x !== c && tools.allied(x.id, c))];
     const state = mine.map((x) => {

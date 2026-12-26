@@ -1509,8 +1509,7 @@
               "spell_breaker",
               "spell_shell",
               "wild_magic_surge",
-              "controlled_chaos",
-              "tamed_surge"
+              "controlled_chaos"
             ]
           }
         },
@@ -1740,7 +1739,6 @@
                   "bastion_of_law",
                   "clockwork_cavalcade",
                   "arcane_ward",
-                  "tides_of_chaos",
                   "surge_teleport"
                 ]
               },

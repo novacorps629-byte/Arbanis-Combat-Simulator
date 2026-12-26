@@ -19,18 +19,19 @@ import {
   type ParryReaction,
   rollSavingThrow,
 } from "../rules/combatant";
-import { type DamagePart, rollDamage } from "../rules/damage";
+import { type DamageInstance, type DamagePart, type Defenses, rollDamage } from "../rules/damage";
 import { parseDiceExpression } from "../rules/dice";
 import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
 import type { AttackLine, FeatureActionLine } from "../rules/sheet";
 import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
-import { secondSubclasses } from "./subclasses-second";
 import { fourthSubclasses } from "./subclasses-fourth";
+import { secondSubclasses } from "./subclasses-second";
 import { sorcererSubclasses } from "./subclasses-sorcerers";
 import { thirdSubclasses } from "./subclasses-third";
 import { wardingSubclasses } from "./subclasses-wards";
+import { wildMagic } from "./wild-magic";
 
 type C = EncounterCombatant;
 type Sheet = ReturnType<typeof computePlaySheet>;
@@ -62,6 +63,23 @@ export interface SubclassTools extends HighestTools {
    * a word.
    */
   goesTo(c: C, label: string, feet: number, spoken: boolean): AirPoint | null;
+  /** Whoever was sent away is back where it was, or as near as can be. */
+  comesBack(c: C): void;
+  isDead(c: C): boolean;
+  revives(c: C, hp: number, label: string): void;
+  /** Someone new on `c`'s side appears near it, until then. */
+  visits(c: C, monster: string, label: string, ends: EffectEnd): void;
+  /**
+   * A spell without a slot, a component or Concentration, for its full duration. Without `targets`
+   * its area is placed where it catches the most enemies and the fewest friends.
+   */
+  castWildly(
+    c: C,
+    spell: string,
+    targets: readonly string[] | null,
+    slot: number,
+    form?: string,
+  ): void;
 }
 
 /** What an attack has to do with it, for `attack`. */
@@ -293,6 +311,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const fourth = fourthSubclasses(tools, kit);
   const wards = wardingSubclasses(tools, kit);
   const sorcerers = sorcererSubclasses(tools, kit);
+  const wild = wildMagic(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -625,6 +644,8 @@ export function subclassFeatures(tools: SubclassTools) {
   /** Rage of the Gods: the Hit Points of someone who would drop to 0, or `null`. */
   const rescues = (t: C): number | null => {
     if (e.round === 0) return null;
+    const broken = wild.breaks(t);
+    if (broken !== null) return broken;
     const own = later.undying(t);
     if (own !== null) return own;
     // The Zealot can save themselves too (Allen, 25 December 2026).
@@ -680,12 +701,14 @@ export function subclassFeatures(tools: SubclassTools) {
     for (const { by, dc, inside } of angels()) if (inside.includes(c) && up(c)) awes(by, c, dc);
     later.turnStarts(c);
     third.turnStarts(c);
+    wild.turnStarts(c);
   };
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
     const changed = later.settle();
     third.settle();
     fourth.settle();
+    wild.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
       const on = e.combatants.find((x) => x.id === m.on);
@@ -896,7 +919,8 @@ export function subclassFeatures(tools: SubclassTools) {
       rages: later.rages,
       roots: later.roots,
       strides: later.strides,
-      turnEnds: later.turnEnds,
+      surging: wild.has,
+      spent: wild.spent,
       dazzles: third.dazzles,
       beguiled: fourth.beguiled,
       beguiles: fourth.beguiles,
@@ -906,13 +930,11 @@ export function subclassFeatures(tools: SubclassTools) {
       sears: fourth.sears,
       steps: fourth.steps,
       taken: fourth.taken,
-      absorbs: wards.absorbs,
       wards: wards.wards,
       flares: third.flares,
       majestic: third.majestic,
       majesty: third.majesty,
       obeys: third.obeys,
-      saveModes: third.saveModes,
       stolenBy: third.stolenBy,
       stolenFrom: third.stolenFrom,
       steals: third.steals,
@@ -925,7 +947,21 @@ export function subclassFeatures(tools: SubclassTools) {
       third.enchants(c, spell);
       fourth.divines(c, spell, level);
       wards.wards(c, spell, level);
+      wild.stirs(c, spell);
       if (action) fourth.bewitches(c, spell);
+    },
+    turnEnds: (c: C) => {
+      later.turnEnds(c);
+      wild.turnEnds(c);
+    },
+    saveModes: (c: C, t: C, spell: SpellDef): ModeReason[] => [
+      ...third.saveModes(c, t, spell),
+      ...wild.saveModes(c, t),
+    ],
+    /** The damage as it comes to `t`, where the table or a ward changes it; `null` if nothing does. */
+    absorbs: (t: C, instances: readonly DamageInstance[], defenses: Defenses) => {
+      const open = wild.exposed(t, instances, defenses);
+      return wards.absorbs(t, open ?? instances, defenses) ?? open;
     },
     attack,
     avenges,

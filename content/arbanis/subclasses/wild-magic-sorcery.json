@@ -1,0 +1,138 @@
+{
+  "id": "wild-magic-sorcery",
+  "name": "Wild Magic Sorcery",
+  "source": "arbanis",
+  "class": "sorcerer",
+  "description": "A Sorcerer whose magic breaks loose in ways nobody can foresee. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "rules": [
+        "wild_magic_surge"
+      ],
+      "resources": [
+        {
+          "id": "tides-of-chaos",
+          "name": "Tides of Chaos",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "tides-of-chaos",
+          "name": "Tides of Chaos",
+          "economy": "free",
+          "uses": "tides-of-chaos",
+          "range": 0,
+          "modifies_roll": {
+            "rolls": [
+              "attack",
+              "save",
+              "check"
+            ],
+            "when": "before",
+            "sign": "advantage",
+            "who": "ally"
+          }
+        },
+        {
+          "id": "surge-teleport",
+          "name": "Wild Magic Surge: Teleport",
+          "economy": "bonus_action",
+          "subclass": "surge_teleport"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Wild Magic Surge",
+          "text": "Once per turn, right after you cast a Sorcerer spell with a spell slot, roll a d20. On a 20, roll on the Wild Magic Surge table."
+        },
+        {
+          "name": "Tides of Chaos",
+          "text": "You can give yourself Advantage on a D20 Test before you roll. Until your next Long Rest you can do so again only once you have cast a Sorcerer spell with a slot: that spell always brings a surge."
+        }
+      ]
+    },
+    "6": {
+      "actions": [
+        {
+          "id": "bend-luck",
+          "name": "Bend Luck",
+          "economy": "reaction",
+          "uses": "sorcery-points",
+          "modifies_roll": {
+            "rolls": [
+              "attack",
+              "save",
+              "check"
+            ],
+            "when": "failure",
+            "sign": "add",
+            "dice": {
+              "count": 1,
+              "sides": 4
+            },
+            "who": "ally"
+          }
+        },
+        {
+          "id": "bend-luck-against",
+          "name": "Bend Luck",
+          "economy": "reaction",
+          "uses": "sorcery-points",
+          "modifies_roll": {
+            "rolls": [
+              "attack",
+              "save",
+              "check"
+            ],
+            "when": "success",
+            "sign": "subtract",
+            "dice": {
+              "count": 1,
+              "sides": 4
+            },
+            "who": "enemy"
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Bend Luck",
+          "text": "Right after another creature you can see rolls the d20 of a D20 Test, you can use your Reaction and a Sorcery Point to roll a d4 and add it to the roll, or take it off. The simulator offers it when it could change how the roll ends."
+        }
+      ]
+    },
+    "14": {
+      "rules": [
+        "controlled_chaos"
+      ],
+      "traits": [
+        {
+          "name": "Controlled Chaos",
+          "text": "Whenever you roll on the Wild Magic Surge table, you roll twice and choose."
+        }
+      ]
+    },
+    "18": {
+      "resources": [
+        {
+          "id": "tamed-surge",
+          "name": "Tamed Surge",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Tamed Surge",
+          "text": "Right after you cast a Sorcerer spell with a spell slot, you can choose what the table does instead of rolling, except for its last row. Once in each Long Rest."
+        }
+      ]
+    }
+  }
+}

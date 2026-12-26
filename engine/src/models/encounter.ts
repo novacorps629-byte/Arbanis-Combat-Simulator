@@ -675,6 +675,8 @@ export const SpellMarkSchema = z.object({
     "omen",
     // P53: `on` is within `by`'s Bastion of Law, which has `word` dice left.
     "bastion",
+    // P53: what `word` says of a Wild Magic Surge is still going on for `on`.
+    "surge",
   ]),
   /** What a `kept` spell needs to do the same again. */
   kept: z

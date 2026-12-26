@@ -24,13 +24,13 @@ import {
   lucky,
   type ModeReason,
   modeReason,
+  orderly,
   othersReact,
   overcomes,
   type ParryReaction,
   parryHit,
   peerlessSkill,
   type RollMode,
-  orderly,
   reactBefore,
   rerollHit,
   rerollInspired,
@@ -578,10 +578,7 @@ export function castSpell(
         spell: true,
         mode,
         within_5ft: near(),
-        modes: [
-          ...(m.attack === "ranged" ? modes : []),
-          ...(modesFor?.(index, shot) ?? []),
-        ],
+        modes: [...(m.attack === "ranged" ? modes : []), ...(modesFor?.(index, shot) ?? [])],
       };
       const plain = attackMode(caster, target, how).mode;
       const before = reactBefore(

@@ -1,7 +1,7 @@
 /**
- * Two Sorcerers outside the SRD (P53, our addition), from the sheets that Allen checked against the
- * 2024 Player's Handbook: Aberrant Sorcery and Wild Magic Sorcery. Psionic Sorcery itself is in
- * the cast action. `subclasses.ts` calls these at the same moments as its own.
+ * Sorcerers outside the SRD (P53, our addition), from the sheets that Allen checked against the 2024
+ * Player's Handbook: Aberrant Sorcery, and the short teleports of a Wild Magic Surge. Psionic
+ * Sorcery itself is in the cast action. `subclasses.ts` calls these at the same moments as its own.
  */
 
 import { ModifierSchema } from "../models/content";
@@ -47,7 +47,12 @@ export function sorcererSubclasses(tools: SubclassTools, kit: SubclassKit) {
     const unseen = foes(c).some((x) => tools.conditionsOf(x).has("invisible"));
     const walk = tools.walks(c);
     const ways = [
-      { id: "sight", label: "See Invisible", worth: unseen ? 4 : 0.5, gives: { sees_invisible: true } },
+      {
+        id: "sight",
+        label: "See Invisible",
+        worth: unseen ? 4 : 0.5,
+        gives: { sees_invisible: true },
+      },
       { id: "wings", label: "Fly", worth: 3, gives: { speeds: { fly: "speed" }, hover: true } },
       { id: "slime", label: "Slip Free", worth: held ? 5 : 0.4, gives: { slips_free: true } },
       { id: "gills", label: "Swim", worth: 0.2, gives: { speeds: { swim: 2 * walk } } },
@@ -62,7 +67,10 @@ export function sorcererSubclasses(tools: SubclassTools, kit: SubclassKit) {
         true,
         ways.map(({ id, label }) => ({ id, label })),
       );
-      const at = Math.max(0, ways.findIndex(({ id }) => id === picked));
+      const at = Math.max(
+        0,
+        ways.findIndex(({ id }) => id === picked),
+      );
       const [way] = ways.splice(at, 1);
       if (!way) break;
       const ends = { at: "start" as const, of: c.id, count: LONG, skip_current: false };
@@ -98,6 +106,12 @@ export function sorcererSubclasses(tools: SubclassTools, kit: SubclassKit) {
     switch (f.subclass) {
       case "revelation_in_flesh":
         revealed(c, Math.max(1, amount ?? 1));
+        return true;
+      case "surge_teleport":
+        if (!e.marks.some((m) => m.kind === "surge" && m.on === c.id && m.word === "hops"))
+          tools.fail(message("refusal.none_left", { name: c.name, feature: f.name }));
+        tools.checkTeleport(c, f.name, 20, to);
+        if (to) tools.teleport(c, to);
         return true;
       case "warping_implosion":
         implodes(c, to);

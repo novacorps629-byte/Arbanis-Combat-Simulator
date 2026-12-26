@@ -899,6 +899,8 @@ export function highestSpells(tools: HighestTools) {
         const hit = tools.strike(c, t, { ability: "wis", dc: m.dc ?? 10 }, m.label);
         if (hit && failed(hit)) tools.goneForGood(t, m.label);
       }
+      // A Wild Magic Surge's visitor goes home (P53).
+      if (m.kind === "surge" && m.word === "visitor") tools.goneForGood(t, m.label);
       if (m.kind === "rising" && t.position && tools.outOfFight(t)) {
         t.dusted = true; // Its body is up and about: there is nobody to bring back.
         tools.bring(c, "zombie", t.position, m.label);

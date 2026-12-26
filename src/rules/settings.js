@@ -36,6 +36,9 @@ const SETTINGS = {
   // D231: whether whoever swims in deep water fights 'underwater' (page 16), or at the 'surface', where
   // nothing changes.
   'water.swimmers': { value: 'underwater', isRight: (value) => ['underwater', 'surface'].includes(value) },
+  // D234: whether whoever falls on someone lands in the 'same' space, where whoever ends a turn is Prone
+  // unless it is Tiny or the larger one (page 14), or in the 'nearest' free one.
+  'falling.lands': { value: 'same', isRight: (value) => ['same', 'nearest'].includes(value) },
   // D94: whether someone with a weapon that reaches 10 feet can make an Opportunity Attack only when
   // a creature leaves its 'longest' reach, or also when it leaves the 5 feet of 'each' shorter one.
   'opportunity.reach': { value: 'longest', isRight: (value) => ['longest', 'each'].includes(value) },

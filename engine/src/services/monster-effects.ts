@@ -151,6 +151,12 @@ export interface MonsterTools {
   endEffect(effect: EncounterEffect, why: Message): void;
   displace(t: C, from: C, feet: number, way: "push" | "pull"): number | null;
   putAt(c: C, to: AirPoint): void;
+  /** Where `t` is in the space of `c`, which it shares, without getting in a third one's way. */
+  placeWith(c: C, t: C, place: EncounterEffect["place"]): { x: number; y: number };
+  /** Takes a condition off that it has itself, and says whether it did. */
+  sheds(t: C, condition: string): boolean;
+  /** Whether nothing keeps it from regaining Hit Points. */
+  canHeal(t: C): boolean;
   /** Why it can't stand there: a wall, or someone else. */
   isFree(c: C, to: AirPoint): boolean;
   spendLegendaryResistance(c: C, save: SaveResult | null): void;
@@ -163,7 +169,7 @@ export interface MonsterTools {
   exhaustion(c: C): number;
   breathesWater(c: C): boolean;
   /** A melee attack that it makes at once against whoever is near it. */
-  lashOut(c: C): void;
+  lashOut(c: C, why: string): void;
   /** The nonmagical armor it wears; with `metal`, only when it's of metal. */
   armorOf(c: C, metal?: boolean): { id: string; name: string; base: number } | null;
   /** The attack of a nonmagical metal weapon it has, if there is one. */
@@ -413,7 +419,7 @@ export function monsterEffects(tools: MonsterTools) {
     e.effects = e.effects.filter((y) => !gone.has(y.id) && !with_it.includes(y));
     for (const { condition } of with_it) {
       if (e.effects.some((y) => y.target === t.id && y.condition === condition)) continue;
-      if (!rest.includes(condition)) tools.applyTo(t, [{ type: "remove_condition", condition }]);
+      if (!rest.includes(condition)) tools.sheds(t, condition);
     }
     const id = `effect-${e.next_effect}`;
     const save = x.save ?? cause.against;
@@ -492,7 +498,8 @@ export function monsterEffects(tools: MonsterTools) {
           tools.endEffect(y, message("why.swallowed"));
       }
       const [who, by] = hangsOn({ place: x.place } as EncounterEffect) ? [c, t] : [t, c];
-      if (by.position) tools.putAt(who, { ...by.position, altitude: by.altitude });
+      if (by.position)
+        tools.putAt(who, { ...tools.placeWith(by, who, x.place), altitude: by.altitude });
     }
     return true;
   };
@@ -560,7 +567,9 @@ export function monsterEffects(tools: MonsterTools) {
         continue;
       const under = e.effects.some((y) => y.target === t.id && y.label === label && !y.tied_to);
       if (x.again_drains && under) {
-        drain(c, t, roll(x.again_drains, rng).total, label);
+        const { rolls: dice, total } = roll(x.again_drains, rng);
+        rng.note?.({ kind: "chance", by: c.id, dice, total, why: label });
+        drain(c, t, total, label);
         continue;
       }
       if (x.damage.length) {
@@ -625,7 +634,8 @@ export function monsterEffects(tools: MonsterTools) {
           tools.endEffect(y, message("why.released"));
       }
       if (x.weakens) {
-        const amount = roll(x.weakens.dice, rng).total;
+        const { rolls: dice, total: amount } = roll(x.weakens.dice, rng);
+        rng.note?.({ kind: "chance", by: c.id, dice, total: amount, why: label });
         const { ability } = x.weakens;
         notes.push(
           message("monster.weakens", {
@@ -648,8 +658,8 @@ export function monsterEffects(tools: MonsterTools) {
       if (x.babbles) {
         // "The target rolls 1d8 to determine what it does during the current turn"
         const [d8] = roll("1d8", rng).rolls;
-        rng.note?.({ kind: "bonus_die", by: t.id, dice: [d8 ?? 1], total: d8 ?? 1, why: label });
-        if ((d8 ?? 1) >= 7) tools.lashOut(t);
+        rng.note?.({ kind: "chance", by: t.id, dice: [d8 ?? 1], total: d8 ?? 1, why: label });
+        if ((d8 ?? 1) >= 7) tools.lashOut(t, label);
       }
       if (x.corrodes) corrode(t, x.corrodes, label);
       if (x.exhausts) {

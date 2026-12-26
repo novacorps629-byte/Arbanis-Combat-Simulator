@@ -921,3 +921,16 @@ From the review of group 5, checked the same way:
 - **Spirits.** A Tricksy spirit's Darkness is right beside it. Summon Fey isn't on the Sorcerer's list.
 
 The tests are in `test/rules/fifth-corrections.rules.js`, and those of the tactics in `test/ai/phb-fourth.rules.js` and `phb-fifth.rules.js`.
+
+### Corrections after the stress test (2026-12-26)
+
+From Antigravity's stress test of 196 fights, and the same mistakes in other places.
+
+- **Fights that stopped.** Rays and darts after the one that killed a character are lost, as they are after the one that defeated a monster. `sheds` takes off only a condition that a creature has itself, not one that comes with another: for Searing Vengeance, Power Word Heal, a suppressed spell and the conditions that a feature removes. Whoever Searing Vengeance can't heal, because something keeps it from regaining Hit Points, stays down and still makes its Death Saving Throw.
+- **Sharing a space.** What hangs on to a creature, or is held in its space, keeps out of a third creature's space (`placeWith`): over another part of the space it shares, or else right beside it. It also stays in the air with whoever carries it, and comes down with it. Levitate stops under someone who is in the air above.
+- **Falling on someone.** The SRD doesn't say where a creature lands. New setting `landing`: the `same` space (the default, D234), where whoever ends a turn is Prone (p. 14), or the `nearest` free one.
+- **Dice.** The dice of Gibbering's random target, of `weakens` (Draining Swipe), of `again_drains` (the Death Dog's Bite) and of whom a Wand of Wonder leaves out have a note. Gibbering's d8 and the d6 of Reflective Carapace are of the kind `chance`, so they don't count as a bonus to the next roll.
+
+- `src/services/encounter.ts`, `monster-effects.ts`, `highest-spells.ts` and `subclasses-fourth.ts`, `src/models/encounter.ts` and `src/messages/en.ts` have the changes. `schemas/` is regenerated.
+
+The tests are in `test/rules/stress-corrections.rules.js`, outside the engine.

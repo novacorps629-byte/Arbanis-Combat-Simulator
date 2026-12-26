@@ -275,6 +275,7 @@ export const MESSAGES_EN = {
   "explore.pace":
     "Travel pace: {pace, select, fast {Fast} normal {Normal} slow {Slow} other {{pace}}}.",
   "move.falls": "{name} falls {feet} feet.",
+  "move.lands_beside": "Someone is in the space below, so {name} lands in the nearest free one.",
   "move.shares_space":
     "{name} ends its turn in another creature's space: it has the Prone condition.",
   "move.pushed":

@@ -976,6 +976,6 @@ What the monsters of the second batch (D178) do that nothing before them did. Th
 - `src/models/content.ts`, `src/models/encounter.ts`: the new values.
 - `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/traits.ts`, `src/services/encounter.ts`, `src/services/monster-effects.ts`: the rules.
 - `src/messages/en.ts`: the questions and the lines in the log.
-- `schemas/`: regenerated with `npm run content`.
+- `schemas/`: regenerated with `npm run content`. `scripts/compile-content.ts` now writes a shape that is used in many places once. The monsters' schema had grown to 11 MB, too much for a validator, and is 113 KB.
 
 The tests are in `test/rules/arbanis-creatures.rules.js` and `test/rules/templates.rules.js`, outside the engine.

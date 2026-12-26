@@ -132,7 +132,11 @@ test('a Bard and a Warlock finish their fights at levels 5, 11, 17 and 20', () =
 
 test('the tactics count the second attack of Thirsting Blade, and use the real save DC for Hellish Rebuke', () => {
   const me = hero('warlock', 5, { name: 'warlock-ai-thirst-5', wanted: ['fiend-patron', 'pact-of-the-blade', 'thirsting-blade', 'hellish-rebuke', 'eldritch-blast'] });
-  const state = scene([`${me} E5`], ['ogre F5'], me, tough('ogre', me));
+  // With a slot left it casts instead (P28), so this is once both are gone.
+  const state = scene([`${me} E5`], ['ogre F5'], me, (copy, get) => {
+    tough('ogre', me)(copy, get);
+    copy.characters[me].state.pact_slots_spent = 2;
+  });
   const { ids } = turnOf(state, me);
   assert.equal(ids.filter((id) => id.startsWith('attack:') && id.includes('Pact Weapon')).length, 2, ids.join(', '));
   const hurt = scene([`${me} E5`], ['ogre F5'], 'ogre', tough(me, 'ogre'));

@@ -260,6 +260,8 @@ export const EncounterCombatantSchema = z.object({
       count: z.int().min(0),
       /** The feature that granted them (Open Hand Technique needs Flurry of Blows). */
       feature: z.string().optional(),
+      /** Only against a creature that it has moved so many feet straight toward (Stoop; P38). */
+      run: z.int().optional(),
     })
     .nullable()
     .default(null),
@@ -1271,6 +1273,8 @@ export const EncounterSettingsSchema = z
     split_maximum: z.enum(["half", "whole"]).optional(),
     /** Whether a company fights in sight of its banner (P38). */
     banner: z.enum(["none", "flying"]).optional(),
+    /** Whether its enemies know a creature's weak spot (P38). */
+    weak_spot: z.enum(["secret", "known"]).optional(),
     /**
      * What Polymorph goes by for a creature with neither a Challenge Rating nor a level (a Giant
      * Insect): a rating of `zero` (the default), or the level of the spell that called it.
@@ -2026,6 +2030,8 @@ export const EncounterActionSchema = z
       target: z.string().optional(),
       effect: z.string(),
     }),
+    /** An action against a creature whose secret the actor knows (Weak Spot; P38). */
+    z.object({ type: z.literal("weak_spot"), force, id: z.string(), target: z.string() }),
     /** An attack on what holds a creature (a web, a tentacle): one of its attacks (P31; ours). */
     z.object({
       type: z.literal("sever"),

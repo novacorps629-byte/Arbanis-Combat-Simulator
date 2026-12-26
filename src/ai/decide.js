@@ -162,7 +162,10 @@ function takeTurn(state, scene, ahead) {
     const first = mainHere + (here.does.bonus?.value ?? 0);
     const there = mainBest + (best.does.bonus?.value ?? 0);
     const patient = first > LITTLE && first >= there - LITTLE;
-    if (gain > LITTLE) add(patient ? Math.min(gain, first / 2) : gain + first, best.place.move, `${describe(best)}`);
+    // Stoop (P38): straight at someone, for the strike that comes with it.
+    const straight = moves.filter(({ straight: at }) => at && scene.standing.some(({ id }) => id === at))
+      .sort((a, b) => Number(b.straight === (best.does.main ?? best.does.bonus)?.target.x.id) - Number(a.straight === (best.does.main ?? best.does.bonus)?.target.x.id) || a.feet - b.feet)[0];
+    if (gain > LITTLE) add(patient ? Math.min(gain, first / 2) : gain + first, straight ?? best.place.move, `${describe(best)}`);
   }
 
   // A phantasm hurts it every turn until it sees through it (Phantasmal Force).

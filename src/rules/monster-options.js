@@ -211,13 +211,53 @@ export function addMonster(state, me, { add, canPay }) {
     }
     // Prowl: "At the end of this movement, the weretiger can take the Hide action."
     // Drop from Above (P38): a trait that is something to do, once it is up a wall.
-    for (const { name, deed } of def.traits) if (deed) addDeed(state, me, deed, { cost: 'free', action: { type: 'deed', id: me.id, ability: name } }, add);
+    for (const { name, deed, per_day: most } of def.traits) if (deed && !(most && me.daily_used[name] >= most)) addDeed(state, me, deed, { cost: 'free', action: { type: 'deed', id: me.id, ability: name } }, add, canPay);
     if (me.owed === 'Hide') add({ kind: 'action', named: 'hide-after', cost: 'free', label: 'Hide', action: { type: 'hide', id: me.id } });
   }
   addEndings(state, me, { add, canPay });
+  addRuns(state, me, add);
+  // Weak Spot (P38): whoever knows the secret speaks of it.
+  if (canPay.action && state.settings['weakSpot.known'] === 'known') {
+    for (const x of enemiesOf(state, me)) {
+      const trait = blockOf(state, x)?.traits.find(({ weak_spot: rule }) => rule);
+      const action = { type: 'weak_spot', id: me.id, target: x.id };
+      if (!trait || engineCheck(state, action).length) continue;
+      const { ability, dc } = trait.weak_spot;
+      const chance = Math.min(1, Math.max(0, (dc - 1 - viewOf(state, x.id).saving_throws[ability]) / 20));
+      add({ kind: 'action', cost: 'action', label: `Speak of ${x.name}'s ${trait.name}`, target: x.id, chance, silences: true, action });
+    }
+  }
 }
 
-function addDeed(state, me, deed, { cost, action }, add) {
+/** Stoop (P38): the way straight to each enemy, because the attack that comes with it asks for one. */
+function addRuns(state, me, add) {
+  const { count = 0, run } = me.granted_attacks ?? {};
+  if (!run || !count) return;
+  for (const x of enemiesOf(state, me)) {
+    const path = straightTo(state, me, x);
+    const action = { type: 'move', id: me.id, path };
+    if (path.length * 5 < run || engineCheck(state, action).length) continue;
+    const to = squareName(path.at(-1));
+    add({ id: `move:straight:${x.id}`, kind: 'move', cost: 'movement', label: `Move straight at ${x.name} to ${to} (${path.length * 5} feet)`, to, feet: path.length * 5, straight: x.id, action });
+  }
+}
+
+/** The squares on the line from one creature to another, up to the first beside it. */
+function straightTo(state, me, x) {
+  const [own, them] = [spaceOf(state, me.id), spaceOf(state, x.id)];
+  const middle = ({ position, size }) => ({ x: position.x + size / 2, y: position.y + size / 2 });
+  const [a, b] = [middle(own), middle(them)];
+  const steps = Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)));
+  const path = [];
+  for (let i = 1; i <= steps; i++) {
+    const at = { x: Math.round(own.position.x + ((b.x - a.x) * i) / steps), y: Math.round(own.position.y + ((b.y - a.y) * i) / steps) };
+    path.push(at);
+    if (feetBetween(state, { ...own, position: at }, them) <= 5) break;
+  }
+  return path;
+}
+
+function addDeed(state, me, deed, { cost, action }, add, canPay = {}) {
   const def = blockOf(state, me);
   const label = plain(action.ability);
   const offer = (more = {}, change = {}) => add({ kind: 'ability', cost, label, ...more, action: { ...action, ...change } });
@@ -260,10 +300,10 @@ function addDeed(state, me, deed, { cost, action }, add) {
     }
     case 'bolster':
       for (const x of state.encounter.combatants) {
-        if (x.side !== me.side || !x.position || isDown(state, x)) continue;
+        if (x.side !== me.side || !x.position || isDown(state, x) || (deed.feet === 0 && x.id !== me.id)) continue;
         const { dice, bonus } = deed.temp_hp;
-        const does = { roll: 'none', damage: { ...NOTHING }, temporary: averageOf(dice) + bonus, modifiers: deed.modifiers, lays: label, range: 1000, limited: true };
-        offer({ label: `${label} for ${x.name}`, target: x.id, does }, { target: x.id });
+        const does = { roll: 'none', damage: { ...NOTHING }, temporary: (dice ? averageOf(dice) : 0) + bonus, modifiers: deed.modifiers, lays: label, range: 1000, limited: true };
+        offer({ label: deed.feet === 0 ? label : `${label} for ${x.name}`, target: x.id, does }, { target: x.id });
       }
       return;
     // Lay On Hands (P38): itself or an ally beside it, who is hurt or has what it ends.
@@ -271,11 +311,17 @@ function addDeed(state, me, deed, { cost, action }, add) {
       for (const x of state.encounter.combatants) {
         if (x.side !== me.side || !x.position || isDead(state, x) || feetTo(x) > 5) continue;
         const { hp, max_hp: most, conditions } = viewOf(state, x.id);
-        const cures = deed.ends.filter((id) => conditions.includes(id));
-        if (hp >= most && !cures.length) continue;
-        const does = { roll: 'none', damage: { ...NOTHING }, heal: deed.hp, ...(cures.length ? { cures } : {}), range: 5, limited: true };
+        const left = deed.pool ? deed.hp - (me.daily_used[action.ability] ?? 0) : deed.hp;
+        const cures = deed.ends.filter((id) => conditions.includes(id) && left >= (deed.pool?.ends ?? 0));
+        if (left <= 0 || (hp >= most && !cures.length)) continue;
+        const does = { roll: 'none', damage: { ...NOTHING }, heal: left - (cures.length ? deed.pool?.ends ?? 0 : 0), ...(cures.length ? { cures } : {}), range: 5, limited: true };
         offer({ label: `${label} on ${x.id === me.id ? 'itself' : x.name}`, target: x.id, does }, { target: x.id });
       }
+      return;
+    // Sacred Weapon (P38): "part of an attack", so only when one is coming.
+    case 'hallow':
+      if (!canPay.action || state.encounter.marks.some(({ on, modifier }) => on === me.id && modifier?.hallows)) return;
+      offer({ target: me.id, does: { roll: 'none', damage: { ...NOTHING }, weaponBonus: deed.bonus, attack: deed.attack, lays: label, range: 0, limited: true } });
       return;
     // A Pinch of Dust (P38): which spell comes back, if one was cast.
     case 'refresh': {

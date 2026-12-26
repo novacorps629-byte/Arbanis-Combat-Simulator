@@ -1,0 +1,185 @@
+{
+  "id": "tomb-knight-captain",
+  "name": "Tomb Knight Captain",
+  "source": "arbanis",
+  "description": "The first of the Tomb Knights, who has never sat down. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid (Elf, Paladin)",
+  "alignment": "Lawful Neutral",
+  "armor_class": 20,
+  "initiative": 5,
+  "hit_points": 170,
+  "hit_dice": "20d8+80",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 20,
+    "dex": 12,
+    "con": 18,
+    "int": 14,
+    "wis": 16,
+    "cha": 20
+  },
+  "saving_throws": {
+    "str": 5,
+    "dex": 1,
+    "con": 8,
+    "int": 2,
+    "wis": 7,
+    "cha": 9
+  },
+  "skills": {
+    "athletics": 9,
+    "history": 6,
+    "perception": 7
+  },
+  "gear": "Longsword, Plate Armor, Shield",
+  "senses": "Darkvision 60 ft.; Passive Perception 17",
+  "passive_perception": 17,
+  "languages": "Common, Elvish",
+  "cr": "11",
+  "xp": 7200,
+  "proficiency_bonus": 4,
+  "multiattack": 3,
+  "traits": [
+    {
+      "name": "Aura",
+      "text": "The knight has Advantage on saving throws to avoid or end the Charmed condition. While the knight doesn't have the Incapacitated condition, its allies within 30 feet have the same Advantage.",
+      "save_against": {
+        "conditions": [
+          "charmed"
+        ],
+        "shares": 30
+      }
+    },
+    {
+      "name": "Deaf to Demons",
+      "text": "The knight has Advantage on saving throws against the spells and abilities of Fiends, and magic can't put it to sleep.",
+      "saves_from": [
+        "fiend"
+      ],
+      "sleepless": true
+    },
+    {
+      "name": "Righteous Blade",
+      "text": "Once per turn when the knight hits a creature with an attack roll, the target takes an extra 9 (2d8) Radiant damage.",
+      "charged": {
+        "dice": "2d8",
+        "type": "radiant"
+      }
+    },
+    {
+      "name": "Last Stand (1/Day)",
+      "per_day": 1,
+      "text": "If the knight would drop to 0 Hit Points and isn't killed outright, it drops to 1 Hit Point instead, and each Tomb Knight that can see it gains 10 Temporary Hit Points.",
+      "last_stand": {
+        "monsters": [
+          "tomb-knight"
+        ],
+        "temp_hp": 10
+      }
+    },
+    {
+      "name": "Two Reactions",
+      "text": "The knight can take two Reactions per round, but only one per turn.",
+      "more_reactions": 1
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The knight makes three Longsword attacks."
+    },
+    {
+      "name": "Longsword",
+      "text": "_Melee Attack Roll:_ +9, reach 5 ft. _Hit:_ 9 (1d8 + 5) Slashing damage plus 9 (2d8) Radiant damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 9,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 9,
+            "dice": "1d8",
+            "bonus": 5,
+            "type": "slashing"
+          },
+          {
+            "average": 9,
+            "dice": "2d8",
+            "type": "radiant"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spellcasting",
+      "text": "The knight casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 17): 2/Day Each: Command, Daylight, Dispel Magic. 1/Day Each: Banishment, Zone of Truth.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 17,
+        "attack_bonus": 9,
+        "spells": [
+          {
+            "spell": "command",
+            "per_day": 2
+          },
+          {
+            "spell": "daylight",
+            "per_day": 2
+          },
+          {
+            "spell": "dispel-magic",
+            "per_day": 2
+          },
+          {
+            "spell": "banishment",
+            "per_day": 1
+          },
+          {
+            "spell": "zone-of-truth",
+            "per_day": 1
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Lay On Hands (1/Day)",
+      "per_day": 1,
+      "text": "The knight touches itself or a creature within 5 feet. The target regains 50 Hit Points, and the Poisoned condition ends on it.",
+      "deed": {
+        "do": "mend",
+        "hp": 50,
+        "ends": [
+          "poisoned"
+        ]
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "No Farther",
+      "text": "_Trigger:_ A creature the knight can see moves within 5 feet of it. _Response:_ The knight makes one Longsword attack against that creature. On a hit, the creature's Speed is 0 until the end of the turn.",
+      "reacts": {
+        "to": "enters",
+        "within": 5,
+        "uses": "Longsword"
+      }
+    },
+    {
+      "name": "\"Hold\"",
+      "text": "_Trigger:_ A Tomb Knight within 30 feet that can hear the knight is hit by an attack roll. _Response:_ That Tomb Knight adds 3 to its AC against that attack, possibly causing it to miss.",
+      "reacts": {
+        "to": "guards",
+        "ac": 3,
+        "within": 30,
+        "monsters": [
+          "tomb-knight"
+        ]
+      }
+    }
+  ]
+}

@@ -108,6 +108,8 @@ export interface Senses {
   readonly devils_sight?: number;
   /** Lasting areas that it sees through, though they are Heavily Obscured for others (our addition). */
   readonly sees_through?: readonly string[];
+  /** Fog and smoke don't block its sight within so many feet (P38). */
+  readonly fog_sight?: number;
   /** It has the Blinded condition: only Blindsight helps. */
   readonly blinded?: boolean;
   /** What it looks at has the Invisible condition: only Blindsight or Truesight helps. */

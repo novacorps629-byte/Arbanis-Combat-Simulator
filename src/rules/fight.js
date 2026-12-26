@@ -510,6 +510,7 @@ export const context = (state, rng) => ({
     unrated: state.settings['polymorph.unrated'],
     suffocating: state.settings['suffocating.starts'],
     banner: state.settings['company.banner'],
+    weak_spot: state.settings['weakSpot.known'],
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
     wind: state.settings['wind.turned'],
     raised: state.settings['weirdWords.covers'] === 'all' ? 'all' : 'first',
@@ -750,6 +751,7 @@ const ALLOWED = {
   save_action: ['ability', 'targets', 'area', 'multiattack', 'replaces', 'path'],
   deed: ['regains', 'ability', 'to', 'target', 'multiattack', 'form', 'targets', 'trees', 'ally', 'attack', 'item'],
   undo: ['target', 'effect'],
+  weak_spot: ['target'],
   sever: ['effect', 'attack'],
   let_go: ['effect'],
   move: ['path', 'drags'],
@@ -1096,7 +1098,8 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
       const how = `${action.attack}${action.thrown ? ' (thrown)' : ''}${action.bonus ? ' (Bonus Action)' : ''}`;
       for (const target of prey ? (targets?.ids ?? []).filter((id) => prey.includes(id)) : enemies(targets?.ids ?? [])) {
         const { choose, usual } = attackChoices(state, me, action);
-        add({ kind: 'attack', cost, label: `${how} at ${name(target)}`, target, ...choose, action: { ...action, ...usual, target } });
+        const stooped = action.granted && me.granted_attacks?.run ? { stooped: true } : {};
+        add({ kind: 'attack', cost, label: `${how} at ${name(target)}`, target, ...choose, ...stooped, action: { ...action, ...usual, target } });
         // A Versatile weapon does more damage in two hands, which leaves none for a Shield (page 90).
         if (twoHanded.has(action.attack) && !action.thrown && !action.light_extra) {
           add({ kind: 'attack', cost, label: `${how} (two hands) at ${name(target)}`, target, ...choose, action: { ...action, ...usual, target, two_handed: true } });
@@ -1132,7 +1135,9 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
           }
           continue;
         }
-        add({ kind: 'action', cost: 'bonus_action', label, action: { type, id: who, bonus_action: true } });
+        // Stoop (P38): an attack comes with it, after a run.
+        const stoops = blockOf(state, me)?.bonus_actions.find((line) => line.stoops)?.stoops;
+        add({ kind: 'action', cost: 'bonus_action', label, ...(stoops && canPay.bonus_action ? { stoops } : {}), action: { type, id: who, bonus_action: true } });
         if (type === 'dash') addDashes({ bonus_action: true }, 'bonus_action', ' as a Bonus Action');
       }
     }

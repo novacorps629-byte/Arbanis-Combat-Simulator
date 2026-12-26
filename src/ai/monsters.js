@@ -89,6 +89,33 @@ export function monsterSteps(scene, { options, here, acted, moves }) {
     const more = 2 * strikeFrom(scene, me.space);
     if (!acted && more > 0) add(more - 0.5 * price(scene, { limited: true }), option, 'to strike twice more', true);
   }
+  // Sacred Weapon (P38): it costs nothing but one of its uses, with someone in reach to strike.
+  for (const option of options.filter(({ action, cost, does }) => action.type === 'deed' && cost === 'free' && does?.weaponBonus)) {
+    const { weaponBonus: bonus, attack } = option.does;
+    const near = nearest <= (me.strikes.find(({ name }) => name === attack)?.reach ?? 5);
+    const { damage = 0 } = me.strikes.find(({ name }) => name === attack) ?? {};
+    const more = (scene.profile.priorities.kill / 3) * 0.05 * bonus * damage * me.attacksPerAction * TURNS;
+    if (!acted && near) add(more - 0.3 * price(scene, { limited: true }), option, 'to hit more often', true);
+  }
+  // Stoop (P38): Dash, or Disengage when it is near enough, for a strike more after a straight run.
+  for (const option of options.filter(({ stoops }) => stoops)) {
+    const { attack, feet } = option.stoops;
+    const dashes = option.action.type === 'dash';
+    const far = me.speed * (dashes ? 2 : 1) + 5;
+    const prey = standing.filter((x) => x.near >= feet + 5 && x.near <= far);
+    const more = Math.max(0, ...prey.map((x) => strikeFrom(scene, x.space, { attack, only: x })));
+    if (more > 0) add(more - (dashes ? 0.01 : 0), option, 'to strike once more after a run', !acted);
+  }
+  // And that strike before anything else, because the next step can end the run.
+  for (const option of options.filter(({ stooped }) => stooped)) {
+    const x = find(option.target);
+    if (x && !x.down) add(strikeFrom(scene, me.space, { attack: option.action.attack, only: x }), option, 'for the run', true);
+  }
+  // Weak Spot (P38): its spells and Legendary Actions are gone for a turn, which is worth part of what it does.
+  for (const option of options.filter(({ silences }) => silences)) {
+    const x = find(option.target);
+    if (x && !x.down) add(option.chance * 0.4 * harm(scene, x.power), option, `to silence ${x.name}`);
+  }
   // Manacles (P38): whoever is held or helpless beside it.
   for (const option of options.filter(({ action, chance }) => action.type === 'deed' && chance !== undefined)) {
     const x = find(option.target);

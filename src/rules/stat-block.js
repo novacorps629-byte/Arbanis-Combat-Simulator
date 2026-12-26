@@ -86,7 +86,7 @@ const WORKING_KEYS = [
   'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground',
   'blurred', 'always_has', 'reactive', 'magic_proof', 'opened_by', 'bound',
   'adhesive', 'origin', 'deed', 'reacts', 'heads', 'head_reactions', 'limbs',
-  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'saves_from', 'sleepless', 'more_reactions', 'foresees', 'attuned', 'bloodied_open', 'upsets',
+  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'saves_from', 'sleepless', 'more_reactions', 'foresees', 'attuned', 'bloodied_open', 'upsets', 'last_stand', 'fog_sight', 'save_aura', 'weak_spot', 'stoops',
 ];
 
 const modifier = (score) => Math.floor((score - 10) / 2);
@@ -1125,7 +1125,7 @@ export function unreadPart(entry, origin = null) {
 const MOVES_FIRST = /^The [^.]+? (?:can )?moves? up to (half )?its (Fly )?Speed( without provoking Opportunity Attacks)?(?:,? and |\.\s*|$)/i;
 const TELEPORTS_FIRST = /^The [^.]+? (?:can )?teleports? up to (\d+) feet to an unoccupied space (?:that )?it can see(?:,? and |\.\s*|$)/i;
 const FLIES_LAST = /, and it can fly up to half its Fly Speed(?=\.)/i;
-const ONCE = /(?:Failure or Success:\s*)?The [^.]+? can't take this action again until the start of (?:its|her|his) next turn\.?/i;
+const ONCE = /(?:_?Failure or Success:_?\s*)?The [^.]+? can't take this action again until the start of (?:its|her|his) next turn\.?/i;
 
 /** The words of a Legendary Action, without the ones that say how often. */
 const legendaryWords = (text) => asciiDash(stripInlineMd(text)).replace(/\s+/g, ' ').replace(ONCE, '').trim();
@@ -1145,8 +1145,10 @@ export function unreadLegendary(entry, origin = null) {
   const words = legendaryWords(entry.text).replace(entry.deed_last ? FLIES_LAST : /$^/, '');
   const rest = entry.deed && !entry.deed_last ? words.replace(MOVES_FIRST, '').replace(TELEPORTS_FIRST, '') : words;
   // Chewers from the Wall, Call the Stalkers (P38): `deed` has the monster, the distance and who comes.
-  if (['summon', 'command'].includes(entry.deed?.do)) return '';
-  if (entry.save) return parseSave(entry.text.replace(/\s+/g, ' ').replace(ONCE, ''), origin)?.left ?? '';
+  if (['summon', 'command', 'drink'].includes(entry.deed?.do)) return '';
+  // Remember (P38): `spends_reaction` is what the reader leaves as text.
+  const told = entry.save?.effects?.some((x) => x.spends_reaction) ? /,? and the target loses its next Reaction/ : /$^/;
+  if (entry.save) return parseSave(entry.text.replace(/\s+/g, ' ').replace(ONCE, '').replace(told, ''), origin)?.left ?? '';
   if (entry.casts) return rest.split(/(?<=\.) /).filter((x) => !/\bcasts?\b/i.test(x)).join(' ');
   if (entry.attacks?.length) return rest.replace(/^(?:it|the [^.]+?) makes? (?:one|a|an) [A-Z][^.,]*? attack\.?/i, '').trim();
   if (entry.uses) return rest.replace(/^If the [^,]+? has at least one creature Charmed or Grappled, (?=it )/, '').replace(entry.regains ? / and regains \d+ \(\d+d\d+\) Hit Points/i : /$^/, '').replace(/^(?:it|the [^.]+?) uses [^.,]+?\.?$/i, '').trim();

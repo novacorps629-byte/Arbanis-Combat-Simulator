@@ -1512,6 +1512,29 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "weak_spot"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "target"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "sever"
             },
             "force": {
@@ -3571,6 +3594,46 @@
                     "type": "boolean"
                   },
                   "move_or_action": {
+                    "type": "boolean"
+                  },
+                  "hallows": {
+                    "type": "object",
+                    "properties": {
+                      "attack": {
+                        "type": "string"
+                      },
+                      "bonus": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "acid",
+                          "bludgeoning",
+                          "cold",
+                          "fire",
+                          "force",
+                          "lightning",
+                          "necrotic",
+                          "piercing",
+                          "poison",
+                          "psychic",
+                          "radiant",
+                          "slashing",
+                          "thunder"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "attack",
+                      "bonus",
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "no_spells": {
                     "type": "boolean"
                   },
                   "one_attack": {

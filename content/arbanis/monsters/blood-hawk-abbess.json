@@ -1,0 +1,130 @@
+{
+  "id": "blood-hawk-abbess",
+  "name": "Blood Hawk Abbess",
+  "source": "arbanis",
+  "description": "The head of an order that never strikes first. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid (Human, Monk)",
+  "alignment": "Neutral Good",
+  "armor_class": 19,
+  "initiative": 7,
+  "hit_points": 130,
+  "hit_dice": "20d8+40",
+  "speed": {
+    "walk": 50
+  },
+  "abilities": {
+    "str": 12,
+    "dex": 18,
+    "con": 14,
+    "int": 14,
+    "wis": 20,
+    "cha": 16
+  },
+  "saving_throws": {
+    "str": 4,
+    "dex": 7,
+    "con": 2,
+    "int": 2,
+    "wis": 8,
+    "cha": 3
+  },
+  "skills": {
+    "acrobatics": 7,
+    "insight": 8,
+    "perception": 8,
+    "stealth": 7
+  },
+  "senses": "Passive Perception 18",
+  "passive_perception": 18,
+  "languages": "Common plus two other languages",
+  "cr": "8",
+  "xp": 3900,
+  "proficiency_bonus": 3,
+  "multiattack": 3,
+  "traits": [
+    {
+      "name": "Answer in Kind",
+      "text": "The Abbess has Advantage on attack rolls against any creature that has dealt damage to the Abbess or one of her allies since the start of her last turn.",
+      "attack_advantage": "avenges"
+    },
+    {
+      "name": "Hold the Nest",
+      "text": "While an ally is within 5 feet of the Abbess, both of them have Advantage on saving throws to avoid or end the Frightened, Grappled, or Prone condition.",
+      "save_against": {
+        "conditions": [
+          "frightened",
+          "grappled",
+          "prone"
+        ],
+        "ally_within": 5,
+        "shares": 5
+      }
+    },
+    {
+      "name": "Two Reactions",
+      "text": "The Abbess can take two Reactions per round, but only one per turn.",
+      "more_reactions": 1
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The Abbess makes three Talon Strike attacks."
+    },
+    {
+      "name": "Talon Strike",
+      "text": "_Melee Attack Roll:_ +7, reach 5 ft. _Hit:_ 13 (2d8 + 4) Bludgeoning damage. Once per turn, the target must also succeed on a DC 16 Constitution saving throw, or its Speed is 0 and it can't take Reactions until the start of the Abbess's next turn.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 7,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 13,
+            "dice": "2d8",
+            "bonus": 4,
+            "type": "bludgeoning"
+          }
+        ],
+        "on_hit": [
+          {
+            "once_a_turn": true,
+            "save": {
+              "ability": "con",
+              "dc": 16
+            },
+            "until": "start_of_mine",
+            "modifiers": [
+              {
+                "speed_zero": true,
+                "no_reactions": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Stoop",
+      "text": "The Abbess takes the Dash or Disengage action. Her jump distance is doubled until the end of the turn. If she moves at least 20 feet straight toward a creature this turn, she can make one Talon Strike against it as part of this Bonus Action.",
+      "stoops": {
+        "attack": "Talon Strike",
+        "feet": 20
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "Into the Wind",
+      "text": "_Trigger:_ A creature the Abbess can see within 30 feet is hit by an attack roll. _Response:_ The Abbess moves up to her Speed toward that creature without provoking Opportunity Attacks. If she ends the move within 5 feet of the creature, she takes the hit instead.",
+      "reacts": {
+        "to": "ally_hit",
+        "within": 30,
+        "share": 1
+      }
+    }
+  ]
+}

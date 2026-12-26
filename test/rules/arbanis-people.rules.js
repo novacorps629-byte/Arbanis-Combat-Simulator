@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyOption, legalOptions, viewOf } from '../../src/rules/fight.js';
-import { attackWith, change, conditionsOf, dice, fight, find, hold, hurtBy, roll, standing, taking, turnOf, untilTurnOf, uses, yes } from './dummies.js';
+import { decide } from '../../src/ai/decide.js';
+import { attackWith, change, conditionsOf, dice, fight, find, from, hold, hurtBy, roll, standing, taking, turnOf, untilTurnOf, uses, yes } from './dummies.js';
 
 /** Says yes when it is asked about this ability, and no to everything else. */
 const only = (name) => (answers) => answers.find(({ label, id }) => label.includes(name) && id !== 'decline' && !label.startsWith('No: ')) ?? undefined;
@@ -272,4 +273,216 @@ test('Feel It: whoever hurts someone else feels it, 20 at most and half on a suc
   const seen = turnOf(fight(['pain-giver A1', 'pain-taker A3'], ['weak D1']), 'weak');
   const { state } = taking(dice(seen, [20, 15]), attackWith('weak', 'arrow', 'pain-taker'));
   assert.ok(conditionsOf(state, 'pain-giver').includes('upset'), 'it saw the other one hurt');
+});
+
+// --- the marshal, the Abbess and the captain ------------------------------------------------------
+
+test("You Will Answer to Me: Disadvantage against anyone but the marshal, until the marshal's next turn", () => {
+  const start = standing(fight(['grand-marshal-blackthorn A1', 'ogre C1'], ['weak B1']), 'grand-marshal-blackthorn');
+  const { state } = taking(start, uses(start, '"You Will Answer to Me"')[0]);
+  const next = turnOf(state, 'weak');
+  const dicesOf = (target) => taking(next, attackWith('weak', 'fire', target)).events.find(({ type }) => type === 'attack').dice.length;
+  assert.equal(dicesOf('ogre'), 2);
+  assert.equal(dicesOf('grand-marshal-blackthorn'), 1);
+});
+
+test('In My Place: the marshal takes the whole hit', () => {
+  const start = turnOf(fight(['grand-marshal-blackthorn A1', 'ogre B1'], ['weak D1']), 'weak');
+  const { events } = taking(dice(start, [20, 15]), attackWith('weak', 'fire', 'ogre'), only('In My Place'));
+  assert.equal(hurtBy(events, 'ogre'), 0);
+  assert.equal(hurtBy(events, 'grand-marshal-blackthorn'), 10);
+});
+
+test('Lay On Hands (1/Day): 50 Hit Points, and no longer Poisoned', () => {
+  const start = standing(fight(['tomb-knight-captain A1', 'ogre B1'], ['weak H1']), 'tomb-knight-captain', (_, get) => {
+    Object.assign(get('ogre'), { hp: 5, conditions: ['poisoned'] });
+  });
+  const { state } = taking(start, uses(start, 'Lay On Hands (1/Day)').find(({ target }) => target === 'ogre'));
+  assert.equal(find(state, 'ogre').hp, 55);
+  assert.ok(!conditionsOf(state, 'ogre').includes('poisoned'));
+  assert.equal(uses(standing(state, 'tomb-knight-captain', (_, get) => { get('tomb-knight-captain').used.bonus_action = false; }), 'Lay On Hands (1/Day)').length, 0);
+});
+
+test('Stoop: one Talon Strike more, only after 20 feet straight toward the creature', () => {
+  const start = turnOf(fight(['blood-hawk-abbess A5'], ['weak G5']), 'blood-hawk-abbess');
+  const stoop = (state) => legalOptions(state, { moves: false }).find(({ stoops }) => stoops);
+  const extra = (state) => legalOptions(state, { moves: false }).filter(({ action, target }) => action.granted && target === 'weak');
+  const count = (state) => {
+    // Everything the action gives is gone, so what is left comes from Stoop.
+    const spent = change(state, (_, get) => { get('blood-hawk-abbess').used.action = true; get('blood-hawk-abbess').attacks_left = 0; });
+    return extra(taking(spent, stoop(spent)).state).length;
+  };
+  assert.ok(count(taking(start, goes(start, 'blood-hawk-abbess', 'F5')).state) > 0);
+  assert.equal(count(taking(start, goes(start, 'blood-hawk-abbess', 'D5')).state), 0, 'too short, and too far away');
+});
+
+test('Stoop: the computer flies straight at someone and strikes four times', () => {
+  let state = turnOf(fight(['blood-hawk-abbess C5'], ['tough M5', 'ghoul M7']), 'blood-hawk-abbess');
+  const strikes = [];
+  for (let i = 0; i < 12; i++) {
+    const option = decide(state, from.profiles, 'fast');
+    if (option.kind === 'end-turn') break;
+    if (option.kind === 'attack') strikes.push(Boolean(option.action.granted));
+    ({ state } = taking(state, option));
+  }
+  assert.deepEqual(strikes, [true, false, false, false]);
+});
+
+test('Talon Strike: Speed 0 and no Reactions, and only one save in a turn', () => {
+  const start = standing(fight(['blood-hawk-abbess A1'], ['weak B1']), 'blood-hawk-abbess');
+  const strike = attackWith('blood-hawk-abbess', 'Talon Strike', 'weak');
+  const one = taking(dice(start, [20, 15]), strike);
+  const slowed = turnOf(one.state, 'weak');
+  assert.ok(!legalOptions(slowed).some(({ kind, to }) => kind === 'move' && to));
+  assert.ok(roll(one.events, 'save', 'weak'));
+  assert.equal(roll(taking(dice(one.state, [20, 15]), strike).events, 'save', 'weak'), undefined);
+});
+
+test('Into the Wind: she flies to whoever is hit, and takes it', () => {
+  const start = turnOf(fight(['blood-hawk-abbess A5', 'ogre F5'], ['weak H5']), 'weak');
+  const { state, events } = taking(dice(start, [20, 15]), attackWith('weak', 'fire', 'ogre'), only('Into the Wind'));
+  assert.equal(hurtBy(events, 'ogre'), 0);
+  assert.equal(hurtBy(events, 'blood-hawk-abbess'), 10);
+  assert.ok(find(state, 'blood-hawk-abbess').position.x > 1);
+});
+
+test('Last Stand: 1 Hit Point instead of 0 once, and 10 Temporary Hit Points for the Tomb Knights who see it', () => {
+  const start = turnOf(fight(['tomb-knight-captain A1', 'tomb-knight A3', 'ogre A5'], ['weak B1']), 'weak', (_, get) => { get('tomb-knight-captain').hp = 4; });
+  const strike = attackWith('weak', 'fire', 'tomb-knight-captain');
+  const { state } = taking(dice(start, [20, 15]), strike);
+  assert.equal(find(state, 'tomb-knight-captain').hp, 1);
+  assert.equal(find(state, 'tomb-knight').temp_hp, 10);
+  assert.equal(find(state, 'ogre').temp_hp, 0);
+  const again = change(state, (_, get) => { get('weak').used.action = false; get('weak').attacks_left = 1; });
+  assert.equal(find(taking(dice(again, [20, 15]), strike).state, 'tomb-knight-captain').hp, 0);
+  // Killed outright: what is left over is its whole maximum (page 17).
+  const outright = change(start, (_, get) => { get('tomb-knight-captain').max_hp = 5; });
+  assert.equal(find(taking(dice(outright, [20, 15]), strike).state, 'tomb-knight-captain').hp, 0);
+});
+
+
+test('Hold: +3 AC for a Tomb Knight that was hit, and for nobody else', () => {
+  const start = turnOf(fight(['tomb-knight-captain A1', 'tomb-knight A3', 'ogre A5'], ['guard B3']), 'guard');
+  const ac = viewOf(start, 'tomb-knight').armor_class;
+  // A guard's Spear has +3: this d20 hits exactly.
+  const { events, state } = taking(dice(start, [20, ac - 3]), attackWith('guard', 'Spear', 'tomb-knight'), only('Hold'));
+  assert.equal(hurtBy(events, 'tomb-knight'), 0);
+  assert.ok(find(state, 'tomb-knight-captain').used.reaction);
+  const other = turnOf(fight(['tomb-knight-captain A1', 'ogre A3'], ['guard C3']), 'guard');
+  taking(dice(other, [20, 15]), attackWith('guard', 'Spear', 'ogre'), (answers) => {
+    assert.ok(!answers.some(({ label }) => label.includes('Hold')));
+    return undefined;
+  });
+});
+
+// --- Dace and the Half-Lamp Hunter ----------------------------------------------------------------
+
+test('Behind You: +2 AC for an ally, against the Undead only', () => {
+  const hit = (foe, name, bonus) => {
+    const start = turnOf(fight(['dace A1', 'ogre A3'], [`${foe} C3`]), foe);
+    let asked = false;
+    const { events } = taking(dice(start, [20, viewOf(start, 'ogre').armor_class - bonus]), attackWith(foe, name, 'ogre'), (answers) => {
+      const found = answers.find(({ label, id }) => label.includes('Behind You') && id !== 'decline' && !label.startsWith('No: '));
+      asked ||= Boolean(found);
+      return found;
+    });
+    return { asked, hurt: hurtBy(events, 'ogre') };
+  };
+  assert.deepEqual(hit('zombie', 'Slam', 3), { asked: true, hurt: 0 });
+  assert.equal(hit('guard', 'Spear', 3).asked, false);
+});
+
+test('Bite: only while Bloodied, and it feeds on the living', () => {
+  const bite = (who, hp) => {
+    const start = standing(fight(['dace A1'], [`${who} B1`]), 'dace', (_, get) => { get('dace').hp = hp; });
+    return { start, can: legalOptions(start, { moves: false }).some(({ kind, action }) => kind === 'attack' && action.attack === 'Bite') };
+  };
+  assert.equal(bite('weak', 71).can, false);
+  const { start, can } = bite('weak', 20);
+  assert.ok(can);
+  const fed = find(taking(dice(start, [20, 15]), attackWith('dace', 'Bite', 'weak')).state, 'dace').hp - 20;
+  assert.ok(fed >= 2 && fed <= 12, `${fed} from 2d6`);
+  assert.equal(find(taking(dice(bite('undead', 20).start, [20, 15]), attackWith('dace', 'Bite', 'undead')).state, 'dace').hp, 20);
+});
+
+test('Silvered Boat Hook: Radiant for the Undead, and it pulls', () => {
+  const hit = (who) => {
+    const start = standing(fight(['half-lamp-hunter A1'], [`${who} C1`]), 'half-lamp-hunter');
+    return taking(dice(start, [20, 15]), attackWith('half-lamp-hunter', 'Silvered Boat Hook', who), yes);
+  };
+  const types = ({ events }) => JSON.stringify(events).includes('radiant');
+  assert.ok(types(hit('undead')));
+  const living = hit('weak');
+  assert.ok(!types(living));
+  assert.equal(find(living.state, 'weak').position.x, 1, 'from C1 to B1');
+});
+
+test('Throw the Lamp: Disadvantage on the next attack of an Undead that fails', () => {
+  const start = standing(fight(['dace A1'], ['undead E1', 'weak E2']), 'dace');
+  const [throwIt] = uses(start, 'Throw the Lamp (1/Day)');
+  const { state } = taking(start, { ...throwIt, action: { ...throwIt.action, area: { point: { x: 5, y: 1 } } } });
+  const dicesOf = (who) => taking(turnOf(state, who), attackWith(who, 'arrow', 'dace')).events.find(({ type }) => type === 'attack').dice.length;
+  assert.equal(dicesOf('undead'), 2);
+  assert.equal(dicesOf('weak'), 1);
+});
+
+// --- the Desert Sorcerer --------------------------------------------------------------------------
+
+const sorcerer = (changes = {}) => standing(fight(['desert-sorcerer A1'], ['guard E1'], { changes }), 'guard');
+const speak = (state) => legalOptions(state, { moves: false }).find(({ action }) => action.type === 'weak_spot');
+
+test('Weak Spot: only when the setting says someone knows, three times, and without Legendary Resistance', () => {
+  assert.equal(speak(sorcerer()), undefined, 'off unless switched on');
+  const start = sorcerer({ 'weakSpot.known': 'known' });
+  const failed = taking(dice(start, [20, 2]), speak(start), (answers) => {
+    assert.ok(!answers.some(({ label }) => label.includes('Legendary Resistance')));
+    return undefined;
+  }).state;
+  assert.ok(!legalOptions(failed, { moves: false }).some(({ who, kind }) => who === 'desert-sorcerer' && kind === 'legendary'));
+  const his = standing(failed, 'desert-sorcerer');
+  assert.ok(!legalOptions(his, { moves: false }).some(({ action }) => action.type === 'cast'), 'no spells');
+  const held = taking(dice(start, [20, 20]), speak(start)).state;
+  assert.ok(legalOptions(standing(held, 'desert-sorcerer'), { moves: false }).some(({ action }) => action.type === 'cast'));
+  const worn = change(start, (_, get) => { get('desert-sorcerer').daily_used['Weak Spot'] = 3; });
+  assert.equal(speak(worn), undefined);
+});
+
+// --- Iarnman Silverclaw ---------------------------------------------------------------------------
+
+const silverclaw = (more, foe = 'weak B1') => standing(fight(['iarnman-silverclaw A1', 'ogre A2'], [foe]), 'iarnman-silverclaw', more);
+
+test('Sacred Weapon: +3 to hit with the Longsword and not the Javelin, twice a day, and it takes no action', () => {
+  const start = silverclaw();
+  const { state } = taking(start, uses(start, 'Sacred Weapon (2/Day)')[0]);
+  const event = taking(dice(state, [20, 10]), attackWith('iarnman-silverclaw', 'Longsword', 'weak')).events.find(({ type }) => type === 'attack');
+  assert.equal(event.total, 20);
+  const thrown = taking(dice(state, [20, 10]), attackWith('iarnman-silverclaw', 'Javelin', 'weak')).events.find(({ type }) => type === 'attack');
+  assert.equal(thrown.total, 17);
+  assert.equal(find(state, 'iarnman-silverclaw').daily_used['Sacred Weapon (2/Day)'], 1);
+});
+
+test('Lay On Hands: a pool of 30, of which 5 end the Poisoned condition', () => {
+  const start = silverclaw((_, get) => { Object.assign(get('ogre'), { hp: 60, conditions: ['poisoned'] }); });
+  const { state } = taking(start, uses(start, 'Lay On Hands').find(({ target }) => target === 'ogre'));
+  assert.ok(!conditionsOf(state, 'ogre').includes('poisoned'));
+  assert.equal(find(state, 'ogre').hp, 68, 'the 8 that were missing');
+  assert.equal(find(state, 'iarnman-silverclaw').daily_used['Lay On Hands'], 13);
+});
+
+test('Breath Weapon: the Cone and the Line share their three uses', () => {
+  const start = silverclaw((_, get) => { get('iarnman-silverclaw').daily_used['Breath Weapon'] = 2; });
+  const { state } = taking(start, uses(start, 'Breath Weapon, Cone (3/Day)')[0]);
+  const next = standing(state, 'iarnman-silverclaw', (_, get) => { Object.assign(get('iarnman-silverclaw'), { attacks_left: 0 }); get('iarnman-silverclaw').used.action = false; });
+  assert.equal(uses(next, 'Breath Weapon, Line (3/Day)').length, 0);
+});
+
+test('Aura of Protection: +3 to the saves of allies within 10 feet, while he is not Incapacitated', () => {
+  const saves = (at, more = () => {}) => {
+    const begun = turnOf(fight([`iarnman-silverclaw ${at}`, 'ogre A2'], ['blood-hawk-abbess C2']), 'ogre', more);
+    const { events } = taking(dice(untilTurnOf(begun, 'blood-hawk-abbess').state, [20, 15], [20, 10]), attackWith('blood-hawk-abbess', 'Talon Strike', 'ogre'));
+    return roll(events, 'save', 'ogre').mods.some(({ source }) => source === 'Aura of Protection');
+  };
+  assert.ok(saves('A1'));
+  assert.ok(!saves('L8'));
+  assert.ok(!saves('A1', (_, get) => { get('iarnman-silverclaw').conditions.push('incapacitated'); }));
 });

@@ -2733,6 +2733,8 @@ export interface MonsterSpellLine {
   readonly per_day: number | null;
   /** Uses per day of the action, shared by its spells ("Divine Aid (2/Day)"). */
   readonly action_per_day: number | null;
+  /** What those are counted by: the action's name, or the pool that it shares (P38). */
+  readonly action_key: string;
   /** The action's Recharge (`5–6`), if any. */
   readonly recharge: string | null;
   /** A restriction from the stat block ("self only"), not enforced. */
@@ -2762,6 +2764,8 @@ export function monsterSpells(monster: MonsterDef): MonsterSpellLine[] {
         level: s.level,
         per_day: s.per_day,
         action_per_day: action.per_day,
+        /** What its uses are counted by: its own name, or the pool that it shares (P38). */
+        action_key: action.pool ?? action.name,
         recharge: action.recharge,
         note: s.note,
       })),
@@ -2871,6 +2875,7 @@ export function combatantFromMonster(
         ...(a.advantage ? { advantage: a.advantage } : {}),
         ...(a.spares_held ? { spares_held: true } : {}),
         ...(a.busy ? { busy: a.busy } : {}),
+        ...(a.when_bloodied ? { when_bloodied: true } : {}),
         ...(a.on_hit ? { brings: a.on_hit } : {}),
         ...(a.spell_attack ? { spell_attack: true } : {}),
       },

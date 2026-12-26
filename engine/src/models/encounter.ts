@@ -18,7 +18,7 @@ import {
   UNIQUE_SPELLS,
 } from "./content";
 import { MessageSchema } from "./messages";
-import { ItemInstanceSchema, PlayActionSchema } from "./state";
+import { ItemInstanceSchema, PlayActionSchema, SPELL_SHAPES } from "./state";
 import { DocumentVersionSchema } from "./version";
 
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "ids are lowercase slugs");
@@ -179,12 +179,28 @@ export const EncounterCombatantSchema = z.object({
     .object({
       effects: z.array(z.lazy(() => EncounterEffectSchema)),
       marks: z.array(z.lazy(() => SpellMarkSchema)),
+      /** The form a spell gave it, with the Temporary Hit Points it had. */
+      shape: z
+        .object({ form: z.string(), source: SPELL_SHAPES, temp_hp: z.int().min(0) })
+        .optional(),
+      /** What lasts for hours on a character (Mage Armor). */
+      lasting: z
+        .array(
+          z.object({
+            spell: z.string(),
+            slot_level: z.int().min(1).max(9),
+            rolled: z.int().min(1).optional(),
+          }),
+        )
+        .optional(),
     })
     .optional(),
   /** Its Cloak of Displacement does nothing until the start of its next turn (our addition). */
   seen_through: z.boolean().optional(),
   /** Monsters only: the Beast whose form Polymorph gives it, by id (our addition). */
   shape: z.string().optional(),
+  /** Monsters only: which spell gave it that form, when it isn't Polymorph. */
+  shape_source: SPELL_SHAPES.optional(),
   /** Monsters only: what it's concentrating on. */
   concentration: z.string().nullable().default(null),
   /** Toggles (Rage) switched on this turn, and whether one was extended this turn. */
@@ -881,6 +897,10 @@ export const ZoneSchema = z.object({
   pushes: z.int().optional(),
   wind: z.boolean().optional(),
   gas: z.boolean().optional(),
+  /** A strong wind blows in it, which disperses gas and vapor (Storm of Vengeance, from turn 5). */
+  gusts: z.boolean().optional(),
+  /** Disintegrate has made a hole in it: it keeps nobody in (a Forcecage's cage). */
+  breached: z.boolean().optional(),
   /** Whoever made it sees through it (Staff of Swarming Insects; P46). */
   clear_to_caster: z.boolean().optional(),
   /** The round and turn it was cast in, when it can only be moved on a later one. */

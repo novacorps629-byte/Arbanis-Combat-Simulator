@@ -2004,6 +2004,11 @@
                         "upended": {
                           "type": "boolean"
                         },
+                        "pit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
                         "protector": {
                           "type": "string"
                         }
@@ -2071,6 +2076,58 @@
                     "ends"
                   ]
                 }
+              },
+              "shape": {
+                "type": "object",
+                "properties": {
+                  "form": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "polymorph",
+                      "shapechange",
+                      "true-polymorph",
+                      "animal-shapes"
+                    ]
+                  },
+                  "temp_hp": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "form",
+                  "source",
+                  "temp_hp"
+                ]
+              },
+              "lasting": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "spell": {
+                      "type": "string"
+                    },
+                    "slot_level": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9
+                    },
+                    "rolled": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "spell",
+                    "slot_level"
+                  ]
+                }
               }
             },
             "required": [
@@ -2083,6 +2140,15 @@
           },
           "shape": {
             "type": "string"
+          },
+          "shape_source": {
+            "type": "string",
+            "enum": [
+              "polymorph",
+              "shapechange",
+              "true-polymorph",
+              "animal-shapes"
+            ]
           },
           "concentration": {
             "default": null,
@@ -5701,6 +5767,11 @@
               "upended": {
                 "type": "boolean"
               },
+              "pit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
               "protector": {
                 "type": "string"
               }
@@ -6396,6 +6467,12 @@
             "type": "boolean"
           },
           "gas": {
+            "type": "boolean"
+          },
+          "gusts": {
+            "type": "boolean"
+          },
+          "breached": {
             "type": "boolean"
           },
           "clear_to_caster": {
@@ -7316,6 +7393,11 @@
                   },
                   "upended": {
                     "type": "boolean"
+                  },
+                  "pit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
                   },
                   "protector": {
                     "type": "string"
@@ -11946,6 +12028,11 @@
                   "upended": {
                     "type": "boolean"
                   },
+                  "pit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
                   "protector": {
                     "type": "string"
                   }
@@ -13922,6 +14009,9 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 9007199254740991
+            },
+            "back": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -14021,7 +14111,9 @@
               "enum": [
                 "wild-shape",
                 "polymorph",
-                "shapechange"
+                "shapechange",
+                "true-polymorph",
+                "animal-shapes"
               ]
             },
             "again": {

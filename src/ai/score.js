@@ -94,7 +94,7 @@ export function lookAt(view, who, given) {
     const space = { position: parseSquare(x.at), size: x.size, altitude: 0 };
     return { ...x, max: x.max, left: 0, down: true, power: ownPower(x), friend: true, space, near: me.space ? distance(grid, me.space, space) : 0 };
   });
-  return { view, round: view.round, grid, profile, me, foes, friends, fallen, standing: foes.filter((x) => !x.down) };
+  return { view, round: view.round, grid, profile, me, everyone: creatures, foes, friends, fallen, standing: foes.filter((x) => !x.down) };
 }
 
 // --- chances --------------------------------------------------------------------------------------
@@ -347,6 +347,8 @@ function arcaneWorth(target, m, danger, foes) {
   if (m.double) sum += 0.3 * 1.6 * danger;
   // Globe of Invulnerability: what those seen casting would do with their lower spells.
   if (m.shields_from) sum += 1.3 * danger * (foes.reduce((all, x) => all + (x.spells ? x.power : 0), 0) / Math.max(1, foes.reduce((all, x) => all + x.power, 0)));
+  // Holy Aura: Disadvantage on every attack against it.
+  if (m.radiates) sum += 0.2 * 1.6 * danger;
   // Fire Shield: only whoever strikes from close by is burnt.
   if (m.strikes_back) sum += 0.3 * TURNS * diceOf(m.strikes_back.dice) * Math.min(2, foes.filter(({ space: { position: { x, y } } }) => Math.max(Math.abs(x - target.space.position.x), Math.abs(y - target.space.position.y)) <= 3).length);
   // Out of reach of those who can't fly, for whoever doesn't have to be close.
@@ -364,15 +366,37 @@ const CHARMED = { leaves: 0.9, friend: 0.75 };
 /** What giving up any Concentration costs at the least. */
 const HELD = 8;
 
+/** And that of a spell of level 6 or higher, for each of its levels: its slot can't be had back. */
+const HELD_PER_LEVEL = 3;
+
 /**
  * What the Concentration of the one who chooses is worth: the turns that whoever it holds would
  * still lose, and the rolls and AC it changes. Never less than HELD, because an area or a mark counts too.
  */
 export function heldWorth(scene) {
+  const { level = 0 } = scene.me.holding ?? {};
+  // One's own form, such as a Shapechange, is worth the rest of the fight in it (P35). A Wild Shape and
+  // Animal Shapes don't end with Concentration.
+  const { shape, concentrating } = scene.me;
+  const form = shape && concentrating && !['wild-shape', 'animal-shapes'].includes(shape.source) ? worth(scene.me) : 0;
+  scene.held ??= Math.max(level > 5 ? HELD_PER_LEVEL * level : HELD, form, keptWorth(scene) + highWorth(scene));
+  return scene.held;
+}
+/** What a spell of level 6 to 9 does that isn't a condition or a changed roll. Looking ahead doesn't see it. */
+function highWorth(scene) {
+  const { me, everyone, profile: { priorities, teamwork }, standing } = scene;
+  return (me.holding?.does ?? []).reduce((sum, { on, condition, modifier }) => {
+    const x = everyone.find(({ id }) => id === on);
+    if (!x || x.down) return sum;
+    if (modifier) return sum + (x.space ? ((priorities.protect * (0.5 + teamwork)) / 3) * modifierWorth(x, [modifier], dangerAt(scene, x, x.space) * 1.5, standing) : 0);
+    // With the form it has now it does more, and an enemy that has one does less than it could.
+    if (x.friend) return sum + (condition === 'shaped' ? (priorities.kill / 3) * 0.6 * worth(x) : 0);
+    return sum + (priorities.control / 3) * HOLDS[condition] * TURNS * Math.max(x.power, condition === 'shaped' ? 8 : 0);
+  }, 0);
+}
+function keptWorth(scene) {
   const { me, foes, friends, profile, standing } = scene;
-  // One's own form, such as a Shapechange, is worth the rest of the fight in it (P35).
-  const form = me.shape && me.shape.source !== 'wild-shape' && me.concentrating ? worth(me) : 0;
-  scene.held ??= Math.max(HELD, form, (me.keeps ?? []).reduce((sum, { on, condition, dc, modifier }) => {
+  scene.kept ??= (me.keeps ?? []).reduce((sum, { on, condition, dc, modifier }) => {
     const x = [...foes, ...friends].find(({ id }) => id === on);
     if (!x || x.down) return sum;
     if (modifier?.charmed && modifier.charmed !== 'charmer' && !x.friend) return sum + (profile.priorities.control / 3) * CHARMED[modifier.charmed] * worth(x);
@@ -386,8 +410,8 @@ export function heldWorth(scene) {
     const stays = dc ? failChance(dc, x.save ?? 1) : 1;
     const lasts = Math.min(TURNS, (HOLDS[condition] ?? 0.1) * (1 + stays + stays * stays));
     return sum + (profile.priorities.control / 3) * lasts * x.power * wanted(scene, x);
-  }, 0));
-  return scene.held;
+  }, 0);
+  return scene.kept;
 }
 /**
  * Sleet Storm: whoever fails one of the saves there, now or a turn later, loses its Concentration.
@@ -400,7 +424,7 @@ export function brokenWorth({ me, profile }, does, target) {
   return (profile.priorities.control / 3) * (1 - (1 - chance) ** 2) * 1.5 * HELD;
 }
 /** The part of that which looking ahead sees for itself, so that it isn't counted twice. */
-export const seenAhead = (scene, does) => (does.concentration && scene.me.concentrating ? heldWorth(scene) - HELD : 0);
+export const seenAhead = (scene, does) => (does.concentration && scene.me.concentrating ? Math.max(0, keptWorth(scene) - HELD) : 0);
 
 const strikeWorth = ({ bonus, damage }) => (clamp(1, 8 + bonus, 19) / 20) * damage;
 

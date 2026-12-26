@@ -498,6 +498,7 @@ export {
   coverBetween,
   createEncounter,
   creatureTypeOf,
+  canMove,
   currentCombatant,
   type DeclaredResult,
   type EncounterContext,

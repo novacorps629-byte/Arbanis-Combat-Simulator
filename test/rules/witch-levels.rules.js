@@ -466,6 +466,46 @@ test("Vigor Broth: Temporary Hit Points equal to 4 plus the witch's level", () =
   }
 });
 
+test('Vigor Broth: what is left of it is gone after a minute, or ten from level 15, and other Temporary Hit Points stay', () => {
+  const temp = (state) => viewOf(state, 'fighter').temp_hp;
+  const rounds = (state, count) => {
+    for (let i = 0; i < count; i++) state = until(state, 'fighter').state;
+    return state;
+  };
+  for (const [level, count] of [[5, 10], [15, 100]]) {
+    const [, start] = drinking(level, 'vigor-broth', (_, get) => { get('tough').hp = 5000; });
+    const { state } = take(start, 'feature:vigor-broth:fighter');
+    assert.equal(state.encounter.marks.find(({ on }) => on === 'fighter').ends.count, count);
+    if (level === 15) continue;
+    const late = rounds(state, 9);
+    assert.equal(temp(late), 4 + level, 'a round before the end');
+    assert.equal(temp(rounds(late, 1)), 0);
+    // A larger gift takes its place, and a smaller one changes nothing.
+    const gives = (from, amount) => later(from, 'fighter', (copy) => {
+      const { encounter, states } = engine.applyEncounterAction(copy.encounter, { type: 'effects', id: 'fighter', actions: [{ type: 'set_temp_hp', amount, replace: false }] }, { catalog, characters: copy.characters });
+      copy.encounter = encounter;
+      copy.characters.fighter.state = states.fighter ?? copy.characters.fighter.state;
+    });
+    assert.equal(temp(rounds(gives(state, 30), 10)), 30);
+    assert.equal(temp(rounds(gives(state, 2), 10)), 0);
+  }
+  const [, richer] = drinking(5, 'vigor-broth', (copy) => { copy.characters.fighter.state.hp.temp = 20; });
+  assert.equal(temp(rounds(take(richer, 'feature:vigor-broth:fighter').state, 10)), 20);
+});
+
+test('she starts with the equipment of the build kit, or 50 GP, and always takes the fixed Hit Points', () => {
+  const given = engine.resolve(content.characters.get(hero('witch', 1)), catalog).choices.find(({ key }) => key === 'class:witch#equipment').definition.options;
+  const [a, b] = given;
+  assert.deepEqual(a.grants.items.map(({ item }) => item), ['leather-armor', 'sickle', 'iron-pot', 'broom', 'explorers-pack']);
+  assert.deepEqual([a.grants.gp, b.grants.gp, b.grants.items], [27, 50, []]);
+  const rolls = (hp) => {
+    const build = structuredClone(content.characters.get(hero('witch', 3)));
+    build.levels[0].hp = hp;
+    return engine.validateBuild(build, catalog).issues.filter(({ message }) => /fixed Hit Points/.test(message)).length;
+  };
+  assert.deepEqual([rolls(8), rolls(5), rolls(null)], [1, 0, 0]);
+});
+
 test('the other support brews do what they say, and those of a minute last ten from level 15', () => {
   for (const [level, deep] of [[5, false], [9, false], [15, true]]) {
     const marks = (state) => state.encounter.marks.filter(({ on, modifier }) => on === 'fighter' && modifier);

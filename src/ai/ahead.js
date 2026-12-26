@@ -323,6 +323,7 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
     return;
   }
   const does = target.does ?? entry.does;
+  if (does.works < 1 && dice.d20() > 20 * does.works) return;
   if (does.concentration) {
     if (me.concentrates) letGo(board, me.id);
     me.concentrates = true;

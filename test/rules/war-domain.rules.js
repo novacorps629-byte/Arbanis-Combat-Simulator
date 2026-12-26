@@ -1,5 +1,5 @@
 // P35: the War Domain at levels 5 to 17 (D177), and the six spells outside the SRD that it and the
-// witch have (our own summaries of the 2014 wording, in content/arbanis/spells).
+// witch have (our own summaries of the 2024 versions, in content/arbanis/spells).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -255,6 +255,28 @@ test('Grasping Vine holds one creature, one more with a level 5 slot, and nobody
   const pulled = take(big, casts(big, 'grasping-vine')[0], { dice: [[20, 20]] });
   assert.ok(lost(pulled.events, 'tarrasque') > 0);
   assert.ok(!has(pulled.state, 'tarrasque', 'grappled'));
+});
+
+test('Grasping Vine sprouts in an unoccupied space its caster can see, and nowhere else', () => {
+  const start = casting('grasping-vine', ['tough G3', 'bandit F3'], { friends: ['fighter D3'], change: sturdy('tough', 'bandit') });
+  const option = casts(start, 'grasping-vine', 'tough')[0];
+  const { point } = option.action.area;
+  for (const { position: { x, y } } of start.encounter.combatants) assert.notDeepEqual([point.x, point.y], [x, y], 'the option names a free square');
+  const at = (x, y) => () => take(start, option, { change: { area: { point: { x, y } } } });
+  assert.throws(at(5, 2), /Bandit is in that space/);
+  assert.throws(at(2, 2), /is in that space/, 'nor in her own');
+  assert.doesNotThrow(at(5, 3));
+});
+
+test('Steel Wind Strike needs a melee weapon in the hands or the pack', () => {
+  const armed = (item) => (copy, get) => {
+    sturdy('tough')(copy, get);
+    const { state } = copy.characters.mage;
+    state.inventory = state.inventory.filter(({ item: id }) => !content.catalog.weapons[id]);
+    if (item) state.inventory.push({ ...copy.characters.mage.state.inventory[0], id: 'test-weapon', item, base: null, qty: 1, equipped: false });
+  };
+  const offered = (item) => casts(casting('steel-wind-strike', ['tough G3'], { change: armed(item) }), 'steel-wind-strike').length > 0;
+  assert.deepEqual([offered(null), offered('shortbow'), offered('dagger')], [false, false, true]);
 });
 
 test('whoever had burrowed in a form that ends comes up out of the ground (our addition)', () => {

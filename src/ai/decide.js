@@ -18,6 +18,7 @@ import { arcaneSteps, changesFor } from './arcane.js';
 import { arbanisSteps } from './arbanis.js';
 import { bardWarlockSteps } from './bard-warlock.js';
 import { holySteps } from './holy.js';
+import { itemSteps } from './items.js';
 import { martialSteps } from './martial.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
 import { wildSteps } from './wild.js';
@@ -99,7 +100,8 @@ function takeTurn(state, scene, ahead) {
   const worthOf = runs
     ? (space) => -feetOut(scene, out, space) / 5 - harm(scene, dangerAt(scene, me, space))
     // A familiar is there to Help, and minds the danger less than its few Hit Points say.
-    : (space) => (me.helper ? 0.3 : 1) * placeWorth(scene, space, goal, range, aid);
+    // So does a witch's, which attacks: it comes back after the fight (P35).
+    : (space) => (me.helper ? 0.3 : me.huntsFor ? 0.6 : 1) * placeWorth(scene, space, goal, range, aid);
 
   const prone = me.conditions.includes('prone');
   if (runs && others.some(({ id }) => id === 'move:leave')) {
@@ -275,6 +277,7 @@ function takeTurn(state, scene, ahead) {
       ...wildSteps(scene, { options: others, elsewhere: mainBest, acted }),
       ...bardWarlockSteps(scene, { options: others, elsewhere: mainBest }),
       ...highestSteps(scene, { options: others, uses, elsewhere: mainBest }),
+      ...itemSteps(scene, { options: others }),
       ...monsterSteps(scene, { options: others, here: mainHere, acted, moves }),
     ]) {
       add(first && value > LITTLE ? top + value : value, option, why);

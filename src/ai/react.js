@@ -209,7 +209,10 @@ function afterRoll(scene, asked, ways, no, ahead) {
   }
   if (kind === 'item_hit') return hitWith(scene, ways, find(target));
   // The Staff of the Magi explodes when it takes in more than it holds (page 246).
-  if (kind === 'absorb_spell') return moment === 'absorb_too_much' ? null : yes;
+  if (kind === 'absorb_spell') return moment !== 'absorb_too_much' && (level > 0 || isDire(me, find(by))) ? yes : null;
+  // Resist Enchantment works once a day, so it isn't for a cantrip.
+  if (kind === 'resist_enchantment') return level === 0 && !isDire(me, find(by)) ? null : yes;
+  if (kind === 'reflect_enchantment') return worthCastingBack(scene, find(by), asked) ? yes : null;
   if (kind === 'counterspell') return worthCountering(scene, find(by), level) ? yes : null;
   if (kind === 'before_roll' && asked.d20 !== undefined) return foresees(scene, asked) ? yes : null;
   if (kind === 'before_roll') return profile.spending >= 0.5 ? yes : null;
@@ -231,6 +234,16 @@ function afterRoll(scene, asked, ways, no, ahead) {
   // Legendary Resistance and the like cost little and are always good.
   return yes;
 }
+
+/** Whether one more hit from this enemy could drop it. */
+const isDire = (me, roller) => !roller || me.left <= 1.5 * hitOf(roller);
+
+/**
+ * Reflect Enchantment takes a charge, and ends what its holder concentrates on if the spell needs that too. The
+ * last charge may break the staff, so that is not for a cantrip.
+ */
+const worthCastingBack = (scene, caster, { does, level }) =>
+  Boolean(does && caster && !caster.down) && !(level === 0 && does.charge.last) && worthOn(scene, does, caster) > price(scene, does);
 
 /** The power of a weapon that is worth the most for this hit, and more than it costs (Staff of Striking). */
 function hitWith(scene, ways, target) {

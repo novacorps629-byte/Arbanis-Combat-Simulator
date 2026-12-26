@@ -27,6 +27,8 @@ export const ItemInstanceSchema = z.object({
   powers_spent: z.record(z.string(), z.int().min(1)).optional(),
   /** A spell made it, and it disappears with the next Long Rest (Goodberry; our addition). */
   expires: z.boolean().optional(),
+  /** Nobody holds it: it is planted in the ground, or has become a snake (P46; our addition). */
+  away: z.boolean().optional(),
   notes: z.string().default(""),
 });
 export type ItemInstance = z.infer<typeof ItemInstanceSchema>;
@@ -315,6 +317,8 @@ export const PlayActionSchema = z
       spend_only: z.boolean().optional(),
     }),
     z.object({ type: z.literal("set_charges"), id, spent: n.min(0) }),
+    /** The item leaves its holder's hands, or is back in them (our addition, P46). */
+    z.object({ type: z.literal("set_away"), id, away: z.boolean() }),
     /** Pays for a magic item's power: `charges` of it, a use, or the item itself (our addition). */
     z.object({
       type: z.literal("spend_power"),

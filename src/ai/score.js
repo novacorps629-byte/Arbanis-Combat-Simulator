@@ -439,13 +439,20 @@ function itemWorth(scene, does, target) {
   let sum = 0;
   const { boost } = does;
   if (boost && !(boost.own && target !== me)) {
-    const { weapons, hit, damage, melee, once, brief } = boost;
+    const { weapons, hit, melee, once, brief, typed, thrown } = boost;
+    const isWasted = typed && standing.every((x) => x.shrugs?.includes(typed.type));
+    const damage = boost.damage - (isWasted ? 0.7 * typed.damage : 0);
     const best = (list) => Math.max(0, ...list.map(strikeWorth));
     const able = armsOf(target).filter((s) => (!weapons || weapons.includes(s.name)) && (!melee || s.melee));
     const raised = best(able.map((s) => ({ bonus: s.bonus + hit, damage: s.damage + damage })));
     // Flames on a sword only count when that sword then does more than anything else in its hands.
     const gain = damage < 0 ? raised - best(able) : Math.max(0, raised - best(target.strikes));
     sum += kill * gain * (once ? 1 : target.attacksPerAction * (brief ? 1 : TURNS));
+    // Nobody to get at on foot, and a spear to throw at them.
+    const out = (x) => x.space.altitude >= 10 || x.near > target.speed + 5;
+    if (thrown && standing.every(out) && standing.some((x) => x.near <= target.speed + 20)) {
+      sum += kill * target.attacksPerAction * Math.max(0, raised - best(target.strikes.filter((s) => !s.melee)));
+    }
   }
   if (target !== me) return sum;
   const own = worth({ power: Math.max(me.power, 4) });
@@ -463,8 +470,17 @@ function itemWorth(scene, does, target) {
   return sum;
 }
 
+/**
+ * How easy the fight looks, from 1 to 4: the Hit Points of its own side against the damage the enemies
+ * may do. Withering takes Hit Points for up to three Long Rests, so it is for a fight that needs it (P35).
+ */
+export function easeOf({ friends, standing }) {
+  const threat = standing.reduce((sum, x) => sum + x.power, 0) * TURNS;
+  return clamp(1, friends.reduce((sum, x) => sum + x.left, 0) / Math.max(1, threat), 4);
+}
+
 /** What a use of something with a limit costs. A profile that spends freely hardly minds. */
-export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share, backfires = 0, points = false, charge }) {
+export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share, backfires = 0, withers = 0, points = false, charge }) {
   const { spending } = scene.profile;
   const each = 5 * (1.1 - spending);
   // A higher slot than a spell needs could have been a better spell. One Focus Point of many is
@@ -473,11 +489,10 @@ export function price(scene, { level = 0, above = 0, limited = false, concentrat
   // Above level 5 there are few slots, and few spells that need them, so each level adds less (P27).
   const slot = Math.min(level, 5) + 0.4 * Math.max(0, level - 5);
   // Charges of an item come back with the dawn, so they are cheaper than a slot for the same spell.
-  // The last ones are dearer: nothing is left then, and the item may break. A scroll is gone for good,
-  // so one's own slot goes first.
-  // An animal's running charge is only a number of feet, and costs nothing.
-  const charges = charge?.level ? charge.level * each * (charge.gone ? 1.1 : 0.5 * Math.min(1.5, 0.5 + charge.share)) : 0;
-  return charges + (points ? 0 : slot + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
+  // The last ones are dearer, and most of all the very last when the item may break. A scroll is gone
+  // for good. An animal's running charge is only a number of feet, and costs nothing.
+  const charges = charge?.level ? charge.level * each * (charge.gone ? 1.5 : charge.last ? 1.1 : 0.5 * Math.min(1.5, 0.5 + charge.share)) : 0;
+  return charges + (points ? 0 : slot + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0) + (withers ? (3 + 2 * withers) * each * easeOf(scene) : 0);
 }
 
 /** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */
@@ -590,6 +605,8 @@ function heeded(does, { left, kind }) {
  */
 export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1 } = {}) {
   // With few Hit Points left, something else happens instead of the damage (Nightmare).
+  // A scroll that is hard to read may do nothing at all.
+  if (given.works < 1) return given.works * worthOn(scene, { ...given, works: 1 }, target, { mode, cover, attacks });
   const { below } = given;
   const does = given.heeds && !target.friend ? heeded(given, target)
     : below && !target.friend && target.left <= below.hp ? { ...given, damage: { ...given.damage, dice: 0, flat: 0 }, ...below } : given;
@@ -607,7 +624,8 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
       const need = target.down ? 0 : target.left <= target.max / 4 ? 1.6 : target.left <= target.max / 2 ? 1 : 0.3;
       sum += care * Math.max(target.power, 4) * TURNS * (target.down ? 0.75 + 0.4 * gained : gained * need);
     }
-    if (does.temporary > target.temporary && !target.down) sum += care * Math.max(target.power, 4) * TURNS * 0.3 * (does.temporary - target.temporary) / target.max;
+    // A witch's familiar comes back after the fight, so it needs them least (P35).
+    if (does.temporary > target.temporary && !target.down) sum += (target.huntsFor ? 0.4 : 1) * care * Math.max(target.power, 4) * TURNS * 0.3 * (does.temporary - target.temporary) / target.max;
     if (does.removes) {
       // The best that ends: what the condition takes from its next turns. A curse goes on for longer.
       const worst = Math.max(0, ...does.removes.filter((id) => suffers(target, id)).map((id) => (id === 'curse' ? 0.8 : HOLDS[id] ?? 0)));

@@ -248,6 +248,8 @@ An area of effect is placed where it catches the most enemies and spares friends
 
 `src/ai/legendary.js` picks a Legendary Action after someone else's turn, as often as it is worth a use, and says where a gold dragon puts back whom it banished. `test/ai/legendary.rules.js` has its test positions.
 
+`src/ai/items.js` has the tactics of magic items that aren't weighed like a spell or an attack: when to call back the snake of a Staff of the Python. What a charge or a scroll costs is in `price` in `score.js`. `test/ai/items.rules.js` has their test positions.
+
 `src/ai/arbanis.js` has when the witch uses a charm, and what the spells outside the SRD are worth. `test/ai/arbanis.rules.js` has its test positions and whole fights.
 
 `src/ai/martial.js` has what the Barbarian, Fighter, Monk and Rogue do: when to rage, attack recklessly or aim, and which Cunning Strike, Brutal Strike or mastery property goes with an attack. `test/ai/martial.rules.js` has their test positions.

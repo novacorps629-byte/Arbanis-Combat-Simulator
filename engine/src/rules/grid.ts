@@ -299,7 +299,12 @@ export function stepCost(terrain: Terrain, from: AirPoint, to: AirPoint, size = 
   const times = way.sure ? 1 : Math.max(1, ...entered.map((s) => terrain.costs?.get(key(s)) ?? 1));
   const { clear } = terrain;
   if (terrain.grid) {
-    return terrain.grid.stepCost(from, to, size, { difficult, times, ...(clear ? { clear } : {}), ...way });
+    return terrain.grid.stepCost(from, to, size, {
+      difficult,
+      times,
+      ...(clear ? { clear } : {}),
+      ...way,
+    });
   }
   // "While you're crawling, each foot of movement costs 1 extra foot (2 extra feet in Difficult
   // Terrain)."

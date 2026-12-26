@@ -947,6 +947,8 @@ export function subclassFeatures(tools: SubclassTools) {
       called: fifth.called,
       reflects: fifth.reflects,
       moods: fifth.steps,
+      wanders: fifth.wanders,
+      withstood: fifth.withstood,
     } as const),
     /** An attack roll of `c` that hits, and misses after all. */
     majestic: (c: C, t: C): boolean => third.majestic(c, t) || fifth.duped(c, t),

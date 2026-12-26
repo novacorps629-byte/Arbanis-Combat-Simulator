@@ -2645,7 +2645,10 @@ function run(
     attacked: witch.attacked,
     undoes: witch.undoes,
     rescues: witch.rescues,
-    saved: witch.saved,
+    saved: (roller: Combatant, success: boolean, against: readonly string[]) => {
+      witch.saved(roller, success);
+      if (success) subclasses.withstood(roller, against);
+    },
   });
   const play = (c: EncounterCombatant, a: PlayAction): void => {
     const ref = characterRef(ctx, c);
@@ -10980,7 +10983,10 @@ function run(
     else if (m.teleports && options.to) {
       const from = c.position && { ...c.position, altitude: c.altitude };
       teleport(c, options.to);
-      if (from && spell.id === "misty-step") subclasses.steps(c, from);
+      if (from && spell.id === "misty-step") {
+        subclasses.steps(c, from);
+        subclasses.wanders(c, from);
+      }
     } else if (m.arrives && options.to) teleport(c, options.to);
     if (m.restores_slot && c.character !== null) {
       const { spell_slots_spent: spent } = characterRef(ctx, c).state;

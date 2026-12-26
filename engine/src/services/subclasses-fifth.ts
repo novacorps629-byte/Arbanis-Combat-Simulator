@@ -1,14 +1,15 @@
 /**
  * The last group of subclasses outside the SRD (P53, our addition), from the sheets that Allen
- * checked against the 2024 Player's Handbook: the Great Old One Patron and the Illusionist, and what
- * the spirits of Summon Fey do. `subclasses.ts` calls these at the same moments as its own.
+ * checked against the 2024 Player's Handbook: the Great Old One Patron, the Illusionist and the Fey
+ * Wanderer, and what the spirits of Summon Fey do. `subclasses.ts` calls these at the same moments as its own.
  */
 
 import type { DamageType, FeatureRule, SpellDef } from "../models/content";
 import type { EncounterCombatant } from "../models/encounter";
 import { ZoneSchema } from "../models/encounter";
-import { type ModeReason, modeReason } from "../rules/combatant";
+import { type Combatant, type ModeReason, modeReason } from "../rules/combatant";
 import type { DamagePart } from "../rules/damage";
+import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
 import type { AttackLine, FeatureActionLine } from "../rules/sheet";
 import type { SubclassTools } from "./subclasses";
@@ -22,6 +23,9 @@ const SHIELD = "Thought Shield";
 const SELF = "Illusory Self";
 const PHANTASM = "Phantasmal Creatures";
 const STEP = "Fey Step";
+const STRIKES = "Dreadful Strikes";
+const TWIST = "Beguiling Twist";
+const WANDERER = "Misty Wanderer";
 /** The side of a Tricksy spirit's Cube of Darkness, in squares. */
 const DARK = 2;
 
@@ -29,6 +33,7 @@ const DARK = 2;
 export const UNBOUND: Readonly<Record<string, FeatureRule>> = {
   "summon-dragon": "dragon_companion",
   "summon-aberration": "create_thrall",
+  "summon-fey": "fey_reinforcements",
 };
 
 /** Psychic Spells (Great Old One): the spell with Psychic damage instead of its own type. */
@@ -119,8 +124,17 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
       if (m.by === c.id && m.on === t.id) return [modeReason("advantage", why)];
       return m.by === t.id && m.on === c.id ? [modeReason("disadvantage", why)] : [];
     });
+  /** Dreadful Strikes (Fey Wanderer): each creature takes it once per turn. */
+  const dreadful = (c: C, t: C): DamagePart[] => {
+    const told = `${STRIKES}:${t.id}`;
+    if (c.features_used.includes(told)) return [];
+    c.features_used.push(told);
+    const level = tools.sheetOf(c)?.classes.find((x) => x.class_id === "ranger")?.level ?? 0;
+    return [{ dice: level >= 11 ? "1d6" : "1d4", bonus: 0, type: "psychic" }];
+  };
   /** Create Thrall: once per turn the spirit's hit on its caster's Hex target deals more. */
   const on_hit = (c: C, t: C, line: AttackLine | undefined): DamagePart[] => {
+    if (line?.weapon && knows(c, "dreadful_strikes")) return dreadful(c, t);
     if (!line || c.summon?.source !== "summon-aberration") return [];
     if (c.features_used.includes(THRALL)) return [];
     const by = e.combatants.find((x) => x.id === c.summon?.by);
@@ -149,6 +163,74 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
       tools.hurt(from, to, [{ amount, type: "psychic" }], SHIELD);
     }
     returning = false;
+    for (let t = stood.shift(); t; t = stood.shift()) twists(t);
+  };
+
+  // --- Fey Wanderer ----------------------------------------------------------------------------
+  /** Who has just succeeded on a save against being Charmed or Frightened. */
+  const stood: C[] = [];
+  const withstood = (roller: Combatant, against: readonly string[]): void => {
+    if (e.round === 0 || !against.some((x) => x === "charmed" || x === "frightened")) return;
+    const t = e.combatants.find((x) => x.id === roller.id);
+    if (t) stood.push(t);
+  };
+  /** Beguiling Twist: the magic that `t` withstood goes to someone else. */
+  const twists = (t: C): void => {
+    for (const c of e.combatants) {
+      if (!up(c) || !knows(c, "beguiling_twist") || !tools.hasReaction(c)) continue;
+      if (t !== c && (apart(c, t) > 120 || !tools.sees(c, t))) continue;
+      const can = (x: C, id: string) => !immune(c, x, id) && !tools.conditionsOf(x).has(id);
+      const near = foes(c)
+        .filter((x) => x !== t && apart(c, x) <= 120 && tools.sees(c, x))
+        .filter((x) => can(x, "frightened") || can(x, "charmed"))
+        .sort((a, b) => tools.view(b.id).hp - tools.view(a.id).hp);
+      if (!near.length) continue;
+      const picked = ask(c, TWIST, t, true, kit.listed(near));
+      const to = near.find(({ id }) => id === picked);
+      if (!to) continue;
+      const ways = ["frightened", "charmed"]
+        .filter((id) => can(to, id))
+        .map((id) => ({ id, label: `${id[0]?.toUpperCase()}${id.slice(1)}` }));
+      const condition =
+        ask(c, `${TWIST}: condition`, to, true, ways) ?? (ways[0]?.id as "frightened" | "charmed");
+      c.used.reaction = true;
+      says(c, TWIST, to);
+      const dc = tools.sheetOf(c)?.spellcasting.find((x) => x.list === "ranger")?.save_dc ?? 10;
+      if (!fails(c, to, "wis", dc, TWIST, [condition])) return;
+      tools.applyTo(to, [{ type: "add_condition", condition }]);
+      if (tools.conditionsOf(to).has(condition))
+        tools.addEffects(to, [condition], {
+          source: c.id,
+          label: TWIST,
+          concentration: false,
+          ends: { at: "start", of: c.id, count: 10, skip_current: false },
+          repeat_save: { ability: "wis", dc },
+        });
+      return;
+    }
+  };
+  /** Misty Wanderer: who comes along with a Misty Step from `from`. */
+  const wanders = (c: C, from: AirPoint): void => {
+    if (e.round === 0 || !knows(c, "misty_wanderer") || !up(c) || !c.position) return;
+    const left = { ...c, position: { x: from.x, y: from.y }, altitude: from.altitude ?? 0 };
+    const near = kit.friends(c).filter((x) => x.position && apart(left, x) <= 5);
+    if (!near.length) return;
+    // Worth it for someone hurt, when it takes them farther from the enemies.
+    const close = (at: C) => Math.min(...foes(c).map((x) => apart(at, x)));
+    const safer = close(c) > close(left);
+    const part = (x: C) => tools.view(x.id).hp / tools.view(x.id).max_hp;
+    near.sort((a, b) => part(a) - part(b));
+    const wise = safer && part(near[0] as C) <= 0.5;
+    const picked = ask(c, WANDERER, null, wise, kit.listed(near));
+    const x = near.find(({ id }) => id === picked);
+    if (!x) return;
+    const { x: a, y: b } = c.position;
+    const there = { ...x, position: { x: a, y: b }, altitude: c.altitude };
+    const beside = (p: { x: number; y: number }) => apart(c, { ...there, position: p }) <= 5;
+    const free = tools.nearestPlace(there, 5, beside);
+    if (!free) return;
+    tools.teleport(x, { ...free, altitude: c.altitude });
+    says(c, WANDERER, x);
   };
 
   // --- Illusionist -----------------------------------------------------------------------------
@@ -269,5 +351,16 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     return true;
   };
 
-  return { called, duped, feature, modes, on_hit, reflects, settle, steps };
+  return {
+    called,
+    duped,
+    feature,
+    modes,
+    on_hit,
+    reflects,
+    settle,
+    steps,
+    wanders,
+    withstood,
+  };
 }

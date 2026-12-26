@@ -5634,6 +5634,12 @@
                   "save.int",
                   "save.wis",
                   "save.cha",
+                  "checks.str",
+                  "checks.dex",
+                  "checks.con",
+                  "checks.int",
+                  "checks.wis",
+                  "checks.cha",
                   "score.str",
                   "score.dex",
                   "score.con",
@@ -6221,7 +6227,11 @@
               "thought_shield",
               "create_thrall",
               "improved_illusions",
-              "illusory_self"
+              "illusory_self",
+              "dreadful_strikes",
+              "beguiling_twist",
+              "fey_reinforcements",
+              "misty_wanderer"
             ]
           }
         },

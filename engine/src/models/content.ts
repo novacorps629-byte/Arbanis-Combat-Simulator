@@ -170,12 +170,15 @@ export type EffectTarget =
   | (typeof EFFECT_TARGET_NAMES)[number]
   | `skill.${Skill}`
   | `save.${Ability}`
+  /** Checks with one ability, skills or not (Otherworldly Glamour; our addition). */
+  | `checks.${Ability}`
   | `score.${Ability}`;
 /** Every effect target the sheet understands; content using any other target is rejected. */
 export const EFFECT_TARGETS: readonly EffectTarget[] = [
   ...EFFECT_TARGET_NAMES,
   ...SKILLS.map((s) => `skill.${s}` as const),
   ...ABILITIES.map((a) => `save.${a}` as const),
+  ...ABILITIES.map((a) => `checks.${a}` as const),
   ...ABILITIES.map((a) => `score.${a}` as const),
 ];
 
@@ -580,6 +583,10 @@ export const FEATURE_RULES = [
   "create_thrall",
   "improved_illusions",
   "illusory_self",
+  "dreadful_strikes",
+  "beguiling_twist",
+  "fey_reinforcements",
+  "misty_wanderer",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 

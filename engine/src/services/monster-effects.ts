@@ -215,7 +215,16 @@ export function monsterEffects(tools: MonsterTools) {
       const has = tools.conditionsOf(t);
       const own = (id: string) =>
         e.effects.some((x) => x.target === t.id && x.source === c.id && x.condition === id);
-      const fits = rule.conditions.some((id) => (rule.mine ? own(id) : has.has(id)));
+      const charmed =
+        rule.or_charmed !== undefined &&
+        e.effects.some(
+          (x) =>
+            x.target === t.id &&
+            x.source === c.id &&
+            x.condition === "charmed" &&
+            x.label === rule.or_charmed,
+        );
+      const fits = charmed || rule.conditions.some((id) => (rule.mine ? own(id) : has.has(id)));
       if (!fits) return no("refusal.lacks_condition_for");
     }
     if (rule.enemies && (t.id === c.id || t.side === c.side)) return no("refusal.enemies_only");

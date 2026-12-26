@@ -255,7 +255,7 @@ function worthCountering(scene, caster, level) {
 }
 
 /**
- * Shield costs a spell slot, so it is kept for a hit that matters. Whoever casts it knows that it
+ * Shield costs a spell slot, or a use of a monster's Protective Magic, so it is kept for a hit that matters. Whoever casts it knows that it
  * was hit, but not by how much: the chance that 5 more AC stops the attack is worked out from how
  * well such an enemy usually hits. The AC also counts against everyone else until its next turn.
  */
@@ -269,5 +269,5 @@ function worthShielding(scene, attacker) {
   const saved = shareLost(stopped * attacker.power + later, Math.max(1, me.left), me.max);
   // A hit may also end what it is concentrating on: about 8, as in price().
   const kept = me.concentrating ? stopped * failChance(10, 2) * 8 : 0;
-  return (scene.profile.priorities.survive / 3) * saved * worth({ power: Math.max(me.power, 4) }) + kept > price(scene, { level: 1 });
+  return (scene.profile.priorities.survive / 3) * saved * worth({ power: Math.max(me.power, 4) }) + kept > price(scene, me.shieldCost ?? { level: 1 });
 }

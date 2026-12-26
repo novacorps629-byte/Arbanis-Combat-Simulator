@@ -271,7 +271,9 @@ function restoresAll(state, me, { spell, slot }, offer) {
   const m = spell.mechanics;
   const range = feetOf(spell);
   const part = (x) => viewOf(state, x.id).hp / viewOf(state, x.id).max_hp;
-  const cured = (x) => m.cures.some((id) => viewOf(state, x.id).conditions.includes(id));
+  // Mass Heal only cures whom it heals; Power Word Heal anyone.
+  const cures = m.cures ?? [];
+  const cured = (x) => cures.some((id) => viewOf(state, x.id).conditions.includes(id));
   const hurt = friendsOf(state, me).filter((x) => (part(x) < 1 || cured(x)) && feetTo(state, me.id, x.id) <= range && engine.canSee(state.encounter, context(state), me, x)).sort((a, b) => part(a) - part(b));
   if (!hurt.length) return;
   const targets = hurt.map(({ id }) => id);
@@ -279,7 +281,7 @@ function restoresAll(state, me, { spell, slot }, offer) {
   const parts = hurt.map((x) => {
     const heal = Math.min(pool, viewOf(state, x.id).max_hp - viewOf(state, x.id).hp);
     pool -= heal;
-    return { target: x.id, does: { roll: 'none', damage: nothing, heal, removes: m.cures } };
+    return { target: x.id, does: { roll: 'none', damage: nothing, heal, removes: m.cures ?? m.restores.cures } };
   });
   offer(undefined, { targets }, {
     way: hurt.map(({ name }) => name).join(', '), choose: { targets },
@@ -326,9 +328,10 @@ function surrounds(state, me, { spell, slot }, offer) {
 
 /** The creations of force that Disintegrate can end (page 124), beside the creatures it can be aimed at. */
 function dusts(state, me, { spell, slot }, offer) {
-  for (const zone of state.encounter.zones.filter((z) => engine.FORCE_SPELLS.has(z.spell))) {
+  const range = feetOf(spell);
+  for (const zone of state.encounter.zones.filter((z) => engine.FORCE_SPELLS.has(z.spell) && !z.breached)) {
     const side = state.encounter.combatants.find(({ id }) => id === zone.by)?.side ?? null;
-    offer(undefined, { targets: [], zone: zone.id }, { way: zone.label, does: { roll: 'none', damage: nothing, range: 500, level: slot, dispels: [{ label: zone.label, level: 0, side, area: true }] } });
+    offer(undefined, { targets: [], zone: zone.id }, { way: zone.label, does: { roll: 'none', damage: nothing, range, level: slot, dispels: [{ label: zone.label, level: 0, side, area: true }] } });
   }
 }
 
@@ -399,7 +402,8 @@ export function addHighest(state, me, { add, canPay }) {
       for (const x of enemiesOf(state, me).filter((y) => !isDown(state, y) && !kept.saved?.includes(y.id) && !under(y) && feetTo(state, me.id, y.id) <= spell.mechanics.within)) {
         for (const one of conditions) {
           const { condition } = one;
-          const does = { roll: 'save', ability: save.ability, dc: castingOf(state, me).save_dc ?? 10, half: false, damage: nothing, range: spell.mechanics.within, conditions: [one] };
+          const modifiers = spell.mechanics.modifiers?.filter((x) => x.with_condition === condition) ?? [];
+          const does = { roll: 'save', ability: save.ability, dc: castingOf(state, me).save_dc ?? 10, half: false, damage: nothing, range: spell.mechanics.within, conditions: [one], ...(modifiers.length ? { modifiers } : {}) };
           option({ id: `spell:again:${spell.id}:${condition}:${x.id}`, label: `${label} (${condition}) at ${x.name}`, target: x.id, does }, { target: x.id, condition });
         }
       }
@@ -438,7 +442,11 @@ function blasts(state, me, zone, add) {
   const enemies = caught.filter((x) => x.side !== me.side && !isHiddenFrom(state, me.id, x.id));
   const dice = zone.damage.reduce((sum, part) => sum + averageOf(part.dice), 0) + 3.5 * (zone.count ?? 0);
   const does = { roll: 'save', ability: zone.save.ability, dc: zone.save.dc, half: true, damage: { dice, flat: 0, types: ['fire'] } };
-  const clear = enemies.length && enemies.length === caught.length;
+  // A die more for each turn, as long as nobody can get away from it meanwhile. Otherwise they are
+  // about to walk out of it, and what is there now is as much as another spell of that slot does.
+  const isStuck = (x) => !engine.canMove(context(state), x, state.encounter);
+  const grows = enemies.length && enemies.every(isStuck) && (zone.count ?? 0) < 3;
+  const clear = enemies.length && enemies.length === caught.length && !grows;
   add({
     id: `spell:end:${zone.id}`, kind: 'spell', cost: 'free', label: `Let the bead of ${zone.label} explode`,
     ...(clear ? { does: { ...does, range: 0, parts: enemies.map(({ id }) => ({ target: id, does })) } } : {}), action: { type: 'end_zone', id: me.id, zone: zone.id },
@@ -498,12 +506,15 @@ export function beforeWith(state, me, spell, cast, slot) {
   if (m.unique === 'magic_jar') return enemies.some(({ id }) => engine.creatureTypeOf(context(state), memberOf(state, id)).toLowerCase() === 'humanoid') ? [cast] : [];
   if (m.unique === 'simulacrum') return friends.map(({ id }) => ({ ...cast, targets: [id] }));
   if (m.unique === 'symbol') {
-    // Ahead of its caster, where the nearest enemy will come through, as far away as it can be.
+    // On the way of the nearest enemy, with everyone of its own side outside the 60 feet that it
+    // fills. Without the room for that it would strike them too, and is better left alone.
     if (!nearest) return [];
     const far = feetTo(state, me.id, nearest.id) / 5;
-    const part = Math.min(6, far / 2) / Math.max(1, far);
-    const at = (axis) => Math.round(me.position[axis] + (nearest.position[axis] - me.position[axis]) * part) + 0.5;
-    return [{ ...cast, choice: 'stunning', area: { point: { x: at('x'), y: at('y') } } }];
+    const at = (axis, part) => Math.round(me.position[axis] + (nearest.position[axis] - me.position[axis]) * part) + 0.5;
+    const own = friendsOf(state, me).map((x) => spaceOf(state, x.id));
+    const points = Array.from({ length: Math.max(0, Math.ceil(far) - 1) }, (_, i) => ({ x: at('x', (i + 1) / far), y: at('y', (i + 1) / far) }));
+    const isClear = (point) => own.every((x) => distance(map, x, { position: { x: Math.floor(point.x), y: Math.floor(point.y) }, size: 1, altitude: 0 }) > 60);
+    return points.filter(isClear).slice(0, 3).map((point) => ({ ...cast, choice: 'stunning', area: { point } }));
   }
   if (m.unique === 'tsunami') {
     // The wall is 50 feet thick, and rolls away from its caster over the enemies.
@@ -512,7 +523,7 @@ export function beforeWith(state, me, spell, cast, slot) {
     const dy = nearest.position.y - me.position.y;
     const upright = Math.abs(dx) >= Math.abs(dy);
     const along = (x) => (upright ? (x.position.x - me.position.x) * Math.sign(dx) : (x.position.y - me.position.y) * Math.sign(dy));
-    const front = Math.max(...friends.map(along)) + 2;
+    const front = Math.max(0, ...friendsOf(state, me).map(along)) + 2;
     const point = upright ? { x: me.position.x + Math.sign(dx) * (front + 5), y: me.position.y } : { x: me.position.x, y: me.position.y + Math.sign(dy) * (front + 5) };
     const onMap = point.x >= 0 && point.y >= 0 && point.x < map.width && point.y < map.height;
     return onMap && enemies.some((x) => along(x) >= front) ? [{ ...cast, area: { point } }] : [];

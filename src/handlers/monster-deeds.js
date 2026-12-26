@@ -9,7 +9,7 @@
 //
 // It also walks whoever hears a harpy's Luring Song toward it at the start of their turns.
 
-import { squareName } from '../core/grid.js';
+import { key, squareName } from '../core/grid.js';
 import { blockOf, engineCheck, isDown, memberOf } from '../rules/fight.js';
 import { addAfter, addReaction, addTask, ask, doNext, wouldAsk } from '../rules/moments.js';
 import { abilityOf, carriedBy, swimsTo, wayTo } from '../rules/monster-options.js';
@@ -28,6 +28,8 @@ export function startDeed(work, action) {
   const held = deed?.carrying ? carriedBy(state, me) : [];
   const { to, ...stays } = action;
   work.act(deed?.do === 'move' ? stays : action);
+  // A tree that walks is no tree on the map any more, for the next treant.
+  if (action.trees) work.state.uprooted = [...(state.uprooted ?? []), ...action.trees.map(({ x, y }) => key(x, y))];
   // The shadow hides with the same Bonus Action.
   if (deed?.do === 'actions' && deed.actions.includes('hide')) doNext(work, { kind: 'deed-hides', id: me.id });
   if (!way) return;

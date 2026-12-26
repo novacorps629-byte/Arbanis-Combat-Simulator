@@ -45,7 +45,9 @@ button,select{min-height:44px}
 .tools{display:flex;overflow-x:auto;padding-bottom:4px;order:9}.tools button{flex:none;padding:6px 14px}
 .mark{display:flex;flex-direction:column}
 .setup label{flex:1 1 30%}
-input[type=file]{width:100%;font-size:14px;padding:8px}
+/* No room for the file's name beside the button. The line above the map says what is open. */
+input[type=file]{width:100%;font-size:14px;padding:8px;color:transparent}
+input[type=file]::file-selector-button{color:var(--ink)}
 label{font-size:14px}
 #gridHelp{display:none}
 #help{margin:0 0 8px!important;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
@@ -495,7 +497,7 @@ const line = ({ from, to }, color, dash = '') => ['#000', color].map((stroke, i)
   `<line x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}" stroke="${stroke}" stroke-width="${i ? 0.09 : 0.16}" stroke-linecap="round" ${i ? `stroke-dasharray="${dash}"` : ''}/>`).join('');
 const fill = (name, color, words = '', row = 0) => {
   const [x, y] = squareAt(name);
-  return `<rect x="${x}" y="${y}" width="1" height="1" fill="${color}"/>${words && `<text x="${x + 0.06}" y="${y + 0.3 + row * 0.3}" font-size=".26" font-weight="700" fill="#fff" stroke="#000" stroke-width=".06" paint-order="stroke">${words}</text>`}`;
+  return `<rect x="${x}" y="${y}" width="1" height="1" fill="${color}"/>${words && `<text x="${x + 0.06}" y="${y + 0.3 + row * 0.3}" font-size="${words.length > 6 ? 0.22 : 0.26}" font-weight="700" fill="#fff" stroke="#000" stroke-width=".06" paint-order="stroke">${words}</text>`}`;
 };
 
 /** The picture and grid. Only drawn again when one of them changes, because a picture can be large. */
@@ -925,6 +927,7 @@ for (const id of ['across', 'down', 'pixels', 'right', 'lower']) {
     } else next.offset[id === 'right' ? 0 : 1] = value;
     changeGrid(next);
     setGrid(grid);
+    say(`The grid is now ${inWords()}.`);
   });
 }
 $('in').addEventListener('click', () => zoomBy(1.4));

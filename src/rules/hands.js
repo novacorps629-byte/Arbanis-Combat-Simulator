@@ -233,8 +233,8 @@ function grip(state, who, action) {
 }
 
 /**
- * A stat block names a weapon it holds after one in the weapons table ("Ritual Sickle"), or calls
- * it a Blade (the Cultist Fanatic's Pact Blade). Claws and teeth are neither. The Gear entry can't
+ * A stat block names a weapon it holds after one in the weapons table ("Ritual Sickle"), or after
+ * another kind, such as a Sword, a Bow or a Harpoon (the Cultist Fanatic's Pact Blade). Claws and teeth are neither. The Gear entry can't
  * tell, because it leaves out equipment that is supernatural or highly specialized (page 255).
  */
 function isWeapon(state, attack) {

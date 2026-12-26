@@ -4,6 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { legalOptions, viewOf } from '../../src/rules/fight.js';
+import { namesWeapon } from '../../engine/dist/index.js';
+import { hero } from './heroes.js';
 import './casters.js';
 import { attackWith, dice, fight, from, hold, roll, standing, taking } from './dummies.js';
 
@@ -29,6 +31,26 @@ test('Claws, teeth and fists are no weapons, and a Swim Speed helps with a melee
   assert.equal(viewOf(held, 'swimmer').conditions.includes('grappled'), true);
   assert.equal(modeOf(held, 'swimmer', 'Scimitar', 'weak'), 'normal', 'also while it is held');
   assert.equal(modeOf(beside('merfolk-skirmisher', 'C3', 'weak', 'E3'), 'merfolk-skirmisher', 'Ocean Spear', 'weak', { thrown: true }), 'disadvantage', 'a throw is a ranged attack');
+});
+
+test("A stat block's weapon counts also when the weapons table doesn't have it", () => {
+  const { catalog } = from;
+  for (const name of ['Harpoon', 'Bone Bow', 'Great Bow', 'Necrotic Bow', 'Enchanting Bow', 'Flame Sword', 'Frost Axe', 'Storm Sword', 'Necrotic Sword', 'Withering Sword', 'Radiant Sword', 'Flying Sword', 'Needle Sword', 'Burning Hammer', 'Hammer Throw', 'Vine Staff', 'Chain', 'Bone Cudgel', 'Searing Fork', 'Pact Blade', 'Ritual Sickle']) assert.ok(namesWeapon(catalog, name), name);
+  for (const name of ['Bite', 'Claw', 'Rend', 'Slam', 'Tail', 'Bladed Arm', 'Snake Hair', 'Rock', 'Unarmed Strike']) assert.ok(!namesWeapon(catalog, name), name);
+  assert.equal(modeOf(beside('wight', 'C3', 'weak', 'D3'), 'wight', 'Necrotic Sword', 'weak'), 'disadvantage');
+  // A Merrow's Harpoon: 20 and 60 feet. In its hand its Swim Speed helps, and it is a Piercing weapon.
+  const merrow = beside('merrow', 'C3', 'weak', 'G3');
+  assert.equal(modeOf(merrow, 'merrow', 'Harpoon', 'weak', { thrown: true }), 'disadvantage');
+  assert.deepEqual(viewOf(merrow, 'merrow').attacks.find(({ name }) => name === 'Harpoon').range, { normal: 20, long: 20 });
+});
+
+test('True Strike with a Piercing weapon has no Disadvantage, also when it deals Radiant damage', () => {
+  const wizard = hero('wizard', 5, { wanted: ['true-strike', 'dagger'], name: 'wet-striker' });
+  const start = beside(wizard, 'C3', 'weak', 'D3');
+  const strikes = legalOptions(start, { moves: false }).filter(({ action }) => action.spell === 'true-strike' && /Dagger/.test(action.weapon));
+  assert.ok(strikes.length > 0);
+  const option = { ...strikes[0], action: { ...strikes[0].action, damage_type: 'radiant' } };
+  assert.equal(roll(taking(dice(start, [15, 3], [15, 3]), option).events, 'attack', wizard).mode ?? 'normal', 'normal');
 });
 
 test('A ranged weapon has Disadvantage within its normal range, and reaches no farther', () => {

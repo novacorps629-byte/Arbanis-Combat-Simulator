@@ -878,7 +878,7 @@ SRD page 16, "Underwater Combat", for every creature whose whole space is in the
 
 - **Weapons:** Disadvantage with a ranged or thrown weapon, whose range ends at its normal range. Disadvantage with a melee weapon that doesn't deal Piercing damage, without a Swim Speed. It is the attacker who has to be underwater.
 - **Fire:** Resistance in the creature's `defenses`. `soaked` on its view says that only the water gives it. An ability with the words "Being underwater doesn't grant Resistance to this Fire damage" goes through it.
-- **Which attacks are weapons':** a character's say so. A stat block's are when they are named after a weapon in the weapons table, or a Blade (`namesWeapon`, which `src/rules/hands.js` now uses too).
+- **Which attacks are weapons':** a character's say so. A stat block's are when they are named after a weapon in the weapons table, or another kind of weapon such as a Sword, a Bow or a Harpoon (`namesWeapon`, which `src/rules/hands.js` now uses too).
 - **New setting `swimming`:** `underwater` (the default) or `surface`.
 - `src/index.ts` exports `hasSwimSpeed`, `isUnderwater`, `isWeaponAttack` and `namesWeapon`, and `tests/__snapshots__/api.test.ts.snap` has them too.
 - `src/services/encounter.ts`, `src/models/encounter.ts`, `src/rules/combatant.ts` and `src/messages/en.ts` have the rules. `schemas/` is regenerated.

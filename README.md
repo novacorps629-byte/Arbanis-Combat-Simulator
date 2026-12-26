@@ -299,9 +299,9 @@ A profile says how a creature likes to fight. Name one in a setup for a side or 
 
 A profile can leave settings out. The words that `target` and `rules` may use are in `src/ai/profile.js`, and `sim check` names any it doesn't know. `ruthless: true` lets a creature attack someone who is already down.
 
-`test/ai/class-positions.js` has positions with one clearly best move for each class, at levels 5 to 17, in the same form as `positions.js` (P28). What a side learns from a fight goes further since then: it counts which saves an enemy makes and fails with each ability, knows a creature that gets up again at 0 Hit Points unless fire or acid stops it, and applies what one creature has shown to others that are plainly of the same kind.
+`test/ai/class-positions.js` has positions with one clearly best move for each class, at levels 5 to 17, in the same form as `positions.js` (P28). What a side learns from a fight goes further since then: it counts which saves an enemy makes and fails with each ability, knows a creature that gets up again at 0 Hit Points unless fire or acid stops it, and applies what one creature has shown to others that are plainly of the same kind. It also guesses that a creature that isn't Humanoid minds the acid, cold, fire or lightning it deals itself less than others do. Whoever has sent away the last enemies with Concentration, as with Banishment, ends it once there is nothing left to get ready (SRD page 179), unless they would stay away for good.
 
-`npm run tactics:speed` times 100 fights with each kind of tactics on both sides.
+`npm run tactics:speed` times 100 fights with each kind of tactics on both sides. `node test/ai/speed.js 20 4 full 11` times a whole party of level 11 instead, or of level 5 or 17.
 
 ## The official comparison
 

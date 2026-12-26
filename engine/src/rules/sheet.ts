@@ -250,6 +250,7 @@ export interface FeatureActionLine {
   readonly per_turn?: number;
   readonly charm?: Charm;
   readonly recalls?: true;
+  readonly cauldron?: "boil_over" | "transmute" | "share";
   readonly needs_sight: boolean;
   /** The limited use it can spend instead of the Reaction, against a creature so marked. */
   readonly fate: string | null;
@@ -494,6 +495,8 @@ export interface DerivedSheet {
   readonly actions: readonly FeatureActionLine[];
   /** Rules in code switched on by features (`evasion`, `reliable_talent`, `potent_cantrip`). */
   readonly rules: readonly FeatureRule[];
+  /** The brews a witch knows how to make, by the ids of the items (P36). */
+  readonly recipes?: readonly string[];
   /** Ability modifiers added to some spells' damage, with the modifier now (`bonus`). */
   readonly spell_damage: readonly (SpellDamage & {
     readonly bonus: number;
@@ -944,6 +947,13 @@ export function computeSheet(
   if (martialArtsDie && attackContext.martialArtsDie === 0) {
     warnings.push("Martial Arts doesn't work while you wear armor or wield a Shield.");
   }
+  const recipes = [
+    ...new Set(
+      res.choices
+        .filter((c) => c.definition.tag === "witch-recipes")
+        .flatMap((c) => res.selected(c)),
+    ),
+  ];
   const allRules = [
     ...new Set([...res.sources, ...itemSources].flatMap((src) => src.grants.rules)),
   ];
@@ -1212,6 +1222,7 @@ export function computeSheet(
       }),
     ),
     rules: allRules,
+    ...(recipes.length ? { recipes } : {}),
     // A later one of the same key takes the place of an earlier one (Flurry of Blows at level 10).
     actions: latest(
       // Items' too, such as Gloves of Missile Snaring.
@@ -1339,6 +1350,7 @@ export function computeSheet(
             ...(a.per_turn ? { per_turn: a.per_turn } : {}),
             ...(a.charm ? { charm: a.charm } : {}),
             ...(a.recalls ? { recalls: true as const } : {}),
+            ...(a.cauldron ? { cauldron: a.cauldron } : {}),
             needs_sight: a.needs_sight ?? false,
             fate: a.fate ? `${scope}:${a.fate}` : null,
             range: a.range,
@@ -1767,7 +1779,7 @@ function limitedUses(
         max = mod[r.max.ability] + (r.max.per_class_level ?? 0) * classLevel;
       else if (r.max.proficiency) max = pb;
       else if (r.max.per_class_level !== null) max = r.max.per_class_level * classLevel;
-      max = Math.max(max + (r.max.plus ?? 0), r.max.min);
+      max = Math.max(max, r.max.min) + (r.max.plus ?? 0);
       const previous = byKey.get(key);
       const { chosen } = r.casts ?? {};
       const pick = chosen ? res.choice(`${src.key}#${chosen.choice}`) : undefined;

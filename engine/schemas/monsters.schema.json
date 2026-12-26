@@ -11824,6 +11824,10 @@
                           "type": "string",
                           "pattern": "^\\d+d\\d+$"
                         },
+                        "shields": {
+                          "type": "string",
+                          "pattern": "^\\d+d\\d+$"
+                        },
                         "again_drains": {
                           "type": "string",
                           "pattern": "^\\d+d\\d+$"
@@ -13481,7 +13485,8 @@
                             "type": "string",
                             "enum": [
                               "advantage_against",
-                              "no_healing"
+                              "no_healing",
+                              "no_opportunity_attacks"
                             ]
                           }
                         },
@@ -28540,6 +28545,10 @@
                           "type": "string",
                           "pattern": "^\\d+d\\d+$"
                         },
+                        "shields": {
+                          "type": "string",
+                          "pattern": "^\\d+d\\d+$"
+                        },
                         "again_drains": {
                           "type": "string",
                           "pattern": "^\\d+d\\d+$"
@@ -30197,7 +30206,8 @@
                             "type": "string",
                             "enum": [
                               "advantage_against",
-                              "no_healing"
+                              "no_healing",
+                              "no_opportunity_attacks"
                             ]
                           }
                         },
@@ -45256,6 +45266,10 @@
                           "type": "string",
                           "pattern": "^\\d+d\\d+$"
                         },
+                        "shields": {
+                          "type": "string",
+                          "pattern": "^\\d+d\\d+$"
+                        },
                         "again_drains": {
                           "type": "string",
                           "pattern": "^\\d+d\\d+$"
@@ -46913,7 +46927,8 @@
                             "type": "string",
                             "enum": [
                               "advantage_against",
-                              "no_healing"
+                              "no_healing",
+                              "no_opportunity_attacks"
                             ]
                           }
                         },
@@ -61972,6 +61987,10 @@
                           "type": "string",
                           "pattern": "^\\d+d\\d+$"
                         },
+                        "shields": {
+                          "type": "string",
+                          "pattern": "^\\d+d\\d+$"
+                        },
                         "again_drains": {
                           "type": "string",
                           "pattern": "^\\d+d\\d+$"
@@ -63629,7 +63648,8 @@
                             "type": "string",
                             "enum": [
                               "advantage_against",
-                              "no_healing"
+                              "no_healing",
+                              "no_opportunity_attacks"
                             ]
                           }
                         },
@@ -78762,6 +78782,10 @@
                           "type": "string",
                           "pattern": "^\\d+d\\d+$"
                         },
+                        "shields": {
+                          "type": "string",
+                          "pattern": "^\\d+d\\d+$"
+                        },
                         "again_drains": {
                           "type": "string",
                           "pattern": "^\\d+d\\d+$"
@@ -80419,7 +80443,8 @@
                             "type": "string",
                             "enum": [
                               "advantage_against",
-                              "no_healing"
+                              "no_healing",
+                              "no_opportunity_attacks"
                             ]
                           }
                         },
@@ -95795,6 +95820,10 @@
                             "type": "string",
                             "pattern": "^\\d+d\\d+$"
                           },
+                          "shields": {
+                            "type": "string",
+                            "pattern": "^\\d+d\\d+$"
+                          },
                           "again_drains": {
                             "type": "string",
                             "pattern": "^\\d+d\\d+$"
@@ -97452,7 +97481,8 @@
                               "type": "string",
                               "enum": [
                                 "advantage_against",
-                                "no_healing"
+                                "no_healing",
+                                "no_opportunity_attacks"
                               ]
                             }
                           },
@@ -112511,6 +112541,10 @@
                             "type": "string",
                             "pattern": "^\\d+d\\d+$"
                           },
+                          "shields": {
+                            "type": "string",
+                            "pattern": "^\\d+d\\d+$"
+                          },
                           "again_drains": {
                             "type": "string",
                             "pattern": "^\\d+d\\d+$"
@@ -114168,7 +114202,8 @@
                               "type": "string",
                               "enum": [
                                 "advantage_against",
-                                "no_healing"
+                                "no_healing",
+                                "no_opportunity_attacks"
                               ]
                             }
                           },
@@ -129227,6 +129262,10 @@
                             "type": "string",
                             "pattern": "^\\d+d\\d+$"
                           },
+                          "shields": {
+                            "type": "string",
+                            "pattern": "^\\d+d\\d+$"
+                          },
                           "again_drains": {
                             "type": "string",
                             "pattern": "^\\d+d\\d+$"
@@ -130884,7 +130923,8 @@
                               "type": "string",
                               "enum": [
                                 "advantage_against",
-                                "no_healing"
+                                "no_healing",
+                                "no_opportunity_attacks"
                               ]
                             }
                           },
@@ -145943,6 +145983,10 @@
                             "type": "string",
                             "pattern": "^\\d+d\\d+$"
                           },
+                          "shields": {
+                            "type": "string",
+                            "pattern": "^\\d+d\\d+$"
+                          },
                           "again_drains": {
                             "type": "string",
                             "pattern": "^\\d+d\\d+$"
@@ -147600,7 +147644,8 @@
                               "type": "string",
                               "enum": [
                                 "advantage_against",
-                                "no_healing"
+                                "no_healing",
+                                "no_opportunity_attacks"
                               ]
                             }
                           },
@@ -162733,6 +162778,10 @@
                             "type": "string",
                             "pattern": "^\\d+d\\d+$"
                           },
+                          "shields": {
+                            "type": "string",
+                            "pattern": "^\\d+d\\d+$"
+                          },
                           "again_drains": {
                             "type": "string",
                             "pattern": "^\\d+d\\d+$"
@@ -164390,7 +164439,8 @@
                               "type": "string",
                               "enum": [
                                 "advantage_against",
-                                "no_healing"
+                                "no_healing",
+                                "no_opportunity_attacks"
                               ]
                             }
                           },

@@ -1,0 +1,126 @@
+{
+  "id": "cauldron-magma-mephit",
+  "name": "Magma Mephit",
+  "source": "arbanis",
+  "description": "The Magma Mephit of the SRD 5.2.1 that a Cauldron Witch boils over, with what The Great Cauldron gives it from witch level 14.",
+  "stat_block": {
+    "size": "Small",
+    "creature_type": "Elemental",
+    "alignment": "Neutral Evil",
+    "armor_class": 11,
+    "initiative": 1,
+    "hit_points": "=if(class_level >= 14, 18 + class_level, 18)",
+    "hit_dice": null,
+    "speed": {
+      "walk": 30,
+      "fly": 30
+    },
+    "abilities": {
+      "str": 8,
+      "dex": 12,
+      "con": 12,
+      "int": 7,
+      "wis": 10,
+      "cha": 10
+    },
+    "saving_throws": {
+      "str": -1,
+      "dex": 1,
+      "con": 1,
+      "int": -2,
+      "wis": 0,
+      "cha": 0
+    },
+    "skills": {
+      "stealth": 3
+    },
+    "vulnerabilities": [
+      "cold"
+    ],
+    "immunities": [
+      "fire",
+      "poison"
+    ],
+    "condition_immunities": [
+      "exhaustion",
+      "poisoned"
+    ],
+    "senses": "Darkvision 60 ft.; Passive Perception 10",
+    "passive_perception": 10,
+    "languages": "Primordial (Ignan, Terran)",
+    "cr": "1/2",
+    "xp": 100,
+    "proficiency_bonus": 2,
+    "traits": [
+      {
+        "name": "Death Burst",
+        "text": "The mephit explodes when it dies. _Dexterity Saving Throw:_ DC {if(class_level >= 14, spell_dc, 11)}, each creature in a 5-foot Emanation originating from the mephit. _Failure:_ 2d6{if(class_level >= 14, ' + ', '')}{if(class_level >= 14, pb, '')} Fire damage. _Success:_ Half damage.",
+        "trigger": "death",
+        "save": {
+          "ability": "dex",
+          "dc": "=if(class_level >= 14, spell_dc, 11)",
+          "damage": [
+            {
+              "average": "=if(class_level >= 14, 7 + pb, 7)",
+              "dice": "2d6",
+              "bonus": "=if(class_level >= 14, pb, 0)",
+              "type": "fire"
+            }
+          ],
+          "on_success": "half",
+          "area": {
+            "shape": "emanation",
+            "size": 5
+          }
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "Claw",
+        "text": "_Melee Attack Roll:_ +{if(class_level >= 14, spell_attack, 3)}, reach 5 ft. _Hit:_ 1d4 + {if(class_level >= 14, 1 + pb, 1)} Slashing damage plus 1d6 Fire damage.",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=if(class_level >= 14, spell_attack, 3)",
+          "reach": 5,
+          "damage": [
+            {
+              "average": "=if(class_level >= 14, 3 + pb, 3)",
+              "dice": "1d4",
+              "bonus": "=if(class_level >= 14, 1 + pb, 1)",
+              "type": "slashing"
+            },
+            {
+              "average": 3,
+              "dice": "1d6",
+              "bonus": 0,
+              "type": "fire"
+            }
+          ]
+        }
+      },
+      {
+        "name": "Fire Breath",
+        "text": "_Dexterity Saving Throw:_ DC {if(class_level >= 14, spell_dc, 11)}, each creature in a 15-foot Cone. _Failure:_ 2d6{if(class_level >= 14, ' + ', '')}{if(class_level >= 14, pb, '')} Fire damage. _Success:_ Half damage.",
+        "recharge": "6",
+        "save": {
+          "ability": "dex",
+          "dc": "=if(class_level >= 14, spell_dc, 11)",
+          "damage": [
+            {
+              "average": "=if(class_level >= 14, 7 + pb, 7)",
+              "dice": "2d6",
+              "bonus": "=if(class_level >= 14, pb, 0)",
+              "type": "fire"
+            }
+          ],
+          "on_success": "half",
+          "area": {
+            "shape": "cone",
+            "size": 15
+          }
+        }
+      }
+    ]
+  }
+}

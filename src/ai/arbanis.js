@@ -64,6 +64,14 @@ function charmWorth(scene, { feature, by, target, total = 0, stake }, choice) {
     // It heals her familiar as well, when that is within 100 feet.
     case 'Rekindling': return [me, ...friends.filter((x) => x.huntsFor === me.id && !x.down && x.space && me.space && distance(scene.grid, me.space, x.space) <= 100)]
       .reduce((sum, x) => sum + Math.max(0, 1 - x.left / x.max) * kept(x), 0);
+    // It costs the Reaction and no charge, and the curse is a new one for whoever gets it (P36).
+    case 'Passed Down': {
+      const [condition, to] = (choice ?? '').split('@');
+      const next = find(to);
+      if (!next || next.friend || next.down) return 0;
+      const bites = (me.bites ?? 0) + (next.cursedBy.includes(me.id) ? me.ripens ?? 0 : 0);
+      return worthOn(scene, saving({ dc, ability: 'cha', dire: true, damage: damage(bites, 'necrotic'), conditions: [{ condition, repeat_save: true }] }), next);
+    }
     default: return 0;
   }
 }
@@ -85,7 +93,7 @@ export function arbanisAnswer(scene, ways) {
   }
   if (asked?.kind === 'charm') {
     // The strong ones that turn a save round are for fights that need them.
-    const cost = chargeCost(scene) * (/^save_/.test(asked.moment) ? easeOf(scene) : 1);
+    const cost = asked.feature === 'Passed Down' ? 0.5 : chargeCost(scene) * (/^save_/.test(asked.moment) ? easeOf(scene) : 1);
     let best = null;
     for (const option of ways) {
       const [, way, choice] = option.id.split(':');
@@ -121,6 +129,13 @@ export function arbanisSteps(scene, { options }) {
     const pet = scene.view.creatures?.find(({ id }) => id === me.familiar) ?? friends.find(({ id }) => id === me.familiar);
     const gone = !pet || pet.down || pet.dead;
     if (gone) steps.push({ value: 8, option: recall, why: 'to call its familiar back' });
+  }
+
+  // Master of the Cauldron: a Healing Draught for someone who needs one, when she has none left (P36).
+  const hurt = friends.some((x) => !x.dead && !x.summoned && x.left < 0.4 * x.max);
+  const makes = hurt && options.find(({ action, id }) => action.becomes === 'healing-draught' && !id.includes(':healing-draught:'));
+  if (makes && !options.some(({ action }) => action.type === 'use_item' && action.item === 'healing-draught')) {
+    steps.push({ value: 3 * profile.priorities.heal / 3, option: makes, why: 'to have something that heals' });
   }
 
   // Crusader's Mantle: 1d4 more with every weapon hit of whoever is near.

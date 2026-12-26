@@ -4506,6 +4506,12 @@
             "fate": {
               "type": "boolean"
             },
+            "becomes": {
+              "type": "string"
+            },
+            "variant": {
+              "type": "string"
+            },
             "item": {
               "type": "string"
             },

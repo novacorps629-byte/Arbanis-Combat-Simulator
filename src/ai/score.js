@@ -210,6 +210,8 @@ const HOLDS = {
   // The witch's other curses (P35). A brand hurts every turn, and a creature that attacks once loses
   // nothing to a Hag-Ridden's curse.
   'witchs-brand': 0.3, 'stolen-voice': 0.45, 'ill-omen': 0.2, 'hag-ridden': 0.45, wasting: 0.1, 'death-knock': 0.35,
+  // What a Festering Hex does is counted as damage (P36).
+  'festering-hex': 0,
   // Banishment and Calm Emotions take its turns, and Silence some of a caster's spells.
   gone: 1, calm: 0.8, silenced: 0.6, enclosed: 0.9,
   // In a cage of force it can still shoot and cast, and be shot at.
@@ -707,6 +709,8 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   } else if (does.roll === 'save') {
     chance = failChance(does.dc, save + (does.ability === 'dex' ? cover : 0));
     if (does.wary) chance **= 2;
+    // Baleful: a creature has Disadvantage on the first save against each curse (P36).
+    if (does.dire) chance = 1 - (1 - chance) ** 2;
     expected = full(does.damage) * (chance + (does.half ? (1 - chance) / 2 : 0));
     // The fissure of a talisman swallows whoever fails, and only hurts the others.
     if (does.slays) expected = chance * target.left + (1 - chance) * full(does.damage);
@@ -714,6 +718,12 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   expected *= attacks * (does.times ?? 1) * dulls * (does.waits ? 0.7 : 1);
   // A wound, a stomach or a fire goes on hurting (P31).
   if (does.later) expected += does.later * chance * dulls;
+  // Festering Hex: again with each failed save, as long as they go on failing. Ripening needs another of her curses.
+  if (does.festers) {
+    const again = failChance(does.dc, save);
+    expected += does.festers.reduce((all, hurts, i) => all + chance * again ** (i + 1) * hurts, 0) * dulls;
+  }
+  if (does.ripens && target.cursedBy.includes(me.id)) expected += chance * does.ripens * dulls;
   // Dissonant Whispers: whoever fails runs, past the strikes of everyone beside it.
   if (does.bolts && target.space) {
     const strikers = scene.friends.filter((x) => !x.down && x.space && distance(scene.grid, x.space, target.space) <= 5);

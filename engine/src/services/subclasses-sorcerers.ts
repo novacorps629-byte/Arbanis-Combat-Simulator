@@ -40,7 +40,6 @@ export function sorcererSubclasses(tools: SubclassTools, kit: SubclassKit) {
   // --- Aberrant Sorcery ------------------------------------------------------------------------
   /** Revelation in Flesh: one change to its body for each Sorcery Point. */
   const revealed = (c: C, points: number): void => {
-    spend(c, "sorcery-points", points);
     const has = (label: string) =>
       e.marks.some((m) => m.on === c.id && m.label === `${FLESH}: ${label}`);
     const held = ["grappled", "restrained"].some((x) => tools.conditionsOf(c).has(x));
@@ -51,7 +50,7 @@ export function sorcererSubclasses(tools: SubclassTools, kit: SubclassKit) {
         id: "sight",
         label: "See Invisible",
         worth: unseen ? 4 : 0.5,
-        gives: { sees_invisible: true },
+        gives: { sees_invisible: 60 },
       },
       { id: "wings", label: "Fly", worth: 3, gives: { speeds: { fly: "speed" }, hover: true } },
       { id: "slime", label: "Slip Free", worth: held ? 5 : 0.4, gives: { slips_free: true } },
@@ -59,6 +58,10 @@ export function sorcererSubclasses(tools: SubclassTools, kit: SubclassKit) {
     ]
       .filter(({ label }) => !has(label))
       .sort((a, b) => b.worth - a.worth);
+    // Each point is for a change of its own that it doesn't have yet.
+    if (points > ways.length)
+      tools.fail(message("refusal.none_left", { name: c.name, feature: FLESH }));
+    spend(c, "sorcery-points", points);
     for (let i = 0; i < points && ways.length; i++) {
       const picked = ask(
         c,

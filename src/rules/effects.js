@@ -772,6 +772,15 @@ function druidPart(state, c) {
     },
   };
 }
+/** How many Misty Steps an Archfey Warlock has left without a slot, and more than 0 when each brings something (P53). */
+function feyPart(state, c) {
+  const use = c.character === null ? undefined : sheetOf(state, c.character).play.uses.find(({ key }) => key.endsWith(':steps-of-the-fey'));
+  if (!use) return {};
+  const { rules, spellcasting } = viewOf(state, c.id);
+  const dc = spellcasting.find(({ list }) => list === 'warlock')?.save_dc ?? 10;
+  const dread = { roll: 'save', ability: 'wis', dc, half: false, range: 30, damage: { dice: 11, flat: 0, types: ['psychic'] } };
+  return { feySteps: Math.max(1, use.max - use.spent), ...(rules.includes('misty_escape') ? { dreadful: dread } : {}) };
+}
 /** What an Aberrant Sorcerer goes by (P53): wings, and what Warping Implosion does to everyone within 30 feet. */
 function sorcererPart(state, c) {
   const { actions, spellcasting } = sheetOf(state, c.character);
@@ -810,6 +819,7 @@ function martialPart(state, c) {
     vibrates: vibrating(state, c.id),
     ...druidPart(state, c),
     ...sorcererPart(state, c),
+    ...feyPart(state, c),
     // A Warrior of the Elements, whose strikes can be of any element.
     attuned: viewOf(state, c.id).rules.includes('elemental_attunement'),
   };

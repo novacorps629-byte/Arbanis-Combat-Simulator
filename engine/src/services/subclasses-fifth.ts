@@ -264,7 +264,9 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
   const wanders = (c: C, from: AirPoint): void => {
     if (e.round === 0 || !knows(c, "misty_wanderer") || !up(c) || !c.position) return;
     const left = { ...c, position: { x: from.x, y: from.y }, altitude: from.altitude ?? 0 };
-    const near = kit.friends(c).filter((x) => x.position && apart(left, x) <= 5);
+    const near = kit
+      .friends(c)
+      .filter((x) => x.position && apart(left, x) <= 5 && tools.sees(c, x));
     if (!near.length) return;
     // Worth it for someone hurt, when it takes them farther from the enemies.
     const close = (at: C) => Math.min(...foes(c).map((x) => apart(at, x)));
@@ -291,11 +293,15 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     const slot = leftOf(t, "illusory-self")
       ? null
       : tools.sheetOf(t)?.play.spell_slots.find((x) => x.level >= 2 && x.spent < x.total);
-    if (slot === undefined) return false;
+    // Another class's Pact Magic slot will do as well.
+    const pact = slot === undefined ? tools.sheetOf(t)?.play.pact_magic : null;
+    const pays = !!pact && pact.slot_level >= 2 && pact.spent < pact.slots;
+    if (slot === undefined && !pays) return false;
     const { hp, max_hp } = tools.view(t.id);
-    if (!ask(t, SELF, by, !slot || hp <= max_hp / 3)) return false;
+    if (!ask(t, SELF, by, slot === null || hp <= max_hp / 3)) return false;
     t.used.reaction = true;
     if (slot) tools.play(t, { type: "spend_slot", level: slot.level });
+    else if (pays) tools.play(t, { type: "spend_pact_slot" });
     else spend(t, "illusory-self");
     says(t, SELF, by);
     return true;

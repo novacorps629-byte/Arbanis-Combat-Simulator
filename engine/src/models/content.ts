@@ -1106,6 +1106,8 @@ export const FeatureActionSchema = z.strictObject({
       conditions: z.array(z.string()).optional(),
       /** The reactor can also react to its own roll (Countercharm, SRD p. 33; P26). */
       self_ok: z.boolean().optional(),
+      /** Only for another creature's roll (Bend Luck; our addition, P53). */
+      others_only: z.boolean().optional(),
     })
     .nullable()
     .default(null),
@@ -1985,8 +1987,8 @@ export const ModifierSchema = z.object({
   // For the spells of the Wizard and Sorcerer (P23).
   /** Darkvision up to this many feet (Darkvision). */
   darkvision: z.int().min(5).optional(),
-  /** It sees Invisible creatures as if they were visible (See Invisibility). */
-  sees_invisible: z.boolean().optional(),
+  /** It sees Invisible creatures as if they were visible (See Invisibility), or those within so many feet. */
+  sees_invisible: z.union([z.boolean(), z.int().min(5)]).optional(),
   /** With `against`: attackers with one of these senses in range aren't hindered (Blur). */
   unless_senses: z.array(z.enum(["blindsight", "truesight"])).optional(),
   /** Duplicates left that a hit can fall on instead (Mirror Image). */
@@ -4100,6 +4102,8 @@ export const MonsterActionSchema = z.strictObject({
     .optional(),
   /** Damage to whoever hits it with a melee attack roll (a Construct Spirit's Heated Body; P53). */
   scorches: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+  /** …and whoever starts its turn Grappled by it (Heated Body of a Construct Spirit; P53). */
+  scorches_held: z.boolean().optional(),
   /** Damage at the start of its turns to whoever it grapples or is grappled by (Barbed Hide). */
   barbed: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
   /** Bloodied at the start of its turn, it goes berserk on a 6 on 1d6 (Berserk). */

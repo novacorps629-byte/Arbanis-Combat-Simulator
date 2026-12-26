@@ -43,6 +43,15 @@ const round = (value) => Math.round(value * 100) / 100;
 /** The profile of a creature: the one of its own, of its kind, or an ordinary one. */
 const profileOf = (state, id, profiles) => fullProfile(profiles?.get(state.profiles[id]));
 
+/** What a Dreadful Step does to everyone beside it, a friend counting for more than an enemy (archfey-patron.json). */
+const dreadful = (scene) => {
+  const { me, friends, standing } = scene;
+  if (!me.dreadful) return 0;
+  const beside = (x) => x.space && distance(scene.grid, me.space, x.space) <= 5;
+  const hurt = (list) => list.filter(beside).reduce((sum, x) => sum + worthOn(scene, me.dreadful, x), 0);
+  return hurt(standing) - 1.5 * hurt(friends.filter((x) => x !== me && !x.down));
+};
+
 /**
  * @param {object} state the fight
  * @param {Map<string, object>} [profiles] the tactics profiles by name (content.profiles). To
@@ -178,7 +187,11 @@ function takeTurn(state, scene, ahead) {
   }
   // Misty Step, a steed's Fey Step, or a Cape of the Mountebank: a better place without walking there, or without being struck at on the way.
   // So are a monster's Teleport, Leap or Charge (P31), whose list says what is struck at on the way.
-  const cast = others.find(({ action, choose }) => ['cast', 'steed'].includes(action.type) && choose?.to?.squares);
+  const hops = others.filter(({ action, choose }) => ['cast', 'steed'].includes(action.type) && choose?.to?.squares);
+  const free = hops.find(({ action }) => action.free);
+  const cast = free ?? hops[0];
+  // Steps of the Fey: something more with each Misty Step, Temporary Hit Points or a Dreadful Step.
+  const more = cast?.action.spell === 'misty-step' && me.feySteps ? Math.max(dreadful(scene), shareLost(Math.min(5.5, dangerAt(scene, me, me.space)), Math.max(1, me.left), me.max) * worth(me)) : 0;
   const deeds = others.filter(({ action, target, choose }) => action.type === 'deed' && !target && choose?.to?.ways);
   for (const step of scene.standing.length && !runs ? [cast, ...deeds].filter(Boolean) : []) {
     const spots = [places[0], ...(step.choose.to.ways?.map(({ to, at, ...move }) => ({ space: { position: { x: at.x, y: at.y }, size: me.size, altitude: at.altitude ?? 0 }, move, feet: 0 }))
@@ -189,10 +202,12 @@ function takeTurn(state, scene, ahead) {
     const nearest = ({ space }) => Math.min(...scene.standing.map((x) => distance(scene.grid, space, x.space)));
     const last = step.action.spell === 'dimension-door' && nearest(me) <= 10 && dangerAt(scene, me, me.space) >= me.left;
     const far = last ? spots.filter((spot) => nearest(spot) >= AWAY) : [];
-    const { plans: [to] } = plansFor(scene, without, far.length ? far : spots, worthOf);
+    const { plans } = plansFor(scene, without, far.length ? far : spots, worthOf);
+    // What comes with the step can be reason enough to go to the next best place.
+    const to = (step === cast && more > 0 && plans.find(({ place }) => place !== spots[0])) || plans[0];
     const { plans: afoot } = plansFor(scene, without, places, worthOf);
     const saved = far.length ? 0.5 * worth({ power: Math.max(me.power, 8) }) : 0;
-    const gain = to.value - afoot[0].value + saved - price(scene, step.kind === 'ability' ? { limited: /\/Day|Recharge/.test(step.action.ability) } : step.action.type === 'steed' || step.kind === 'item' ? { limited: true } : { level: step.action.slot_level ?? 2 }) * (last ? 0.4 : 1);
+    const gain = to.value - afoot[0].value + saved + (step === cast ? more : 0) - price(scene, step.kind === 'ability' ? { limited: /\/Day|Recharge/.test(step.action.ability) } : step.action.type === 'steed' || step.kind === 'item' ? { limited: true } : step === free && me.feySteps ? { limited: true, share: 1 / me.feySteps } : { level: step.action.slot_level ?? 2 }) * (last ? 0.4 : 1);
     if (to.place !== spots[0]) add(gain, { ...step, action: { ...step.action, to: { ...to.place.space.position, ...(to.place.space.altitude ? { altitude: to.place.space.altitude } : {}) } } }, 'to be somewhere better at once');
   }
   // Nobody it can walk to: a Charge or a Leap first, and then the rest of the way (P31).

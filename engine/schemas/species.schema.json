@@ -2505,6 +2505,9 @@
                       },
                       "self_ok": {
                         "type": "boolean"
+                      },
+                      "others_only": {
+                        "type": "boolean"
                       }
                     },
                     "required": [

@@ -193,7 +193,7 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
     const { build, state: now } = state.characters[character];
     const amounts = engine.celestialResilience(engine.computePlaySheet(build, now, catalog));
     if (!amounts) return [];
-    const others = state.encounter.combatants.filter((c) => c.side === side && c.id !== id && c.character !== null).slice(0, 5);
+    const others = state.encounter.combatants.filter((c) => c.side === side && c.id !== id).sort((a, b) => Number(a.character === null) - Number(b.character === null)).slice(0, 5);
     return [{ id, amount: amounts.own }, ...others.map((c) => ({ id: c.id, amount: amounts.others }))]
       .filter((x) => x.amount > viewOf(state, x.id).temp_hp)
       .flatMap((x) => {

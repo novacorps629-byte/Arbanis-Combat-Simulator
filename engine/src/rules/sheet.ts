@@ -311,6 +311,8 @@ export interface FeatureActionLine {
     readonly conditions?: readonly string[];
     /** The reactor can also react to its own roll (Countercharm; P26). */
     readonly self_ok?: boolean;
+    /** Never on its own roll (Bend Luck; P53). */
+    readonly others_only?: boolean;
     /** The die rolled (8 for a d8), or `null`. */
     readonly die: number | null;
     /** How many of them (our addition). */
@@ -1406,6 +1408,7 @@ export function computeSheet(
               ...(a.modifies_roll.sign === "reroll_advantage" ? { reroll_advantage: true } : {}),
               ...(a.modifies_roll.conditions ? { conditions: a.modifies_roll.conditions } : {}),
               ...(a.modifies_roll.self_ok ? { self_ok: true } : {}),
+              ...(a.modifies_roll.others_only ? { others_only: true } : {}),
               die: (() => {
                 const p = a.modifies_roll.die?.progression;
                 const d = p ? /(\d+)$/.exec(String(column(p)))?.[1] : null;

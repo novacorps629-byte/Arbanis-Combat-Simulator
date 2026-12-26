@@ -196,7 +196,7 @@ function groupsOf(side) {
     const creature = now.creatures.find((c) => !c.isFamiliar && c.member?.[0] === side && c.member[1] === i);
     const hero = now.setup.characters?.[member.use];
     const isMonster = !hero && !parts.characters.some(({ id }) => id === member.use);
-    const key = isMonster ? JSON.stringify([member.use, member.profile, member.carry]) : i;
+    const key = isMonster ? JSON.stringify([member.use, member.profile, member.carry, member.lair]) : i;
     if (!groups.has(key)) groups.set(key, { side, member, hero, isMonster, all: [] });
     groups.get(key).all.push({ i, creature });
   });
@@ -239,6 +239,7 @@ function lineOf(group, g, isSplit) {
       hero.level >= kind.subclassFrom ? `<select data-subclass aria-label="Subclass of ${name}">${kind.subclasses.map((x) => `<option value="${esc(x.id)}"${x.id === hero.subclass ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}</div>` : ''}
     <div class="fights"><select data-strategy aria-label="Strategy of ${name}">${strategyOptions(member.profile)}</select><button class="small" data-tune>Adjust</button></div>
     <p class="soft">${esc(inWords(strategy ?? {}))}</p>
+    ${isMonster && parts.monsters.find((x) => x.id === member.use).lair ? `<label class="tick"><input type="checkbox" data-lair${member.lair ? ' checked' : ''}> In its lair, with more Legendary Actions and Legendary Resistance</label>` : ''}
     ${member.carry ? `<div class="carry">${Object.entries(member.carry).map(([item, n]) => `<label><input type="number" min="0" max="1000" value="${n}" data-item="${esc(item)}">${esc(now.items[item] ?? item)}</label>`).join('')}</div>` : ''}
   </li>`;
 }
@@ -395,7 +396,7 @@ $('make').addEventListener('click', (e) => {
   const group = groupAt(e.target);
   if (!group) return;
   const { side, member, all } = group;
-  if ('more' in dataset) change(() => ({ do: 'add', side, who: { use: member.use }, profile: member.profile }));
+  if ('more' in dataset) change(() => ({ do: 'add', side, who: { use: member.use, ...(member.lair ? { lair: true } : {}) }, profile: member.profile }));
   if ('less' in dataset || 'drop' in dataset) change((setup) => { setup.sides[side].members.splice(all.at(-1).i, 1); });
   if ('tune' in dataset) openTune(group);
 });
@@ -412,6 +413,10 @@ $('make').addEventListener('change', (e) => {
   if (!group) return;
   const { side, all } = group;
   const at = [side, all[0].i];
+  if ('lair' in dataset) {
+    const { checked } = e.target;
+    return change((setup) => { for (const { i } of all) { if (checked) setup.sides[side].members[i].lair = true; else delete setup.sides[side].members[i].lair; } });
+  }
   if ('strategy' in dataset) withStrategy(all.map(({ i }) => [side, i]), value);
   if ('level' in dataset) change(() => ({ do: 'hero', at, field: 'level', value: Number(value) }));
   if ('subclass' in dataset) change(() => ({ do: 'hero', at, field: 'subclass', value }));

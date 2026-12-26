@@ -338,8 +338,41 @@ test('Broken Mirror: a spell attack comes back with its own attack bonus, and an
   assert.equal(lost(events, who), 0);
 });
 
-// The simulator doesn't play Legendary Actions yet (P33), so this one is tested in the engine.
 test('Coffin Nail: a Legendary Action has no effect, and on a failed Charisma save there are no more and no Reactions', () => {
+  const [who, start] = set('coffin-nail', ['vampire D3', 'tough H9'], 'tough');
+  const ending = (state, options) => take(state, 'end-turn', options);
+  const strike = (o) => o.line === 'Deathless Strike' && o.to === 'D3';
+  // Her answer to the vampire's Deathless Strike, after the tough's turn.
+  const nailed = (die, nail = true) => {
+    const charm = using('Coffin Nail');
+    let first = true;
+    const isFirst = (o) => { const yes = first && strike(o); if (yes) first = false; return yes; };
+    return ending(start, { dice: [die, HIT, HIT], yes: (o, s) => isFirst(o) || (nail && charm(o, s)) || (!nail && o.moment?.kind === 'legendary_goes_on' && o.target === who) });
+  };
+  const took = nailed(HIT, false);
+  assert.ok(lost(took.events, who) > 0, 'without the charm it hurts her');
+  const failed = nailed(FAIL);
+  assert.equal(lost(failed.events, who), 0);
+  assert.equal(only(failed.events, 'attack').length, 0);
+  const [save] = only(failed.events, 'save');
+  assert.deepEqual([save.who, save.ability, save.dc, save.success], ['vampire', 'cha', viewOf(start, who).spellcasting[0].save_dc, false]);
+  assert.deepEqual(paid(failed.state, who), { charges: FULL - 1, fate: FATE, reaction: true });
+  assert.equal(only(failed.events, 'reaction').filter(({ moment, used }) => moment === 'turn_over' && used).length, 1);
+  // "Until the end of its next turn" it takes no Legendary Actions, and no Reactions.
+  const asked = (state, id = 'tough') => {
+    let seen = false;
+    ending(later(state, id), { yes: (o) => { seen ||= o.moment?.kind === 'turn_over'; return false; } });
+    return seen;
+  };
+  assert.ok(!asked(failed.state));
+  assert.ok(asked(ending(until(failed.state, 'vampire').state).state));
+  const saved = nailed(MAKE);
+  assert.equal(only(saved.events, 'attack').length, 0);
+  assert.equal(lost(saved.events, who), 0);
+  assert.ok(asked(saved.state), 'after a save it can take the next one');
+});
+
+test('Coffin Nail in the engine, where a Legendary Action is one step', () => {
   const [who, start] = set('coffin-nail', ['vampire D3'], null);
   const strike = (face, nail) => {
     // Every die shows this face, or the most that it has.

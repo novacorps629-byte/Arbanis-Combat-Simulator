@@ -238,6 +238,8 @@ export interface Decision {
     | "counterspell"
     /** Where to come back (Blink), one of several places (P24). */
     | "returns"
+    /** Where someone else comes back (Banish), one of several places (P33). */
+    | "puts_back"
     // Our additions, for the Bard and the Warlock (P26).
     | "peerless_skill"
     | "dark_ones_own_luck"
@@ -295,6 +297,8 @@ export interface DecisionAbout {
     | "save_fails"
     | "legendary_action"
     | "spell_leaps"
+    // For Banish (P33).
+    | "comes_back"
     // Our additions, for staffs and rods (P46).
     | "item_hits"
     | "absorb"

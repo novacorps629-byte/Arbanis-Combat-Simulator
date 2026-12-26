@@ -37,7 +37,10 @@ export const lookAfter = (work, done) => { for (const step of afterwards) step(w
  *   the ways this creature can use it now, or none. It is asked again when the creature's turn to
  *   answer comes, and once more after each use, so a use must leave fewer choices than before
  *   (by spending its Reaction, for example). Extra fields are passed on with the option.
- * @param {(work, who: string, moment: object, choice: string) => void} reaction.take does it
+ * @param {(work, who: string, moment: object, choice: string, how: object) => void} reaction.take does
+ *   it. `how` has what was changed of it, as the choice's `choose` allows: its `area` or `targets`
+ * @param {(state, who: string, moment: object, choice: string, how: object) => string|null} [reaction.refuses]
+ *   why it can't be changed like that. Without it, nothing can be changed
  */
 export function addReaction(reaction) {
   if (reactions.some(({ id }) => id === reaction.id)) throw new Error(`There are two Reactions called "${reaction.id}".`);
@@ -92,6 +95,17 @@ export function ask(work, moment, then) {
   work.state.asking = [...work.state.asking, { moment, queue: queueFor(work.state, moment), then }];
 }
 
+/** Why the answer can't be this one, or null. */
+export function answerRefusal(state, used, how) {
+  const { who, moment, choices } = question(state);
+  const chosen = choices.find(({ id }) => id === used);
+  if (!chosen) return used === null ? null : `"${used}" isn't one of the choices.`;
+  const { choose = {}, reaction, choice } = chosen;
+  const wrong = Object.keys(how).find((key) => !Object.hasOwn(choose, key));
+  if (wrong) return `An answer can't set "${wrong}".`;
+  return Object.keys(how).length ? reaction.refuses?.(state, who, moment, choice, how) ?? null : null;
+}
+
 /** Changes the moment that is being asked about: a Reaction notes there that it has been used. */
 export function noteOnMoment(work, more) {
   const top = work.state.asking.at(-1);
@@ -110,8 +124,9 @@ const replaceTop = (state, top) => {
 /**
  * Takes the answer of the creature that is being asked.
  * @param {string|null} used the id of a choice from question(), or null to do nothing
+ * @param {object} [how] what was changed of it
  */
-export function answer(work, used) {
+export function answer(work, used, how = {}) {
   const { who, moment, choices } = question(work.state);
   const chosen = choices.find(({ id }) => id === used);
   if (!chosen) {
@@ -119,7 +134,7 @@ export function answer(work, used) {
     replaceTop(work.state, { ...top, queue: top.queue.slice(1) });
     return;
   }
-  chosen.reaction.take(work, who, moment, chosen.choice);
+  chosen.reaction.take(work, who, moment, chosen.choice, how);
 }
 
 /** Goes on until someone has to choose, or nothing is left to do. */

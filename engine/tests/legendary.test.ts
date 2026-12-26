@@ -201,6 +201,24 @@ describe("legendary actions in an encounter", () => {
     expect(s.get("ogre")?.hp).toBe(68 - 18);
   });
 
+  it("one that begins only spends its use, and its parts follow one by one", () => {
+    const s = fight({ type: "add_monster", monster: "adult-red-dragon" });
+    const id = "adult-red-dragon";
+    const rend = { type: "attack", id, attack: "Rend", target: "brakka", legendary: true } as const;
+    expect(() => s.act([], rend)).toThrow();
+    s.act([], { type: "legendary", id, action: "Pounce", begins: true });
+    expect(s.get(id)?.legendary_used).toBe(1);
+    expect(s.get(id)?.legendary_owed).toEqual({ action: "Pounce", done: [] });
+    expect(s.notes.at(-1)).toMatch(/takes a legendary action: Pounce \(2 left this round\)/);
+    s.act([2], rend);
+    expect(s.notes.at(-1)).toMatch(/misses Brakka with Rend/);
+    // Its one attack is made, and none of it is an attack or an action of its own turn.
+    expect(() => s.act([], rend)).toThrow();
+    expect(s.get(id)?.used.action).toBe(false);
+    s.act([], next);
+    expect(s.get(id)?.legendary_owed ?? null).toBeNull();
+  });
+
   it("Legendary Resistance is spent and counted in the encounter", () => {
     let ilse = autocomplete(classBuild("wizard", { name: "Ilse" }));
     const book = (ilse.choices["class:wizard#spellbook"] ?? []).filter((x) => x !== "sleep");

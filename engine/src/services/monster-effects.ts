@@ -131,6 +131,10 @@ export interface MonsterTools {
   play(c: C, action: PlayAction): void;
   /** Hit Points back, not by a spell. */
   mends(c: C, amount: number): void;
+  /** Off to a demiplane by `label`, to come back within so many feet of `c`, where it wants (P33). */
+  banish(c: C, t: C, label: string, within: number): void;
+  /** So many Exhaustion levels. */
+  tire(t: C, levels: number): void;
   addEffects(
     t: C,
     conditions: readonly string[],
@@ -577,7 +581,8 @@ export function monsterEffects(tools: MonsterTools) {
       // "the target becomes Stable, and it has the Poisoned condition": it has it at 0 Hit Points.
       const stays = x.kills === "stable" && t.monster === null;
       if (x.regains) {
-        const amount = roll(x.regains, rng).total;
+        const { total: amount, rolls } = roll(x.regains, rng);
+        rng.note?.({ kind: "item", by: c.id, dice: rolls, total: amount, why: label });
         tools.mends(c, amount);
         notes.push(message("monster.feeds", { name: c.name, amount }));
       }
@@ -632,6 +637,10 @@ export function monsterEffects(tools: MonsterTools) {
         if ((d8 ?? 1) >= 7) tools.lashOut(t);
       }
       if (x.corrodes) corrode(t, x.corrodes, label);
+      if (x.exhausts) {
+        tools.tire(t, x.exhausts);
+        if (tools.outOfFight(t)) continue;
+      }
       const took = give(c, t, x, cause);
       if (!took) continue;
       // What changes its rolls or its Speed lasts as long as its conditions do.
@@ -658,6 +667,7 @@ export function monsterEffects(tools: MonsterTools) {
       }
       if (x.push) tools.displace(t, c, x.push, "push");
       if (x.pull) tools.displace(t, c, x.pull, "pull");
+      if (x.banishes) tools.banish(c, t, label, x.banishes);
       if (x.grants) c.granted_attacks = { attack: x.grants, count: 1 };
     }
   };

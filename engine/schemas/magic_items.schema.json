@@ -479,6 +479,13 @@
                       ],
                       "additionalProperties": false
                     },
+                    "concentration_saves": {
+                      "type": "string",
+                      "enum": [
+                        "advantage",
+                        "disadvantage"
+                      ]
+                    },
                     "speed_times": {
                       "type": "number",
                       "exclusiveMinimum": 0
@@ -1695,6 +1702,13 @@
                             "bonus"
                           ],
                           "additionalProperties": false
+                        },
+                        "concentration_saves": {
+                          "type": "string",
+                          "enum": [
+                            "advantage",
+                            "disadvantage"
+                          ]
                         },
                         "speed_times": {
                           "type": "number",
@@ -2984,6 +2998,13 @@
                         ],
                         "additionalProperties": false
                       },
+                      "concentration_saves": {
+                        "type": "string",
+                        "enum": [
+                          "advantage",
+                          "disadvantage"
+                        ]
+                      },
                       "speed_times": {
                         "type": "number",
                         "exclusiveMinimum": 0
@@ -4200,6 +4221,13 @@
                               "bonus"
                             ],
                             "additionalProperties": false
+                          },
+                          "concentration_saves": {
+                            "type": "string",
+                            "enum": [
+                              "advantage",
+                              "disadvantage"
+                            ]
                           },
                           "speed_times": {
                             "type": "number",
@@ -8817,6 +8845,13 @@
                 ],
                 "additionalProperties": false
               },
+              "concentration_saves": {
+                "type": "string",
+                "enum": [
+                  "advantage",
+                  "disadvantage"
+                ]
+              },
               "speed_times": {
                 "type": "number",
                 "exclusiveMinimum": 0
@@ -9693,6 +9728,13 @@
                     "bonus"
                   ],
                   "additionalProperties": false
+                },
+                "concentration_saves": {
+                  "type": "string",
+                  "enum": [
+                    "advantage",
+                    "disadvantage"
+                  ]
                 },
                 "speed_times": {
                   "type": "number",
@@ -11958,6 +12000,13 @@
                             "bonus"
                           ],
                           "additionalProperties": false
+                        },
+                        "concentration_saves": {
+                          "type": "string",
+                          "enum": [
+                            "advantage",
+                            "disadvantage"
+                          ]
                         },
                         "speed_times": {
                           "type": "number",

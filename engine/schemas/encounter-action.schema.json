@@ -585,6 +585,10 @@
             "type": {
               "type": "string",
               "const": "next_turn"
+            },
+            "phase": {
+              "type": "string",
+              "const": "end"
             }
           },
           "required": [
@@ -1560,6 +1564,12 @@
             "id": {
               "type": "string"
             },
+            "legendary": {
+              "type": "boolean"
+            },
+            "wave": {
+              "type": "boolean"
+            },
             "ability": {
               "type": "string"
             },
@@ -2010,6 +2020,9 @@
                     "id": {
                       "type": "string"
                     },
+                    "legendary": {
+                      "type": "boolean"
+                    },
                     "target": {
                       "type": "string"
                     },
@@ -2238,6 +2251,9 @@
                     },
                     "id": {
                       "type": "string"
+                    },
+                    "legendary": {
+                      "type": "boolean"
                     },
                     "spell": {
                       "type": "string"
@@ -2803,6 +2819,9 @@
                     },
                     "id": {
                       "type": "string"
+                    },
+                    "legendary": {
+                      "type": "boolean"
                     },
                     "ability": {
                       "type": "string"
@@ -3467,6 +3486,13 @@
                     ],
                     "additionalProperties": false
                   },
+                  "concentration_saves": {
+                    "type": "string",
+                    "enum": [
+                      "advantage",
+                      "disadvantage"
+                    ]
+                  },
                   "speed_times": {
                     "type": "number",
                     "exclusiveMinimum": 0
@@ -4127,6 +4153,9 @@
             "id": {
               "type": "string"
             },
+            "legendary": {
+              "type": "boolean"
+            },
             "target": {
               "type": "string"
             },
@@ -4512,6 +4541,9 @@
             "id": {
               "type": "string"
             },
+            "legendary": {
+              "type": "boolean"
+            },
             "ability": {
               "type": "string"
             },
@@ -4630,6 +4662,9 @@
             },
             "id": {
               "type": "string"
+            },
+            "legendary": {
+              "type": "boolean"
             },
             "spell": {
               "type": "string"
@@ -5475,6 +5510,9 @@
             },
             "action": {
               "type": "string"
+            },
+            "begins": {
+              "type": "boolean"
             },
             "target": {
               "type": "string"

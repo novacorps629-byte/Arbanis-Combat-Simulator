@@ -9,6 +9,7 @@ import { itemTitle } from '../rules/gear.js';
 import { cautions } from './caution.js';
 import { profileChecker } from './content.js';
 import { problemsIn, preparePlan } from './fight.js';
+import { gainsInLair } from './formats.js';
 import { HERO_CLASSES } from './heroes.js';
 import { idsIn } from './members.js';
 import { listing, slug } from './names.js';
@@ -45,7 +46,7 @@ export function partsOf(content) {
       id, name: catalog.classes[id].name, subclassFrom: catalog.classes[id].subclass_level,
       subclasses: Object.values(catalog.subclasses).filter((x) => x.class === id).map((x) => ({ id: x.id, name: x.name })),
     })),
-    monsters: Object.values(catalog.monsters).map(({ id, name, cr, size, creature_type: type }) => ({ id, name, cr, size, type })).sort(byName),
+    monsters: Object.values(catalog.monsters).map(({ id, name, cr, size, creature_type: type, ...rest }) => ({ id, name, cr, size, type, ...(gainsInLair(rest) ? { lair: true } : {}) })).sort(byName),
     maps: [...maps.values()].map((map) => (map.picture ? { ...map, picture: { ...map.picture, data: `/map-picture/${map.id}` } } : map)).sort(byName),
     strategies: [...profiles.values()].map((profile) => ({ ...profile, name: profile.name ?? profile.id, isOwn: profile.source === MADE_HERE, usedBy: users[profile.id] ?? [] })).sort(byName),
     words: { targets: TARGETS, conditions: Object.keys(CONDITIONS), deeds: Object.keys(DEEDS) },
@@ -83,7 +84,7 @@ const STEPS = {
     } else if (characters.has(who.use)) {
       if (count > 1 || here.some(({ use }) => use === who.use)) refuse(`There is only one ${characters.get(who.use).name}.`);
       more = [{ use: who.use, ...asSaved(who.use, content) }];
-    } else if (Object.hasOwn(catalog.monsters, who.use)) more = Array.from({ length: Math.min(count, MOST + 1) }, () => ({ use: who.use, ...(profile ? { profile } : {}) }));
+    } else if (Object.hasOwn(catalog.monsters, who.use)) more = Array.from({ length: Math.min(count, MOST + 1) }, () => ({ use: who.use, ...(profile ? { profile } : {}), ...(who.lair && gainsInLair(catalog.monsters[who.use]) ? { lair: true } : {}) }));
     else refuse('There is no such creature.');
     if (!more.length) refuse('All of them are in this fight already.');
     if (here.length + more.length > MOST) refuse(`${MOST} creatures is the most that one fight can have.`);

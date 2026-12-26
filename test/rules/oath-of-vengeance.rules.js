@@ -105,3 +105,24 @@ test('its spells are always prepared', () => {
   const spells = sheet(duel([`${me} C3`], ['ogre H3']), me).spells.map(({ id }) => id);
   for (const id of ['bane', 'hunters-mark', 'hold-person', 'misty-step', 'haste', 'protection-from-energy', 'banishment', 'dimension-door', 'hold-monster', 'scrying']) assert.ok(spells.includes(id), id);
 });
+
+test('Vow of Enmity: only with the Attack action', () => {
+  const me = avenger(5);
+  const vows = (state) => legalOptions(state).some(({ id }) => id.includes('vow-of-enmity'));
+  const before = duel([`${me} C3`], ['ogre D3']);
+  assert.equal(vows(before), true);
+  assert.equal(vows(take(before, 'action:dash').state), false);
+  assert.equal(vows(swing(before, 'ogre').state), true, 'also after the first of its attacks');
+});
+
+test('Avenging Angel: a save when an enemy starts its turn in the aura, and not when either walks up', () => {
+  const me = avenger(20);
+  const far = take(duel([`${me} C3`], ['ogre L3']), 'feature:paladin:avenging-angel').state;
+  const saves = ({ events }) => only(events, 'save').length;
+  assert.equal(saves(take(far, 'move:G3')), 0, 'the Paladin comes to it');
+  const theirs = take(far, 'end-turn').state;
+  const near = take(theirs, 'move:D3');
+  assert.equal(saves(near), 0, 'it walks in');
+  const round = take(near.state, 'end-turn').state;
+  assert.equal(saves(take(round, 'end-turn', { dice: [[20, 1]] })), 1);
+});

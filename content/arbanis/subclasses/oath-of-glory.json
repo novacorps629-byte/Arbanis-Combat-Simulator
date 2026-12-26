@@ -1,0 +1,180 @@
+{
+  "id": "oath-of-glory",
+  "name": "Oath of Glory",
+  "source": "arbanis",
+  "class": "paladin",
+  "description": "A Paladin sworn to great deeds, who lifts others with them. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "spells": [
+        "guiding-bolt",
+        "heroism"
+      ],
+      "actions": [
+        {
+          "id": "inspiring-smite",
+          "name": "Inspiring Smite",
+          "economy": "free",
+          "uses": "channel-divinity",
+          "subclass": "inspiring_smite"
+        },
+        {
+          "id": "peerless-athlete",
+          "name": "Peerless Athlete",
+          "economy": "bonus_action",
+          "uses": "channel-divinity",
+          "activates": "peerless-athlete"
+        }
+      ],
+      "toggles": [
+        {
+          "id": "peerless-athlete",
+          "name": "Peerless Athlete",
+          "grants": {
+            "advantages": [
+              "check.athletics",
+              "check.acrobatics"
+            ]
+          },
+          "rounds": 600
+        }
+      ],
+      "traits": [
+        {
+          "name": "Inspiring Smite",
+          "text": "Right after you cast Divine Smite, you can use Channel Divinity to share out 2d8 plus your Paladin level in Temporary Hit Points among creatures within 30 feet, yourself included."
+        },
+        {
+          "name": "Peerless Athlete",
+          "text": "As a Bonus Action, use Channel Divinity. For 1 hour you have Advantage on Strength (Athletics) and Dexterity (Acrobatics) checks, and jump 10 feet farther. The simulator leaves out the longer jumps."
+        }
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "enhance-ability",
+              "magic-weapon"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "haste",
+              "protection-from-energy"
+            ]
+          }
+        },
+        {
+          "level": 13,
+          "grants": {
+            "spells": [
+              "compulsion",
+              "freedom-of-movement"
+            ]
+          }
+        },
+        {
+          "level": 17,
+          "grants": {
+            "spells": [
+              "legend-lore"
+            ]
+          }
+        }
+      ]
+    },
+    "7": {
+      "rules": [
+        "aura_of_alacrity"
+      ],
+      "effects": [
+        {
+          "target": "speed",
+          "op": "add",
+          "value": 10
+        }
+      ],
+      "traits": [
+        {
+          "name": "Aura of Alacrity",
+          "text": "Your Speed is 10 feet higher. So is that of an ally who enters your Aura of Protection or starts its turn there, until the end of its next turn."
+        }
+      ]
+    },
+    "15": {
+      "rules": [
+        "glorious_defense"
+      ],
+      "resources": [
+        {
+          "id": "glorious-defense",
+          "name": "Glorious Defense",
+          "max": {
+            "ability": "cha",
+            "min": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Glorious Defense",
+          "text": "When you or a creature within 10 feet of you is hit by an attack, you can use your Reaction to add your Charisma modifier (at least 1) to its AC against it. If the attack misses, you can make one weapon attack against the attacker if it is within range. You can do this as many times per Long Rest as your Charisma modifier (at least once)."
+        }
+      ]
+    },
+    "20": {
+      "resources": [
+        {
+          "id": "living-legend",
+          "name": "Living Legend",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "living-legend",
+          "name": "Living Legend",
+          "economy": "bonus_action",
+          "activates": "living-legend"
+        },
+        {
+          "id": "restore-living-legend",
+          "name": "Living Legend: Restore",
+          "economy": "free",
+          "uses": "living-legend",
+          "slot_restores": 5
+        }
+      ],
+      "toggles": [
+        {
+          "id": "living-legend",
+          "name": "Living Legend",
+          "grants": {
+            "rules": [
+              "living_legend"
+            ],
+            "advantages": [
+              "check.cha"
+            ]
+          },
+          "uses": "living-legend",
+          "rounds": 100
+        }
+      ],
+      "traits": [
+        {
+          "name": "Living Legend",
+          "text": "As a Bonus Action, for 10 minutes, you have Advantage on Charisma checks, one weapon attack that misses on each of your turns hits instead, and you can use your Reaction to reroll a failed saving throw. Once per Long Rest, or again for a level 5 spell slot."
+        }
+      ]
+    }
+  }
+}

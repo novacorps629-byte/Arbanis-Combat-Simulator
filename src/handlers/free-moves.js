@@ -11,6 +11,7 @@
 //              target without provoking Opportunity Attacks."
 //   avenger    Relentless Avenger (oath-of-vengeance.json): half its Speed, after an Opportunity
 //              Attack that hits, as part of the same Reaction.
+//   inspired   Inspiring Movement (college-of-dance.json): the Bard's Reaction, and an ally's.
 //   maneuver   Maneuvering Attack (maneuvering-attack.json): an ally's Reaction, for half its Speed.
 //
 // Boon of Dimensional Travel (page 87) is here too, as `blink { who }`: "Immediately after you take

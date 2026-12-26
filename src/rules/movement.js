@@ -102,7 +102,9 @@ export function ridersFor(state, who, attack, allowed) {
 function opportunities(state, who, moment) {
   const { mover, from } = moment;
   const me = memberOf(state, who);
-  // Whoever moved may be down already, by the Opportunity Attack of someone asked earlier.
+  // Whoever moved may be down already, by the Opportunity Attack of someone asked earlier. A
+  // summoned creature is gone altogether then.
+  if (!memberOf(state, mover)) return [];
   if (me.side === memberOf(state, mover).side || [me, memberOf(state, mover)].some((c) => isDown(state, c)) || !canReact(state, who) || isCharmedBy(state, who, mover)) return [];
   if (!provokes(state, mover, moment.flies) || !reachesOf(state, who).some((reach) => crosses(state, who, moment, reach) === 'out')) return [];
   // "Right before it leaves your reach": everything is measured from the square it is leaving.
@@ -207,7 +209,7 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags,
     if (c?.position && !isDown(state, c) && wouldAsk(state, ended)) ask(work, ended, { kind: 'after-acting' });
     return;
   }
-  if (isDown(state, c) || !c.position) {
+  if (!c || isDown(state, c) || !c.position) {
     land();
     return;
   }

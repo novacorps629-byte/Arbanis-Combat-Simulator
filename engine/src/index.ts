@@ -509,6 +509,7 @@ export {
   feetApart,
   formLimit,
   formOf,
+  inShadow,
   jumpLimit,
   keepsShape,
   type MapCover,

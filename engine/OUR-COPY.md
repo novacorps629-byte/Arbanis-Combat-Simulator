@@ -872,7 +872,7 @@ From the sheets Allen checked against the 2024 Player's Handbook. The subclasses
 
 The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-fifth.rules.js`, outside the engine.
 
-### Fighting underwater (D230, 2026-12-26)
+### Fighting underwater (D231, 2026-12-26)
 
 SRD page 16, "Underwater Combat", for every creature whose whole space is in the water of the caller's `grid`, at altitude 0.
 

@@ -1,4 +1,4 @@
-// Fighting in deep water (SRD 5.2.1, page 16, and D230): Disadvantage with most weapons, no shots beyond
+// Fighting in deep water (SRD 5.2.1, page 16, and D231): Disadvantage with most weapons, no shots beyond
 // normal range, and Resistance to Fire.
 
 import { test } from 'node:test';

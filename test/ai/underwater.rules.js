@@ -1,4 +1,4 @@
-// The tactics in deep water (D230): most weapons and Fire do less there, and everyone can see it.
+// The tactics in deep water (D231): most weapons and Fire do less there, and everyone can see it.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

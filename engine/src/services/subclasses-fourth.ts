@@ -85,25 +85,28 @@ export function fourthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     c.features_used.push(RADIANT_SOUL);
     says(c, RADIANT_SOUL, e.combatants.find((x) => x.id === id) ?? null);
   };
-  /** Searing Vengeance, as someone is about to make a Death Saving Throw. True if it needn't. */
+  /** Searing Vengeance, as someone is about to make a Death Saving Throw. True if it needn't, as it is up again. */
   const sears = (t: C): boolean => {
     const by = e.combatants.find(
       (x) =>
         knows(x, "searing_vengeance") &&
         leftOf(x, "searing-vengeance") > 0 &&
         (x === t || (up(x) && tools.allied(t.id, x) && apart(x, t) <= 60)) &&
-        ask(x, SEARING, t, true) !== null,
+        ask(x, SEARING, t, tools.canHeal(t)) !== null,
     );
     if (!by) return false;
     spend(by, "searing-vengeance");
     says(by, SEARING, t);
     const amount = Math.floor(tools.view(t.id).max_hp / 2);
     tools.mends(t, amount);
-    notes.push(message("feature.heals", { name: t.name, amount }));
-    if (tools.conditionsOf(t).has("prone"))
-      tools.applyTo(t, [{ type: "remove_condition", condition: "prone" }]);
+    // Whoever can't regain Hit Points (a Pit Fiend's poison) is still down, and still has to save.
+    const risen = tools.view(t.id).hp > 0;
+    if (risen) {
+      notes.push(message("feature.heals", { name: t.name, amount }));
+      tools.sheds(t, "prone");
+    }
     const near = foes(by).filter((x) => apart(t, x) <= 30);
-    if (!near.length) return true;
+    if (!near.length) return risen;
     const bonus = tools.view(by.id).modifiers.cha;
     rng.note?.({ kind: "because", by: by.id, dice: [], why: SEARING });
     const parts = rollDamage([{ dice: "2d8", bonus, type: "radiant" }], { rng }).parts.map((p) => ({
@@ -117,7 +120,7 @@ export function fourthSubclasses(tools: SubclassTools, kit: SubclassKit) {
       const how = { source: by.id, label: SEARING, concentration: false, ends: thisTurn(by) };
       if (tools.conditionsOf(x).has("blinded")) tools.addEffects(x, ["blinded"], how);
     }
-    return true;
+    return risen;
   };
 
   // --- Diviner ---------------------------------------------------------------------------------

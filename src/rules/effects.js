@@ -201,7 +201,7 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
  * What a spell does. Cast from an item, `from` has the item's numbers: the attack bonus, the save
  * DC and the level it is cast at.
  */
-function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metamagic, wish }, from = null) {
+function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, metamagic, wish }, from = null) {
   const { catalog } = around(state);
   const spell = catalog.spells[id];
   // Wish casts it at its own level, for a level 9 slot.
@@ -231,6 +231,15 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   const potent = spell.level === 0 && view.rules.includes('potent_cantrip');
   const damage = damageOf(m.damage.map((part) => ({ ...part, bonus: part.bonus + (part.add_modifier ? casting.modifier ?? 0 : 0) })));
   if (m.cantrip_scaling === 'dice') damage.dice *= cantrip;
+  // Agonizing Blast, Potent Spellcasting, Empowered Evocation: more damage from the caster's own spells (P28).
+  const more = from || !m.damage.length ? [] : (view.spell_damage ?? []).filter((x) => (!x.cantrip || spell.level === 0) && (x.list === null || spell.lists.includes(x.list) || x.also?.includes(id))
+    && (x.school === null || spell.school.toLowerCase() === x.school) && (x.damage_type === null || damage.types.includes(x.damage_type)) && (x.spell == null || x.spell === id));
+  // What only one of the damage rolls gets is shared out over the rays.
+  const rolls = m.projectiles ? m.projectiles.count + above * m.projectiles.upcast : m.cantrip_scaling === 'beams' ? cantrip : 1;
+  for (const { bonus, dice, one_roll: once } of more) {
+    damage.flat += (bonus ?? 0) / (once ? rolls : 1);
+    if (dice) damage.dice += average(dice).dice / (once ? rolls : 1);
+  }
   for (const part of m.upcast?.damage ?? []) damage.dice += above * average(part.dice).dice;
   const tricks = from ? {} : tricksFor(state, me, spell, level, metamagic);
   if (tricks.overchannel) damage.dice *= highest(m.damage);
@@ -274,17 +283,20 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   const farther = (feet >= 10 && engine.reachesFar(view, spell) ? 300 : 0) + engine.spellRangeBonus(context(state), me, spell);
   return {
     roll: m.attack ? 'attack' : m.save ? 'save' : 'none',
-    ...(m.modifiers?.length ? { lays: spell.name } : {}),
+    ...(m.modifiers?.length || m.weapon_bonus ? { lays: spell.name } : {}),
+    // Magic Weapon "ends early if you cast it again": who has it from this caster already (P28).
+    ...(m.weapon_bonus ? { endsOn: state.encounter.marks.filter(({ by, label, modifier }) => modifier && by === me.id && label === spell.name).map(({ on }) => on) } : {}),
     // "ends early if the dryad casts the spell again": whom it would let go of.
     ...(via && me.monster !== null && castsOf(state, me.id, via)?.spells.some((x) => x.spell === id && x.note.includes('casts the spell again'))
       ? { letsGo: state.encounter.marks.filter(({ by, label }) => by === me.id && label === spell.name).map(({ on }) => on) } : {}),
     ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee', ...(potent ? { onMiss: (damage.dice + damage.flat) / 2 } : {}) } : {}),
-    ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half' } : {}),
+    ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half', ...(m.save.grounded ? { grounded: true } : {}) } : {}),
     range: hit ? 10_000 : (feet + farther) * (metamagic?.option === 'distant' ? 2 : 1),
     damage,
     ...tricks,
     level,
     ...(above ? { above } : {}),
+    ...(pact ? { pactSlot: true } : {}),
     // The first Command of a Mantle of Majesty is what it concentrates on from then on.
     concentration: (spell.concentration && !casts?.blessed) || Boolean(free?.endsWith(':mantle-command') && state.characters[me.character].state.concentration !== 'Mantle of Majesty'),
     ...witheringCost(state, me, free),
@@ -308,7 +320,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...(m.zone?.on_fail.includes('lose_concentration') ? { breaks: true } : {}),
     ...(m.dominates ? { dominates: true } : {}),
     ...uniquePart(m),
-    ...(m.levitates ? { conditions: [{ condition: 'aloft' }] } : {}),
+    // Ascendant Step lifts nobody but the Warlock (page 72), so it takes no enemy off its feet (P28).
+    ...(m.levitates ? casts?.self_only ? { useless: true } : { conditions: [{ condition: 'aloft' }] } : {}),
     ...(m.carries ? { conditions: [{ condition: 'restrained', until: true }] } : {}),
     // Feign Death: nobody who still has a turn to take wants to be Incapacitated (P35).
     ...(m.grants?.condition === 'feigned-death' ? { useless: true } : {}),
@@ -321,6 +334,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...(m.area && !m.force ? { area: { ...m.area, size: m.area.size + above * (m.upcast?.area ?? 0) } } : {}),
     ...(m.includes_self ? { onSelf: true } : {}),
     ...(m.zone ? { zone: true } : {}),
+    // Hunger of Hadar hurts whoever starts a turn in it, without a save.
+    ...(m.zone?.starts ? { starts: average(m.zone.starts.dice).dice } : {}),
     // A smite comes right after the hit it is for.
     ...(hit ? { smites: true, only: [hit.target] } : {}),
     // Command, Magic Weapon, and the conditions that Lesser Restoration ends.
@@ -870,14 +885,17 @@ export function abilitiesOf(state, who, listed, idOf) {
   return groups.flatMap(([kind, entries]) =>
     entries.filter(({ cost }) => pays[cost]).flatMap(({ action, named, cost, label, targets, slot_levels: levels = [], charges = [], uses }) => {
       if (uses && uses.left < 1) return [];
-      if (kind === 'spell' && action.slot_level && levels.length === 0 && !uses) return [];
+      // A Warlock's own slots are all of one level, and the engine names them apart (`pact`).
+      if (kind === 'spell' && action.slot_level && levels.length === 0 && !action.pact && !uses) return [];
       const m = action.spell && around(state).catalog.spells[action.spell].mechanics;
       const casts = action.via && castsOf(state, who, action.via);
       // Phantasms would end with this turn already.
       if (casts?.shuns_light && isBright(state, who)) return [];
       if (m && (m.force || (kind === 'spell' && describesItself(m)))) return [];
       const spell = kind === 'spell' && around(state).catalog.spells[action.spell];
-      if (action.free && cost === 'action' && !levels.length && !isWorthAUse(spell, mostOf(entries, action.free))) return [];
+      // One use for many spells is kept for the strong ones. Sorcery Points pay for each by its level (P28).
+      const inPoints = action.free && me.character !== null && sheetOf(state, me.character).limited_uses.find(({ key }) => key === action.free)?.casts?.points;
+      if (action.free && !inPoints && cost === 'action' && !levels.length && !isWorthAUse(spell, mostOf(entries, action.free))) return [];
       // "On a turn, you can expend only one spell slot to cast a spell" (page 105).
       if (kind === 'spell' && action.slot_level && !action.free && memberOf(state, who).cast_this_turn?.slot) return [];
       // A spell with each slot that makes it stronger, the lowest first.
@@ -951,7 +969,7 @@ export function healReachOf(state, who, spells) {
   const { magic_items: items, spells: known } = around(state).catalog;
   const potion = inventoryOf(state, who).some(({ item }) => items[item]?.category === 'potion' && items[item].heal);
   const ranges = spells
-    .filter(({ action, slot_levels: levels, uses, targets }) => known[action.spell]?.mechanics?.heal && targets?.kind !== 'self' && (uses ? uses.left > 0 : !action.slot_level || levels?.length > 0))
+    .filter(({ action, slot_levels: levels, uses, targets }) => known[action.spell]?.mechanics?.heal && targets?.kind !== 'self' && (uses ? uses.left > 0 : !action.slot_level || action.pact || levels?.length > 0))
     .map(({ action }) => { const does = effectOf(state, action); return does?.heal ? does.range || does.reach || 5 : 0; });
   return Math.max(potion ? 5 : 0, ...ranges);
 }
@@ -1034,6 +1052,25 @@ export function legendaryLeft(state, me) {
   return ((me.in_lair && inLair) || uses) - me.legendary_used;
 }
 
+/**
+ * The best a character does from afar with a cantrip, turn after turn, and how far that reaches. It
+ * tells whoever fights with those to keep a distance, also when the action is spent (P28).
+ */
+function boltOf(state, c) {
+  if (c.monster !== null || c.form) return null;
+  const { catalog } = around(state);
+  let best = null;
+  for (const { id } of sheetOf(state, c.character).spells) {
+    const { level, mechanics: m } = catalog.spells[id] ?? {};
+    if (level !== 0 || !m?.damage.length || !(m.attack === 'ranged' || m.save)) continue;
+    const does = effectOf(state, { type: 'cast', id: c.id, spell: id });
+    if (!does || does.range < 20) continue;
+    const damage = (does.damage.dice + does.damage.flat) * (does.times ?? 1);
+    if (!best || damage > best.damage) best = { damage, range: does.range };
+  }
+  return best;
+}
+
 /** The parts of a creature that only its own side knows. */
 export function ownPart(state, id) {
   const view = viewOf(state, id);
@@ -1087,6 +1124,7 @@ export function ownPart(state, id) {
     // Who its Hunter's Mark or Hex is on, and the damage that adds to each hit.
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)
       .map(({ on, damage, item }) => ({ on, damage: average(damage.dice).dice, ...(item ? { attack: view.attacks.find((line) => line.item === item)?.name } : {}) })),
+    bolt: boltOf(state, c),
     strikes: c.summon?.cannot_attack ? [] : view.attacks.filter((line) => !line.granted_only).map((line) => {
       const { dice, flat, types } = damageOf(line.damage_parts);
       return {

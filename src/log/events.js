@@ -225,7 +225,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       for (const id of [by, other]) {
         const change = changes.find(({ type, id: who }) => type === 'moved' && who === id);
         placed.add(id);
-        if (change) add({ type: 'move', who: id, ...places(change), feet: 0, cause: why });
+        if (change?.from && change.to) add({ type: 'move', who: id, ...places(change), feet: 0, cause: why });
       }
     },
     // Someone comes to stand beside a friend, and takes the hit that was meant for them (P38).
@@ -254,7 +254,9 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     },
     teleports({ by, from, to }) {
       placed.add(by);
-      const change = changes.find(({ type, id }) => type === 'moved' && id === by) ?? { from, to };
+      // Whoever was away before it, or is after it, has no place at one end: the note knows both.
+      const moved = changes.find(({ type, id }) => type === 'moved' && id === by);
+      const change = moved?.from && moved.to ? moved : { from, to };
       add({ type: 'move', who: by, ...places(change), feet: 0, cause });
     },
     batters: ({ by, dice: rolled, why, zone, section, d20, mode, bonus, total, hit, critical, ac }) =>
@@ -275,8 +277,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     changes: ({ by, what, count, label }) => add({ type: 'body', who: by, what, count, label }),
     because({ by, why }) {
       cause = why;
-      // Coming down from the air is told before what it did.
-      const change = changes.find((x) => x.type === 'moved' && x.id === by && x.from.altitude > 0);
+      // Coming down from the air is told before what it did. Whoever was away has no place it came from.
+      const change = changes.find((x) => x.type === 'moved' && x.id === by && x.to && x.from?.altitude > 0);
       if (change && !placed.has(by) && !(action.type === 'move' && by === actor)) {
         placed.add(by);
         add({ type: 'move', who: by, ...places(change), feet: 0, cause });

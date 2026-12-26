@@ -26,8 +26,10 @@ const nothing = { dice: 0, flat: 0, types: [] };
 export function squaresToAppear(state, me, feet, unseen = false, viewer = me, size = spaceOf(state, me.id).size) {
   const { map } = around(state);
   const { position } = spaceOf(state, me.id);
+  // Each creature is as tall as its space is wide, so a big one that flies low is in the way too.
+  const inTheWay = (x) => x.altitude < 5 * size && x.altitude + 5 * spaceOf(state, x.id).size > 0;
   const taken = new Set(state.encounter.combatants
-    .filter((x) => x.id !== me.id && x.position && !x.altitude && !isDead(state, x) && !(unseen && isHiddenFrom(state, me.id, x.id)))
+    .filter((x) => x.id !== me.id && x.position && inTheWay(x) && !isDead(state, x) && !(unseen && isHiddenFrom(state, me.id, x.id)))
     .flatMap((x) => spaceSquares(spaceOf(state, x.id)).map(({ x: a, y: b }) => key(a, b))));
   const found = [];
   const reach = feet / 5;

@@ -550,6 +550,8 @@ export function highestSpells(tools: HighestTools) {
         for (const { hit, t } of hits) if (failed(hit)) topple(t, spell.name);
         break;
       case "finger_of_death":
+        // A Malefic Witch's doesn't raise the dead (P36).
+        if (tools.view(c.id).rules.includes("leaves_the_dead")) break;
         for (const { t } of hits) {
           const dead = tools.outOfFight(t) && tools.typesOf(t).some((x) => /humanoid/i.test(x));
           if (!dead || !t.position) continue;

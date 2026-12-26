@@ -11,7 +11,7 @@
 import { lookup } from "../content/catalog";
 import type { Ability, Brew, Charm, SpellDef } from "../models/content";
 import { ModifierSchema } from "../models/content";
-import type { EffectEnd, Encounter, EncounterCombatant } from "../models/encounter";
+import type { EffectEnd, Encounter, EncounterCombatant, EncounterEffect } from "../models/encounter";
 import type { Message } from "../models/messages";
 import type { GridPoint } from "../rules/areas";
 import {
@@ -20,6 +20,8 @@ import {
   type Decision,
   type DecisionAbout,
   decision,
+  type ModeReason,
+  modeReason,
   type RollToCome,
   rollSavingThrow,
   type SaveResult,
@@ -63,6 +65,8 @@ export interface WitchTools extends MonsterTools {
 type Way = "reaction" | "fate";
 
 const SLEEP_FEET = 20;
+/** The dice of a Festering Hex, one after the other. */
+const FESTERS = ["1d4", "1d6", "1d8", "1d10", "1d12"];
 
 const witchLevel = (ctx: EncounterContext, c: C): number => {
   const ref = c.character === null ? undefined : ctx.characters?.[c.character];
@@ -70,6 +74,27 @@ const witchLevel = (ctx: EncounterContext, c: C): number => {
   const { classes } = computePlaySheet(ref.build, ref.state, ctx.catalog);
   return classes.find((x) => x.class_id === "witch")?.level ?? 0;
 };
+const rulesOf = (ctx: EncounterContext, c: C): readonly string[] => {
+  const ref = c.character === null ? undefined : ctx.characters?.[c.character];
+  return ref ? computePlaySheet(ref.build, ref.state, ctx.catalog).rules : [];
+};
+/**
+ * Layered Hex (P36): "each extra curse gives -1 to Charisma saves (up to -4)": what the curses on
+ * `c` take off. Each witch's count by themselves.
+ */
+export function hexedBy(e: Encounter, ctx: EncounterContext, c: C): number {
+  const counts = new Map<string, number>();
+  for (const x of e.effects) {
+    if (x.target !== c.id || !x.source || !lookup(ctx.catalog.conditions, x.condition)?.curse) continue;
+    counts.set(x.source, (counts.get(x.source) ?? 0) + 1);
+  }
+  let sum = 0;
+  for (const [id, count] of counts) {
+    const by = count > 1 && e.combatants.find((x) => x.id === id);
+    if (by && rulesOf(ctx, by).includes("layered_hex")) sum += Math.min(4, count - 1);
+  }
+  return sum;
+}
 /** The witch who made a brew: the highest one on the side of whoever uses it. */
 const brewerFor = (e: Encounter, ctx: EncounterContext, c: C): C | undefined =>
   e.combatants
@@ -78,7 +103,8 @@ const brewerFor = (e: Encounter, ctx: EncounterContext, c: C): C | undefined =>
     .filter(({ level }) => level > 0)
     .sort((a, b) => b.level - a.level)[0]?.x;
 /**
- * A brew as its witch made it: strong from level 9, and deep-steeped from 15. Without a witch on
+ * A brew as its witch made it: strong from level 9 (6 with Potent Brewing, P36), and deep-steeped from
+ * 15. Without a witch on
  * the side of `c`, it is a level 1 witch's.
  */
 export function brewDose(
@@ -89,7 +115,9 @@ export function brewDose(
 ): Brew & { readonly witch: number } {
   const maker = brewerFor(e, ctx, c);
   const witch = maker ? witchLevel(ctx, maker) : 1;
-  return { ...(brew.findLast((b) => b.level <= witch) ?? (brew[0] as Brew)), witch };
+  const potent = maker && rulesOf(ctx, maker).includes("potent_brewing");
+  const steeped = potent ? Math.max(witch, 9) : witch;
+  return { ...(brew.findLast((b) => b.level <= steeped) ?? (brew[0] as Brew)), witch };
 }
 
 export function witchcraft(tools: WitchTools) {
@@ -105,6 +133,7 @@ export function witchcraft(tools: WitchTools) {
     e.combatants.find(
       (x) => x.summon?.by === witch.id && x.summon.source.endsWith(":familiar-bond"),
     );
+  const has = (c: C, rule: string) => rulesOf(ctx, c).includes(rule);
   const isFamiliar = (witch: C, t: C) => familiarOf(witch) === t;
   const within = (a: C, b: C, feet: number) => (tools.feetApart(a, b) ?? 0) <= feet;
   const dcOf = (witch: C): number =>
@@ -178,10 +207,10 @@ export function witchcraft(tools: WitchTools) {
     notes.push(message("charm.save", { name: t.name, label, save: tools.saveText(save) }));
     return save;
   };
-  const damage = (x: C, t: C, dice: string, type: string, label: string): void => {
+  const damage = (x: C, t: C, dice: string, type: string, label: string, bonus = 0): void => {
     if (tools.outOfFight(t)) return;
     rng.note?.({ kind: "because", by: t.id, dice: [], why: label });
-    const rolled = rollDamage([{ dice, bonus: 0, type }], { rng });
+    const rolled = rollDamage([{ dice, bonus, type }], { rng });
     tools.hurt(
       x,
       t,
@@ -217,18 +246,150 @@ export function witchcraft(tools: WitchTools) {
     e.marks.some((m) => m.kind === "curse_resisted" && m.on === t.id && m.label === label);
   /** The ongoing curses that a witch can lay on `t` with a Blackthorn. */
   const layable = (x: C, t: C): { id: string; label: string; conditions: readonly string[] }[] => {
-    if (tools.cursesOf(t, x).length) return [];
+    const on = tools.cursesOf(t, x);
+    if (on.length && !has(x, "layered_hex")) return [];
     const known = tools
       .sheetOf(x)
       .actions.filter((a) => a.save?.curse && a.save.rounds)
-      .map((a) => ({
-        id: a.save?.conditions[0] ?? "",
-        label: a.name,
-        conditions: a.save?.conditions ?? [],
-      }))
+      .map((a) => ({ id: a.save?.conditions[0] ?? "", label: a.name, conditions: a.save?.conditions ?? [] }))
       .sort((a, b) => Number(b.id === "evil-eye") - Number(a.id === "evil-eye"));
     const eye = { id: "evil-eye", label: "Evil Eye", conditions: ["evil-eye"] };
-    return (known.length ? known : [eye]).filter((a) => !resisted(t, a.label));
+    return (known.length ? known : [eye]).filter(
+      (a) => !resisted(t, a.label) && !on.some((c) => c.label === a.label),
+    );
+  };
+
+  // --- the Malefic Witch (P36) ----------------------------------------------------------------
+
+  /** Baleful: "Disadvantage on the first save against each of her curses", the one as it is laid. */
+  const baleful = (x: C): ModeReason[] =>
+    has(x, "baleful") ? [modeReason("disadvantage", message("reason.features", { name: x.name }))] : [];
+  /** What `t` takes from a Festering Hex now: a bigger die each time. */
+  const fester = (t: C, effect: EncounterEffect): void => {
+    const by = byId(effect.source);
+    if (!by) return;
+    const step = effect.festers ?? 0;
+    effect.festers = step + 1;
+    const pb = by.character === null ? 2 : tools.sheetOf(by).proficiency_bonus;
+    damage(by, t, FESTERS[Math.min(step, FESTERS.length - 1)] as string, "necrotic", effect.label, pb);
+  };
+  /**
+   * What comes with a curse that `x` has just laid on `t`, which had `had` of hers before: the first
+   * damage of a Festering Hex, Malign Bite when it failed the save against the curse itself (`bites`),
+   * and Ripening.
+   */
+  const landed = (x: C, t: C, label: string, had: number, bites: boolean): void => {
+    const effect = e.effects.findLast(
+      (y) => y.target === t.id && y.source === x.id && y.label === label,
+    );
+    if (effect && lookup(ctx.catalog.conditions, effect.condition)?.festers) fester(t, effect);
+    if (bites && has(x, "malign_bite")) {
+      const level = witchLevel(ctx, x);
+      damage(x, t, level >= 14 ? "3d8" : level >= 6 ? "2d8" : "1d8", "necrotic", "Malign Bite");
+    }
+    if (had > 0 && has(x, "ripening"))
+      damage(x, t, "1d8", "necrotic", "Ripening", tools.sheetOf(x).proficiency_bonus);
+  };
+  const isDead = (c: C): boolean =>
+    c.monster !== null
+      ? c.defeated
+      : c.character !== null && ctx.characters?.[c.character]?.state.dead === true;
+  const cursesNow = (t: C) =>
+    e.effects.filter((x) => x.target === t.id && lookup(ctx.catalog.conditions, x.condition)?.curse);
+  /** The curses on everyone as this action began, and who was dead then or has been seen to die. */
+  const atFirst = new Map(e.combatants.map((c) => [c.id, cursesNow(c)]));
+  const reaped = new Set(e.combatants.filter(isDead).map((c) => c.id));
+  /** `t` may have died: its curses burst, and one can be passed on. */
+  const dies = (t: C, curses: readonly EncounterEffect[] = cursesNow(t)): void => {
+    if (reaped.has(t.id) || !isDead(t)) return;
+    reaped.add(t.id);
+    const witches = e.combatants.filter((x) => curses.some((y) => y.source === x.id));
+    for (const x of witches) {
+      const own = curses.filter((y) => y.source === x.id);
+      if (has(x, "curse_burst")) owed.push(() => burst(x, t, own));
+      if (has(x, "passed_down")) owed.push(() => passDown(x, t, own));
+    }
+  };
+  /**
+   * Curse Burst: "when a creature dies with her curses on it, each curse bursts: enemies within 10 ft
+   * take 1d6 + 4 necrotic per curse (CON save vs her spell save DC for half)". One save for each.
+   */
+  const burst = (x: C, t: C, curses: readonly EncounterEffect[]): void => {
+    for (const { label } of curses) {
+      const near = e.combatants.filter(
+        (y) =>
+          y !== t && y !== x && !tools.allied(x.id, y) && !tools.outOfFight(y) && !y.away &&
+          (tools.feetApart(t, y) ?? Number.POSITIVE_INFINITY) <= 10,
+      );
+      if (!near.length) return;
+      notes.push(message("curse.bursts", { label, name: t.name }));
+      const why = `Curse Burst (${label})`;
+      rng.note?.({ kind: "because", by: t.id, dice: [], why });
+      const { total } = rollDamage([{ dice: "1d6", bonus: 4, type: "necrotic" }], { rng });
+      for (const y of near) {
+        if (tools.outOfFight(y)) continue;
+        const save = tools.against({ by: x, what: "curse" }, () =>
+          rollSavingThrow(tools.guarded(x, y), "con", dcOf(x), { rng, decide, why }),
+        );
+        tools.spendLegendaryResistance(y, save);
+        const amount = save.success ? Math.floor(total / 2) : total;
+        const told = { label: why, name: y.name, save: tools.saveText(save), amount };
+        notes.push(message("curse.burst", told));
+        tools.hurt(x, y, [{ amount, type: "necrotic" }], why);
+      }
+    }
+  };
+  /**
+   * Passed Down: "when a creature dies with her curses on it, she can use her reaction to pass one to
+   * another creature she can see within 60 ft of it." It takes no Curse Point, and the new target
+   * makes the usual save.
+   */
+  const passDown = (x: C, t: C, curses: readonly EncounterEffect[]): void => {
+    if (tools.outOfFight(x) || tools.conditionsOf(x).has("incapacitated") || !tools.hasReaction(x)) return;
+    const near = e.combatants.filter(
+      (y) =>
+        y !== t && y !== x && !tools.allied(x.id, y) && !tools.outOfFight(y) && !y.away &&
+        (tools.feetApart(t, y) ?? Number.POSITIVE_INFINITY) <= 60 && tools.canSee(x, y),
+    );
+    const ways = curses.flatMap((curse) =>
+      near
+        .filter(
+          (y) => !resisted(y, curse.label) && !tools.cursesOf(y, x).some((c) => c.label === curse.label),
+        )
+        .map((y) => ({ curse, y, id: `pass:${curse.condition}@${y.id}` })),
+    );
+    if (!ways.length) return;
+    const options = ways.map(({ id, curse, y }) => ({ id, label: `${curse.label} to ${y.name}` }));
+    const question = message("decision.passed_down", { name: t.name });
+    const about = { moment: "creature_dies", by: t.id, target: null, feature: "Passed Down" } as const;
+    const picked = tools.pick(decision("charm", tools.view(x.id), question, true, { options, about }));
+    const way = ways.find(({ id }) => id === picked);
+    if (!way) return;
+    x.used.reaction = true;
+    const { curse, y } = way;
+    const dc = dcOf(x);
+    const save = tools.against({ by: x, what: "curse" }, () =>
+      rollSavingThrow(tools.guarded(x, y), "cha", dc, {
+        rng, decide, against: [curse.condition], modes: baleful(x), why: curse.label,
+      }),
+    );
+    tools.spendLegendaryResistance(y, save);
+    const told = { by: x.name, label: curse.label, name: t.name, target: y.name };
+    notes.push(message("curse.passed", { ...told, save: tools.saveText(save) }));
+    if (save.success) {
+      const mark = { kind: "curse_resisted" as const, label: curse.label, by: x.id, on: y.id };
+      e.marks.push({ ...mark, ends: null, damage: null });
+      return;
+    }
+    const had = tools.cursesOf(y, x).length;
+    // Ill Omen has no save to repeat, and lasts until the end of its next turn.
+    if (!curse.repeat_save) give(x, y, curse.condition, curse.label, next("end", y));
+    else {
+      const ends = { at: "start" as const, of: x.id, count: 10, skip_current: false };
+      const repeat_save = { ability: "cha" as const, dc, too_soon: true };
+      give(x, y, curse.condition, curse.label, ends, { repeat_save });
+    }
+    landed(x, y, curse.label, had, true);
   };
 
   // --- what sets a charm off ------------------------------------------------------------------
@@ -244,8 +405,7 @@ export function witchcraft(tools: WitchTools) {
     if (!by || !t || e.round === 0) return;
     for (const { by: x, attacker: who } of beads) {
       // Evil-Eye Bead: "if the attack misses, the attacker takes 1d6 psychic damage".
-      if (who === by.id && !how.hit)
-        owed.push(() => damage(x, by, "1d6", "psychic", "Evil-Eye Bead"));
+      if (who === by.id && !how.hit) owed.push(() => damage(x, by, "1d6", "psychic", "Evil-Eye Bead"));
     }
     beads = [];
     const about = { moment: "attack_hits", by: by.id, target: t.id } as const;
@@ -262,8 +422,7 @@ export function witchcraft(tools: WitchTools) {
   const blackthorn = (by: C, t: C, about: Omit<DecisionAbout, "feature">): void => {
     for (const h of holders("blackthorn", by)) {
       const { x, f } = h;
-      if ((x !== t && !isFamiliar(x, t)) || tools.outOfFight(by) || tools.allied(x.id, by))
-        continue;
+      if ((x !== t && !isFamiliar(x, t)) || tools.outOfFight(by) || tools.allied(x.id, by)) continue;
       const curses = layable(x, by);
       const picked = ask(h, about, true, curses.length ? curses : undefined);
       if (picked === null) continue;
@@ -276,7 +435,10 @@ export function witchcraft(tools: WitchTools) {
       for (const condition of curse.conditions) {
         const ends = { at: "start" as const, of: x.id, count: 10, skip_current: false };
         const repeat_save = { ability: "cha" as const, dc, too_soon: true };
+        const had = tools.cursesOf(by, x).length;
         give(x, by, condition, curse.label, ends, { repeat_save });
+        // The save was against the charm, so nothing bites (P36).
+        landed(x, by, curse.label, had, false);
       }
     }
   };
@@ -308,11 +470,7 @@ export function witchcraft(tools: WitchTools) {
       if (x === by || tools.allied(x.id, by) || !within(x, by, 30)) continue;
       const near = e.combatants.filter(
         (t) =>
-          t !== x &&
-          !tools.allied(x.id, t) &&
-          !tools.outOfFight(t) &&
-          within(x, t, SLEEP_FEET) &&
-          !t.away,
+          t !== x && !tools.allied(x.id, t) && !tools.outOfFight(t) && within(x, t, SLEEP_FEET) && !t.away,
       );
       const awake = near.filter((t) => !tools.conditionsOf(t).has("unconscious"));
       if (!awake.length) continue;
@@ -477,15 +635,11 @@ export function witchcraft(tools: WitchTools) {
     const free = tools.places(t, 60);
     if (free.length) {
       // Without anyone to ask: as far from the enemies as it gets.
-      const foes = e.combatants.filter(
-        (y) => !tools.allied(t.id, y) && y !== t && !tools.outOfFight(y),
-      );
+      const foes = e.combatants.filter((y) => !tools.allied(t.id, y) && y !== t && !tools.outOfFight(y));
       const room = ({ x, y }: GridPoint) =>
         Math.min(
           99,
-          ...foes.flatMap(({ position: p }) =>
-            p ? [Math.max(Math.abs(p.x - x), Math.abs(p.y - y))] : [],
-          ),
+          ...foes.flatMap(({ position: p }) => (p ? [Math.max(Math.abs(p.x - x), Math.abs(p.y - y))] : [])),
         );
       const sorted = [...free].sort((a, b) => room(b) - room(a));
       const options = sorted.map(({ x, y }) => ({ id: `${x},${y}`, label: `${x},${y}` }));
@@ -505,8 +659,7 @@ export function witchcraft(tools: WitchTools) {
    */
   const cornDolly = (t: C, amount: number, by: C | null): (() => void) | null => {
     const { hp, temp_hp, max_hp, bloodied } = tools.view(t.id);
-    const low =
-      tools.settings.charms_hurt === "after" ? hp + temp_hp - amount <= max_hp / 2 : bloodied;
+    const low = tools.settings.charms_hurt === "after" ? hp + temp_hp - amount <= max_hp / 2 : bloodied;
     if (amount <= 0 || hp <= 0 || !low) return null;
     if (e.marks.some((m) => m.on === t.id && m.modifier?.wards)) return null;
     for (const h of holders("corn_dolly", by && by !== t ? by : null)) {
@@ -540,10 +693,7 @@ export function witchcraft(tools: WitchTools) {
         const about = { moment: "damage", by: by?.id ?? null, target: t.id } as const;
         if (ask(h, about, own.hp < own.max_hp / 2) === null) continue;
         const pet = familiarOf(x);
-        for (const y of [
-          x,
-          ...(pet && !tools.outOfFight(pet) && within(x, pet, 100) ? [pet] : []),
-        ]) {
+        for (const y of [x, ...(pet && !tools.outOfFight(pet) && within(x, pet, 100) ? [pet] : [])]) {
           const view = tools.view(y.id);
           const amount = view.max_hp - view.hp;
           if (amount <= 0) continue;
@@ -555,7 +705,8 @@ export function witchcraft(tools: WitchTools) {
   };
   /**
    * Witch's Brand: "the first time on each turn the creature takes damage from anyone, it takes extra
-   * necrotic damage equal to her proficiency bonus".
+   * necrotic damage equal to her proficiency bonus". Harsher Curses (P36): "twice PB the first time it
+   * triggers each round, and PB each time after that".
    */
   const brand = (t: C): { amount: number; type: string } | null => {
     const now = `${e.round}:${e.turn}`;
@@ -565,8 +716,10 @@ export function witchcraft(tools: WitchTools) {
     );
     const witch = byId(by?.source);
     if (!witch) return null;
+    const first = !t.branded_on?.startsWith(`${e.round}:`);
     t.branded_on = now;
-    const amount = witch.character === null ? 2 : tools.sheetOf(witch).proficiency_bonus;
+    const pb = witch.character === null ? 2 : tools.sheetOf(witch).proficiency_bonus;
+    const amount = first && has(witch, "harsher_curses") ? 2 * pb : pb;
     notes.push(message("curse.brands", { name: t.name, amount }));
     return { amount, type: "necrotic" };
   };
@@ -643,8 +796,7 @@ export function witchcraft(tools: WitchTools) {
   const recall = (x: C): Message | null => {
     const pet = familiarOf(x);
     if (!pet) return message("refusal.no_familiar", { name: x.name });
-    const at =
-      x.position && tools.places({ ...pet, position: x.position, altitude: x.altitude }, 5)[0];
+    const at = x.position && tools.places({ ...pet, position: x.position, altitude: x.altitude }, 5)[0];
     if (x.position && !at) return message("refusal.no_room", { name: pet.name });
     pet.defeated = false;
     delete pet.died;
@@ -672,6 +824,10 @@ export function witchcraft(tools: WitchTools) {
     cornDolly,
     rekindling,
     brand,
+    baleful,
+    fester,
+    landed,
+    dies,
     mirrored,
     cast,
     coffinNail,
@@ -681,6 +837,8 @@ export function witchcraft(tools: WitchTools) {
     /** Does what is owed, and what that brings about in its turn. */
     settle: (): boolean => {
       let any = false;
+      // Whoever died of something other than damage.
+      for (const c of e.combatants) dies(c, atFirst.get(c.id));
       for (let next = owed.shift(); next; next = owed.shift()) {
         next();
         any = true;

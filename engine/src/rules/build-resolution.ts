@@ -1008,6 +1008,16 @@ function optionViews(res: Resolution, choice: ActiveChoice): OptionView[] {
           )
         : [];
       const held = new Set(family.flatMap((c) => res.selected(c)));
+      // Nor one that a feature gave before, as long as there is another (a Malefic Witch knows every
+      // basic curse, so she learns greater ones; P36).
+      const given = new Set(
+        d.tag
+          ? res.sources
+              .filter((s) => s.class_id === choice.source.class_id && s.level < choice.level)
+              .flatMap((s) => s.grants.actions.map((a) => a.id))
+          : [],
+      );
+      if (d.options.some((o) => !given.has(o.id))) for (const id of given) held.add(id);
       return d.options.map((o) =>
         view(
           o.id,

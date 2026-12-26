@@ -685,6 +685,11 @@
                                     }
                                   ]
                                 },
+                                "festers": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "worsens_to": {
                                   "type": "string"
                                 },
@@ -4368,6 +4373,11 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "festers": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
                       },
                       "worsens_to": {
                         "type": "string"
@@ -13051,6 +13061,12 @@
             },
             "fate": {
               "type": "boolean"
+            },
+            "becomes": {
+              "type": "string"
+            },
+            "variant": {
+              "type": "string"
             },
             "item": {
               "type": "string"

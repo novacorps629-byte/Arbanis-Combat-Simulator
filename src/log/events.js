@@ -60,6 +60,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
   let extra = [];
   let cover = null;
   let duplicates = null;
+  /** Whom an attack with the Graze mastery has just missed: the damage that follows is Graze's. */
+  let grazed = null;
   const takeExtra = () => {
     const mods = extra;
     extra = [];
@@ -89,6 +91,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       const copies = duplicates;
       duplicates = null;
       cause = result.attack;
+      grazed = !result.hit && line?.mastery === 'Graze' ? target : null;
       add({
         type: 'attack',
         who: by,
@@ -121,6 +124,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       });
     },
     damage({ rolled }) {
+      grazed = null;
       // What others' Reactions took off the roll, such as Cutting Words.
       const less = takeExtra();
       add({
@@ -282,7 +286,9 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         add({ type: 'move', who: by, ...places(change), feet: 0, cause });
       }
     },
-    taken: ({ target, parts, absorbed, critical, from, to }) =>
+    taken({ target, parts, absorbed, critical, from, to }) {
+      const isGraze = grazed === target;
+      grazed = null;
       add({
         type: 'hp',
         who: target,
@@ -290,13 +296,15 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         parts: parts.map(({ type, amount, taken, defenses }) =>
           compact({ type, amount, taken, because: taken === amount ? undefined : defenses.map((d) => DEFENSES[d]).join(' and ') || 'Absorption' }),
         ),
+        graze: isGraze || undefined,
         temporary: absorbed || undefined,
         critical: critical || undefined,
         from,
         to,
         max: view(target).max_hp,
         cause,
-      }),
+      });
+    },
     healed: ({ target, from, to }) =>
       add({ type: 'hp', who: target, change: 'healing', from, to, max: view(target).max_hp, cause }),
     turn({ by }) {

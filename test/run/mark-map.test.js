@@ -96,6 +96,22 @@ test('a wide brush stays on the map, and fill stops at other marks, walls and tr
   assert.deepEqual(areaOf(marks, 'water', 'B4', [12, 8]).sort(), ['A4', 'B4']);
 });
 
+test('fill stays inside a room whose walls have doors and windows in them', () => {
+  for (const state of ['closed', 'locked', 'open']) {
+    const marks = startMap();
+    addLine(marks, 'wall', [2, 2], [6, 6], { box: true });
+    addLine(marks, 'door', [3, 2], [4, 2], { state });
+    addLine(marks, 'window', [2, 3], [2, 4]);
+    assert.equal(areaOf(marks, 'difficult', 'D4', [12, 8]).length, 16, state);
+    assert.equal(areaOf(marks, 'difficult', 'A1', [12, 8]).length, 96 - 16, state);
+  }
+  const marks = startMap();
+  for (const name of ['C3', 'D3', 'E3']) markSquare(marks, 'trees', name, true);
+  addLine(marks, 'furniture', [6, 0], [6, 8]);
+  assert.deepEqual(areaOf(marks, 'trees', 'C3', [12, 8]).sort(), ['C3', 'D3', 'E3'], 'the lines around a tree are no walls between trees');
+  assert.equal(areaOf(marks, 'difficult', 'A1', [12, 8]).length, 93, 'furniture is something in a room, not its edge');
+});
+
 test('another grid over the same picture leaves the marks where they are on it', () => {
   const marks = startMap();
   addLine(marks, 'wall', [0, 5], [10, 5]);

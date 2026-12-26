@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import * as engine from '../../engine/dist/index.js';
 import { applyOption, createFight, legalOptions, observe, viewOf } from '../../src/rules/fight.js';
 import { readableLog } from '../../src/log/readable.js';
+import { squareName } from '../../src/core/grid.js';
 import { decide } from '../../src/ai/decide.js';
 import { calmly, changed, content, endTurn, fight, onTurnOf, play, withDice } from './arena.js';
 
@@ -311,4 +312,25 @@ test('the tactics play Ailsa and Crann to the end, with every die explained', ()
   }
   assert.ok(used.has('Evil Eye'));
   assert.ok(used.has('Ill-Wishing') || used.has('Inflict Wounds'));
+});
+
+test('Crann starts on her side of a wall or a shut door, however near the other side is', () => {
+  // She stands in the corner between a room with a locked door and the edge of the map.
+  const map = {
+    ...content.maps.get('open-field-20x12'), id: 'beside-a-room',
+    walls: [{ from: [2, 2], to: [2, 6], blocks: ['move', 'sight'] }, { from: [2, 6], to: [6, 6], blocks: ['move', 'sight'] }, { from: [6, 2], to: [6, 6], blocks: ['move', 'sight'] }, { from: [2, 2], to: [5, 2], blocks: ['move', 'sight'] }],
+    doors: [{ from: [5, 2], to: [6, 2], state: 'locked' }],
+  };
+  const crannAt = (at, map) => {
+    const setup = { id: 'x', map: map.id, sides: [{ name: 'party', members: [{ use: 'ailsa-kit', at }] }, { name: 'enemies', members: [{ use: 'bandit', at: 'T12' }] }] };
+    const state = createFight(setup, { ...content, maps: new Map(content.maps).set(map.id, map) }, 1);
+    const { position } = state.encounter.combatants.find(({ summon }) => summon);
+    return squareName(position);
+  };
+  const inRoom = (name) => /^[C-F][3-6]$/.test(name);
+  // Right below the room, the first free square beside her would be in it.
+  assert.ok(!inRoom(crannAt('D7', map)), crannAt('D7', map));
+  assert.ok(!inRoom(crannAt('G4', map)), crannAt('G4', map));
+  assert.ok(inRoom(crannAt('D4', map)), 'and inside it with her');
+  assert.equal(crannAt('D7', content.maps.get('open-field-20x12')), 'C6', 'in the open it is as before');
 });

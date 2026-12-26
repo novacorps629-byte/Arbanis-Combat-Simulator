@@ -1,7 +1,8 @@
 // The start page: a small server that only this computer can reach. The page (web/start.html) asks it
 // for the saved fights, has one played, and shows the replay. It runs the same commands as bin/sim.js.
 // The fight screen (web/fight.html) makes and changes fights and tactics through builder.js, and the
-// paste screen (web/creature.html) reads and saves creatures through creature-screen.js.
+// paste screen (web/creature.html) reads and saves creatures through creature-screen.js. The map page
+// (web/mark.html) also works as a file of its own. Here it opens and saves maps through map-screen.js.
 
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -22,6 +23,8 @@ const MOST_FIGHTS = 10000;
 const RESULTS_SHOWN = 8;
 /** A fight with 60 made characters stays well under this. */
 const LONGEST = 4_000_000;
+/** A map comes with its picture inside it. */
+const LONGEST_MAP = 200_000_000;
 
 /** The numbers of a run, without the hints for the command line. */
 const withoutCommands = (lines) => lines.filter((line) => !/^Read a \w+ with: /.test(line)).map((line) => line.replace(/ Ask more with: sim .*$/, ''));
@@ -90,11 +93,12 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
       return await act(builder, content);
     } catch (error) {
       // What the rules or the map don't allow is told in the same plain words as on the command line.
-      throw error instanceof Refused || error instanceof TypeError || error instanceof RangeError || error instanceof ReferenceError || error.code ? error : new Refused(400, error.message);
+      throw error instanceof Refused || error.status || error instanceof TypeError || error instanceof RangeError || error instanceof ReferenceError || error.code ? error : new Refused(400, error.message);
     }
   }
   const character = (act) => build(async (_, content) => act(await import('./character-screen.js'), content));
   const creature = (act) => build(async (_, content) => act(await import('./creature-screen.js'), content));
+  const map = (act) => build(async (_, content) => act(await import('./map-screen.js'), content));
   const picture = (id) => build((_, { maps }) => {
     const map = maps.get(id);
     if (!map?.picture) throw new Refused(404, 'There is no such picture.');
@@ -103,6 +107,8 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
 
   const answers = {
     'GET /': () => ({ html: readFileSync(join(HOME, 'web/start.html')) }),
+    // Browsers ask for this by themselves for a page that names no icon, such as a replay.
+    'GET /favicon.ico': () => ({ file: { type: 'image/x-icon', data: '' } }),
     'GET /api/about': () => ({ program: 'arbanis-combat-simulator', home: HOME }),
     'GET /api/start': async () => ({
       version,
@@ -125,6 +131,9 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
     'POST /api/creature': (sent) => creature((screen, content) => screen.readCreature(sent, content, contentRoot)),
     'POST /api/creature/fill': (sent) => creature((screen) => screen.fillIn(sent)),
     'POST /api/creature/save': (sent) => creature((screen, content) => screen.saveCreature(sent, content, contentRoot)),
+    'GET /mark': () => ({ html: readFileSync(join(HOME, 'web/mark.html')) }),
+    'GET /api/maps': () => map((screen, content) => screen.mapsToOpen(content)),
+    'POST /api/map/save': (sent) => map((screen, content) => screen.saveMap(sent, content, contentRoot)),
     'GET /api/run': () => job ?? { state: 'none' },
     'POST /api/run': startRun,
     'POST /api/stop': () => {
@@ -138,6 +147,7 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
     replay: async (name) => ({ html: await replayOf(name) }),
     'api/fight': (id) => build((builder, content) => builder.openFight(id, content)),
     'api/character': (id) => character((screen, content) => screen.openCharacter(id, content)),
+    'api/map': (id) => map((screen, content) => screen.openMap(id, content)),
     'map-picture': picture,
   };
 
@@ -149,10 +159,10 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
     try {
       refuseOthers(request);
       const { pathname } = new URL(request.url, `http://${ADDRESS}`);
-      const [, kind, name] = (request.method === 'GET' && /^\/(replay|api\/fight|api\/character|map-picture)\/([a-z0-9-]+)$/.exec(pathname)) || [];
+      const [, kind, name] = (request.method === 'GET' && /^\/(replay|api\/fight|api\/character|api\/map|map-picture)\/([a-z0-9-]+)$/.exec(pathname)) || [];
       const act = kind ? () => named[kind](name) : answers[`${request.method} ${pathname}`];
       if (!act) throw new Refused(404, 'There is no such page.');
-      const answer = await act(request.method === 'POST' ? await readBody(request) : undefined);
+      const answer = await act(request.method === 'POST' ? await readBody(request, pathname === '/api/map/save' ? LONGEST_MAP : LONGEST) : undefined);
       if (answer.html) send(200, 'text/html; charset=utf-8', answer.html);
       else if (answer.file) send(200, answer.file.type, answer.file.data);
       else send(200, JSON_TYPE, JSON.stringify(answer));
@@ -171,11 +181,11 @@ function refuseOthers({ method, headers, socket }) {
   if (headers['content-type'] !== 'application/json') throw new Refused(415, 'This has to be JSON.');
 }
 
-async function readBody(request) {
+async function readBody(request, longest) {
   let text = '';
   for await (const part of request.setEncoding('utf8')) {
     text += part;
-    if (text.length > LONGEST) throw new Refused(413, 'That is too long.');
+    if (text.length > longest) throw new Refused(413, 'That is too long.');
   }
   try {
     return Object(JSON.parse(text));

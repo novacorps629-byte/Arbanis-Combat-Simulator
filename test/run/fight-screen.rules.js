@@ -210,3 +210,10 @@ test("the picture of a map is shown, and a broken file is named instead of being
   assert.match((await get('api/parts')).problem, /setups\/broken\.json/);
   rmSync(join(contentRoot, 'setups/broken.json'));
 });
+
+test('two monsters of the same name can be told apart in the list', async () => {
+  const { monsters } = await (await fetch(new URL('api/parts', url))).json();
+  assert.deepEqual(monsters.filter(({ name }) => name.startsWith('Bandit Captain')).map(({ id, name }) => [id, name]),
+    [['bandit-captain', 'Bandit Captain'], ['bandit-captain-hand-crossbow', 'Bandit Captain (hand crossbow)']]);
+  assert.equal(new Set(monsters.map(({ name }) => name)).size, monsters.length);
+});

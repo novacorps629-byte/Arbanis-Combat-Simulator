@@ -38,3 +38,17 @@ export function findNamed(entries, said, kind) {
   const hint = close.length ? ` Did you mean ${listing(close.map(({ id }) => id), 'or')}?` : ` There are ${listing([...entries.keys()])}.`;
   throw new Error(`There is no ${kind} called "${said}".${hint}`);
 }
+
+/**
+ * The classes of a character, in the order it took them: "Fighter (Battle Master)" for one of them,
+ * and "Fighter 3 (Battle Master) / Rogue 2" for more.
+ */
+export function classesOf(build, { classes, subclasses }) {
+  const levels = new Map();
+  for (const id of [build.class_id, ...(build.levels ?? []).map((level) => level.class_id)]) if (id) levels.set(id, (levels.get(id) ?? 0) + 1);
+  const chosen = new Set(Object.values(build.choices ?? {}).flat());
+  return [...levels].map(([id, level]) => {
+    const own = Object.values(subclasses).find((x) => x.class === id && chosen.has(x.id));
+    return `${classes[id]?.name ?? id}${levels.size > 1 ? ` ${level}` : ''}${own ? ` (${own.name})` : ''}`;
+  }).join(' / ');
+}

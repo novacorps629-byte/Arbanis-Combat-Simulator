@@ -148,6 +148,9 @@ test('missing numbers can be filled in, and go into the text', async () => {
   assert.deepEqual(half.missing.map((x) => x.name), ['Speed', 'Challenge Rating']);
   assert.match((await post('api/creature/save', { text }, 400)).problem, /Speed is missing/);
   assert.match((await post('api/creature/fill', { text, fill: { speed: ' ' } }, 400)).problem, /at least one/);
+  for (const [id, value] of [['armor_class', '-5'], ['armor_class', 'ninety'], ['hit_points', '0'], ['hit_points', '-5 (bad dice)']]) {
+    assert.match((await post('api/creature/fill', { text, fill: { [id]: value } }, 400)).problem, /^(?:Armor Class|Hit Points) has to start with a whole number, 1 or more/, value);
+  }
   const filled = await post('api/creature/fill', { text, fill: { speed: '30', cr: '2' } });
   assert.match(filled.text, /^Speed 30 ft\.$/m);
   const whole = await post('api/creature', { text: filled.text });

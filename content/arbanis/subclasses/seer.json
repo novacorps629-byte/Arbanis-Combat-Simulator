@@ -3,7 +3,7 @@
   "name": "Seer",
   "source": "arbanis",
   "class": "witch",
-  "description": "A witch tradition from the build kit (witch_build_kit_rules.md V4).",
+  "description": "A witch tradition from the build kit rules, version 4.",
   "features": {
     "2": {
       "resources": [

@@ -12,7 +12,7 @@ import { problemsIn, preparePlan } from './fight.js';
 import { gainsInLair } from './formats.js';
 import { HERO_CLASSES } from './heroes.js';
 import { idsIn } from './members.js';
-import { listing, slug } from './names.js';
+import { classesOf, listing, slug } from './names.js';
 import { arrange, changeHero, HOME, isQuick, joinMembers, MADE_HERE, nameOf, prune, rememberItem, saveFile, shortened, withCharacters } from './quick.js';
 import { asSaved, MOST, ourParty } from './request.js';
 import { unfinishedIn } from './unfinished.js';
@@ -34,19 +34,29 @@ function usersOf({ setups }) {
   return users;
 }
 
+/** Creatures of the same name, such as the two Bandit Captains, with what their ids say about the difference. */
+function toldApart(monsters) {
+  const names = new Map();
+  for (const { name } of monsters) names.set(name, (names.get(name) ?? 0) + 1);
+  return monsters.map((monster) => {
+    const own = `${slug(monster.name)}-`;
+    return names.get(monster.name) > 1 && monster.id.startsWith(own) ? { ...monster, name: `${monster.name} (${monster.id.slice(own.length).replaceAll('-', ' ')})` } : monster;
+  });
+}
+
 /** Everything that can be chosen on the screen. */
 export function partsOf(content) {
   const { catalog, characters, maps, profiles } = content;
   const users = usersOf(content);
   const byName = (a, b) => a.name.localeCompare(b.name, 'en');
   return {
-    characters: [...characters].map(([id, build]) => ({ id, name: build.name, level: build.levels.length + 1, class: catalog.classes[build.class_id].name })),
+    characters: [...characters].map(([id, build]) => ({ id, name: build.name, level: build.levels.length + 1, class: catalog.classes[build.class_id].name, classes: classesOf(build, catalog) })),
     party: ourParty(content).map(({ use }) => use),
     classes: HERO_CLASSES.map((id) => ({
       id, name: catalog.classes[id].name, subclassFrom: catalog.classes[id].subclass_level,
       subclasses: Object.values(catalog.subclasses).filter((x) => x.class === id).map((x) => ({ id: x.id, name: x.name })),
     })),
-    monsters: Object.values(catalog.monsters).map(({ id, name, cr, size, creature_type: type, ...rest }) => ({ id, name, cr, size, type, ...(gainsInLair(rest) ? { lair: true } : {}) })).sort(byName),
+    monsters: toldApart(Object.values(catalog.monsters)).map(({ id, name, cr, size, creature_type: type, ...rest }) => ({ id, name, cr, size, type, ...(gainsInLair(rest) ? { lair: true } : {}) })).sort(byName),
     maps: [...maps.values()].map((map) => (map.picture ? { ...map, picture: { ...map.picture, data: `/map-picture/${map.id}` } } : map)).sort(byName),
     strategies: [...profiles.values()].map((profile) => ({ ...profile, name: profile.name ?? profile.id, isOwn: profile.source === MADE_HERE, usedBy: users[profile.id] ?? [] })).sort(byName),
     words: { targets: TARGETS, conditions: Object.keys(CONDITIONS), deeds: Object.keys(DEEDS) },

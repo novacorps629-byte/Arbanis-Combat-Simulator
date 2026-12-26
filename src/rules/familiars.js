@@ -10,7 +10,7 @@
 // Initiative and can't attack (page 130). So can a Druid of level 2 or higher, with Wild Companion.
 
 import * as engine from '../../engine/dist/index.js';
-import { distance, key, parseSquare, spaceSquares, squareName, standBlocked } from '../core/grid.js';
+import { distance, key, offMap, parseSquare, spaceSquares, squareName, standBlocked, stepBlocked } from '../core/grid.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
 import { spaceOf } from './movement.js';
 
@@ -114,20 +114,45 @@ function callFamiliar(state, id, { form, at, type = 'fey', speed, profile }, act
   if (profile !== undefined) state.profiles[who] = profile;
 }
 
-/** The nearest free square to someone. Of two as near, the one further up and to the left. */
+/**
+ * The nearest free square to someone, on their side of every wall and shut door: as few steps away as
+ * can be. Of two as near, the one further up and to the left. Only when there is none that way, it is
+ * the nearest one anywhere.
+ */
 function beside(state, id) {
   const { map } = around(state);
   const { position: from } = memberOf(state, id);
-  const taken = (at) => engine.spaceTakenBy(state.encounter, context(state), memberOf(state, id), at);
-  for (let far = 1; far < Math.max(map.width, map.height); far++) {
-    for (let y = from.y - far; y <= from.y + far; y++) {
-      for (let x = from.x - far; x <= from.x + far; x++) {
-        if (Math.max(Math.abs(x - from.x), Math.abs(y - from.y)) !== far) continue;
-        if (x < 0 || y < 0 || x >= map.width || y >= map.height) continue;
-        if (map.wallSquares.has(`${x},${y}`) || taken({ x, y })) continue;
-        return { x, y };
+  const isTaken = (at) => map.wallSquares.has(key(at.x, at.y)) || engine.spaceTakenBy(state.encounter, context(state), memberOf(state, id), at);
+  const inOrder = (squares) => squares.sort((a, b) => a.y - b.y || a.x - b.x);
+  const seen = new Set([key(from.x, from.y)]);
+  for (let ring = [{ x: from.x, y: from.y }]; ring.length;) {
+    const next = [];
+    for (const at of ring) {
+      for (const to of ringAround(map, at, 1)) {
+        if (seen.has(key(to.x, to.y)) || stepBlocked(map, at, to)) continue;
+        seen.add(key(to.x, to.y));
+        next.push(to);
       }
     }
+    const free = inOrder(next).find((at) => !isTaken(at));
+    if (free) return free;
+    ring = next;
+  }
+  for (let far = 1; far < Math.max(map.width, map.height); far++) {
+    const free = ringAround(map, from, far).find((at) => !isTaken(at));
+    if (free) return free;
   }
   throw new Error(`There is no room on the map for the familiar of ${memberOf(state, id).name}.`);
+}
+
+/** The squares of the map that are exactly this many squares from one, row by row. */
+function ringAround(map, from, far) {
+  const squares = [];
+  for (let y = from.y - far; y <= from.y + far; y++) {
+    for (let x = from.x - far; x <= from.x + far; x++) {
+      const at = { x, y };
+      if (Math.max(Math.abs(x - from.x), Math.abs(y - from.y)) === far && !offMap(map, at)) squares.push(at);
+    }
+  }
+  return squares;
 }

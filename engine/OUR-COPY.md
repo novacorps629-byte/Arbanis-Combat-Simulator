@@ -962,3 +962,9 @@ Allen's canon changed, and Allen chose to bring it in.
 - **Weird Mastery.** `limit` in `casts.costs` names another resource that each casting takes a use of: Geas twice and Mass Suggestion once per Long Rest.
 
 The code is in `src/services/encounter.ts`, `src/services/options.ts` and `src/models/content.ts`. The tests are in `test/rules/weird-sisterhood.rules.js`.
+
+## Sculpt Spells by its own name (26 December 2026)
+
+Whoever Sculpt Spells keeps safe succeeded on the save because of "Careful Spell", which is what the log then said. `castBy` now gets `sculpted` beside `careful`, and names Sculpt Spells. What happens is the same.
+
+- `src/services/encounter.ts`: the change. The test is in `test/rules/metamagic.rules.js`, outside the engine.

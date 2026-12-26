@@ -16743,6 +16743,10 @@ function run(
         if (from.attack !== action.attack)
           fail(message("refusal.cleave_attack_made", { attack: from.attack }));
         if (from.target === t.id) fail(message("refusal.cleave_attack_against_second"));
+        // "a second creature within 5 feet of the first" (SRD p. 90; our addition).
+        const first = e.combatants.find((x) => x.id === from.target);
+        if (!first || (feetApart(ctx, first, t) ?? 0) > 5)
+          fail(message("refusal.cleave_attack_beside_first"));
         c.cleave = null;
         c.cleave_used = true;
       } else if (action.horde) {

@@ -63,7 +63,7 @@ The map is drawn by `web/ground.js`, for this screen and the replay page. Both p
 
 ## The paste screen
 
-"Paste a stat block" on the start page, and "Paste its stat block" where monsters are added to a fight, open a screen for the text of a creature. `src/run/creature-screen.js` does the work, with the same reader as `sim import-monster` below.
+"Paste a stat block" on the start page, and "Paste its stat block" where monsters are added to a fight, open a screen for the text of a creature. `src/run/creature-screen.js` does the work, with the same reader as `sim import-monster` below. The same screen can change a Beast: into a Changed Beast with one of ten marks, or into a Flower-Marked Beast (`src/rules/templates.js`).
 
 - It shows every number that was read, what looks doubtful, and for each ability what the simulator does with it, what it leaves out and the text itself. It reads again whenever the text or the name changes, so a mistake is mended in the text.
 - When a number that a creature needs isn't found, the screen names it and has a box for it. What is typed there goes into the text.

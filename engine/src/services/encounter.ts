@@ -5280,7 +5280,7 @@ function run(
         if (inside || standsIn(squares, x, aura.entirely)) lend(x.id, z.by, z.label, aura.modifier);
       }
     }
-    // Hollow (P38): what Silence says of its Sphere (SRD p. 162), around the creature itself.
+    // Hollow (P38): what Silence says of its Sphere, around the creature itself.
     for (const { c, feet } of hushed) {
       const modifier = ModifierSchema.parse({
         immune: ["thunder"],

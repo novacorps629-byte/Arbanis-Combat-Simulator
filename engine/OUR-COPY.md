@@ -912,3 +912,29 @@ What the first ten creatures from the sheets Allen approved (D178) do that no SR
 - `schemas/`: regenerated with `npm run content`.
 
 The tests are in `test/rules/arbanis-creatures.rules.js` and `test/ai/arbanis-creatures.rules.js`, outside the engine.
+
+### The creatures of Arbanis, batch 2 (P38, 2026-12-26)
+
+What the monsters of the second batch (D178) do that nothing before them did. Their stat blocks are in `content/arbanis/monsters`, and the two templates in `src/rules/templates.js`, outside the engine.
+
+- **Traits:** `doused_by`, `shatters`, `hive`, `under_snow`, `feels`, `wary`, `worded`, `immovable`, and for the marks of a Changed Beast `charged`, `flowers`, `startles`, `hushed`, `one_mind` and `blurred: "dim"`.
+- **Deeds:** `summon` (who comes acts at once), `command`, `nestle`, `gnaw` and `prank`. A form can stay for the rest of the fight (`stays`), and a legendary action can be used a number of times a day.
+- **On a hit or a failed save:** `lifts`. `reacts` to a hit can make it miss, a Critical Hit too (`misses`).
+- **Items:** a creature can be inside a magic item (the condition `nestled`), and an item can be `gnawed`: it is only what it was made from.
+- **`made_from`** names the SRD creature that a template changed, so that its old abilities are judged by the coverage list.
+- **`unless_grappled`** is a reason for damage again: the SRD's Mimic dealt no Piercing damage to someone it wasn't holding.
+- **Legendary actions with a Cube** start at the corner of a square. In the middle of one they caught nobody.
+- **Simplified:**
+  - Any ground but rock, ice and water counts as deep snow. A Snow Swimmer moves on the surface, and where it is stays known.
+  - Not Twice counts the spells cast at it, not the later saves in the area of a spell.
+  - What the Deep Mother brings appears in any free space within its range, and stays when she dies. Her Hum hurts only enemies.
+  - Dispel Magic always gets a Wickmite out of an item. Prank is for weapons, because only attack rolls are made with an item. Nobody can break the item.
+  - Fog, open flames, the ground that Brand leaves burning, and a chewer that never retreats are left out.
+  - Loose Gravity works on allies too. Spell-Flowers strike the nearest enemy that it sees. Stutter takes its Reaction. Quicksilver answers melee attacks, not a Grapple.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/traits.ts`, `src/services/encounter.ts`, `src/services/monster-effects.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules/arbanis-creatures.rules.js` and `test/rules/templates.rules.js`, outside the engine.

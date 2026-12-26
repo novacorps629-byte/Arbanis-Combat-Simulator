@@ -734,7 +734,8 @@ export function castSpell(
         tryLuck();
         tryRally();
       }
-      const aimed_true = !hit && !thwarted && !dodged && aimTrue(roller, target, total, what, decide);
+      const aimed_true =
+        !hit && !thwarted && !dodged && aimTrue(roller, target, total, what, decide);
       if (aimed_true) {
         roller = { ...roller, peerless_aim: false };
         hit = true;

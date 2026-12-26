@@ -1,5 +1,5 @@
 // The Warrior of the Weird Sisterhood (Build Plan, P37), from Chapter 5, Making a Character, as Allen
-// approved it on 25 December 2026. Each test names the feature and quotes what it checks.
+// approved it on 25 December 2026, with canon's changes of 26 December. Each test names the feature and quotes what it checks.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -128,6 +128,40 @@ test('Weird Mastery: from level 17, 6 points for Mass Suggestion, and the target
   assert.ok(after.encounter.marks.some(({ on, modifier }) => on === 'ogre' && modifier?.charmed === 'leaves'));
   // Geas takes a minute to cast, so there is no time for it in a fight.
   assert.ok(!spells(state).has('geas'));
+});
+
+test('Weird Mastery: Mass Suggestion once and Geas twice, back only on a Long Rest', () => {
+  const me = sister(17);
+  const MASS = 'monk:weird-mastery-mass-suggestion';
+  const max = (key) => sheetOf(me).limited_uses.find((use) => use.key === key).max;
+  assert.deepEqual([max(MASS), max('monk:weird-mastery-geas')], [1, 2]);
+  assert.ok(!sheetOf(sister(16)).limited_uses.some(({ key }) => key === MASS));
+  const start = scene([`${me} C3`], ['ogre E3'], me, foretold(me));
+  const { state } = take(start, 'spell:mass-suggestion:free:ogre', { dice: [MAKE] });
+  assert.equal(state.characters[me].state.uses_spent[MASS], 1);
+  const again = { action: { type: 'cast', id: me, spell: 'mass-suggestion', targets: ['ogre'], slot_level: 6, free: KEY } };
+  const next = later(state, me);
+  assert.ok(spells(next).has('suggestion') && !spells(next).has('mass-suggestion'), 'she has the points, but not the use');
+  assert.match(whyNot(next, again).join(), /Weird Mastery: Mass Suggestion/);
+  // A Short Rest brings her points back, and not the use. A Long Rest brings both.
+  const build = content.characters.get(me);
+  const rest = (type) => applyAction(build, state.characters[me].state, content.catalog, { type }, { rng: seededRng(3) }).state.uses_spent;
+  assert.deepEqual(rest('short_rest'), { [MASS]: 1 });
+  assert.deepEqual(rest('long_rest'), {});
+});
+
+test('Weird Words are ki, not magic: "Counterspell can\'t stop them"', () => {
+  const me = sister(17);
+  mage(5, 'counterspell', 'hold-person');
+  const state = scene([`${me} C3`], ['mage G3', 'bandit E3'], me, foretold(me));
+  for (const id of ['command:halt', 'dissonant-whispers', 'hold-person', 'mass-suggestion']) {
+    const { state: asked } = applyOption(state, find(state, `spell:${id}:free:bandit`));
+    assert.notEqual(pending(asked)?.kind, 'counterspell', id);
+  }
+  // A spell from a slot still can be stopped.
+  const other = hero('bard', 6, { name: 'spellcaster', wanted: ['hold-person'] });
+  const theirs = scene([`${other} C3`], ['mage G3', 'bandit E3'], other);
+  assert.equal(pending(applyOption(theirs, find(theirs, 'spell:hold-person:bandit')).state)?.kind, 'counterspell');
 });
 
 test('Mass Suggestion: a charmed target does nothing to anyone until it is hurt', () => {

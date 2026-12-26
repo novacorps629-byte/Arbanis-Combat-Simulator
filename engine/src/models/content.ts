@@ -1265,6 +1265,8 @@ export const ResourceSchema = z.strictObject({
             uses: z.int().min(1),
             level: z.int().min(1).max(20),
             later: z.boolean().optional(),
+            /** Each casting also takes a use of this other resource (Weird Mastery). */
+            limit: z.string().optional(),
           }),
         )
         .optional(),
@@ -1277,6 +1279,8 @@ export const ResourceSchema = z.strictObject({
         .optional(),
       /** P37: its targets must be able to hear the caster. */
       heard: z.boolean().optional(),
+      /** Ki and not magic, so that Counterspell can't stop it (Weird Words). */
+      ki: z.boolean().optional(),
       /**
        * P35: her Hit Point maximum drops by twice her class level, until she has finished three Long
        * Rests (one with `old_magic_remembers`), and only then its use comes back (Withering).

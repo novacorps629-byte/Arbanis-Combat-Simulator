@@ -2775,8 +2775,10 @@ function run(
     c: EncounterCombatant,
     spell: SpellDef,
     components: string,
+    /** Weird Words: "They are ki, not magic … Counterspell can't stop them". */
+    ki = false,
   ): "countered" | "failed" | null => {
-    if (countered(c, spell, components)) {
+    if (!ki && countered(c, spell, components)) {
       rng.note?.({ kind: "fizzles", by: c.id, dice: [], why: "Counterspell" });
       return "countered";
     }
@@ -11510,6 +11512,9 @@ function run(
     rests: number;
     uses: number;
     heard: boolean;
+    ki: boolean;
+    /** The other resource that a casting takes a use of (Weird Mastery). */
+    limit: string | null;
     blessed: boolean;
     withers: number;
     /** The points it takes, from which pool (Psionic Sorcery; P53). */
@@ -11539,6 +11544,9 @@ function run(
       const left = use.max - (sheet?.play.uses.find((x) => x.key === key)?.spent ?? 0);
       if (cost > left) fail(message("refusal.uses_left_count", { name: use.name, left }));
     }
+    const limit = limitOf(casts, spell, sheet?.play.uses ?? []);
+    if (limit && limit.spent >= limit.max)
+      fail(message("refusal.uses_left_count", { name: limit.name, left: 0 }));
     // "you can cast them at their lowest level without expending a spell slot" (p. 79; P24)
     if (cost === null) {
       fail(message("refusal.fixed_level", { name: c.name, spell: spell.name, level: spell.level }));
@@ -11564,6 +11572,8 @@ function run(
       rests,
       uses: cost ?? 1,
       heard: !!casts.heard && (settings.raised !== "first" || !costOf(casts, spell)?.later),
+      ki: !!casts.ki,
+      limit: limit?.key ?? null,
       blessed: !!casts.blessed,
       withers: casts.withers ? 2 * levels : 0,
     };
@@ -18602,6 +18612,7 @@ function run(
         if (points) play(c, { type: "use", ...points });
         if (!free.at_will)
           play(c, { type: "use", key, amount: free.uses, ...(rests ? { long_rests: rests } : {}) });
+        if (free.limit) play(c, { type: "use", key: free.limit });
         if (free.withers) {
           play(c, { type: "wither", amount: free.withers });
           notes.push(message("feature.withers", { name: c.name, amount: free.withers }));
@@ -18627,7 +18638,7 @@ function run(
       if (!(released && releasing?.held) && !through) {
         const components = said;
         if (slotted) slotting.add(c.id);
-        const stopped = spellStopped(c, cast, components);
+        const stopped = spellStopped(c, cast, components, free?.ki);
         slotting.delete(c.id);
         if (stopped) {
           castInVain(c, spell, components);
@@ -20177,6 +20188,16 @@ export function castableWith(casts: NonNullable<ResourceDef["casts"]>, spell: Sp
 /** What a spell takes instead of one use (P37). */
 const costOf = (casts: NonNullable<ResourceDef["casts"]>, spell: SpellDef) =>
   casts.costs?.find((x) => x.spells.includes(spell.id));
+
+/** The other resource that a casting of this spell takes a use of, or `undefined` (Weird Mastery). */
+export function limitOf<T extends { key: string }>(
+  casts: NonNullable<ResourceDef["casts"]>,
+  spell: SpellDef,
+  uses: readonly T[],
+): T | undefined {
+  const limit = costOf(casts, spell)?.limit;
+  return limit === undefined ? undefined : uses.find((x) => x.key.endsWith(`:${limit}`));
+}
 
 /**
  * The uses it takes to cast a spell at this level, or `null` when it can't be cast at it. More uses

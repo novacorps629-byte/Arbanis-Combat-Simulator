@@ -17,7 +17,7 @@ const nothing = { dice: 0, flat: 0, types: [] };
 export function shapeOf(state, id) {
   const { monster, character, shape } = memberOf(state, id);
   if (monster === null) return state.characters[character].state.shape ?? null;
-  return shape === undefined ? null : { form: shape, source: 'polymorph' };
+  return shape === undefined ? null : { form: shape, source: memberOf(state, id).shape_source ?? 'polymorph' };
 }
 
 /** The Beast whose form it has now, or null. */
@@ -87,7 +87,13 @@ function healingOf(state, me) {
 
 /** Wild Shape: each form it knows, and its own again. */
 export function addShapes(state, me, { add, canPay }) {
-  if (!canPay.bonus_action || me.character === null) return;
+  if (!canPay.bonus_action) return;
+  // Animal Shapes (page 108): "or until the target ends it as a Bonus Action".
+  const given = shapeOf(state, me.id)?.source === 'animal-shapes';
+  if (me.character === null) {
+    if (given) add({ id: 'shape:own', kind: 'feature', cost: 'bonus_action', label: 'Leave the form it has', action: { type: 'shift', id: me.id, form: null } });
+    return;
+  }
   const { build, state: now } = state.characters[me.character];
   const { catalog } = around(state);
   const { wild_shape: wild, rules } = engine.computePlaySheet(build, now, catalog);
@@ -126,7 +132,7 @@ export function offerForms(state, me, { spell, targets, range, slot }, offer) {
   for (const id of targets.ids) {
     const x = memberOf(state, id);
     const own = x.side === me.side;
-    if (isDead(state, x) || (!own && x.hidden !== null) || ['polymorph', 'shapechange'].includes(shapeOf(state, id)?.source)) continue;
+    if (isDead(state, x) || (!own && x.hidden !== null) || !['wild-shape', undefined].includes(shapeOf(state, id)?.source)) continue;
     if (!own && !save) continue;
     const forms = rules ? formsUnder(state, rules, id) : formsFor(state, id);
     const strength = (form) => powerOf(form) * (20 + form.hit_points);

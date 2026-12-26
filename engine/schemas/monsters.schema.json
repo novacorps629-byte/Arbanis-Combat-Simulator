@@ -1837,6 +1837,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -2625,6 +2630,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -4278,6 +4288,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -5066,6 +5081,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -6472,6 +6492,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -7260,6 +7285,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -8702,6 +8732,11 @@
                             "upended": {
                               "type": "boolean"
                             },
+                            "pit": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
                             "protector": {
                               "type": "string"
                             }
@@ -9982,6 +10017,11 @@
                                 "upended": {
                                   "type": "boolean"
                                 },
+                                "pit": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
                                 "protector": {
                                   "type": "string"
                                 }
@@ -10770,6 +10810,11 @@
                                 },
                                 "upended": {
                                   "type": "boolean"
+                                },
+                                "pit": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
                                 },
                                 "protector": {
                                   "type": "string"
@@ -12637,6 +12682,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -13425,6 +13475,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -15738,6 +15793,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -16526,6 +16586,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -18179,6 +18244,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -18967,6 +19037,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -20373,6 +20448,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -21161,6 +21241,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -22603,6 +22688,11 @@
                             "upended": {
                               "type": "boolean"
                             },
+                            "pit": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
                             "protector": {
                               "type": "string"
                             }
@@ -23883,6 +23973,11 @@
                                 "upended": {
                                   "type": "boolean"
                                 },
+                                "pit": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
                                 "protector": {
                                   "type": "string"
                                 }
@@ -24671,6 +24766,11 @@
                                 },
                                 "upended": {
                                   "type": "boolean"
+                                },
+                                "pit": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
                                 },
                                 "protector": {
                                   "type": "string"
@@ -26538,6 +26638,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -27326,6 +27431,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -29639,6 +29749,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -30427,6 +30542,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -32080,6 +32200,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -32868,6 +32993,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -34274,6 +34404,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -35062,6 +35197,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -36504,6 +36644,11 @@
                             "upended": {
                               "type": "boolean"
                             },
+                            "pit": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
                             "protector": {
                               "type": "string"
                             }
@@ -37784,6 +37929,11 @@
                                 "upended": {
                                   "type": "boolean"
                                 },
+                                "pit": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
                                 "protector": {
                                   "type": "string"
                                 }
@@ -38572,6 +38722,11 @@
                                 },
                                 "upended": {
                                   "type": "boolean"
+                                },
+                                "pit": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
                                 },
                                 "protector": {
                                   "type": "string"
@@ -40439,6 +40594,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -41227,6 +41387,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -43540,6 +43705,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -44328,6 +44498,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -45981,6 +46156,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -46769,6 +46949,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -48175,6 +48360,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -48963,6 +49153,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -50405,6 +50600,11 @@
                             "upended": {
                               "type": "boolean"
                             },
+                            "pit": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
                             "protector": {
                               "type": "string"
                             }
@@ -51685,6 +51885,11 @@
                                 "upended": {
                                   "type": "boolean"
                                 },
+                                "pit": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
                                 "protector": {
                                   "type": "string"
                                 }
@@ -52473,6 +52678,11 @@
                                 },
                                 "upended": {
                                   "type": "boolean"
+                                },
+                                "pit": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
                                 },
                                 "protector": {
                                   "type": "string"
@@ -54340,6 +54550,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -55128,6 +55343,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -57515,6 +57735,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -58303,6 +58528,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -59956,6 +60186,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -60744,6 +60979,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -62150,6 +62390,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -62938,6 +63183,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -64380,6 +64630,11 @@
                             "upended": {
                               "type": "boolean"
                             },
+                            "pit": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
                             "protector": {
                               "type": "string"
                             }
@@ -65660,6 +65915,11 @@
                                 "upended": {
                                   "type": "boolean"
                                 },
+                                "pit": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
                                 "protector": {
                                   "type": "string"
                                 }
@@ -66448,6 +66708,11 @@
                                 },
                                 "upended": {
                                   "type": "boolean"
+                                },
+                                "pit": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
                                 },
                                 "protector": {
                                   "type": "string"
@@ -68315,6 +68580,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -69103,6 +69373,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -71733,6 +72008,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -72521,6 +72801,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -74174,6 +74459,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -74962,6 +75252,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -76368,6 +76663,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -77156,6 +77456,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -78598,6 +78903,11 @@
                               "upended": {
                                 "type": "boolean"
                               },
+                              "pit": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
                               "protector": {
                                 "type": "string"
                               }
@@ -79878,6 +80188,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -80666,6 +80981,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -82533,6 +82853,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -83321,6 +83646,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -85634,6 +85964,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -86422,6 +86757,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -88075,6 +88415,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -88863,6 +89208,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -90269,6 +90619,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -91057,6 +91412,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -92499,6 +92859,11 @@
                               "upended": {
                                 "type": "boolean"
                               },
+                              "pit": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
                               "protector": {
                                 "type": "string"
                               }
@@ -93779,6 +94144,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -94567,6 +94937,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -96434,6 +96809,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -97222,6 +97602,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -99535,6 +99920,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -100323,6 +100713,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -101976,6 +102371,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -102764,6 +103164,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -104170,6 +104575,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -104958,6 +105368,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -106400,6 +106815,11 @@
                               "upended": {
                                 "type": "boolean"
                               },
+                              "pit": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
                               "protector": {
                                 "type": "string"
                               }
@@ -107680,6 +108100,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -108468,6 +108893,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -110335,6 +110765,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -111123,6 +111558,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -113436,6 +113876,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -114224,6 +114669,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -115877,6 +116327,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -116665,6 +117120,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -118071,6 +118531,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -118859,6 +119324,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -120301,6 +120771,11 @@
                               "upended": {
                                 "type": "boolean"
                               },
+                              "pit": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
                               "protector": {
                                 "type": "string"
                               }
@@ -121581,6 +122056,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -122369,6 +122849,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -124236,6 +124721,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -125024,6 +125514,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -127411,6 +127906,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -128199,6 +128699,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -129852,6 +130357,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -130640,6 +131150,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -132046,6 +132561,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -132834,6 +133354,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"
@@ -134276,6 +134801,11 @@
                               "upended": {
                                 "type": "boolean"
                               },
+                              "pit": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
                               "protector": {
                                 "type": "string"
                               }
@@ -135556,6 +136086,11 @@
                                   "upended": {
                                     "type": "boolean"
                                   },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -136344,6 +136879,11 @@
                                   },
                                   "upended": {
                                     "type": "boolean"
+                                  },
+                                  "pit": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
                                   },
                                   "protector": {
                                     "type": "string"
@@ -138211,6 +138751,11 @@
                                     "upended": {
                                       "type": "boolean"
                                     },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -138999,6 +139544,11 @@
                                     },
                                     "upended": {
                                       "type": "boolean"
+                                    },
+                                    "pit": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
                                     },
                                     "protector": {
                                       "type": "string"

@@ -1916,6 +1916,8 @@ export const ModifierSchema = z.object({
   radiates: z.union([z.int(), z.literal("spell_dc")]).optional(),
   /** Gravity pulls it up: it is held in the air, and only a Fly Speed moves it (Reverse Gravity). */
   upended: z.boolean().optional(),
+  /** Feet it still has to climb out of a fissure (Earthquake; our addition). */
+  pit: z.int().min(1).optional(),
   /** Named in this Warlock's Book of Shadows: drops to 1 HP instead of 0 once (Gift of the Protectors, SRD p. 73). */
   protector: z.string().optional(),
 });
@@ -2231,7 +2233,14 @@ export const SpellMechanicsSchema = z
     /** Its caster picks up to `targets` creatures in its area (Mass Cure Wounds). */
     picks: z.boolean().optional(),
     /** The creature it is on sheds this light, in feet (Shining Smite). */
-    glows: z.strictObject({ bright: z.int().min(0), dim: z.int().min(0) }).optional(),
+    glows: z
+      .strictObject({
+        bright: z.int().min(0),
+        dim: z.int().min(0),
+        /** This light is above its caster while the spell lasts, and it is sunlight (Sunbeam). */
+        sunlight: z.boolean().optional(),
+      })
+      .optional(),
     /** Clears fog out of its area (Create or Destroy Water). */
     clears_fog: z.boolean().optional(),
     /** Its targets get the benefits of a Short Rest too, once a day (Prayer of Healing). */
@@ -2457,7 +2466,12 @@ export const SpellMechanicsSchema = z
      * among the targets in their order. `stands`: it can use its Reaction to stand up.
      */
     restores: z
-      .strictObject({ pool: z.int().min(1).optional(), stands: z.boolean().optional() })
+      .strictObject({
+        pool: z.int().min(1).optional(),
+        stands: z.boolean().optional(),
+        /** Conditions that end on whoever got any Hit Points back (Mass Heal). */
+        cures: z.array(z.string()).optional(),
+      })
       .optional(),
     /** Whoever has `most` Hit Points or fewer dies or is Stunned; `dice`: what others take. */
     power_word: z

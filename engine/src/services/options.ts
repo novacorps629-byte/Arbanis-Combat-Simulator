@@ -37,7 +37,6 @@ import {
   applyEncounterAction,
   carrierOf,
   castableWith,
-  usesFor,
   castingEconomy,
   characterRef,
   conditionsOf,
@@ -54,10 +53,11 @@ import {
   outOfFight,
   reachesFar,
   speedOf,
-  spellRangeFeet,
   spellRangeBonus,
+  spellRangeFeet,
   spellTargetRange,
   statBlockOf,
+  usesFor,
 } from "./encounter";
 import { carriedPowers } from "./items";
 import { computePlaySheet, spellSlots } from "./play";
@@ -239,6 +239,13 @@ const WISHES = [
   "power-word-stun",
   "fire-storm",
   "finger-of-death",
+  "forcecage",
+  "reverse-gravity",
+  "holy-aura",
+  "globe-of-invulnerability",
+  "antimagic-field",
+  "mind-blank",
+  "greater-restoration",
 ] as const;
 
 /** Everything combatant `id` can do now (see `CombatantOptions`). */

@@ -1031,6 +1031,9 @@ export const MESSAGES_EN = {
   "spell.holds_on": "{name} grabs something fixed and holds on.",
   "spell.falls_up": "{name} falls {feet} feet upward and hangs there.",
   "spell.fissure": "A fissure {feet} feet deep opens under {name}.",
+  "spell.climbs": "{name} is climbing out of the fissure: {feet} feet to go.",
+  "spell.climbs_out": "{name} climbs out of the fissure.",
+  "spell.breached": "A 10-foot Cube of {label} turns to dust, and there is a way through.",
   "spell.dust": "{name} turns to dust.",
   "spell.time_stops": "Time stops for everyone but {name}, for {count} more turns.",
   "spell.time_goes_on": "Time goes on for everyone again ({name}'s Time Stop).",
@@ -1116,6 +1119,7 @@ export const MESSAGES_EN = {
   "refusal.not_contingent":
     "{spell} needs a spell of level 1 to 5 that its caster has, takes an action, and works on its caster alone",
   "refusal.no_slot_contingent": "No spell slot is left for {spell}",
+  "refusal.simulacrum": "{name} is a simulacrum and can't cast {spell}",
   "refusal.not_force": "{spell} can be aimed only at something made of magical force",
   "refusal.wall_amid": "{spell} would have no effect through the space of {name}",
   "refusal.area_points": "{spell} needs 1 to {count} places (`area.points`)",

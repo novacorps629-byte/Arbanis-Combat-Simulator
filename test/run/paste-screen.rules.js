@@ -70,7 +70,7 @@ test('the text is read back with its numbers, and each ability says what works o
   assert.equal(numbers['Armor Class'], '14');
   assert.equal(numbers.Speed, '30 feet, Swim 40 feet');
   assert.equal(numbers.Resistances, 'Lightning');
-  assert.deepEqual(read.abilities[1], { name: 'Dexterity', score: 16, save: '+5' });
+  assert.deepEqual(read.abilities[1], { name: 'Dexterity', score: 16, modifier: '+3', save: '+5' });
   const found = abilities(read);
   assert.equal(found['Tide Song'].works, 'none');
   assert.equal(found.Evasion.works, 'all');

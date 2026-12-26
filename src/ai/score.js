@@ -821,8 +821,8 @@ export function bestBlow(scene) {
 
 /** The damage a creature can expect in a round when it stands in a space. */
 export function dangerAt(scene, who, space) {
-  // Nobody gets at someone who has burrowed.
-  if (space.altitude < 0) return 0;
+  // Nobody gets at someone who has burrowed, or whom a Banishment has taken off the map.
+  if (!space || space.altitude < 0) return 0;
   let sum = 0;
   for (const x of scene.standing) {
     if (has(x, 'paralyzed', 'stunned', 'unconscious', 'incapacitated', 'petrified')) continue;

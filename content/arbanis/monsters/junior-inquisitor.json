@@ -6,7 +6,7 @@
   "size": "Medium or Small",
   "creature_type": "Humanoid",
   "alignment": "Neutral",
-  "armor_class": 12,
+  "armor_class": 15,
   "initiative": 2,
   "hit_points": 33,
   "hit_dice": "6d8+6",
@@ -74,7 +74,7 @@
     },
     {
       "name": "Spellcasting",
-      "text": "The Inquisitor casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 13): At Will: Detect Magic, Mage Hand, Message. 2/Day Each: Hold Person, Web. 1/Day Each: Identify, Mage Armor.",
+      "text": "The Inquisitor casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 13): At Will: Detect Magic, Mage Hand, Message. 2/Day Each: Hold Person, Web. 1/Day Each: Identify, Mage Armor (included in AC).",
       "casts": {
         "ability": "int",
         "save_dc": 13,
@@ -103,7 +103,8 @@
           },
           {
             "spell": "mage-armor",
-            "per_day": 1
+            "per_day": 1,
+            "note": "included in AC"
           }
         ]
       }

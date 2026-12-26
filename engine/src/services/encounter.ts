@@ -112,6 +112,7 @@ import {
   rollD20,
   rollD20Test,
   rollDeathSave,
+  likelierSave,
   rollSavingThrow,
   type SaveActionLine,
   type SaveResult,
@@ -781,7 +782,8 @@ function steadiedAgainst(
     );
   return (statBlockOf(ctx, c)?.traits ?? []).flatMap(({ save_against: rule }) =>
     rule &&
-    (!rule.banner || ctx.settings?.banner === "flying") &&
+    // "While the trooper can see its company's banner"
+    (!rule.banner || (ctx.settings?.banner === "flying" && !conditionsOf(ctx, c).has("blinded"))) &&
     (rule.ally_within === undefined || near(rule.ally_within))
       ? rule.conditions
       : [],
@@ -7545,8 +7547,10 @@ function run(
           : [],
       ),
       ...(melee
-        ? modifiersOn(e, c.id).flatMap(({ modifier: m }) =>
-            m.melee_damage && (!m.once || current()?.id === c.id) ? [m.melee_damage] : [],
+        ? modifiersOn(e, c.id).flatMap(({ modifier: m, mark }) =>
+            m.melee_damage && (!m.once || (current()?.id === c.id && !mark.ends?.skip_current))
+              ? [m.melee_damage]
+              : [],
           )
         : []),
       ...suffered(c, t),
@@ -8082,6 +8086,7 @@ function run(
       const save = rollSavingThrow(warded(c.id, t, encounterCombatant(e, t.id, ctx)), ability, dc, {
         rng,
         decide,
+        against: { poison: ["poisoned"], trip: ["prone"], knock_out: ["unconscious"] }[effect as string] ?? [],
       });
       notes.push(
         message("cunning.save", {
@@ -8207,6 +8212,7 @@ function run(
     const save = rollSavingThrow(warded(c.id, t, encounterCombatant(e, t.id, ctx)), ability, dc, {
       rng,
       decide,
+      against: technique === "topple" ? ["prone"] : [],
     });
     notes.push(
       message("technique.save", {
@@ -8267,6 +8273,7 @@ function run(
       const save = rollSavingThrow(warded(c.id, t, encounterCombatant(e, t.id, ctx)), "con", dc, {
         rng,
         decide,
+        against: ["prone"],
       });
       notes.push(
         message("mastery.topple", { target: t.name, success: save.success, save: saveText(save) }),
@@ -12465,10 +12472,12 @@ function run(
         (x) => x === type || x === "all",
       );
     const worst = instances
-      .filter((d) => d.amount > 1 && types.includes(d.type as never) && !kept(d.type))
+      .filter((d) => d.amount > 0 && types.includes(d.type as never) && !kept(d.type))
       .sort((a, b) => b.amount - a.amount)[0]?.type;
     if (!worst || !reactsWith(c, found.name, damager)) return null;
     const turn = { of: c.id, count: 1, skip_current: false };
+    // Hurt on its own turn, it has the melee hit of its next turn, not of this one.
+    const mine = { ...turn, skip_current: current()?.id === c.id };
     addModifiers(
       c,
       c.id,
@@ -12477,7 +12486,7 @@ function run(
         { modifier: ModifierSchema.parse({ resists: [worst] }), ends: { at: "start", ...turn } },
         {
           modifier: ModifierSchema.parse({ melee_damage: { dice, type: worst }, once: true }),
-          ends: { at: "end", ...turn },
+          ends: { at: "end", ...mine },
         },
       ],
       false,
@@ -13074,7 +13083,13 @@ function run(
         !conditionsOf(ctx, x).has("deafened") &&
         far(c, x) <= reaction.within &&
         far(c, t) <= reaction.within &&
-        canSee(e, ctx, c, t);
+        canSee(e, ctx, c, t) &&
+        !special.misfit(
+          x,
+          t,
+          monsterDef(ctx, x).actions.find((a) => a.name === reaction.uses)?.save?.targets,
+          reaction.uses,
+        );
       if (!able) {
         no();
         return;
@@ -13233,7 +13248,11 @@ function run(
         if (deed.actions.includes("dash")) c.extra_movement += speedOf(ctx, c, e);
         if (deed.actions.includes("disengage")) c.disengaged = true;
         if (deed.actions.includes("hide")) c.owed = "Hide";
-        if (deed.attacks) c.hastened = deed.attacks;
+        if (deed.attacks) {
+          c.hastened = deed.attacks;
+          // Taken after its first attack, it adds to the Multiattack that has begun.
+          if (c.used.action && c.first_action === "attack") c.attacks_left += deed.attacks;
+        }
         break;
       case "reel": {
         const held = mine.filter((x) => x.label === deed.label);
@@ -15017,8 +15036,10 @@ function run(
       const dc = 8 + strong + user.proficiency_bonus;
       // The target chooses Strength or Dexterity: by default, its better bonus.
       const ability =
-        action.save ?? (target.saving_throws.dex > target.saving_throws.str ? "dex" : "str");
-      const save = rollSavingThrow(target, ability, dc, { rng, decide });
+        action.save ?? likelierSave(target, "str", "dex");
+      const avoids = action.option === "grapple" ? "grappled" : "prone";
+      const against = action.shove === "push" ? [] : [avoids];
+      const save = rollSavingThrow(target, ability, dc, { rng, decide, against });
       result = save;
       notes.push(
         message("unarmed.save", {

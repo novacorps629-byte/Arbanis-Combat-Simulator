@@ -387,12 +387,12 @@ test('Banishment: away and Incapacitated on a failed Charisma save, and back whe
 });
 
 test('Concentration can be let go when that brings back the last enemies, but not one from another plane (page 179)', () => {
-  const letsGo = (state) => listed(state).find(({ id }) => id.startsWith('action:let_go'));
+  const letsGo = (state) => listed(state).find(({ id }) => id.startsWith('action:end_concentration'));
   const two = scene([`${mage(9, 'banishment')} E5`], ['ogre K5', 'zombie K8'], 'mage');
   assert.equal(letsGo(two), undefined, 'there is nothing to let go');
   const { state } = cast(two, 'banishment:ogre', {}, BAD);
   assert.equal(letsGo(state), undefined, 'the Zombie is still there');
-  assert.match(whyNot(state, { action: { type: 'let_go', id: 'mage' } })[0], /not keeping its last enemies away/);
+  assert.match(whyNot(state, { action: { type: 'end_concentration', id: 'mage' } })[0], /not keeping its last enemies away/);
 
   const alone = cast(scene([`${mage(7, 'banishment')} E5`], ['ogre K5'], 'mage'), 'banishment:ogre', {}, BAD).state;
   const back = applyOption(alone, letsGo(alone));

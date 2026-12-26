@@ -770,7 +770,7 @@ const ALLOWED = {
   search: [],
   stand: [],
   lie: [],
-  let_go: [],
+  end_concentration: [],
   leave: [],
   ready: ['trigger', 'action'],
 };
@@ -845,7 +845,7 @@ function refusal(state, action) {
     if (why) return why;
   }
   if (action.type === 'lie') return lyingRefusal(state, me);
-  if (action.type === 'let_go') return bringsBack(state, me) ? null : `${me.name} is not keeping its last enemies away with a spell.`;
+  if (action.type === 'end_concentration') return bringsBack(state, me) ? null : `${me.name} is not keeping its last enemies away with a spell.`;
   if (action.type === 'open') return openRefusal(state, me, action);
   if (action.type === 'leave') return leavingRefusal(state, me);
   if (action.type === 'ready') return readyRefusal(state, who, action);
@@ -985,7 +985,7 @@ export function whyNot(state, option) {
   const action = actionOf(option);
   const ours = refusal(state, action);
   if (ours) return [ours];
-  if (['decide', 'react', 'next_turn', 'lie', 'let_go', 'leave', 'open'].includes(action.type)) return [];
+  if (['decide', 'react', 'next_turn', 'lie', 'end_concentration', 'leave', 'open'].includes(action.type)) return [];
   return engineCheck(state, action);
 }
 
@@ -1152,7 +1152,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     if (!viewOf(state, who).conditions.includes('prone')) {
       add({ kind: 'move', cost: 'none', label: 'Drop Prone', action: { type: 'lie', id: who } });
     }
-    if (bringsBack(state, me)) add({ kind: 'action', cost: 'none', label: 'End Concentration', action: { type: 'let_go', id: who } });
+    if (bringsBack(state, me)) add({ kind: 'action', cost: 'none', label: 'End Concentration', action: { type: 'end_concentration', id: who } });
     const steps = me.fleet && !canPay.bonus_action ? listed.features.filter(({ action }) => action.feature.endsWith(':step-of-the-wind')) : [];
     for (const entry of [...payable(listed.features), ...steps]) addFeature(state, me, entry, { add, canAimAt });
     addMore(state, me, { add, canPay });
@@ -1374,7 +1374,7 @@ export function applyOption(state, option) {
   else if (action.type === 'lie') {
     work.events.push({ type: 'action', who: action.id, does: 'Drop Prone' });
     work.act({ type: 'effects', id: action.id, actions: [{ type: 'add_condition', condition: 'prone' }] });
-  } else if (action.type === 'let_go') {
+  } else if (action.type === 'end_concentration') {
     work.events.push({ type: 'action', who: action.id, does: 'End Concentration' });
     work.act({ type: 'effects', id: action.id, actions: [{ type: 'set_concentration', spell: null }] });
   } else {

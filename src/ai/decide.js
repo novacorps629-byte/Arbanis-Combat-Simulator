@@ -340,7 +340,7 @@ function takeTurn(state, scene, ahead) {
     refused.add(step);
   }
   // Every enemy left is banished, and there is nothing more to get ready: it brings them back.
-  const back = runs ? null : others.find(({ action }) => action.type === 'let_go');
+  const back = runs ? null : others.find(({ action }) => action.type === 'end_concentration');
   if (back) return { who: me.id, ...back, thinking: { chosen: back.label, score: 0, why: 'to finish the ones it sent away', next: [] } };
   return end;
 }

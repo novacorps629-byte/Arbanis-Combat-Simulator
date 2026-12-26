@@ -16,6 +16,9 @@ const home = fileURLToPath(new URL('../../', import.meta.url));
 const contentRoot = newFolder();
 for (const folder of ['content', 'setups', 'profiles']) cpSync(join(home, folder), join(contentRoot, folder), { recursive: true });
 const { url, server } = await serve({ results: join(contentRoot, 'results'), contentRoot, port: 47240 });
+// The full check of the content keeps this thread busy for longer than the 5 seconds after which the
+// server closes a connection that nothing uses. fetch would then ask again on one that is being closed.
+server.keepAliveTimeout = 60_000;
 after(() => {
   server.close();
   server.closeAllConnections();

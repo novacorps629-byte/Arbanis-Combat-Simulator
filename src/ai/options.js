@@ -237,9 +237,9 @@ export function likedRange(scene) {
 export function placeWorth(scene, space, goal, range = likedRange(scene), aid = null) {
   const { profile, me, standing, friends, grid, view } = scene;
   const { aggression, teamwork, cunning, priorities } = profile;
-  // Someone who stays under the ground, or goes there too far away to strike on its next turn, only
-  // hides: that is no better than walking there (P38, the Spinwheel).
-  const idles = space.altitude < 0 && goal && (me.space.altitude < 0 || feetLeft(scene, goal, space.position) > me.speed);
+  // Someone who goes or stays under the ground too far away to strike on its next turn only hides:
+  // that is no better than walking there (P38, the Spinwheel).
+  const idles = space.altitude < 0 && goal && feetLeft(scene, goal, space.position) > me.speed;
   let sum = -harm(scene, dangerAt(scene, me, idles ? { ...space, altitude: 0 } : space)) * (cover(scene, space) ? 0.85 : 1) - groundHarm(scene, space) - burstHarm(scene, space) - burstsBeside(scene, space);
   // Under the Snow (P38): wherever it moves to it can hardly be seen or hit, until it attacks.
   if (me.minds?.snow && (me.minds.snow.under || space.position.x !== me.space.position.x || space.position.y !== me.space.position.y)) sum *= UNDER_SNOW;

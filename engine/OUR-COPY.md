@@ -702,6 +702,20 @@ The rules are Allen's (the build kit V4, and the War Domain sheet, D177), so non
 
 The code is in `src/models`, `src/rules` (`build-resolution.ts`, `casting.ts`, `combatant.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `play.ts`, `witchcraft.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the saved list of public names are regenerated. The tests are in `test/rules/witch-levels.rules.js`, `witch-charms.rules.js`, `war-domain.rules.js` and `test/ai/arbanis.rules.js`, outside the engine.
 
+### The Cauldron Witch and the Malefic Witch (P36, 2026-12-26)
+
+The rules are Allen's (the build kit V4), so none has an SRD page. The mephits' stat blocks are the SRD's. The data is in `content/arbanis`, outside the engine, and new fields change nothing for content without them.
+
+- **Curses in layers.** The feature rules `layered_hex`, `malign_bite`, `harsher_curses`, `baleful`, `ripening`, `curse_burst` and `passed_down` are played in `src/services/witchcraft.ts`. The penalty to Charisma saves is counted per witch, up to 4. A creature never has the same curse twice.
+- **Festering Hex.** A condition can be `festers`, and its effect counts how far the die has grown. The first save at the end of its turn can't end it.
+- **When a cursed creature dies**, its curses burst first, and then the witch is asked whether to pass one on (the decision `charm`, with the new moment `creature_dies`). This also works when the curse itself, a burst or something other than damage is what kills it.
+- **Brews.** `cauldron` on a feature's action is `boil_over`, `transmute` or `share`, with `becomes` and `variant` on the action that uses it. `potent_brewing` gives the strong doses early. A sheet lists the `recipes` its owner knows.
+- **Summons.** `at_most` on a feature's summons sends the oldest away for a new one, and `rounds` says how long they last.
+- **Resources.** `max.plus` adds to what another source gives. The rule `leaves_the_dead` keeps Finger of Death from raising a zombie.
+- **Choices.** A choice whose tag was already given in full by an earlier feature offers only what is new.
+
+The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules` (`build-resolution.ts`, `combatant.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `highest-spells.ts`, `witchcraft.ts`) and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/malefic-witch.rules.js`, `test/rules/cauldron-witch.rules.js` and `test/ai/witch-traditions.rules.js`, outside the engine.
+
 ### Casters, shape-changers and summoners (P32, 2026-12-25)
 
 What monsters do with spells, forms and other creatures, as data in `content/srd/patches.json`. Pages are from the SRD 5.2.1.

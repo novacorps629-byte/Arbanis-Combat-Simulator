@@ -999,7 +999,6 @@ export const MESSAGES_EN = {
   "charm.mirrored": "The Broken Mirror turns {spell} back on {name}.",
   "curse.dooms": "Death Knock: the hit on {name} is a Critical Hit.",
   "curse.brands": "Witch's Brand: {name} takes {amount} more Necrotic damage.",
-  "curse.festers": "{label}: {name} takes {amount} Necrotic damage.",
   "curse.too_soon": "{label}: the save at the end of {name}'s first turn can't end it.",
   "curse.bursts": "{label} bursts out of {name}: each enemy within 10 feet makes a Constitution save.",
   "curse.burst": "{label}: {name} saves ({save}) and takes {amount} Necrotic damage.",

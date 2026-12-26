@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import * as engine from '../../engine/dist/index.js';
 import { builder } from '../../engine/dist/node.js';
 import { legalOptions, viewOf } from '../../src/rules/fight.js';
+import { tellEach } from '../../src/log/readable.js';
 import { content } from './arena.js';
 import { hero } from './heroes.js';
 import { at, FAIL, find, has, ids, later, lost, MAKE, only, scene, take, tough, until } from './spell-scenes.js';
@@ -320,4 +321,13 @@ test('Passed Down: only from level 14, with a Reaction left, to someone within 6
   const who = malefic(14);
   assert.equal(asks(dying(who, ['evil-eye'])), true);
   assert.equal(asks(later(dying(who, ['evil-eye']), 'fighter', (_, get) => { get(who).used.reaction = true; })), false);
+});
+
+test('Passed Down: the log says which curse goes to whom', () => {
+  const who = malefic(14);
+  const state = dying(who, ['festering-hex']);
+  const names = state.encounter.combatants.map(({ id, name }) => ({ id, name }));
+  const { events } = kill(state, { yes: pass('festering-hex', 'bandit') });
+  const text = tellEach([{ type: 'fight', creatures: names }, ...events]).join('\n');
+  assert.match(text, /says yes, with Festering Hex for Bandit/);
 });

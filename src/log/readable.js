@@ -24,6 +24,8 @@ const BODY = {
   stores: (_, spell) => `has ${spell} stored in it`,
 };
 const COVER = { half: 'Half Cover', three_quarters: 'Three-Quarters Cover' };
+/** The name of a condition: "hag-ridden" reads "Hag Ridden". */
+const words = (id) => id.split('-').map((x) => x[0].toUpperCase() + x.slice(1)).join(' ');
 const listing = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
 /** " + 3 (Scimitar)", " - 1 (dex)": what is added to a roll. */
@@ -56,6 +58,11 @@ function teller(events) {
   const creatures = new Map(fight.creatures.map((c) => [c.id, { ...c }]));
   const escaped = new Set();
   const name = (id) => creatures.get(id)?.name ?? id;
+  /** What was picked: a creature, or a curse to pass on to one (Passed Down). */
+  const answered = (use) => {
+    const [, curse, to] = /^pass:(.+)@(.+)$/.exec(use) ?? [];
+    return curse ? `${words(curse)} for ${name(to)}` : name(use);
+  };
   const hpOf = (id) => `${creatures.get(id).hp}/${creatures.get(id).max}`;
 
   for (const { who: id, ...e } of events) if (e.type === 'joins') creatures.set(id, { id, ...e });
@@ -132,7 +139,7 @@ function teller(events) {
     status: (e) => `${name(e.who)} ${e.status === 'dead' && escaped.has(e.who) ? 'is out of the fight' : STATUS[e.status]}`,
     concentration: (e) => `${name(e.who)} ${e.on ? `concentrates on ${e.on}` : `stops concentrating on ${e.ended}`}`,
     choice: (e) => `${name(e.who)} has a choice: ${e.question}`,
-    answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' ? `yes, with ${e.with ?? name(e.use)}` : e.use ? 'yes' : 'no'}`,
+    answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' ? `yes, with ${e.with ?? answered(e.use)}` : e.use ? 'yes' : 'no'}`,
     reaction: (e) => (e.used === null ? `${name(e.who)} doesn't react` : `${name(e.who)} reacts: ${e.label}`),
     drops: (e) => `${name(e.who)} drops what it holds`,
     shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),

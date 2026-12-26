@@ -11566,18 +11566,25 @@ function run(
       inventory.find((i) => i.id === how.item || i.item === how.item) ??
       fail(message("refusal.no_item_inventory", { id: how.item ?? "" }));
     const item = lookup(ctx.catalog.magic_items, held.item);
-    if (!item?.brew)
-      return fail(message("refusal.not_a_brew", { feature: f.name, item: item?.name ?? held.item }));
+    if (!item?.brew) {
+      fail(message("refusal.not_a_brew", { feature: f.name, item: item?.name ?? held.item }));
+      return;
+    }
     if (f.cauldron === "boil_over") {
       play(c, { type: "use_item", id: held.id, spend_only: true });
       notes.push(message("item.used", { name: c.name, item: item.name, on: "none" }));
     } else if (f.cauldron === "transmute") {
-      const other = how.becomes ? lookup(ctx.catalog.magic_items, how.becomes) : undefined;
       const known = characterRestSheet(c).recipes ?? [];
-      if (!other?.brew || !known.includes(other.id)) {
-        const told = { name: c.name, item: other?.name ?? how.becomes ?? "" };
-        return fail(message("refusal.unknown_recipe", told));
-      }
+      const wanted = how.becomes ? lookup(ctx.catalog.magic_items, how.becomes) : undefined;
+      const other =
+        wanted?.brew && known.includes(wanted.id)
+          ? wanted
+          : fail(
+              message("refusal.unknown_recipe", {
+                name: c.name,
+                item: wanted?.name ?? how.becomes ?? "",
+              }),
+            );
       if (other.id === held.item) fail(message("refusal.same_recipe"));
       play(c, { type: "use_item", id: held.id, spend_only: true });
       play(c, { type: "add_item", item: other.id, ...(how.variant ? { variant: how.variant } : {}) });

@@ -3,7 +3,7 @@
 // for. Leaps, charges and teleports are weighed as places to be in, with everyone else's (decide.js).
 
 import { distance } from '../core/grid.js';
-import { burden, dangerAt, harm, price, worth, worthOn } from './score.js';
+import { burden, dangerAt, harm, price, TURNS, worth, worthOn } from './score.js';
 
 const NOTHING = { roll: 'none', damage: { dice: 0, flat: 0, types: [] } };
 const isLimited = ({ action }) => /\/Day/.test(action.ability);
@@ -57,7 +57,25 @@ export function monsterSteps(scene, { options, here, acted, moves }) {
       if (here > 0.05 || !moves.length) add(0.5, option, 'to strike', here > 0.05);
     } else if (acted && standing.some(({ near }) => near <= 30)) add(0.6 * threat + 0.1, option, 'to be out of reach');
   }
+  // Etherealness and Ethereal Stride take an action, and nothing can be done from there.
+  for (const option of deed((name) => /^Ethereal(ness| Stride)/.test(name))) {
+    if (me.ethereal && standing.length) add(0.5, option, 'to fight again');
+  }
   if (!standing.length || me.ethereal) return steps;
+
+  // Shape-Shift (P32): the form that fights best, and no disguise that changes nothing in a fight. Not
+  // one that has to run to where it could strike from afar as it is.
+  const power = ({ near, far, speed }) => {
+    const close = Math.min(...standing.map((x) => x.near)) <= speed + 5;
+    return close ? Math.max(near, far) : Math.max(0.5 * near, far);
+  };
+  const shapes = options.filter(({ becomes }) => becomes).map((option) => ({ option, more: power(option.becomes) - power(option.now) }))
+    .sort((a, b) => b.more - a.more || b.option.becomes.speed - a.option.becomes.speed);
+  if (shapes[0]?.more > 0.3) {
+    // One that takes an action costs a turn of attacks.
+    const value = shapes[0].more * TURNS * 0.6 * (scene.profile.priorities.kill / 3) - (shapes[0].option.cost === 'action' ? here : 0);
+    if (value > 0) add(value, shapes[0].option, 'to fight in a better form', !acted);
+  }
 
   const nearest = Math.min(...standing.map(({ near }) => near));
   // Hasten: Dash and Disengage together, and one more Slam.

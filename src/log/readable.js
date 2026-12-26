@@ -19,6 +19,9 @@ const BODY = {
   loses_limb: () => 'loses a limb',
   suffocates: (count) => `is suffocating, and now has ${count} Exhaustion level${count === 1 ? '' : 's'}`,
   turns: () => 'turns into a monster',
+  escapes: () => 'turns to mist and gets away',
+  roots: () => 'takes root again',
+  stores: (_, spell) => `has ${spell} stored in it`,
 };
 const COVER = { half: 'Half Cover', three_quarters: 'Three-Quarters Cover' };
 const listing = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
@@ -51,6 +54,7 @@ function teller(events) {
   const fight = events.find(({ type }) => type === 'fight');
   if (!fight) throw new Error('A log starts with the "fight" event, which names the creatures.');
   const creatures = new Map(fight.creatures.map((c) => [c.id, { ...c }]));
+  const escaped = new Set();
   const name = (id) => creatures.get(id)?.name ?? id;
   const hpOf = (id) => `${creatures.get(id).hp}/${creatures.get(id).max}`;
 
@@ -124,7 +128,8 @@ function teller(events) {
     roll: (e) => `${e.cause}, rolls ${listing(e.dice)}${e.total === undefined ? '' : `, ${e.total}`}`,
     condition: (e) => `${name(e.who)} ${e.gained ? 'is now' : 'is no longer'} ${e.condition}`,
     effect: (e) => `${e.effect} ${e.gained ? 'now affects' : 'no longer affects'} ${name(e.who)}`,
-    status: (e) => `${name(e.who)} ${STATUS[e.status]}`,
+    // A vampire that has turned to mist isn't dead (Misty Escape).
+    status: (e) => `${name(e.who)} ${e.status === 'dead' && escaped.has(e.who) ? 'is out of the fight' : STATUS[e.status]}`,
     concentration: (e) => `${name(e.who)} ${e.on ? `concentrates on ${e.on}` : `stops concentrating on ${e.ended}`}`,
     choice: (e) => `${name(e.who)} has a choice: ${e.question}`,
     answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' ? `yes, with ${e.with ?? name(e.use)}` : e.use ? 'yes' : 'no'}`,
@@ -137,9 +142,10 @@ function teller(events) {
     away: (e) => (e.gone ? `${name(e.who)} is gone${e.forever ? ' for good' : ''} (${e.cause})` : `${name(e.who)} is back at ${e.at} (${e.cause})`),
     'attack-wall': (e) => `${e.with} at the ${e.label}${e.target ? ` on ${name(e.target)}` : ''}, ${test(e, ['other effects'])} against AC ${e.ac}, ${e.critical ? 'Critical Hit' : e.hit ? 'hits' : 'misses'}`,
     body: (e) => {
+      if (e.what === 'escapes') escaped.add(e.who);
       // Each half of a pudding has a Hit Point maximum of its own.
       if (e.max) Object.assign(creatures.get(e.who), { hp: e.hp, max: e.max });
-      return `${name(e.who)} ${BODY[e.what](e.count)}`;
+      return `${name(e.who)} ${BODY[e.what](e.count, e.label)}`;
     },
     'wall-damage': (e) => (e.target ? `(the ${e.label} on ${name(e.target)} ${e.left ? `has ${e.left} HP left` : 'is destroyed'})` : e.left ? `(that section of the ${e.label} has ${e.left} HP left)` : `(that section of the ${e.label} breaks)`),
     'zone-added': (e) => `${e.label} appears`,
@@ -167,8 +173,8 @@ export function readableLog(events) {
   // Whoever is called in the middle of a fight rolls later, in its round.
   const starts = events.filter(({ type, round }) => type === 'initiative' && !round);
   if (starts.length) lines.push(`- Initiative: ${starts.map((e) => tell.initiative(e)).join('; ')}.`);
-  const early = events.filter(({ type, round: when }) => when === 0 && type === 'action');
-  if (early.length) lines.push(`- Before the fight: ${early.map((e) => tell.action(e, null)).join('; ')}.`);
+  const early = events.filter(({ type, round: when }) => when === 0 && ['action', 'body'].includes(type));
+  if (early.length) lines.push(`- Before the fight: ${early.map((e) => tell[e.type](e, null)).join('; ')}.`);
   const order = events.find(({ type }) => type === 'order');
   if (order) lines.push(`- Order: ${order.order.map(name).join(', ')}.`);
 

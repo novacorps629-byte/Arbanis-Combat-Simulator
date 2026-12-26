@@ -42,11 +42,15 @@ export const from = {
   maps: new Map(content.maps)
     .set('long-field', { ...content.maps.get('open-field-20x12'), id: 'long-field', size: [135, 12] })
     .set('dark-field', { ...content.maps.get('open-field-20x12'), id: 'dark-field', light: 'dark' })
+    .set('sunny-field', { ...content.maps.get('open-field-20x12'), id: 'sunny-field', sunlight: true })
+    .set('river', { ...content.maps.get('open-field-20x12'), id: 'river', squares: { water: squaresOf('ABCDEFGHIJKLMNO'), running: squaresOf('ABCDEFGHIJKLMNO') } })
     // Water everywhere but in the last five columns, and two trees 50 feet apart with a third too far away.
     .set('lake', { ...content.maps.get('open-field-20x12'), id: 'lake', squares: { water: squaresOf('ABCDEFGHIJKLMNO') } })
     .set('grove', { ...content.maps.get('open-field-20x12'), id: 'grove', squares: { trees: ['B2', 'L2', 'S12'] } }),
 };
-export const fight = (left, right, { map, ...more } = {}) => arenaFight(left, right, { from, ...(map ? { map } : {}), ...more });
+/** Lycanthropes start in their hybrid form (D190), which has every ability of the stat block, and its size. */
+export const HYBRIDS = { 'shapes.start': 'fighting' };
+export const fight = (left, right, { map, changes = {}, ...more } = {}) => arenaFight(left, right, { from, changes: { ...HYBRIDS, ...changes }, ...(map ? { map } : {}), ...more });
 export const turnOf = (state, id, more) => onTurnOf(state, id, more, from);
 /** The same with no movement left, because listing every way a dragon can fly takes most of the time. */
 export const standing = (state, id, more = () => {}) => turnOf(state, id, (copy, get) => {
@@ -58,7 +62,8 @@ export const find = (state, id) => state.encounter.combatants.find((c) => c.id =
 
 /** "A", "B" and so on, then "AA": the name of a column, counted from 0. */
 export const column = (n) => (n < 26 ? '' : String.fromCharCode(64 + Math.floor(n / 26))) + String.fromCharCode(65 + (n % 26));
-export const width = (id) => spaceForSize(from.catalog.monsters[id].size);
+const hybridOf = ({ bonus_actions: lines }) => lines.flatMap(({ deed }) => deed?.forms ?? []).find(({ starts }) => starts === 'fighting');
+export const width = (id) => spaceForSize(hybridOf(from.catalog.monsters[id])?.size ?? from.catalog.monsters[id].size);
 /** Whose column 1 square is this many feet from a monster that stands in the corner. */
 export const away = (id, feet) => `${column(width(id) - 1 + feet / 5)}1`;
 

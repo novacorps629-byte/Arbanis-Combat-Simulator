@@ -508,6 +508,7 @@ export {
   extraAction,
   feetApart,
   formLimit,
+  formOf,
   jumpLimit,
   keepsShape,
   type MapCover,

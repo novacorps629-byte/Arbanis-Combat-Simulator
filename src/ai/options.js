@@ -102,6 +102,8 @@ export function usesOf(scene, extras = []) {
     // Another shape is weighed against all of a turn (wild.js).
     // So is leaving, and stopping time (highest.js).
     if (does.extraAction || does.grants || does.shape || does.parts?.[0]?.does.shape || does.leaves || does.stops || does.useless) continue;
+    // From the Ethereal Plane, nothing but what it comes back for.
+    if (me.ethereal && kind !== 'attack') continue;
     if (does.parts) {
       const targets = shared(scene, entry);
       if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, reach: 0 });
@@ -140,6 +142,7 @@ export function usesOf(scene, extras = []) {
     }
     if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, scene, reach: does.melee && does.reach ? does.reach : does.long || does.range || does.reach || 0 });
   }
+  withSequel(uses);
   uses.push(...withAttacks(scene, uses));
   return uses.filter((one) => one.entry.kind !== 'attack' || !uses.some((two) => two !== one && beats(two, one)));
 }
@@ -164,6 +167,20 @@ function withAttacks({ me }, uses) {
     else if (strikes.length && left > replaces) more.push({ ...use, slot: 'free', targets, entry: { ...use.entry, does: { ...does, attacking: true } } });
   }
   return more;
+}
+
+/** Hellfire Spellcasting: a second spell comes with the same action, and its Fireball always can (P32). */
+function withSequel(uses) {
+  for (const use of uses) {
+    const { twice, action, cost } = use.entry;
+    const second = twice && cost === 'action' && uses.find(({ entry }) => entry.action?.via === action.via && entry.action.spell === twice);
+    if (!second) continue;
+    const more = Math.max(0, ...second.targets.map(({ by, does }) => by[1] * (does.half ? 0.9 : 0.6)));
+    use.sequel = more;
+  }
+  for (const use of uses.filter(({ sequel }) => sequel)) {
+    use.targets = use.targets.map((target) => ({ ...target, by: target.by.map((value) => value + use.sequel), extra: target.extra + use.sequel }));
+  }
 }
 
 const beats = (one, two) =>
@@ -502,6 +519,13 @@ function sumOf({ main, bonus, free }) {
 }
 /** Sacred Weapon starts the Attack action, so it is for a turn that has one (page 56). */
 export const goesWith = (free, main) => !free?.use.entry.does.attacking || main?.use.entry.kind === 'attack';
+/** An ability can go beside the attacks of a Multiattack: together they can beat it as all of the action (P32). */
+function besideAttacks(scene, uses, space, does) {
+  const { main, free } = does;
+  if (!main?.use.entry.action?.multiattack || !free?.use.entry.does.attacking) return does;
+  const strike = bestFrom(scene, uses.filter(({ entry, slot }) => entry.kind === 'attack' && slot === 'main'), space, true).main;
+  return strike && strike.value + free.value > main.value ? { ...does, main: strike } : does;
+}
 const better = (one, two) => Object.fromEntries(['main', 'bonus', 'free'].map((slot) => [slot, (two[slot]?.value ?? -Infinity) > (one[slot]?.value ?? -Infinity) ? two[slot] : one[slot]]));
 
 /**
@@ -520,7 +544,7 @@ export function plansFor(scene, uses, places, worthOf, { disengaged = false } = 
   // An area is only worth working out from here and from the likeliest places.
   const closely = ({ place, stand }) => {
     const single = bestFrom(scene, uses, place.space, true);
-    const does = areas.length ? better(single, bestArea(scene, areas, place.space)) : single;
+    const does = besideAttacks(scene, uses, place.space, areas.length ? better(single, bestArea(scene, areas, place.space)) : single);
     return { place, stand, does, value: stand + sumOf(does) };
   };
   const looked = rough.slice(0, CLOSER);

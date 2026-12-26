@@ -108,15 +108,12 @@ function abilitiesOff(got, want, unfinished) {
 // Abilities whose data differs from the engine's without being named as unfinished. In each the
 // reader has what the text says.
 const KNOWN = new Map([
-  // One spell. The SRD's data leaves these blank, because they're marked missing until P32.
-  ['Cloaker: Phantasms (Recharge after a Short or Long Rest)', 'casts Mirror Image, once a day'],
-  ['Cloud Giant: Misty Step', 'casts it'],
-  ['Dust Mephit: Sleep (1/Day)', 'casts it'],
-  ['Ghost: Etherealness', 'casts it'],
-  ['Pit Fiend: Hellfire Spellcasting', 'casts Fireball'],
-  ['Stone Golem: Slow', 'casts it'],
-  ['Succubus: Charm', 'casts Dominate Person'],
-  ["Unicorn: Unicorn's Blessing (3/Day)", 'casts Cure Wounds or Lesser Restoration'],
+  // Spells that the reader has, without what P32 added to them.
+  ['Cloaker: Phantasms (Recharge after a Short or Long Rest)', 'casts Mirror Image, but Bright Light doesn\'t end it'],
+  ['Pit Fiend: Hellfire Spellcasting', 'casts one of the spells, not two at once'],
+  ["Unicorn: Unicorn's Blessing (3/Day)", 'casts its spells, on itself too'],
+  ['Ghost: Etherealness', 'casts the spell, which leaves the fight, where the engine has it step out and back'],
+  // The rest.
   // The rest.
   ['Half-Dragon: Draconic Origin', 'a choice of five damage types, which is said to be doubtful'],
   ['Half-Dragon: Claw', 'the same choice'],
@@ -158,7 +155,9 @@ test('every rebuilt SRD stat block has the engine\'s own numbers, and names each
   }
   assert.deepEqual(numbers, []);
   assert.deepEqual(silent, []);
-  assert.ok(same >= 1120, `Expected at least 1,120 of ${all} abilities to be the engine's own, got ${same}`);
+  // It was 1,120 before P32 gave the engine Shape-Shift, Create Specter, Animate Trees and the like. The
+  // reader names each of those as unfinished, which the line above makes sure of.
+  assert.ok(same >= 1105, `Expected at least 1,105 of ${all} abilities to be the engine's own, got ${same}`);
 });
 
 test('no effect is made up: each condition, push or pull that is kept is in the engine\'s data too', () => {

@@ -836,14 +836,28 @@ function steadiedAgainst(
         !outOfFight(ctx, x) &&
         (feetApart(ctx, c, x) ?? Number.POSITIVE_INFINITY) <= feet,
     );
-  return (statBlockOf(ctx, c)?.traits ?? []).flatMap(({ save_against: rule }) =>
+  const own = (statBlockOf(ctx, c)?.traits ?? []).flatMap(({ save_against: rule }) =>
     rule &&
+    !rule.others &&
     // "While the trooper can see its company's banner"
     (!rule.banner || (ctx.settings?.banner === "flying" && !conditionsOf(ctx, c).has("blinded"))) &&
     (rule.ally_within === undefined || near(rule.ally_within))
       ? rule.conditions
       : [],
   );
+  // Those of someone near it (The Crown's Peace), or whom it sees or hears (The Steward's Word).
+  const lent = e.combatants.flatMap((x) => {
+    if (x.id === c.id || x.side !== c.side || x.monster === null) return [];
+    return (statBlockOf(ctx, x)?.traits ?? []).flatMap(({ save_against: rule }) => {
+      if (rule?.shares === undefined || outOfFight(ctx, x)) return [];
+      if (conditionsOf(ctx, x).has("incapacitated")) return [];
+      if (rule.shares && (feetApart(ctx, c, x) ?? Number.POSITIVE_INFINITY) > rule.shares) return [];
+      const has = conditionsOf(ctx, c);
+      const heeds = !has.has("deafened") || canSee(e, ctx, c, x);
+      return rule.heeded && !heeds ? [] : rule.conditions;
+    });
+  });
+  return [...own, ...lent];
 }
 
 /** Condition rolls without one condition's entries (a creature that can't benefit from it). */
@@ -2279,7 +2293,8 @@ function run(
     if ((e.round === 0 && roll.kind !== "initiative") || !roller) return [];
     const now = `${e.round}:${e.turn}`;
     return inTurnOrder().flatMap((x) => {
-      if (x.character === null || x.foretold_on === now) return [];
+      if (x.foretold_on === now) return [];
+      if (x.character === null) return monsterForetells(x, roller, now);
       const ref = characterRef(ctx, x);
       const left = ref.state.foretold;
       if (!left?.length || ref.state.dead) return [];
@@ -2318,6 +2333,35 @@ function run(
         },
       }));
     });
+  };
+  /** Prescience of a Senior Sister (P38): any attack roll, save or check of someone it can see. */
+  const monsterForetells = (
+    x: EncounterCombatant,
+    roller: EncounterCombatant,
+    now: string,
+  ): BeforeReaction[] => {
+    const trait = traitWith(defOf(ctx, x), "foresees");
+    if (!trait || !x.foretold?.length || outOfFight(ctx, x)) return [];
+    if (x.id !== roller.id) {
+      if (conditionsOf(ctx, x).has("unconscious") || !canSee(e, ctx, x, roller)) return [];
+    }
+    const by = encounterCombatant(e, x.id, ctx);
+    return [...new Set(x.foretold)].map((d20) => ({
+      by,
+      name: `${trait.name} (${d20})`,
+      mode: null,
+      sign: 0 as const,
+      die: null,
+      bonus: 0,
+      d20,
+      wise: x.id === roller.id || alliesOf(e, x.id, roller) ? d20 > 14 : d20 < 7,
+      used: () => {
+        x.foretold_on = now;
+        const at = x.foretold?.indexOf(d20) ?? -1;
+        x.foretold = x.foretold?.filter((_, i) => i !== at);
+        notes.push(message("feature.foretold", { name: x.name, roller: roller.name, d20 }));
+      },
+    }));
   };
   /** Whether a class feature attacks, casts, or takes something in hand, which mist can't do (P24). */
   const needsHands = (c: EncounterCombatant, feature: string): boolean => {
@@ -3896,8 +3940,9 @@ function run(
     const ward = modifiersOn(e, t.id).find(({ modifier: m }) =>
       m.save_from_types?.some((x) => x.toLowerCase() === type),
     );
-    if (!ward) return view;
-    const { label } = ward;
+    const own = defOf(ctx, t)?.traits.find((x) => x.saves_from?.some((y) => y === type));
+    const label = ward?.label ?? own?.name;
+    if (!label) return view;
     const mode = { label, mode: "advantage" as const, rolls: ["save" as const], abilities: [] };
     return { ...view, roll_modes: [...(view.roll_modes ?? []), { ...mode, against: false }] };
   };
@@ -3919,10 +3964,14 @@ function run(
   };
   /** The creatures that Weird Words reach differently (P38), while such a spell is cast. */
   let wordsCast = false;
+  /** Words that are no magic: a Weird Sister's (P38). */
+  let spokenOnly = false;
   const wordedBy = (t: EncounterCombatant) =>
     wordsCast ? traitWith(defOf(ctx, t), "worded") : undefined;
   const throughWords = (t: EncounterCombatant, view: Combatant): Combatant => {
     const trait = wordedBy(t);
+    if (spokenOnly && view.magic_resistance)
+      return throughWords(t, { ...view, magic_resistance: false });
     if (!trait) return view;
     const mode = { label: trait.name, mode: "disadvantage" as const, rolls: ["save" as const] };
     const modes = [...(view.roll_modes ?? []), { ...mode, abilities: [], against: false }];
@@ -6225,6 +6274,13 @@ function run(
       delete x.monk_hits;
       delete x.pact_hits;
       if (x.used.reaction && traitWith(defOf(ctx, x), "reactive")) x.used.reaction = false;
+      // "Two Reactions a round, one a turn" (P38).
+      if (x.id === c.id) delete x.more_reactions;
+      const more = traitWith(defOf(ctx, x), "more_reactions")?.more_reactions ?? 0;
+      if (x.used.reaction && (x.more_reactions ?? 0) < more) {
+        x.more_reactions = (x.more_reactions ?? 0) + 1;
+        x.used.reaction = false;
+      }
     }
     delete c.seen_through;
     shunsLight(c);
@@ -7474,6 +7530,8 @@ function run(
       damage_type?: "necrotic" | "psychic" | "radiant" | (typeof ELEMENTS)[number];
       /** One that a feature gave (Flurry of Blows). */
       granted?: boolean;
+      /** The stat block's Reaction that it is (P38). */
+      by_reaction?: string;
       /** More damage on a hit, from what the attack is part of (P50 to P53). */
       more?: readonly DamagePart[];
       /** What a spell makes of the attack (True Strike). */
@@ -8037,6 +8095,7 @@ function run(
         );
       if (line) afterTouching(c, t, line, melee, hurt);
       if (melee) strikesBack(t, c);
+      if (options.by_reaction) stopsShort(c, t, options.by_reaction);
       if (line?.on_hit) itemHits(c, t, line, hit, target.hp, thrown);
       // Superior Hunter's Prey: "when you deal damage to a creature marked by your Hunter's Mark".
       if (isPrey(c, t) && Object.keys(taken).length) c.prey = t.id;
@@ -8151,6 +8210,13 @@ function run(
       if (at) monsterSave(t, found.name, save, at);
     }
     return left;
+  };
+  /** No Farther (P38): "On a hit, that creature's Speed is 0 until the end of the turn." */
+  const stopsShort = (c: EncounterCombatant, t: EncounterCombatant, name: string): void => {
+    const found = monsterDef(ctx, c).reactions.find((x) => x.name === name);
+    if (found?.reacts?.to !== "enters" || outOfFight(ctx, t)) return;
+    const modifiers = [ModifierSchema.parse({ speed_zero: true })];
+    special.apply(c, t, [{ ...EMPTY, until: "end_of_turn", modifiers }], { label: name });
   };
   /** Someone hit it: a reaction that uses another of its abilities (Reflexive Antennae; P31). */
   const struck = (t: EncounterCombatant, by: EncounterCombatant): void => {
@@ -12801,6 +12867,21 @@ function run(
         }
       }
     }
+    // The Heart Answers (P38): "when it becomes Bloodied".
+    const answers = def.reactions.find((x) => x.reacts?.to === "bloodied");
+    if (answers?.save?.area && now.bloodied && !before.bloodied && !outOfFight(ctx, c)) {
+      const { save } = answers;
+      const size = save.area?.size ?? 5;
+      const near = e.combatants.filter(
+        (x) =>
+          x.id !== c.id &&
+          !outOfFight(ctx, x) &&
+          (feetApart(ctx, c, x) ?? Number.POSITIVE_INFINITY) <= size &&
+          !special.misfit(c, x, save.targets, answers.name),
+      );
+      if (near.length && reactsWith(c, answers.name, null))
+        for (const x of near) monsterSave(c, answers.name, save, x);
+    }
     const split = def.reactions.find((x) => x.reacts?.to === "split");
     if (split?.reacts?.to === "split" && hasReaction(c)) {
       const { types, min_hp, sizes } = split.reacts;
@@ -13408,6 +13489,13 @@ function run(
       refuse(message("refusal.hasnt_recharged", { name: c.name, ability: line.name }));
     const mine = e.effects.filter((x) => x.source === c.id && !x.tied_to);
     const grappled = mine.filter((x) => x.condition === "grappled");
+    if (deed.do === "mend") {
+      const t = find(action.target ?? c.id);
+      if (t.defeated || !alliesOf(e, t.id, c) || (feetApart(ctx, c, t) ?? 0) > 5) {
+        no();
+        return;
+      }
+    }
     if (deed.do === "move") {
       if (deed.after_bloodied && !c.bloodlust) {
         no();
@@ -13569,6 +13657,31 @@ function run(
         if (!action.attack && !deed.called) x.used.reaction = true;
         const told = { name: c.name, reaction: line.name, ally: x.name };
         notes.push(message("reaction.calls", told));
+        break;
+      }
+      case "mend": {
+        const t = find(action.target ?? c.id);
+        const told = { name: c.name, label: line.name, target: t.name, amount: deed.hp };
+        notes.push(message("monster.mends", told));
+        mends(t, deed.hp);
+        for (const condition of deed.ends)
+          cure(t, condition, message("why.cured", { label: line.name }));
+        break;
+      }
+      case "refresh": {
+        applyTo(c, [{ type: "set_temp_hp", amount: deed.temp_hp, replace: false }]);
+        const told = { name: c.name, label: line.name, target: c.name, amount: deed.temp_hp };
+        notes.push(message("monster.bolsters", told));
+        if (action.regains !== undefined) {
+          const spent = c.daily_used[action.regains] ?? 0;
+          const spell = lookup(ctx.catalog.spells, action.regains.split("#").at(-1) ?? "");
+          if (!spent || !spell) {
+            no();
+            return;
+          }
+          c.daily_used[action.regains] = spent - 1;
+          notes.push(message("monster.refreshes", { name: c.name, spell: spell.name }));
+        }
         break;
       }
       case "nestle": {
@@ -14796,6 +14909,13 @@ function run(
       e.order = [];
       reorder(e, ctx);
       for (const c of e.combatants) resetTurn(c);
+      // "two d20s rolled in advance" (Prescience; P38).
+      for (const c of e.combatants) {
+        const trait = traitWith(defOf(ctx, c), "foresees");
+        if (!trait?.foresees) continue;
+        c.foretold = Array.from({ length: trait.foresees }, () => rng.int(1, 20));
+        rng.note?.({ kind: "foretold", by: c.id, dice: [...c.foretold], why: trait.name });
+      }
       e.turn = 0;
       const first = skipToActive(e, ctx, notes, false);
       notes.push(message("turn.starts", { round: 1, name: first.name }));
@@ -16901,6 +17021,14 @@ function run(
         if (action.opportunity && spareHeads(ctx, c) > 0)
           c.head_reactions = (c.head_reactions ?? 0) + 1;
         else spendAttack(c, reaction, line?.pact_weapon === true);
+        if (action.by_reaction) {
+          const own = c.monster === null ? undefined : monsterDef(ctx, c).reactions;
+          const found = own?.find((x) => x.name === action.by_reaction);
+          const uses = found?.reacts?.to === "enters" ? found.reacts.uses : null;
+          if (!action.reaction || uses !== action.attack)
+            fail(message("refusal.no_deed", { name: c.name, ability: action.by_reaction }));
+          notes.push(message("reaction.uses", { name: c.name, reaction: action.by_reaction }));
+        }
         if (light && !reaction) c.light_attacks.push(action.attack);
       }
       // Open Hand Technique: "Whenever you hit a creature with an attack granted by your Flurry
@@ -18085,7 +18213,10 @@ function run(
       const plainCast = minds ? psychicSpell(changed) : changed;
       // Divine Intervention and the like cast it with a use of their own, not with a slot (P22).
       const free = action.free ? freeCast(c, spell, action.free, slot_level) : null;
-      wordsCast = free?.key.endsWith(":focus-points") === true;
+      spokenOnly =
+        !!line &&
+        !!monsterDef(ctx, c)[line.section].find((x) => x.name === line?.action)?.casts?.spoken;
+      wordsCast = spokenOnly || free?.key.endsWith(":focus-points") === true;
       if (free?.magic_action) what = "action";
       if (free?.bonus_action) what = "bonus_action";
       if (free?.key.endsWith(":mantle-command")) subclasses.majesty(c);
@@ -18093,7 +18224,7 @@ function run(
         refuse(message("refusal.not_in_shadow", { name: c.name, feature: free.name }));
       }
       // "provided that you can speak, and the target can hear you" (P37)
-      if (free?.heard) {
+      if (free?.heard || spokenOnly) {
         const deaf = (action.targets ?? []).map(find).find((t) => !hears(t));
         if (deaf) fail(message("refusal.cant_hear", { name: deaf.name, caster: c.name }));
       }
@@ -18129,7 +18260,9 @@ function run(
         (action.unbound || free?.blessed ? { duration: "1 minute", concentration: false } : null);
       const lasting: SpellDef = lasts
         ? { ...plainCast, duration: lasts.duration, concentration: lasts.concentration }
-        : plainCast;
+        : spokenOnly
+          ? { ...plainCast, components: "" }
+          : plainCast;
       // Psionic Sorcery (Aberrant Sorcery; P53): no Verbal or Somatic components, and Material ones
       // only when the spell uses them up or they have a price.
       const costly = /\bM\b.*(\bGP\b|consume)/i.exec(lasting.components)?.[0] ?? "";

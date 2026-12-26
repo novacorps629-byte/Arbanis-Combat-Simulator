@@ -2981,7 +2981,10 @@ export function combatantFromMonster(
     size: monster.size.split(" ")[0]?.toLowerCase() || null,
     space: spaceForSize(monster.size.split(" ")[0]),
     // The Assassin's Evasion trait works like the Rogue's feature.
-    rules: monster.traits.some((t) => t.name === "Evasion") ? ["evasion"] : [],
+    rules: [
+      ...(monster.traits.some((t) => t.name === "Evasion") ? (["evasion"] as const) : []),
+      ...(monster.traits.some((t) => t.sleepless) ? (["sleepless"] as const) : []),
+    ],
     proficient_skills: Object.keys(monster.skills),
     spell_damage: [],
     inspiration_die: null,

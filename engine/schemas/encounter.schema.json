@@ -320,6 +320,19 @@
           "foretold_on": {
             "type": "string"
           },
+          "foretold": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          },
+          "more_reactions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "branded_on": {
             "type": "string"
           },
@@ -3041,6 +3054,9 @@
                           },
                           "opportunity": {
                             "type": "boolean"
+                          },
+                          "by_reaction": {
+                            "type": "string"
                           },
                           "bonus": {
                             "type": "boolean"
@@ -9845,6 +9861,9 @@
             "item": {
               "type": "string"
             },
+            "regains": {
+              "type": "string"
+            },
             "form": {
               "type": "string"
             },
@@ -10313,6 +10332,9 @@
                     },
                     "opportunity": {
                       "type": "boolean"
+                    },
+                    "by_reaction": {
+                      "type": "string"
                     },
                     "bonus": {
                       "type": "boolean"
@@ -12467,6 +12489,9 @@
             },
             "opportunity": {
               "type": "boolean"
+            },
+            "by_reaction": {
+              "type": "string"
             },
             "bonus": {
               "type": "boolean"

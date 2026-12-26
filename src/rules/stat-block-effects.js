@@ -236,6 +236,7 @@ export function readTargets(words) {
   cut(" that can see (?:it|the [a-z' -]+?)(?= and\\b|[,. ]*$)", () => { targets.sees = true; });
   cut(" (?:and |that )?can hear (?:it|her|him|the [a-z' -]+?)(?=[,. ]*$)", () => { targets.hears = true; });
   cut(" (?:and |that is )?aware of (?:it|its presence|the [a-z' -]+?)(?=[,. ]*$)");
+  cut(" that (?:isn't|aren't) attuned(?=[,. ]*$)", () => { targets.lacks = 'attuned'; });
   cut(' that isn\'t currently affected by this [a-z]+', () => { targets.unaffected = true; });
   cut(` (?:and |that )?isn't an? (${KINDS})(?: or (${KINDS}))?(?=(?: in an?)?[,. ]*$)`, (_, one, two) => { targets.not_types = [one, two].filter(Boolean).map((x) => x.toLowerCase()); });
   cut(` that has the (${CONDITION}) condition`, (_, one) => { targets.conditions = [one.toLowerCase()]; });

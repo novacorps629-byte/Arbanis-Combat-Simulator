@@ -1,0 +1,145 @@
+{
+  "id": "tomb-knight",
+  "name": "Tomb Knight",
+  "source": "arbanis",
+  "description": "A guard of old graves, who lets nobody come nearer. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid (Elf, Paladin)",
+  "alignment": "Lawful Neutral",
+  "armor_class": 20,
+  "initiative": 4,
+  "hit_points": 136,
+  "hit_dice": "16d8+64",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 18,
+    "dex": 12,
+    "con": 18,
+    "int": 12,
+    "wis": 14,
+    "cha": 18
+  },
+  "saving_throws": {
+    "str": 4,
+    "dex": 1,
+    "con": 7,
+    "int": 1,
+    "wis": 5,
+    "cha": 7
+  },
+  "skills": {
+    "athletics": 7,
+    "history": 4,
+    "perception": 5
+  },
+  "gear": "Longsword, Plate Armor, Shield",
+  "senses": "Darkvision 60 ft.; Passive Perception 15",
+  "passive_perception": 15,
+  "languages": "Common, Elvish",
+  "cr": "8",
+  "xp": 3900,
+  "proficiency_bonus": 3,
+  "multiattack": 3,
+  "traits": [
+    {
+      "name": "Aura",
+      "text": "The knight has Advantage on saving throws to avoid or end the Charmed condition. While the knight doesn't have the Incapacitated condition, its allies within 10 feet have the same Advantage.",
+      "save_against": {
+        "conditions": [
+          "charmed"
+        ],
+        "shares": 10
+      }
+    },
+    {
+      "name": "Deaf to Demons",
+      "text": "The knight has Advantage on saving throws against the spells and abilities of Fiends, and magic can't put it to sleep.",
+      "saves_from": [
+        "fiend"
+      ],
+      "sleepless": true
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The knight makes three Longsword attacks."
+    },
+    {
+      "name": "Longsword",
+      "text": "_Melee Attack Roll:_ +7, reach 5 ft. _Hit:_ 8 (1d8 + 4) Slashing damage plus 4 (1d8) Radiant damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 7,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 8,
+            "dice": "1d8",
+            "bonus": 4,
+            "type": "slashing"
+          },
+          {
+            "average": 4,
+            "dice": "1d8",
+            "type": "radiant"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spellcasting",
+      "text": "The knight casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 15): 2/Day Each: Command, Dispel Magic. 1/Day Each: Daylight, Zone of Truth.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 15,
+        "attack_bonus": 7,
+        "spells": [
+          {
+            "spell": "command",
+            "per_day": 2
+          },
+          {
+            "spell": "dispel-magic",
+            "per_day": 2
+          },
+          {
+            "spell": "daylight",
+            "per_day": 1
+          },
+          {
+            "spell": "zone-of-truth",
+            "per_day": 1
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Lay On Hands (1/Day)",
+      "per_day": 1,
+      "text": "The knight touches itself or a creature within 5 feet. The target regains 30 Hit Points, and the Poisoned condition ends on it.",
+      "deed": {
+        "do": "mend",
+        "hp": 30,
+        "ends": [
+          "poisoned"
+        ]
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "No Farther",
+      "text": "_Trigger:_ A creature the knight can see moves within 5 feet of it. _Response:_ The knight makes one Longsword attack against that creature. On a hit, the creature's Speed is 0 until the end of the turn.",
+      "reacts": {
+        "to": "enters",
+        "within": 5,
+        "uses": "Longsword"
+      }
+    }
+  ]
+}

@@ -80,7 +80,9 @@ export function checkCreature(creature, hasSpell) {
     }
   }
   const wisdom = modifier(creature.abilities.wis);
-  const passive = 10 + (creature.skills.perception ?? wisdom);
+  // A Weird Sister adds her Proficiency Bonus to it (P38).
+  const observes = creature.traits.some(({ name }) => name === 'Uncanny Observation') ? bonus : 0;
+  const passive = 10 + (creature.skills.perception ?? wisdom) + observes;
   if (creature.passive_perception !== passive) {
     problems.push(`"passive_perception" is ${creature.passive_perception}, but Perception gives ${passive}.`);
   }

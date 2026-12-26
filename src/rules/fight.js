@@ -55,6 +55,7 @@ import '../handlers/retaliation.js';
 import '../handlers/hellish-rebuke.js';
 import '../handlers/on-hit.js';
 import '../handlers/legendary.js';
+import '../handlers/no-farther.js';
 import '../handlers/take-them.js';
 import '../handlers/dissonant-whispers.js';
 import { atInitiative } from '../handlers/initiative.js';
@@ -746,7 +747,7 @@ const ALLOWED = {
   pull_up: ['zone'],
   feature: null,
   save_action: ['ability', 'targets', 'area', 'multiattack', 'replaces', 'path'],
-  deed: ['ability', 'to', 'target', 'multiattack', 'form', 'targets', 'trees', 'ally', 'attack', 'item'],
+  deed: ['regains', 'ability', 'to', 'target', 'multiattack', 'form', 'targets', 'trees', 'ally', 'attack', 'item'],
   undo: ['target', 'effect'],
   sever: ['effect', 'attack'],
   let_go: ['effect'],

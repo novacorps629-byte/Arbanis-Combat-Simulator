@@ -1,0 +1,131 @@
+{
+  "id": "desert-raider",
+  "name": "Desert Raider",
+  "source": "arbanis",
+  "description": "A robber of tombs, who has breathed in too much of what lay there. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid",
+  "alignment": "Neutral Evil",
+  "armor_class": 14,
+  "initiative": 2,
+  "hit_points": 45,
+  "hit_dice": "7d8+14",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 14,
+    "dex": 14,
+    "con": 14,
+    "int": 14,
+    "wis": 10,
+    "cha": 8
+  },
+  "saving_throws": {
+    "str": 2,
+    "dex": 2,
+    "con": 2,
+    "int": 2,
+    "wis": 0,
+    "cha": -1
+  },
+  "skills": {
+    "athletics": 4,
+    "stealth": 4,
+    "survival": 2
+  },
+  "gear": "Studded Leather Armor",
+  "senses": "Passive Perception 10",
+  "passive_perception": 10,
+  "languages": "Common, Elvish",
+  "cr": "2",
+  "xp": 450,
+  "proficiency_bonus": 2,
+  "multiattack": 2,
+  "traits": [
+    {
+      "name": "Not All There",
+      "text": "The raider has Advantage on saving throws to avoid or end the Charmed or Frightened condition.",
+      "save_against": {
+        "conditions": [
+          "charmed",
+          "frightened"
+        ]
+      }
+    },
+    {
+      "name": "Attuned",
+      "text": "On ground where magic fails, the raider makes a check with a +2 bonus (DC 10 plus the spell's level) or loses the spell. It skips the check within 60 feet of a living leader.",
+      "attuned": true
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The raider makes two attacks, using Tomb Pick or Dust-Fire in any combination."
+    },
+    {
+      "name": "Tomb Pick",
+      "text": "_Melee Attack Roll:_ +4, reach 5 ft. _Hit:_ 6 (1d8 + 2) Piercing damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 4,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 6,
+            "dice": "1d8",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Dust-Fire",
+      "text": "_Ranged Attack Roll:_ +4, range 60 ft. _Hit:_ 9 (2d8) Fire damage.",
+      "attack": {
+        "kind": "ranged",
+        "bonus": 4,
+        "range": "60",
+        "damage": [
+          {
+            "average": 9,
+            "dice": "2d8",
+            "type": "fire"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spellcasting",
+      "text": "The raider casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 12): 1/Day Each: Burning Hands, Misty Step.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 12,
+        "attack_bonus": 4,
+        "spells": [
+          {
+            "spell": "burning-hands",
+            "per_day": 1
+          },
+          {
+            "spell": "misty-step",
+            "per_day": 1
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "A Pinch of Dust (1/Day)",
+      "per_day": 1,
+      "text": "The raider gains 10 Temporary Hit Points and regains one use of a spell.",
+      "deed": {
+        "do": "refresh",
+        "temp_hp": 10
+      }
+    }
+  ]
+}

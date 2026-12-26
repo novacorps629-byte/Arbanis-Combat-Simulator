@@ -207,6 +207,8 @@ export function monsterEffects(tools: MonsterTools) {
     const own = tools.typesOf(t).map((x) => x.toLowerCase());
     return types.some((x) => own.includes(x.toLowerCase()));
   };
+  const traitsOf = (t: C) =>
+    t.monster === null ? undefined : lookup(ctx.catalog.monsters, t.monster)?.traits;
   const smallEnough = (t: C, most: string) =>
     SIZES.indexOf(tools.sizeOf(t)) <= SIZES.indexOf(most.toLowerCase());
   const immuneTo = (c: C, t: C, label: string) =>
@@ -251,6 +253,7 @@ export function monsterEffects(tools: MonsterTools) {
     )
       return no("refusal.lacks_condition_for");
     if (rule.enemies && (t.id === c.id || t.side === c.side)) return no("refusal.enemies_only");
+    if (rule.lacks && traitsOf(t)?.some((x) => x.attuned)) return no("refusal.attuned");
     if (rule.hears && tools.view(t.id).conditions.includes("deafened"))
       return no("refusal.must_hear_it");
     if (rule.sees && !tools.canSee(t, c)) return no("refusal.must_see_it");

@@ -1,0 +1,174 @@
+{
+  "id": "veteran-inquisitor",
+  "name": "Veteran Inquisitor",
+  "source": "arbanis",
+  "description": "One of the most dangerous wizards who hunt and capture. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium or Small",
+  "creature_type": "Humanoid",
+  "alignment": "Neutral",
+  "armor_class": 15,
+  "initiative": 2,
+  "hit_points": 137,
+  "hit_dice": "25d8+25",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 9,
+    "dex": 14,
+    "con": 12,
+    "int": 19,
+    "wis": 15,
+    "cha": 11
+  },
+  "saving_throws": {
+    "str": -1,
+    "dex": 2,
+    "con": 1,
+    "int": 8,
+    "wis": 6,
+    "cha": 0
+  },
+  "skills": {
+    "arcana": 8,
+    "investigation": 8,
+    "insight": 6,
+    "perception": 6
+  },
+  "senses": "Passive Perception 16",
+  "passive_perception": 16,
+  "languages": "Common, Elvish plus one other language",
+  "cr": "9",
+  "xp": 5000,
+  "proficiency_bonus": 4,
+  "multiattack": 3,
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The Inquisitor makes three Binding Bolt attacks. It can replace one attack with a use of Spellcasting."
+    },
+    {
+      "name": "Binding Bolt",
+      "text": "_Ranged Attack Roll:_ +8, range 120 ft. _Hit:_ 17 (3d8 + 4) Force damage, and the target's Speed decreases by 10 feet until the start of the Inquisitor's next turn. If this damage reduces the target to 0 Hit Points, the target becomes Stable.",
+      "attack": {
+        "kind": "ranged",
+        "bonus": 8,
+        "range": "120",
+        "damage": [
+          {
+            "average": 17,
+            "dice": "3d8",
+            "bonus": 4,
+            "type": "force"
+          }
+        ],
+        "on_hit": [
+          {
+            "until": "start_of_mine",
+            "modifiers": [
+              {
+                "bonus": 0,
+                "sign": "add",
+                "ac": 0,
+                "speed": -10
+              }
+            ]
+          },
+          {
+            "drops": true,
+            "kills": "stable"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spellcasting",
+      "text": "The Inquisitor casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 16): At Will: Detect Magic, Mage Hand, Message. 2/Day Each: Banishment, Dispel Magic, Greater Invisibility, Hold Person. 1/Day Each: Globe of Invulnerability, Hold Monster, Mage Armor (included in AC), Resilient Sphere, Wall of Force.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 16,
+        "attack_bonus": 8,
+        "spells": [
+          {
+            "spell": "detect-magic"
+          },
+          {
+            "spell": "mage-hand"
+          },
+          {
+            "spell": "message"
+          },
+          {
+            "spell": "banishment",
+            "per_day": 2
+          },
+          {
+            "spell": "dispel-magic",
+            "per_day": 2
+          },
+          {
+            "spell": "greater-invisibility",
+            "per_day": 2
+          },
+          {
+            "spell": "hold-person",
+            "per_day": 2
+          },
+          {
+            "spell": "globe-of-invulnerability",
+            "per_day": 1
+          },
+          {
+            "spell": "hold-monster",
+            "per_day": 1
+          },
+          {
+            "spell": "mage-armor",
+            "per_day": 1,
+            "note": "included in AC"
+          },
+          {
+            "spell": "resilient-sphere",
+            "per_day": 1
+          },
+          {
+            "spell": "wall-of-force",
+            "per_day": 1
+          }
+        ]
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "Counterspell (3/Day)",
+      "per_day": 3,
+      "text": "The Inquisitor casts Counterspell in response to that spell's trigger, using Intelligence as the spellcasting ability.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 16,
+        "attack_bonus": null,
+        "spells": [
+          {
+            "spell": "counterspell"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Shield (3/Day)",
+      "per_day": 3,
+      "text": "The Inquisitor casts Shield in response to that spell's trigger, using Intelligence as the spellcasting ability.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 16,
+        "attack_bonus": null,
+        "spells": [
+          {
+            "spell": "shield"
+          }
+        ]
+      }
+    }
+  ]
+}

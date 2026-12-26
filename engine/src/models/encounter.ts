@@ -146,6 +146,10 @@ export const EncounterCombatantSchema = z.object({
    */
   /** The turn it last used one of its foretelling rolls on, as "round:turn" (P37). */
   foretold_on: z.string().optional(),
+  /** A monster's own foretelling rolls that are left (Prescience; P38). */
+  foretold: z.array(z.int().min(1).max(20)).optional(),
+  /** How many Reactions more it has taken this round (P38). */
+  more_reactions: z.int().optional(),
   /** The turn Witch's Brand last hurt it, as "round:turn", and Death Knock's last round (P35). */
   branded_on: z.string().optional(),
   knocked: z.int().optional(),
@@ -1432,6 +1436,8 @@ const AttackActionSchema = z.object({
   within_5ft: z.boolean().optional(),
   reaction: z.boolean().optional(),
   opportunity: z.boolean().optional(),
+  /** The stat block's own Reaction that this attack is (No Farther; P38). */
+  by_reaction: z.string().optional(),
   /** As a Bonus Action, with a weapon that allows it (Scimitar of Speed; our addition). */
   bonus: z.boolean().optional(),
   light_extra: z.boolean().optional(),
@@ -2048,6 +2054,8 @@ export const EncounterActionSchema = z
       multiattack: z.boolean().optional(),
       /** The magic item of the target's, by its id (Nestle, Gnaw, Prank; P38). */
       item: z.string().optional(),
+      /** The spell it gets a use of back (A Pinch of Dust; P38). */
+      regains: z.string().optional(),
       /** The form it takes (Shape-Shift; P32). */
       form: z.string().optional(),
       /** Whom it takes along to the Ethereal Plane and back (Ethereal Stride; P32). */

@@ -1618,6 +1618,9 @@
             "item": {
               "type": "string"
             },
+            "regains": {
+              "type": "string"
+            },
             "form": {
               "type": "string"
             },
@@ -2086,6 +2089,9 @@
                     },
                     "opportunity": {
                       "type": "boolean"
+                    },
+                    "by_reaction": {
+                      "type": "string"
                     },
                     "bonus": {
                       "type": "boolean"
@@ -4240,6 +4246,9 @@
             },
             "opportunity": {
               "type": "boolean"
+            },
+            "by_reaction": {
+              "type": "string"
             },
             "bonus": {
               "type": "boolean"

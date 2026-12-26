@@ -264,6 +264,27 @@ function addDeed(state, me, deed, { cost, action }, add) {
         offer({ label: `${label} for ${x.name}`, target: x.id, does }, { target: x.id });
       }
       return;
+    // Lay On Hands (P38): itself or an ally beside it, who is hurt or has what it ends.
+    case 'mend':
+      for (const x of state.encounter.combatants) {
+        if (x.side !== me.side || !x.position || isDead(state, x) || feetTo(x) > 5) continue;
+        const { hp, max_hp: most, conditions } = viewOf(state, x.id);
+        const cures = deed.ends.filter((id) => conditions.includes(id));
+        if (hp >= most && !cures.length) continue;
+        const does = { roll: 'none', damage: { ...NOTHING }, heal: deed.hp, ...(cures.length ? { cures } : {}), range: 5, limited: true };
+        offer({ label: `${label} on ${x.id === me.id ? 'itself' : x.name}`, target: x.id, does }, { target: x.id });
+      }
+      return;
+    // A Pinch of Dust (P38): which spell comes back, if one was cast.
+    case 'refresh': {
+      const { spells } = around(state).catalog;
+      const spent = def.actions.flatMap(({ name, casts }) => (casts?.spells ?? []).filter(({ spell, per_day: most }) => most && me.daily_used[`${name}#${spell}`])
+        .map(({ spell }) => ({ key: `${name}#${spell}`, spell: spells[spell] })));
+      const does = { roll: 'none', damage: { ...NOTHING }, temporary: deed.temp_hp, range: 0, limited: true };
+      if (!spent.length) offer({ target: me.id, does });
+      for (const { key, spell } of spent) offer({ named: `${action.ability}:${spell.id}`, label: `${label}: ${spell.name} again`, target: me.id, does: { ...does, restores: spell.level } }, { regains: key });
+      return;
+    }
     // Manacles: the check it makes, and what a creature that is bound can do about it.
     case 'bind': {
       const view = viewOf(state, me.id);

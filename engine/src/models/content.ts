@@ -3597,6 +3597,8 @@ export const MonsterTargetsSchema = z.strictObject({
   or_charmed: z.string().optional(),
   /** "each enemy": its own side is left out. */
   enemies: z.boolean().optional(),
+  /** It doesn't have this trait (The Heart Answers: `attuned`; P38). */
+  lacks: z.enum(["attuned"]).optional(),
   /** It isn't Deafened (Hum; P38). */
   hears: z.boolean().optional(),
   /** It can see the monster, or the monster can see it. */
@@ -3774,6 +3776,14 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
    * wall, which costs it nothing (Drop from Above; P38). `effect` has the save.
    */
   z.strictObject({ do: z.literal("drop"), from: z.int().min(5), effect: MonsterEffectSchema }),
+  /** A touch: it or a creature within 5 feet regains Hit Points, and these conditions end (Lay On Hands; P38). */
+  z.strictObject({
+    do: z.literal("mend"),
+    hp: z.int().min(1),
+    ends: z.array(z.string()).default([]),
+  }),
+  /** Temporary Hit Points for itself, and a spent use of one of its spells is back (A Pinch of Dust; P38). */
+  z.strictObject({ do: z.literal("refresh"), temp_hp: z.int().min(1) }),
   /** It swallows a creature it has Grappled, without a save. */
   z.strictObject({
     do: z.literal("swallow"),
@@ -3834,6 +3844,13 @@ const MonsterReactionSchema = z.discriminatedUnion("to", [
    * The caller makes the move.
    */
   z.strictObject({ to: z.literal("miss"), within: z.int(), uses: z.string() }),
+  /**
+   * An enemy it sees moves to within `within` feet of it: one attack with `uses`, and on a hit its
+   * Speed is 0 until the end of the turn (No Farther).
+   */
+  z.strictObject({ to: z.literal("enters"), within: z.int(), uses: z.string() }),
+  /** It becomes Bloodied and isn't down: its own `save` for everyone near it (The Heart Answers). */
+  z.strictObject({ to: z.literal("bloodied") }),
   /** It adds to an ability check or a saving throw near it (Burst of Ingenuity). */
   z.strictObject({ to: z.literal("roll"), bonus: z.int(), within: z.int() }),
   /** Its own `save` against someone who starts a turn near it (Unnerving Gaze). */
@@ -3907,6 +3924,11 @@ const MonsterActionObject = z.strictObject({
       ),
       /** It casts two of them at once, and at least one is this spell (Hellfire Spellcasting; P32). */
       twice: z.string().optional(),
+      /**
+       * They are words and no magic: Counterspell can't stop them, Magic Resistance doesn't help, and
+       * whoever can't hear them is no target (Weird Words; P38).
+       */
+      spoken: z.boolean().optional(),
       /** Its spells end when it starts or ends its turn in Bright Light (Phantasms; P32). */
       shuns_light: z.boolean().optional(),
     })
@@ -4245,6 +4267,16 @@ const MonsterActionObject = z.strictObject({
   hushed: z.int().min(5).optional(),
   /** A creature with this trait on its side that sees someone tells it where they are (Of One Mind; P38). */
   one_mind: z.boolean().optional(),
+  /** Advantage on saves against spells and abilities of creatures of these types (Tomb Knight; P38). */
+  saves_from: z.array(z.string()).min(1).optional(),
+  /** It doesn't sleep, or magic can't put it to sleep (P38). */
+  sleepless: z.boolean().optional(),
+  /** So many Reactions more in a round, one in a turn at most (P38). */
+  more_reactions: z.int().min(1).optional(),
+  /** So many d20s rolled before the fight, to replace a roll with, one in a turn (Prescience; P38). */
+  foresees: z.int().min(1).optional(),
+  /** The Heart Answers does nothing to it (P38). */
+  attuned: z.boolean().optional(),
   /** Nobody else's side pushes or pulls it (Not to Be Moved; P38). */
   immovable: z.boolean().optional(),
   /** Advantage on saves against any spell that it has been a target of already (Not Twice; P38). */
@@ -4264,6 +4296,14 @@ const MonsterActionObject = z.strictObject({
       conditions: z.array(z.string()).min(1),
       ally_within: z.int().min(5).optional(),
       banner: z.boolean().optional(),
+      /**
+       * Its allies have it too within so many feet, or anywhere (0), while it isn't Incapacitated;
+       * `heeded`: those who see or hear it (The Steward's Word).
+       */
+      shares: z.int().min(0).optional(),
+      heeded: z.boolean().optional(),
+      /** Only its allies have it, not itself. */
+      others: z.boolean().optional(),
     })
     .optional(),
   /**

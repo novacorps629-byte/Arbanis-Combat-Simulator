@@ -1,0 +1,82 @@
+{
+  "id": "mirror-jaguar",
+  "name": "Mirror-Jaguar",
+  "source": "arbanis",
+  "description": "The Tiger of the SRD with a hide that is hard to look at. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Large",
+  "creature_type": "Beast",
+  "alignment": "Unaligned",
+  "armor_class": 13,
+  "initiative": 3,
+  "hit_points": 30,
+  "hit_dice": "4d10+8",
+  "speed": {
+    "walk": 40
+  },
+  "abilities": {
+    "str": 17,
+    "dex": 16,
+    "con": 14,
+    "int": 3,
+    "wis": 12,
+    "cha": 8
+  },
+  "saving_throws": {
+    "str": 3,
+    "dex": 3,
+    "con": 2,
+    "int": -4,
+    "wis": 1,
+    "cha": -1
+  },
+  "skills": {
+    "perception": 3,
+    "stealth": 7
+  },
+  "senses": "Darkvision 60 ft.; Passive Perception 13",
+  "passive_perception": 13,
+  "languages": "None",
+  "cr": "1",
+  "xp": 200,
+  "proficiency_bonus": 2,
+  "actions": [
+    {
+      "name": "Rend",
+      "text": "_Melee Attack Roll:_ +5, reach 5 ft. _Hit:_ 10 (2d6 + 3) Slashing damage. If the target is a Large or smaller creature, it has the Prone condition.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 5,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 10,
+            "dice": "2d6",
+            "bonus": 3,
+            "type": "slashing"
+          }
+        ],
+        "on_hit": [
+          {
+            "max_size": "large",
+            "conditions": [
+              "prone"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Nimble Escape",
+      "text": "The mirror-jaguar takes the Disengage or Hide action."
+    }
+  ],
+  "traits": [
+    {
+      "name": "Never Quite There",
+      "text": "Attack rolls against the mirror-jaguar have Disadvantage unless the attacker can see its shadow or doesn't rely on sight. This trait doesn't work while the mirror-jaguar is soaked, or coated in mud or flour, or has the Incapacitated condition.",
+      "blurred": true
+    }
+  ]
+}

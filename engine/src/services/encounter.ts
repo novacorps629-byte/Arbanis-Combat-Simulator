@@ -244,6 +244,7 @@ import {
   superiorityOf,
 } from "./subclasses";
 import { ELEMENTS, isRooted, SMITTEN } from "./subclasses-second";
+import { burnsOf } from "./subclasses-third";
 import { brewDose, type SaveSource, witchcraft } from "./witchcraft";
 import { wonderOf } from "./wonder";
 
@@ -3371,13 +3372,18 @@ function run(
             ? { by, what: "effect" }
             : spellSource(effect.source, effect.label);
       const save = against(source, () =>
-        rollSavingThrow(warded(effect.source, c, encounterCombatant(e, c.id, ctx)), ability, dc, {
-          rng,
-          decide,
-          modes,
-          why: effect.label,
-          against: same.map((x) => x.condition),
-        }),
+        rollSavingThrow(
+          basking(effect.label, warded(effect.source, c, encounterCombatant(e, c.id, ctx)), c),
+          ability,
+          dc,
+          {
+            rng,
+            decide,
+            modes,
+            why: effect.label,
+            against: same.map((x) => x.condition),
+          },
+        ),
       );
       spendLegendaryResistance(c, save);
       const told = { name: c.name, label: effect.label, save: saveText(save) };
@@ -3434,12 +3440,17 @@ function run(
       const { ability, dc } = mark.repeat_save;
       const { heightened } = mark.repeat_save;
       const save = against(spellSource(mark.by, mark.label), () =>
-        rollSavingThrow(warded(mark.by, c, encounterCombatant(e, c.id, ctx)), ability, dc, {
-          rng,
-          decide,
-          why: mark.label,
-          modes: heightened ? [modeReason("disadvantage", message("reason.heightened"))] : [],
-        }),
+        rollSavingThrow(
+          basking(mark.label, warded(mark.by, c, encounterCombatant(e, c.id, ctx)), c),
+          ability,
+          dc,
+          {
+            rng,
+            decide,
+            why: mark.label,
+            modes: heightened ? [modeReason("disadvantage", message("reason.heightened"))] : [],
+          },
+        ),
       );
       spendLegendaryResistance(c, save);
       const told = { name: c.name, label: mark.label, save: saveText(save) };
@@ -3560,6 +3571,11 @@ function run(
     const { label } = ward;
     const mode = { label, mode: "advantage" as const, rolls: ["save" as const], abilities: [] };
     return { ...view, roll_modes: [...(view.roll_modes ?? []), { ...mode, against: false }] };
+  };
+  /** Corona of Light, on a later save against a spell that burns. */
+  const basking = (label: string, view: Combatant, t: EncounterCombatant): Combatant => {
+    const spell = spellNamed(label);
+    return spell ? subclasses.dazzled(t, burnsOf(spell), view) : view;
   };
   /** The same for a spell: Freedom of Movement keeps magic from holding `t` (p. 134). */
   const guardedFromSpell = (
@@ -5071,7 +5087,11 @@ function run(
     if (!who.length) return;
     const views = evading(
       who,
-      who.map((t) => guardedFromSpell(caster, t, encounterCombatant(e, t.id, ctx))),
+      who.map((t) => {
+        const types = z.damage.map((x) => x.type);
+        const view = guardedFromSpell(caster, t, encounterCombatant(e, t.id, ctx));
+        return z.spell ? subclasses.dazzled(t, types, view) : view;
+      }),
     );
     const r = against(spellSource(z.by, z.label), () =>
       saveAgainst({ ...save, conditions: z.conditions }, z.damage, views, {
@@ -5664,11 +5684,16 @@ function run(
       if (outOfFight(ctx, c)) continue;
       const { ability, dc } = m.repeat_save;
       const save = against(spellSource(m.by, m.label), () =>
-        rollSavingThrow(warded(m.by, c, encounterCombatant(e, c.id, ctx)), ability, dc, {
-          rng,
-          decide,
-          why: m.label,
-        }),
+        rollSavingThrow(
+          basking(m.label, warded(m.by, c, encounterCombatant(e, c.id, ctx)), c),
+          ability,
+          dc,
+          {
+            rng,
+            decide,
+            why: m.label,
+          },
+        ),
       );
       spendLegendaryResistance(c, save);
       const saved = { name: c.name, label: m.label, save: saveText(save) };
@@ -9293,6 +9318,12 @@ function run(
               ? [{ dice: x.damage.dice, bonus: 0, type: x.damage.type }]
               : [],
           ),
+          // Fount of Moonlight: "your melee attacks", so those with a spell too.
+          ...(spell.mechanics?.attack === "melee"
+            ? modifiersOn(e, c.id).flatMap(({ modifier: { melee_damage: more } }) =>
+                more ? [{ dice: more.dice, bonus: 0, type: more.type }] : [],
+              )
+            : []),
           ...boosted(c, targets[index] as EncounterCombatant, options.element).map((x) => ({
             ...x,
             bonus: 0,
@@ -12963,12 +12994,14 @@ function run(
       delete c.first_action;
     } else if (c.used.action && extraAction(e, c).includes("attack")) {
       c.extra_used = true; // Haste: "the Attack action (one attack only)"
+      newAttackAction(c);
       c.features_used.push(ATTACK_ACTION);
     } else if (c.used.action) refuse(message("refusal.no_attacks_left_turn", { name: c.name }));
     else {
       // The Attack action: Extra Attack, Multiattack, or Thirsting/Devouring Blade (SRD p. 74-75).
       c.used.action = true;
       c.first_action = "attack";
+      newAttackAction(c);
       c.features_used.push(ATTACK_ACTION);
       const base = encounterCombatant(e, c.id, ctx).attacks_per_action;
       const pact =
@@ -12982,6 +13015,10 @@ function run(
       else delete c.pact_extra;
     }
   };
+  /** War Magic and the cantrip of a College of Valor work once in each Attack action. */
+  const newAttackAction = (c: EncounterCombatant): void => {
+    c.features_used = c.features_used.filter((x) => x !== CANTRIP_ATTACK);
+  };
   /** "When you take the Attack action": what comes with it starts it, with every attack still to make. */
   const startAttacking = (c: EncounterCombatant): void => {
     if (e.round === 0) return;
@@ -12992,6 +13029,7 @@ function run(
     }
     c.used.action = true;
     c.first_action = "attack";
+    newAttackAction(c);
     c.features_used.push(ATTACK_ACTION);
     c.attacks_left = lastingSays(e, c.id, "one_attack")
       ? 1
@@ -16797,14 +16835,17 @@ function run(
         // War Magic and Improved War Magic of the Eldritch Knight: a level 1 or 2 Wizard spell takes
         // the place of two attacks.
         const plain = what === "action" && !quickened && !outside && !through;
-        const larger = spell.level > 0 && spell.level < 3 && spell.lists.includes("wizard");
+        // Cast with a higher slot it is a spell of that level.
+        const wizardly = spell.lists.includes("wizard");
+        const larger = spell.level > 0 && (action.slot_level ?? spell.level) < 3 && wizardly;
         const may =
           spell.level === 0
-            ? rules.includes("cantrip_attack")
+            ? rules.includes("cantrip_attack") || (wizardly && rules.includes("war_magic"))
             : larger && rules.includes("spell_in_attacks");
         if (!plain || !may || releasing?.id === c.id)
           fail(message("refusal.cant_cast", { name: c.name, spell: spell.name }));
-        if (c.features_used.includes(CANTRIP_ATTACK))
+        // Once in each Attack action, so again after an Action Surge.
+        if (c.attacks_left > 0 && c.features_used.includes(CANTRIP_ATTACK))
           refuse(message("refusal.already_used_turn", { name: c.name, again: "Extra Attack" }));
       }
       const recovery = action.recovery === true;

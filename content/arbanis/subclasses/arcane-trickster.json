@@ -169,7 +169,7 @@
       "traits": [
         {
           "name": "Spell Thief",
-          "text": "When a creature casts a spell that targets you or has you in its area, you can use your Reaction: it saves with its spellcasting ability against your spell save DC. On a failure the spell does nothing to you, and if it is level 1 or higher and you have slots for it, you can cast it for the next 8 hours and the caster can't."
+          "text": "When a creature casts a spell that targets you or has you in its area, you can use your Reaction: it makes an Intelligence save against your spell save DC. On a failure the spell does nothing to you, and if it is level 1 or higher and you have slots for it, you can cast it for the next 8 hours and the caster can't. Once you have a spell this way, not again until a Long Rest."
         }
       ]
     }

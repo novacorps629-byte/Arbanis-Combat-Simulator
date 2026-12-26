@@ -266,7 +266,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...tricks,
     level,
     ...(above ? { above } : {}),
-    concentration: spell.concentration && !casts?.blessed,
+    // The first Command of a Mantle of Majesty is what it concentrates on from then on.
+    concentration: (spell.concentration && !casts?.blessed) || Boolean(free?.endsWith(':mantle-command') && state.characters[me.character].state.concentration !== 'Mantle of Majesty'),
     // Withering takes twice her witch level off her Hit Points (P35).
     ...(casts?.withers ? { backfires: 2 * witchLevelOf(state, me) } : {}),
     ...(m.again || m.zone?.moves_along || m.quick || (m.force && m.attack && spell.concentration && !m.acts) ? { keeps: m.again?.economy === 'action' ? 'action' : 'free' } : {}),

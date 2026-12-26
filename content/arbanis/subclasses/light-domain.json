@@ -158,7 +158,7 @@
       "traits": [
         {
           "name": "Corona of Light",
-          "text": "As a Magic action you shine for 1 minute: Bright Light for 60 feet and Dim Light for 30 more. Your enemies in the Bright Light have Disadvantage on saves against your Radiance of the Dawn and your spells that deal Fire or Radiant damage."
+          "text": "As a Magic action you shine with sunlight for 1 minute: Bright Light for 60 feet and Dim Light for 30 more. Your enemies in the Bright Light have Disadvantage on saves against your Radiance of the Dawn and any spell that deals Fire or Radiant damage."
         }
       ]
     }

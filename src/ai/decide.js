@@ -257,7 +257,7 @@ function takeTurn(state, scene, ahead) {
       return Math.max(0, ...(anywhere ? places.map(({ space }) => space) : [me.space]).map((space) => bestFrom(there, attacksOnly, space, !anywhere).main?.value ?? 0));
     };
     const top = Math.max(0, best.value, ...steps.map(({ value }) => value), ...compared.map(({ value }) => value));
-    const known = { options: others, strikes, elsewhere: best.value, stay: here.stand, acted, reached: mainHere > LITTLE };
+    const known = { options: others, strikes, elsewhere: best.value, main: mainHere, stay: here.stand, acted, reached: mainHere > LITTLE };
     // For a steed's Dash and Disengage: nobody it can get to, or no way there without being struck at.
     const wants = goal !== null && mayAct && mainBest <= LITTLE && feetWanted(scene, goal, range) > 0;
     const unsafe = !me.disengaged && best !== here && Boolean(best.place.move?.provokes?.length);

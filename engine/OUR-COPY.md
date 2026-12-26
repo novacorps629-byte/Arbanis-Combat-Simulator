@@ -760,3 +760,16 @@ From Antigravity's review of group 2. The disputed points were checked against p
 - **Left as it was:** the computer doesn't cast the Shadow Monk's Darkness. In 24 test fights it won 10 with it and 14 without.
 
 The code is in `src/rules/combatant.ts`, `src/services/encounter.ts`, `subclasses.ts` and `subclasses-second.ts`, and `src/messages/en.ts`. The tests are in `test/rules/second-corrections.rules.js`.
+
+### Corrections to the seven (P53, 2026-12-26)
+
+From Antigravity's review of group 3. The disputed points were checked against Roll20's pages of the 2024 rules, not against the book.
+
+- **Eldritch Knight.** War Magic has its own rule, `war_magic`: only a Wizard cantrip, and once in each Attack action (`newAttackAction`), so again after an Action Surge. Improved War Magic takes no slot above level 2.
+- **Arcane Trickster.** The Mage Hand is gone beyond 30 feet. Spell Thief asks for an Intelligence save, and is used up only when a spell is stolen.
+- **Light.** Radiance of the Dawn ends Darkness that its area only touches, also with no enemy near. Corona of Light spoils saves against anyone's spell that deals Fire or Radiant damage, now or later (`dazzled`, `basking`).
+- **Moon.** Fount of Moonlight adds to melee attacks with a spell. A friend taken along by Moonlight Step lands where the Druid can see.
+- **Sea.** Wrath of the Sea needs sight. **Stars.** Cosmic Omen: Weal works on its own rolls.
+- **Left as it was:** the simulator treats an unconscious friend as willing, and Oceanic Gift is steered with the Druid's own Bonus Action.
+
+The code is in `src/services/encounter.ts`, `subclasses.ts` and `subclasses-third.ts`, and `src/models/content.ts`. The tests are in `test/rules/third-corrections.rules.js`.

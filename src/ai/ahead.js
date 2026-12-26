@@ -292,7 +292,7 @@ const modOf = (m, by, dc = 0) => ({
   halves: Boolean(m.resists?.includes('all') || m.resists?.includes('slashing') || (m.resists?.length && m.known)),
   burns: m.strikes_back ? averageOf(m.strikes_back.dice) : 0,
   strays: Boolean(m.confused),
-  more: m.weapon_damage ? averageOf(m.weapon_damage.dice) : 0,
+  more: m.weapon_damage || m.melee_damage ? averageOf((m.weapon_damage ?? m.melee_damage).dice) : 0,
   renews: m.temp_hp ?? 0,
   dodges: m.forced_dodge ? dc : 0,
 });

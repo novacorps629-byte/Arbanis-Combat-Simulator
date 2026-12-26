@@ -516,6 +516,7 @@ export const FEATURE_RULES = [
   "rage_of_the_gods",
   "combat_inspiration",
   "cantrip_attack",
+  "war_magic",
   "rage_of_the_wilds",
   "power_of_the_wilds",
   "vitality_of_the_tree",

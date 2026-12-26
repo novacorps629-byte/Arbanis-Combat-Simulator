@@ -217,6 +217,11 @@ function checkLevels(res: Resolution, catalog: Catalog): Issue[] {
       issues.push(issue("class", "error", unknown, null, l.level));
       continue;
     }
+    // "Fixed hit points: 5 + Con" (the witch's build kit; P35, ours).
+    if (l.hp !== null && cls.fixed_hit_points && l.hp !== Math.floor(cls.hit_die / 2) + 1) {
+      const always = message("issue.fixed_hit_points", { class: cls.name });
+      issues.push(issue("class", "error", always, null, l.level));
+    }
     if (l.hp !== null && l.hp > cls.hit_die) {
       issues.push(
         issue(

@@ -94,7 +94,8 @@ function takeTurn(state, scene, ahead) {
   const worthOf = runs
     ? (space) => -feetOut(scene, out, space) / 5 - harm(scene, dangerAt(scene, me, space))
     // A familiar is there to Help, and minds the danger less than its few Hit Points say.
-    : (space) => (me.helper ? 0.3 : 1) * placeWorth(scene, space, goal, range, aid);
+    // So does a witch's, which attacks: it comes back after the fight (P35).
+    : (space) => (me.helper ? 0.3 : me.huntsFor ? 0.6 : 1) * placeWorth(scene, space, goal, range, aid);
 
   const prone = me.conditions.includes('prone');
   if (runs && others.some(({ id }) => id === 'move:leave')) {

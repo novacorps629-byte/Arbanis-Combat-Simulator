@@ -110,7 +110,7 @@ test('each mistake in a map is named in plain words', () => {
     [(m) => { m.walls[0].to = [31, 2]; }, '"walls", number 1, goes off the map, which is 30 by 20 squares.'],
     [(m) => { m.walls[0].blocks = []; }, '"blocks" of "walls", number 1 should have at least 1 in it.'],
     [(m) => { m.walls[0].tall = 'yes'; }, '"tall" of "walls", number 1 should be true or false, but it is the text "yes".'],
-    [(m) => { m.doors[0].state = 'ajar'; }, '"state" of "doors", number 1 should be "open" or "closed", but it is the text "ajar".'],
+    [(m) => { m.doors[0].state = 'ajar'; }, '"state" of "doors", number 1 should be "open", "closed" or "locked", but it is the text "ajar".'],
     [(m) => { m.lights[0].dim = 10; }, /has "dim" 10, less than "bright" 20/],
     [(m) => { m.picture.file = '../barn.webp'; }, /^"file" of "picture" should be the name of a \.png/],
     [(m) => { m.picture.pixelsPerSquare = 0; }, '"pixelsPerSquare" of "picture" should be a number of 1 or more, but it is 0.'],

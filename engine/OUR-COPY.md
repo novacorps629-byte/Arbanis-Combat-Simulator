@@ -871,6 +871,15 @@ From the sheets Allen checked against the 2024 Player's Handbook. The subclasses
 
 The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-fifth.rules.js`, outside the engine.
 
+### Fast Hands and the Utilize action (doors, 2026-12-26)
+
+- **`bonus_action`** on `utilize`: a Thief with Fast Hands takes it as a Bonus Action (SRD page 64), to open a second door in a turn.
+
+- `src/models/encounter.ts`, `src/services/encounter.ts`: the new value.
+- `schemas/`: regenerated with `npm run content`.
+
+The test is in `test/rules/doors.rules.js`, outside the engine.
+
 ### Corrections to group 4 and group 5 (P53, 2026-12-26)
 
 From Antigravity's review of group 4. The disputed points were checked against Roll20's pages of the 2024 rules, not against the book.

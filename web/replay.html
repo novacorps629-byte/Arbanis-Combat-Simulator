@@ -206,6 +206,7 @@ function drawMap({ frame, drawn }) {
     $('board').innerHTML = boardOf(map);
     fitPicture(map, $('picture'));
   }
+  if (map.doors?.length) $('doors').innerHTML = doorsOf(map, frame.doors);
   const creatures = Object.values(frame.creatures).filter((c) => !c.gone);
   // Whoever is down lies under whoever stands.
   creatures.sort((a, b) => Number(!a.dead) - Number(!b.dead) || Number(a.hp > 0) - Number(b.hp > 0));

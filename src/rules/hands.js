@@ -49,6 +49,7 @@ export function dropWeapons(state, who) {
 
 /** At the start of its turn. Without a move or an action (`acts`), it draws and picks up nothing. */
 export function reachForWeapons(state, who, acts) {
+  if (state.handled) delete state.handled;
   const empty = state.dropped?.includes(who);
   if (isCharacter(state, who)) {
     if (empty && acts) forget(state, who);
@@ -65,6 +66,25 @@ export function reachForWeapons(state, who, acts) {
 function forget(state, who) {
   if (state.dropped) state.dropped = state.dropped.filter((id) => id !== who);
   if (state.regained) state.regained = Object.fromEntries(Object.entries(state.regained).filter(([id]) => id !== who));
+}
+
+/**
+ * Whether a creature still has the free interaction of its turn for something else than a weapon,
+ * such as a door (page 13). `state.handled` is who has used it so. What an attack brings on top is
+ * for weapons only (page 177).
+ */
+export function freeHand(state, who) {
+  if (state.handled === who) return false;
+  return isCharacter(state, who) ? handsOf(state, who).left > 0 : state.regained?.[who]?.free ?? true;
+}
+
+/** Uses it. Then it can't draw a weapon with it any more. */
+export function useFreeHand(state, who) {
+  state.handled = who;
+  if (isCharacter(state, who)) {
+    const now = handsOf(state, who);
+    setHands(state, who, { ...now, left: now.left - 1 });
+  } else if (state.regained?.[who]) state.regained = { ...state.regained, [who]: { ...state.regained[who], free: false } };
 }
 
 /**

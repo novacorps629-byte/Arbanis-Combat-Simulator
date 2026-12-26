@@ -90,6 +90,23 @@ export function wildSteps(scene, { options, elsewhere, acted }) {
     steps.push({ value: gain - price(scene, { level, concentration }), option, why: `to make ${whom.map(({ x }) => x.name).join(', ')} a ${whom[0].shape.name}` });
   }
 
+  // A command for its companion (P53): worth what the beast could do with it on its own turn, right after.
+  const beast = me.companion && friends.find(({ id }) => id === me.companion.id);
+  if (beast?.space && !beast.down) {
+    const reach = beast.speed + 5;
+    const near = standing.filter((x) => distance(scene.grid, beast.space, x.space) <= reach);
+    const blow = (who, x, melee) => Math.max(0, ...who.strikes.filter((y) => !melee || y.melee).map(({ melee: close, bonus, damage }) =>
+      worthOn(scene, { roll: 'attack', bonus, critical: 20, melee: close, damage: { dice: damage, flat: 0, types: [] } }, x)));
+    const value = Math.max(0, ...near.map((x) => blow(beast, x, true))) * Math.max(1, beast.attacksPerAction ?? 1);
+    const tell = (name) => options.find(({ action }) => action.feature?.endsWith(`:${name}`));
+    const command = tell('command-beast');
+    if (command && value > 0) steps.push({ value, option: command, why: 'to send its beast at them' });
+    // In place of one attack of its own, when the Bonus Action has gone to something else.
+    const strike = tell('beasts-strike');
+    const own = Math.max(0, ...standing.map((x) => blow(me, x)));
+    if (strike && !command && value > 1.1 * own) steps.push({ first: true, value: value - own, option: strike, why: 'because its beast hits harder' });
+  }
+
   // A use of Wild Shape for a spell slot, once there is no better one left (page 43).
   const left = Math.max(0, ...view.can.filter(({ kind }) => kind === 'spell').map(({ does }) => does.level ?? 0));
   if (!acted && !me.shape) {

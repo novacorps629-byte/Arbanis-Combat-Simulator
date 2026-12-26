@@ -8,7 +8,9 @@ import { around, blockOf, context, memberOf, monsterOf, viewOf } from './fight.j
 import { holdsWeapon, readyHands } from './hands.js';
 import { holyEffect, holyPart, isWorthAUse } from './holy.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
-import { GRIPPED, attackChoices, brewsToThrow, doseOf, recoverable } from './more-options.js';
+import { fromDouble } from './double.js';
+import { spaceOf } from './movement.js';
+import { GRIPPED, attackChoices, beastOf, brewsToThrow, doseOf, heeds, recoverable } from './more-options.js';
 import { formOf } from './shapes.js';
 import { isHighest } from './highest-options.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
@@ -786,6 +788,15 @@ function witchPart(state, c) {
   return { dc: line.save_dc, ...(pet ? { familiar: pet.id } : {}) };
 }
 
+/** A Beast Master's companion, with what it has been told to do, or where a Cleric's illusion is (P53). */
+function companionPart(state, c) {
+  if (c.character === null) return {};
+  const there = fromDouble(state, c);
+  if (there) return { double: spaceOf(there, c.id) };
+  const beast = beastOf(state, c);
+  return beast ? { companion: { id: beast.id, told: heeds(state, beast) ?? null } } : {};
+}
+
 /** The parts of a creature that only its own side knows. */
 export function ownPart(state, id) {
   const view = viewOf(state, id);
@@ -826,6 +837,8 @@ export function ownPart(state, id) {
     huntsFor: view.attacks.some((line) => line.hunts_cursed) ? c.summon?.by ?? null : null,
     // A witch's save DC, and her familiar (P35).
     ...witchPart(state, c),
+    ...companionPart(state, c),
+    rules: view.rules ?? [],
     // Who its Hunter's Mark or Hex is on, and the damage that adds to each hit.
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)
       .map(({ on, damage, item }) => ({ on, damage: average(damage.dice).dice, ...(item ? { attack: view.attacks.find((line) => line.item === item)?.name } : {}) })),

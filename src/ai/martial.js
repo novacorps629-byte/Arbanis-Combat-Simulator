@@ -248,6 +248,7 @@ function subclassSteps(scene, { options, strikes, acted, reached }) {
     }
   }
   thirdSteps(scene, { all, best, lasting, strikes, acted, reached, threat, steps });
+  fifthSteps(scene, { all, best, threat, steps });
   // One of the strikes of a Flurry of Blows, for a friend who needs it more.
   const mercy = best(all('hand-of-healing-in-flurry'), (x) => worthOn(scene, { roll: 'none', damage: { dice: 0, flat: 0, types: [] }, range: 5, heal: me.martialDie + 3 }, x));
   if (mercy?.value > strikes()) steps.push({ value: mercy.value, option: mercy.option, why: `to heal ${mercy.x.name}` });
@@ -258,6 +259,30 @@ function subclassSteps(scene, { options, strikes, acted, reached }) {
     if (gain > 0) steps.push({ first: true, value: gain, option: angel, why: 'to fly and to frighten whoever comes near' });
   }
   return steps;
+}
+
+/** The last group (P53): a link with an enemy's mind, and an illusion to fight beside. */
+function fifthSteps(scene, { all, best, threat, steps }) {
+  const { me, friends, standing } = scene;
+  const gap = (a, b) => (a.space && b.space ? distance(scene.grid, a.space, b.space) : Infinity);
+  const goesOn = 0.6 * TURNS;
+  // Half of those it tries it on shake it off. The strongest is also the likeliest to come for it.
+  const link = best(all('clairvoyant-combatant').filter(({ target }) => !(me.sureOf ?? []).includes(target)), (x) =>
+    0.5 * goesOn * (0.32 * me.power + 0.2 * threat * (x.power / Math.max(1, ...standing.map(({ power }) => power)))) - price(scene, { limited: true }));
+  if (link?.value > 0) steps.push({ first: true, value: link.value, option: link.option, why: `to foresee what ${link.x.name} does` });
+
+  // Advantage for those who fight beside the illusion: the Cleric, and from level 17 its friends.
+  const shares = me.rules?.includes('improved_duplicity');
+  const helps = (x, foe) => !x.down && x.space && x.strikes?.some(({ melee }) => melee) && gap(x, foe) <= 5 + (x === me ? 0 : x.speed ?? 0);
+  const gains = (foe) => [me, ...(shares ? friends.filter((x) => x !== me) : [])].filter((x) => helps(x, foe)).reduce((sum, x) => sum + 0.32 * x.power, 0);
+  const near = [...standing].sort((a, b) => a.near - b.near)[0];
+  const [double] = all('invoke-duplicity');
+  const value = near && !me.double ? goesOn * gains(near) - price(scene, { limited: true, share: 0.4 }) : 0;
+  const [follow] = all('move-duplicity');
+  if (follow && near && me.double && distance(scene.grid, me.double, near.space) > 5 && gains(near) > 0) {
+    steps.push({ first: true, value: gains(near), option: follow, why: 'to fight beside its illusion' });
+  }
+  if (double && value > 0) steps.push({ first: true, value, option: double, why: 'to fight beside its illusion' });
 }
 
 /** The third group (P53): the Colleges, Domains and Circles that do something in their own turn. */

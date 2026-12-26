@@ -321,7 +321,7 @@ const touches = (at, side, { position: { x, y }, size }) => x < at.x + side && x
 const surging = (state, { id }, word) => state.encounter.marks.some((m) => m.kind === 'surge' && m.on === id && m.word === word);
 /** A Beast Master's companion, while it is up, and what it has been told to do on its turn. */
 export const beastOf = (state, me) => state.encounter.combatants.find((x) => x.summon?.by === me.id && x.summon.source.endsWith(':primal-companion') && !isDead(state, x));
-const told = (state, beast) => state.encounter.marks.find(({ kind, on }) => kind === 'heeding' && on === beast.id)?.word;
+export const heeds = (state, beast) => state.encounter.marks.find(({ kind, on }) => kind === 'heeding' && on === beast.id)?.word;
 
 const SECOND = {
   surge_teleport({ state, me, offer }) {
@@ -412,11 +412,11 @@ const SECOND = {
   },
   command_beast({ state, me, entry, offer }) {
     const beast = beastOf(state, me);
-    if (beast && told(state, beast) !== 'any') offer({}, { label: `${entry.label} (any action)`, target: beast.id });
+    if (beast && heeds(state, beast) !== 'any') offer({}, { label: `${entry.label} (any action)`, target: beast.id });
   },
   beast_strikes({ state, me, entry, offer }) {
     const beast = beastOf(state, me);
-    if (beast && !told(state, beast)) offer({}, { label: entry.label, target: beast.id });
+    if (beast && !heeds(state, beast)) offer({}, { label: entry.label, target: beast.id });
   },
   blessing_of_the_trickster({ state, me, entry, offer, on }) {
     const { on: has } = state.encounter.marks.find(({ kind, by }) => kind === 'sly' && by === me.id) ?? {};

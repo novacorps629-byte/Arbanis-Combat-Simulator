@@ -239,6 +239,8 @@ export function placeWorth(scene, space, goal, range = likedRange(scene), aid = 
   // hides: that is no better than walking there (P38, the Spinwheel).
   const idles = space.altitude < 0 && goal && (me.space.altitude < 0 || feetLeft(scene, goal, space.position) > me.speed);
   let sum = -harm(scene, dangerAt(scene, me, idles ? { ...space, altitude: 0 } : space)) * (cover(scene, space) ? 0.85 : 1) - groundHarm(scene, space);
+  // Under the Snow (P38): wherever it moves to it can hardly be seen or hit, until it attacks.
+  if (me.minds?.snow && (me.minds.snow.under || space.position.x !== me.space.position.x || space.position.y !== me.space.position.y)) sum *= UNDER_SNOW;
   // Fire Form: coming into an enemy's space burns it.
   if (me.minds?.burns) {
     const on = (at, x) => distance(grid, at, x.space) === 0;
@@ -282,6 +284,8 @@ export function placeWorth(scene, space, goal, range = likedRange(scene), aid = 
   return sum;
 }
 const TURNS_TO_MATTER = 25;
+/** The part of the danger that is left with Three-Quarters Cover and Disadvantage against it. */
+const UNDER_SNOW = 0.45;
 /** The part of its best attack that a Legendary Action is worth, on the average. */
 const LOST_USE = 0.6;
 

@@ -899,6 +899,7 @@ function traitPart(state, c) {
     water: has('harmed_by_water') && average(has('harmed_by_water').dice).dice,
     inside: has('incorporeal') && average(has('incorporeal').dice).dice,
     burns: has('entering') && average(has('entering').dice).dice,
+    snow: has('under_snow') && { under: Boolean(c.snowed) },
     drops: has('deed')?.do === 'drop' && { from: has('deed').from, does: dropping(has('deed')) },
   };
   const known = Object.fromEntries(Object.entries(minds).filter(([, value]) => value));

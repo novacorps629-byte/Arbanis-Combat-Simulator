@@ -3127,6 +3127,9 @@
                           "mine": {
                             "type": "boolean"
                           },
+                          "held_before": {
+                            "type": "boolean"
+                          },
                           "or_charmed": {
                             "type": "string"
                           },
@@ -7802,6 +7805,11 @@
                           },
                           "stops": {
                             "type": "boolean"
+                          },
+                          "bursts": {
+                            "type": "integer",
+                            "minimum": 5,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -22055,6 +22063,17 @@
                   "loses"
                 ],
                 "additionalProperties": false
+              },
+              "under_snow": {
+                "type": "boolean"
+              },
+              "feels": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 9007199254740991
+              },
+              "wary": {
+                "type": "boolean"
               },
               "hive": {
                 "type": "object",
@@ -25044,6 +25063,9 @@
                           "mine": {
                             "type": "boolean"
                           },
+                          "held_before": {
+                            "type": "boolean"
+                          },
                           "or_charmed": {
                             "type": "string"
                           },
@@ -29719,6 +29741,11 @@
                           },
                           "stops": {
                             "type": "boolean"
+                          },
+                          "bursts": {
+                            "type": "integer",
+                            "minimum": 5,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -43972,6 +43999,17 @@
                   "loses"
                 ],
                 "additionalProperties": false
+              },
+              "under_snow": {
+                "type": "boolean"
+              },
+              "feels": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 9007199254740991
+              },
+              "wary": {
+                "type": "boolean"
               },
               "hive": {
                 "type": "object",
@@ -46961,6 +46999,9 @@
                           "mine": {
                             "type": "boolean"
                           },
+                          "held_before": {
+                            "type": "boolean"
+                          },
                           "or_charmed": {
                             "type": "string"
                           },
@@ -51636,6 +51677,11 @@
                           },
                           "stops": {
                             "type": "boolean"
+                          },
+                          "bursts": {
+                            "type": "integer",
+                            "minimum": 5,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -65889,6 +65935,17 @@
                   "loses"
                 ],
                 "additionalProperties": false
+              },
+              "under_snow": {
+                "type": "boolean"
+              },
+              "feels": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 9007199254740991
+              },
+              "wary": {
+                "type": "boolean"
               },
               "hive": {
                 "type": "object",
@@ -68878,6 +68935,9 @@
                           "mine": {
                             "type": "boolean"
                           },
+                          "held_before": {
+                            "type": "boolean"
+                          },
                           "or_charmed": {
                             "type": "string"
                           },
@@ -73553,6 +73613,11 @@
                           },
                           "stops": {
                             "type": "boolean"
+                          },
+                          "bursts": {
+                            "type": "integer",
+                            "minimum": 5,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -87806,6 +87871,17 @@
                   "loses"
                 ],
                 "additionalProperties": false
+              },
+              "under_snow": {
+                "type": "boolean"
+              },
+              "feels": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 9007199254740991
+              },
+              "wary": {
+                "type": "boolean"
               },
               "hive": {
                 "type": "object",
@@ -90869,6 +90945,9 @@
                           "mine": {
                             "type": "boolean"
                           },
+                          "held_before": {
+                            "type": "boolean"
+                          },
                           "or_charmed": {
                             "type": "string"
                           },
@@ -95544,6 +95623,11 @@
                           },
                           "stops": {
                             "type": "boolean"
+                          },
+                          "bursts": {
+                            "type": "integer",
+                            "minimum": 5,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -109797,6 +109881,17 @@
                   "loses"
                 ],
                 "additionalProperties": false
+              },
+              "under_snow": {
+                "type": "boolean"
+              },
+              "feels": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 9007199254740991
+              },
+              "wary": {
+                "type": "boolean"
               },
               "hive": {
                 "type": "object",
@@ -113103,6 +113198,9 @@
                             "mine": {
                               "type": "boolean"
                             },
+                            "held_before": {
+                              "type": "boolean"
+                            },
                             "or_charmed": {
                               "type": "string"
                             },
@@ -117778,6 +117876,11 @@
                             },
                             "stops": {
                               "type": "boolean"
+                            },
+                            "bursts": {
+                              "type": "integer",
+                              "minimum": 5,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
@@ -132031,6 +132134,17 @@
                     "loses"
                   ],
                   "additionalProperties": false
+                },
+                "under_snow": {
+                  "type": "boolean"
+                },
+                "feels": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 9007199254740991
+                },
+                "wary": {
+                  "type": "boolean"
                 },
                 "hive": {
                   "type": "object",
@@ -135020,6 +135134,9 @@
                             "mine": {
                               "type": "boolean"
                             },
+                            "held_before": {
+                              "type": "boolean"
+                            },
                             "or_charmed": {
                               "type": "string"
                             },
@@ -139695,6 +139812,11 @@
                             },
                             "stops": {
                               "type": "boolean"
+                            },
+                            "bursts": {
+                              "type": "integer",
+                              "minimum": 5,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
@@ -153948,6 +154070,17 @@
                     "loses"
                   ],
                   "additionalProperties": false
+                },
+                "under_snow": {
+                  "type": "boolean"
+                },
+                "feels": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 9007199254740991
+                },
+                "wary": {
+                  "type": "boolean"
                 },
                 "hive": {
                   "type": "object",
@@ -156937,6 +157070,9 @@
                             "mine": {
                               "type": "boolean"
                             },
+                            "held_before": {
+                              "type": "boolean"
+                            },
                             "or_charmed": {
                               "type": "string"
                             },
@@ -161612,6 +161748,11 @@
                             },
                             "stops": {
                               "type": "boolean"
+                            },
+                            "bursts": {
+                              "type": "integer",
+                              "minimum": 5,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
@@ -175865,6 +176006,17 @@
                     "loses"
                   ],
                   "additionalProperties": false
+                },
+                "under_snow": {
+                  "type": "boolean"
+                },
+                "feels": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 9007199254740991
+                },
+                "wary": {
+                  "type": "boolean"
                 },
                 "hive": {
                   "type": "object",
@@ -178854,6 +179006,9 @@
                             "mine": {
                               "type": "boolean"
                             },
+                            "held_before": {
+                              "type": "boolean"
+                            },
                             "or_charmed": {
                               "type": "string"
                             },
@@ -183529,6 +183684,11 @@
                             },
                             "stops": {
                               "type": "boolean"
+                            },
+                            "bursts": {
+                              "type": "integer",
+                              "minimum": 5,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
@@ -197782,6 +197942,17 @@
                     "loses"
                   ],
                   "additionalProperties": false
+                },
+                "under_snow": {
+                  "type": "boolean"
+                },
+                "feels": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 9007199254740991
+                },
+                "wary": {
+                  "type": "boolean"
                 },
                 "hive": {
                   "type": "object",
@@ -200845,6 +201016,9 @@
                             "mine": {
                               "type": "boolean"
                             },
+                            "held_before": {
+                              "type": "boolean"
+                            },
                             "or_charmed": {
                               "type": "string"
                             },
@@ -205520,6 +205694,11 @@
                             },
                             "stops": {
                               "type": "boolean"
+                            },
+                            "bursts": {
+                              "type": "integer",
+                              "minimum": 5,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
@@ -219773,6 +219952,17 @@
                     "loses"
                   ],
                   "additionalProperties": false
+                },
+                "under_snow": {
+                  "type": "boolean"
+                },
+                "feels": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 9007199254740991
+                },
+                "wary": {
+                  "type": "boolean"
                 },
                 "hive": {
                   "type": "object",

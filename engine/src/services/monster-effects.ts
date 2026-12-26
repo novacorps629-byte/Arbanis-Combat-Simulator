@@ -231,6 +231,17 @@ export function monsterEffects(tools: MonsterTools) {
       const fits = charmed || rule.conditions.some((id) => (rule.mine ? own(id) : has.has(id)));
       if (!fits) return no("refusal.lacks_condition_for");
     }
+    if (
+      rule.held_before &&
+      !e.effects.some(
+        (x) =>
+          x.target === t.id &&
+          x.source === c.id &&
+          x.condition === "grappled" &&
+          Number(x.id.replace("effect-", "")) < (c.turn_from ?? 0),
+      )
+    )
+      return no("refusal.lacks_condition_for");
     if (rule.enemies && (t.id === c.id || t.side === c.side)) return no("refusal.enemies_only");
     if (rule.sees && !tools.canSee(t, c)) return no("refusal.must_see_it");
     if (rule.seen && !tools.canSee(c, t)) return no("refusal.unseen_target");

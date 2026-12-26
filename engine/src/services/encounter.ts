@@ -736,6 +736,20 @@ function groundUnder(ctx: EncounterContext, c: EncounterCombatant): Ground | nul
   return ctx.grid.ground({ ...c.position, altitude: c.altitude }, spaceOf(ctx, c));
 }
 
+/** Under the snow (P38): it is there, and the ground where it is has any. */
+const isSnowed = (ctx: EncounterContext, c: EncounterCombatant): boolean =>
+  c.snowed === true && groundUnder(ctx, c)?.bare !== true;
+
+/**
+ * Feels Footsteps (P38): whether someone on the snow has moved or acted since the start of its own
+ * last turn. Before its first turn it is walking about like anyone else.
+ */
+function isFelt(e: Encounter, ctx: EncounterContext, t: EncounterCombatant): boolean {
+  if (t.altitude || groundUnder(ctx, t)?.bare) return false;
+  const waits = e.round <= 1 && e.order.indexOf(t.id) > e.turn;
+  return waits || t.moved > 0 || t.used.action || t.used.bonus_action || t.used.reaction;
+}
+
 /** A monster's stat block, or `null` for a character. */
 const defOf = (ctx: EncounterContext, c: EncounterCombatant): MonsterDef | null =>
   c.monster === null ? null : monsterDef(ctx, c);
@@ -3880,6 +3894,19 @@ function run(
   const basking = (label: string, view: Combatant, t: EncounterCombatant): Combatant => {
     const spell = spellNamed(label);
     return spell ? subclasses.dazzled(t, burnsOf(spell), view) : view;
+  };
+  /** Not Twice (P38): Advantage against a spell that it has been a target of already. */
+  const notTwice = (t: EncounterCombatant, spell: SpellDef, view: Combatant): Combatant => {
+    const trait = traitWith(defOf(ctx, t), "wary");
+    if (!trait) return view;
+    const met = t.met_spells ?? [];
+    if (!met.includes(spell.id)) {
+      t.met_spells = [...met, spell.id];
+      return view;
+    }
+    const mode = { label: trait.name, mode: "advantage" as const, rolls: ["save" as const] };
+    const modes = [...(view.roll_modes ?? []), { ...mode, abilities: [], against: false }];
+    return { ...view, roll_modes: modes };
   };
   /** The same for a spell: Freedom of Movement keeps magic from holding `t` (p. 134). */
   const guardedFromSpell = (
@@ -8407,6 +8434,37 @@ function run(
     if (!canMove(ctx, c, e)) refuse(message("refusal.cant_move_speed", { name: c.name }));
     const own = speedOf(ctx, c, e);
     const size = spaceOf(ctx, c);
+    // From Below (P38): under the snow to a free space, where it bursts out among whoever is there.
+    if (sweeps.bursts !== undefined) {
+      const there = spaceAt(c, { x: to.x, y: to.y, altitude: 0 });
+      const taken = ctx.grid?.standBlocked(to, size) || spaceTaken(c, { ...to, altitude: 0 });
+      const bare = groundUnder(ctx, c)?.bare || groundUnder(ctx, there)?.bare;
+      if (taken || bare) fail(message("refusal.square_blocked", { x: to.x, y: to.y }));
+      if (gridDistance(c.position, 1, to, 1) > own)
+        refuse(message("refusal.move_more_feet_turn", { name: c.name, left: own }));
+      const before = zoneOccupants();
+      putAt(c, { x: to.x, y: to.y, altitude: 0 });
+      zoneEntries(before);
+      const feet = sweeps.bursts;
+      const near = e.combatants.filter(
+        (x) =>
+          x.id !== c.id &&
+          x.position &&
+          !x.altitude &&
+          !x.ethereal &&
+          !placeOf(e, x.id, c.id) &&
+          !insideOf(e, x.id) &&
+          !outOfFight(ctx, x) &&
+          !groundUnder(ctx, x)?.bare &&
+          (feetApart(ctx, c, x) ?? Number.POSITIVE_INFINITY) <= feet,
+      );
+      return saveEffectOn(
+        c,
+        user,
+        line.name,
+        near.map((x) => x.id),
+      );
+    }
     const over = (feet: number, left: number) => {
       if (feet > left) refuse(message("refusal.move_more_feet_turn", { name: c.name, left }));
     };
@@ -9492,7 +9550,8 @@ function run(
         magic &&
         encounterCombatant(e, c.id, ctx).rules.includes("spells_past_half_cover");
       const counts = (ignored && found !== "total") || past ? undefined : found;
-      return guardedFromSpell(c, t, withCover(encounterCombatant(e, t.id, ctx), counts));
+      const view = withCover(encounterCombatant(e, t.id, ctx), counts);
+      return guardedFromSpell(c, t, notTwice(t, spell, view));
     });
     views.splice(0, views.length, ...evading(targets, views));
     const casting = spell.mechanics?.save;
@@ -14369,6 +14428,7 @@ function run(
         // "The stalker has the Invisible condition" (our addition).
         conditions: def.traits.flatMap((t) => t.always_has ?? []),
         in_lair: action.in_lair ?? false,
+        ...(traitWith(def, "under_snow") ? { snowed: true } : {}),
         ...(action.items?.length ? { items: action.items } : {}),
         auto_legendary_resistance: action.auto_legendary_resistance ?? true,
       });
@@ -14762,6 +14822,7 @@ function run(
         }
       }
       if (!released) c.moved += walked;
+      if (walked && traitWith(defOf(ctx, c), "under_snow")) c.snowed = true;
       if (leapt) c.bounded = true;
       zoneMoveDamage(c, zoneSteps);
       for (const [x, steps] of dragSteps) zoneMoveDamage(x, steps);
@@ -16533,6 +16594,7 @@ function run(
       const c = find(action.id);
       canAct(c);
       acted.add(c.id);
+      delete c.snowed; // It breaks the surface to attack (Under the Snow; P38).
       const legend = legendaryLine(encounterCombatant(e, c.id, ctx));
       if (legend && ![...legend.attacks, legend.uses].includes(action.attack))
         fail(message("refusal.not_in_legendary", { name: c.name, action: legend.name }));
@@ -16671,6 +16733,7 @@ function run(
       canAct(c);
       if (c.expended.includes(action.ability))
         refuse(message("refusal.hasnt_recharged", { name: c.name, ability: action.ability }));
+      delete c.snowed;
       const own = encounterCombatant(e, c.id, ctx);
       const legend = legendaryLine(own);
       // A legendary action's own save, or the ability that it uses (P33).
@@ -18852,8 +18915,14 @@ export function speedOf(
     );
     const lent = (which: SpeedKind) => (which === "walk" ? c.summon?.speed : undefined);
     const chain = (which: SpeedKind) => (c.summon?.chain_master?.speed === which ? 40 : 0);
+    const { speed: speeds, traits } = monsterDef(ctx, c);
+    // Under the Snow (P38): its Burrow Speed is for snow, and it moves with it wherever there is any.
+    const snowy = traits.some((t) => t.under_snow);
+    const digs = snowy && !conditionsOf(ctx, c).has("prone") && !groundUnder(ctx, c)?.bare;
+    const written = (which: SpeedKind) =>
+      snowy && which === "burrow" ? 0 : speeds[which === "walk" && digs ? "burrow" : which];
     const plain = (which: SpeedKind) =>
-      stopped ? 0 : Math.max(lent(which) ?? monsterDef(ctx, c).speed[which] ?? 0, chain(which));
+      stopped ? 0 : Math.max(lent(which) ?? written(which) ?? 0, chain(which));
     own = c.items?.length
       ? (which) =>
           which === "burrow" ? plain(which) : speedWithItems(c, ctx.catalog, which, plain)
@@ -19085,6 +19154,7 @@ function skipToActive(
     }
     e.turn = index;
     resetTurn(c);
+    c.turn_from = e.next_effect;
     return c;
   }
   return fail(message("refusal.no_one_left_take"));
@@ -19486,6 +19556,25 @@ function ownSenses(ctx: EncounterContext, c: EncounterCombatant): Senses {
 }
 
 /**
+ * Whether `c` can tell where `t` is when one of them is a creature of the snow (P38): nobody sees
+ * what is under it, and what hunts there goes by footsteps. `null`: neither of them is.
+ */
+function seesSnow(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  t: EncounterCombatant,
+): boolean | null {
+  if (c.id === t.id) return null;
+  if (isSnowed(ctx, t)) return false;
+  const feels = traitWith(defOf(ctx, c), "feels")?.feels;
+  if (feels === undefined || !c.position || !t.position) return null;
+  const feet = feetApart(ctx, c, t) ?? 0;
+  const { blindsight } = sensesOf(e, ctx, c);
+  return feet <= blindsight || (feet <= feels && isFelt(e, ctx, t));
+}
+
+/**
  * Whether nothing on the caller's `grid` (walls, smoke, darkness) keeps `c` from seeing `t`'s
  * space. Always true without a `grid`; the Blinded and Invisible conditions aren't looked at.
  */
@@ -19496,6 +19585,8 @@ export function seesSpace(
   t: EncounterCombatant,
 ): boolean {
   if (groundBetween(c, t, feetApart(ctx, c, t) ?? 0)) return false;
+  const snow = seesSnow(e, ctx, c, t);
+  if (snow !== null) return snow;
   if (!ctx.grid || !c.position || !t.position) return true;
   const walls = sightWallsOf(e, ctx, c);
   return ctx.grid.look(gridSpace(ctx, c), sensesAgainst(e, ctx, c, t), gridSpace(ctx, t), walls)
@@ -19515,6 +19606,8 @@ export function canSee(
 ): boolean {
   if (c.id === t.id) return true;
   if (groundBetween(c, t, feetApart(ctx, c, t) ?? 0)) return false;
+  const snow = seesSnow(e, ctx, c, t);
+  if (snow !== null) return snow;
   const blinded = conditionsOf(ctx, c).has("blinded");
   // Faerie Fire: "can't benefit from the Invisible condition".
   const invisible =
@@ -20084,6 +20177,8 @@ export function moverOf(
     ? e.zones.flatMap((z) => (["wall-of-force", "forcecage"].includes(z.spell) ? z.segments : []))
     : [];
   const clings = !!traitWith(def, "clings");
+  const snowy = !!traitWith(def, "under_snow");
+  const bareAt = (at: AirPoint) => ctx.grid?.ground?.(at, size).bare === true;
   const onIce = traitWith(def, "ice_walk") ? { on_ice: true } : {};
   const levels = new Map<number, Terrain>();
   const terrain = (altitude: number): Terrain => {
@@ -20201,6 +20296,8 @@ export function moverOf(
       // As mist, "it can't pass through liquid" (p. 336): it has to stay above water.
       if (mist && !to.altitude && ctx.grid?.water?.({ x: to.x, y: to.y }, size))
         return { why: message("refusal.mist_water", { name: c.name }).text };
+      // "Snow swimmers never come up onto" rock or ice (P38).
+      if (snowy && !bareAt(from) && bareAt(to)) return { why: `${c.name} stays in the snow` };
       if (upended) return { why: `${c.name} hangs in the air` };
       const circle = circles.find(
         (x) => x.squares.has(squareKey(to)) !== x.squares.has(squareKey(from)),
@@ -20708,6 +20805,9 @@ export function mapCover(
           creatures,
           screens,
         );
+  // Under the Snow (P38): "it has Three-Quarters Cover".
+  if (isSnowed(ctx, t) && !["three_quarters", "total"].includes(r.degree))
+    return { degree: "three_quarters", by: null };
   return { degree: r.degree, by: r.by === null ? null : (others[r.by]?.name ?? null) };
 }
 

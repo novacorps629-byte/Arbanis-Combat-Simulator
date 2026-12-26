@@ -86,7 +86,7 @@ const WORKING_KEYS = [
   'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground',
   'blurred', 'always_has', 'reactive', 'magic_proof', 'opened_by', 'bound',
   'adhesive', 'origin', 'deed', 'reacts', 'heads', 'head_reactions', 'limbs',
-  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters',
+  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary',
 ];
 
 const modifier = (score) => Math.floor((score - 10) / 2);
@@ -1110,9 +1110,12 @@ export function unreadPart(entry, origin = null) {
   if ((here?.length ?? 0) > (read?.length ?? 0)) return '';
   // Glass Antlers (P38): `shatters` says when its save comes, and what is lost.
   if (entry.shatters) return '';
+  // From Below (P38): `sweeps.bursts` has where it goes and whom it catches there.
+  if (entry.save?.sweeps?.bursts) return again.left.replace(/The [\w -]+ burrows up to its Speed and bursts out of the snow\.\s*/, '').replace(/Whom it targets: "each creature on snow within \d+ feet of where it comes up\.?"\.?/, '').trim();
   // Ring Bite (P38): `busy` and `advantage` hold what the reader leaves as text.
   const { busy, advantage } = entry.attack ?? {};
-  return busy?.others && advantage === 'grappled' ? again.left.replace(/While grappling, the [\w -]+ can bite only that target, and has Advantage on attack rolls against it\.\s*/, '') : again.left;
+  if (!busy?.others) return again.left;
+  return again.left.replace(advantage === 'grappled' ? /While grappling, the [\w -]+ can bite only that target, and has Advantage on attack rolls against it\.\s*/ : /While grappling, the [\w -]+ can bite only that target\.\s*/, '').trim();
 }
 
 // How a Legendary Action begins that moves: "The dragon moves up to half its Speed, and it makes ...",

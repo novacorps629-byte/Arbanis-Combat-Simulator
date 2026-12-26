@@ -2583,6 +2583,20 @@
                           "before"
                         ]
                       },
+                      "snowed": {
+                        "type": "boolean"
+                      },
+                      "met_spells": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "turn_from": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
                       "shattered": {
                         "type": "boolean"
                       },

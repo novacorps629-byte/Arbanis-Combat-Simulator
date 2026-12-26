@@ -300,7 +300,7 @@ test('Command the Pack: a stalker or chewer attacks, or moves, with its own Reac
   assert.ok(find(state, 'deep-listener').used.bonus_action);
   assert.equal(uses(change(state, (_, get) => { get('deep-listener').used.bonus_action = false; }), 'Command the Pack').length, 0, 'it has no other Reaction');
   const far = standing(fight(['deep-listener A1', 'deep-stalker A3'], ['weak M3']), 'deep-listener');
-  const [move] = uses(far, 'Command the Pack');
+  const move = uses(far, 'Command the Pack').find(({ action }) => !action.attack);
   const moved = taking(far, move).state;
   assert.equal(feetApart(far, 'deep-stalker', 'weak') - feetApart(moved, 'deep-stalker', 'weak'), 40);
   assert.ok(find(moved, 'deep-stalker').used.reaction);
@@ -311,4 +311,71 @@ test('Hive Mind: the pack loses it when its last Deep Listener dies', () => {
   const immune = (state) => viewOf(state, 'deep-chewer').condition_immunities;
   assert.ok(immune(start).includes('charmed'));
   assert.ok(!immune(change(start, (_, get) => Object.assign(get('deep-listener'), { hp: 0, defeated: true }))).includes('charmed'));
+});
+
+// --- the Snow Swimmer -----------------------------------------------------------------------------
+
+const inSnow = (at = 'F1', more = () => {}, id = 'snow-swimmer') => turnOf(fight([`${id} A1`], [`weak ${at}`, 'strong H1']), id, more);
+test('Under the Snow: it is unseen there with Three-Quarters Cover, until it attacks', () => {
+  const start = inSnow('D1');
+  const under = taking(dice(turnOf(start, 'weak'), [15, 15]), attackWith('weak', 'acid', 'snow-swimmer')).events;
+  assert.equal(attackOf(under, 'weak').ac, 20);
+  assert.equal(attackOf(under, 'weak').mode, 'disadvantage');
+  const { state } = hitting(start, 'snow-swimmer', 'Slam');
+  const up = taking(dice(turnOf(state, 'weak'), [15, 15]), attackWith('weak', 'acid', 'snow-swimmer')).events;
+  assert.equal(attackOf(up, 'weak').ac, 15);
+  assert.notEqual(attackOf(up, 'weak').mode, 'disadvantage');
+  const away = legalOptions(turnOf(state, 'snow-swimmer')).find(({ action }) => action.type === 'move');
+  assert.ok(find(taking(turnOf(state, 'snow-swimmer'), away).state, 'snow-swimmer').snowed, 'under it again once it moves');
+});
+
+test('Under the Snow: its Burrow Speed is for snow, and it is slow on rock', () => {
+  assert.equal(speedsOf(inSnow(), find(inSnow(), 'snow-swimmer')).walk, 50);
+  const rock = { ...from.maps.get('open-field-20x12'), id: 'bare-rock', floor: 'rock' };
+  from.maps.set('bare-rock', rock);
+  const state = turnOf(fight(['snow-swimmer A1'], ['weak F1'], { map: 'bare-rock' }), 'snow-swimmer');
+  assert.equal(speedsOf(state, find(state, 'snow-swimmer')).walk, 10);
+  assert.equal(uses(state, 'From Below').length, 0);
+});
+
+test("Feels Footsteps: it attacks with Disadvantage someone 10 feet away who hasn't moved or acted", () => {
+  const still = inSnow('E1', (copy, get) => { copy.encounter.round = 2; Object.assign(get('weak'), { moved: 0, used: { action: false, bonus_action: false, reaction: false } }); });
+  assert.equal(attackOf(hitting(still, 'snow-swimmer', 'Slam').events, 'snow-swimmer').mode, 'disadvantage');
+  const walked = change(still, (_, get) => { get('weak').moved = 5; });
+  assert.notEqual(attackOf(hitting(walked, 'snow-swimmer', 'Slam').events, 'snow-swimmer').mode, 'disadvantage');
+});
+
+test('From Below: it comes up among them, and each within 10 feet saves or is hurt and Prone', () => {
+  const start = inSnow('J1');
+  const option = uses(start, 'From Below').find(({ action, does }) => does.parts.length === 2 && action.path);
+  const { state, events } = taking(start, option);
+  assert.equal(roll(events, 'save', 'weak').dc, 16);
+  assert.ok(hurtBy(events, 'weak') > 2 * hurtBy(events, 'strong') - 2 && hurtBy(events, 'strong') > 0, 'half on a success');
+  assert.ok(conditionsOf(state, 'weak').includes('prone') && !conditionsOf(state, 'strong').includes('prone'));
+  assert.ok(feetApart(state, 'snow-swimmer', 'weak') <= 10);
+});
+
+test('Swallow: only someone it has held since before this turn', () => {
+  const start = inSnow('D1');
+  const { state } = hitting(start, 'snow-swimmer', 'Bite');
+  assert.ok(conditionsOf(state, 'weak').includes('grappled'));
+  assert.equal(uses(state, 'Swallow').length, 0, 'not in the turn of the bite');
+  const later = untilTurnOf(untilTurnOf(state, 'weak').state, 'snow-swimmer').state;
+  const { state: eaten } = taking(later, uses(later, 'Swallow')[0]);
+  assert.ok(conditionsOf(eaten, 'weak').includes('swallowed'));
+});
+
+test('Not Twice: it has Advantage on its save the second time a spell is cast at it', () => {
+  const start = fight(['snow-swimmer A1'], ['mage K3']);
+  const cast = (state) => {
+    const now = turnOf(state, 'mage', (_, get) => { get('mage').used.action = false; });
+    const bolt = legalOptions(now, { moves: false }).find(({ action }) => action.spell === 'fireball');
+    return taking(now, { ...bolt, action: { ...bolt.action, area: { point: { x: 1, y: 1 } } } });
+  };
+  const first = cast(start);
+  assert.ok(find(first.state, 'snow-swimmer').met_spells?.length);
+  const second = cast(first.state);
+  const [a, b] = [first, second].map(({ events }) => roll(events, 'save', 'snow-swimmer'));
+  assert.notEqual(a.mode, 'advantage');
+  assert.equal(b.mode, 'advantage');
 });

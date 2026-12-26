@@ -290,6 +290,12 @@ export const EncounterCombatantSchema = z.object({
   // P38.
   /** Who has damaged its side since the start of its turn, and in the round before that. */
   wronged: z.object({ now: z.array(z.string()), before: z.array(z.string()) }).optional(),
+  /** It is under the snow, as long as there is any where it is. */
+  snowed: z.boolean().optional(),
+  /** The spells that it has been a target of, for whoever is wary of them. */
+  met_spells: z.array(z.string()).optional(),
+  /** The number of the first effect that could begin on its turn, to tell what it held before. */
+  turn_from: z.int().optional(),
   /** What could shatter of its body has. */
   shattered: z.boolean().optional(),
   /** Its nerve has broken: it flees for the rest of the fight. */

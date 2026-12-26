@@ -72,7 +72,7 @@ export function withMultiattack(state, me, entry) {
 
 /** Why an ability can't be used as part of the Multiattack as the option says, or null. */
 export function abilityRefusal(state, me, action) {
-  if (action.type === 'deed' && action.to && !placesFor(state, me, action).some(({ to }) => to === squareName(action.to))) {
+  if (action.type === 'deed' && action.to && !action.ally && !placesFor(state, me, action).some(({ to }) => to === squareName(action.to))) {
     return `${me.name} can't get to ${squareName(action.to)} with ${plain(action.ability)}.`;
   }
   // "touches another creature with its horn" (Unicorn's Blessing).
@@ -423,6 +423,7 @@ function addSweeps(state, me, { cost, name, sweeps }, add) {
     }
   }
   const does = effectOf(state, { type: 'save_action', id: me.id, ability: name });
+  if (sweeps.bursts && does) return addBursts(state, me, { cost, name, feet, others, does, within: sweeps.bursts }, add);
   // Nobody leaps out of the ground.
   if (!does || (sweeps.leap && me.altitude < 0)) return;
   for (const [group, paths] of groups) {
@@ -434,6 +435,33 @@ function addSweeps(state, me, { cost, name, sweeps }, add) {
       kind: 'ability', named: `${name}:${group}`, cost, label: `${name} through ${names} to ${squareName(path.at(-1))}`,
       does: { roll: 'save', damage: { ...NOTHING }, range: 0, limited: does.limited, far: feet, lands: { ...path.at(-1) }, parts: ids.map((target) => ({ target, does: { ...does, range: 10_000 } })) },
       action: { type: 'save_action', id: me.id, ability: name, path },
+    }));
+  }
+}
+
+/** From Below (P38): one option for each group that it can burst out among, with no friend in it. */
+function addBursts(state, me, { cost, name, feet, others, does, within }, add) {
+  const { grid } = around(state);
+  const own = spaceOf(state, me.id);
+  const far = Math.floor(feet / 5);
+  const groups = new Map();
+  for (let dx = -far; dx <= far; dx++) {
+    for (let dy = -far; dy <= far; dy++) {
+      const to = { x: own.position.x + dx, y: own.position.y + dy };
+      if (to.x < 0 || to.y < 0 || to.x + own.size > grid.width || to.y + own.size > grid.height) continue;
+      const near = others.filter((x) => !x.altitude && feetBetween(state, spaceOf(state, me.id, to), spaceOf(state, x.id)) <= within);
+      if (!near.length || near.some((x) => x.side === me.side)) continue;
+      const group = near.map(({ id }) => id).join('+');
+      groups.set(group, [...(groups.get(group) ?? []), { to, away: Math.max(Math.abs(dx), Math.abs(dy)) }]);
+    }
+  }
+  for (const [group, places] of groups) {
+    const ids = group.split('+');
+    places.sort((a, b) => a.away - b.away);
+    places.slice(0, 4 * TRIES).some(({ to }) => add({
+      kind: 'ability', named: `${name}:${group}`, cost, label: `${name} at ${squareName(to)}, among ${ids.map((id) => memberOf(state, id).name).join(' and ')}`,
+      does: { roll: 'save', damage: { ...NOTHING }, range: 0, limited: does.limited, far: feet, lands: to, parts: ids.map((target) => ({ target, does: { ...does, range: 10_000 } })) },
+      action: { type: 'save_action', id: me.id, ability: name, path: [to] },
     }));
   }
 }

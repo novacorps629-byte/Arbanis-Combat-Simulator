@@ -3582,6 +3582,8 @@ export const MonsterTargetsSchema = z.strictObject({
   /** It has one of these conditions, from the monster itself with `mine`. */
   conditions: z.array(z.string()).optional(),
   mine: z.boolean().optional(),
+  /** It has Grappled the target since before this turn (the Snow Swimmer's Swallow; P38). */
+  held_before: z.boolean().optional(),
   /** Or it's Charmed by the monster's spell of this name, and so willing (a vampire's Bite; P32). */
   or_charmed: z.string().optional(),
   /** "each enemy": its own side is left out. */
@@ -3946,6 +3948,11 @@ const MonsterActionObject = z.strictObject({
           leap: z.int().optional(),
           costs: z.int().optional(),
           stops: z.boolean().optional(),
+          /**
+           * Or it goes under the snow to a free space, and the save is for each creature on the snow
+           * within so many feet of where it bursts out (From Below; P38).
+           */
+          bursts: z.int().min(5).optional(),
         })
         .optional(),
     })
@@ -4179,6 +4186,18 @@ const MonsterActionObject = z.strictObject({
       loses: z.enum(DAMAGE_TYPES),
     })
     .optional(),
+  /**
+   * It moves under the snow with its Burrow Speed: any ground but ice, water or a map whose floor is
+   * rock. There nobody sees it and it has Three-Quarters Cover, until it attacks (Under the Snow; P38).
+   */
+  under_snow: z.boolean().optional(),
+  /**
+   * Beyond its Blindsight it senses only creatures on snow within so many feet, and none that has
+   * neither moved nor acted since the start of its own last turn (Feels Footsteps; P38).
+   */
+  feels: z.int().min(5).optional(),
+  /** Advantage on saves against any spell that it has been a target of already (Not Twice; P38). */
+  wary: z.boolean().optional(),
   /** Immune to these conditions while an ally with this stat block is still up (Hive Mind; P38). */
   hive: z.strictObject({ monster: z.string(), conditions: z.array(z.string()).min(1) }).optional(),
   /** The ground in an Emanation of so many feet is Difficult Terrain (Aberrant Ground). */

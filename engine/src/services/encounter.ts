@@ -715,6 +715,84 @@ function groundUnder(ctx: EncounterContext, c: EncounterCombatant): Ground | nul
   return ctx.grid.ground({ ...c.position, altitude: c.altitude }, spaceOf(ctx, c));
 }
 
+/** Whether a creature is underwater: all of it in the water, by the caller's map (our addition). */
+export function isUnderwater(ctx: EncounterContext, c: EncounterCombatant): boolean {
+  if (ctx.settings?.swimming === "surface" || !c.position || c.altitude) return false;
+  return ctx.grid?.water?.(c.position, spaceOf(ctx, c)) ?? false;
+}
+
+/** Whether a creature has a Swim Speed, also while something stops it from moving (our addition). */
+export function hasSwimSpeed(ctx: EncounterContext, c: EncounterCombatant, e: Encounter): boolean {
+  if (modifiersOn(e, c.id).some(({ modifier: m }) => m.speeds?.swim)) return true;
+  if (c.monster === null) {
+    const ref = characterRef(ctx, c);
+    const free = { ...ref.state, conditions: [] };
+    return computePlaySheet(ref.build, free, ctx.catalog).special_speeds.swim > 0;
+  }
+  if (c.summon?.chain_master?.speed === "swim") return true;
+  const { speed } = monsterDef(ctx, c);
+  return speedWithItems(c, ctx.catalog, "swim", (kind) => speed[kind] ?? 0) > 0;
+}
+
+/** Kinds of weapon in stat blocks that the weapons table doesn't have ("Necrotic Sword", "Harpoon"). */
+const OTHER_WEAPONS =
+  /(?:^| )(?:Axe|Blade|Bow|Chain|Cudgel|Fork|Hammer|Harpoon|Staff|Sword)(?: |$)/;
+
+/**
+ * Whether an attack's name is that of a weapon (our addition): one in the weapons table, as in
+ * "Ritual Sickle", or another kind. A stat block doesn't say which of its attacks are weapons'.
+ */
+export const namesWeapon = (catalog: Catalog, attack: string): boolean =>
+  OTHER_WEAPONS.test(attack) ||
+  Object.values(catalog.weapons).some(({ name }) => ` ${attack} `.includes(` ${name} `));
+
+/** Whether an attack is one with a weapon, of a character or of a stat block (our addition). */
+export const isWeaponAttack = (catalog: Catalog, line: AttackLine): boolean =>
+  !line.spell_attack && (line.weapon || namesWeapon(catalog, line.name));
+
+/**
+ * SRD "Impeded Weapons" (p. 16; our addition): Disadvantage underwater with a ranged weapon, and
+ * with a melee weapon that doesn't deal Piercing damage for whoever lacks a Swim Speed.
+ */
+function isImpeded(
+  ctx: EncounterContext,
+  e: Encounter,
+  c: EncounterCombatant,
+  line: AttackLine,
+  ranged: boolean,
+): boolean {
+  if (!isUnderwater(ctx, c) || !isWeaponAttack(ctx.catalog, line)) return false;
+  if (ranged) return true;
+  // The weapon's own damage type, whatever this attack turns it into (True Strike).
+  const own = encounterCombatant(e, c.id, ctx).attacks.find(({ name }) => name === line.name);
+  return (own ?? line).damage_type !== "piercing" && !hasSwimSpeed(ctx, c, e);
+}
+
+/**
+ * A creature's view underwater (SRD p. 16; our addition). "Anything underwater has Resistance to
+ * Fire damage", and a ranged attack with a weapon "automatically misses a target beyond the
+ * weapon's normal range", so it reaches no farther.
+ */
+function withWater(ctx: EncounterContext, c: EncounterCombatant, view: Combatant): Combatant {
+  if (!isUnderwater(ctx, c)) return view;
+  const resistances = view.defenses.resistances ?? [];
+  const safe = resistances.includes("fire") || resistances.includes("all");
+  return {
+    ...view,
+    ...(safe
+      ? {}
+      : { soaked: true, defenses: { ...view.defenses, resistances: [...resistances, "fire"] } }),
+    attacks: view.attacks.map((line) =>
+      line.range && isWeaponAttack(ctx.catalog, line)
+        ? { ...line, range: { normal: line.range.normal, long: line.range.normal } }
+        : line,
+    ),
+  };
+}
+
+/** "Being underwater doesn't grant Resistance to this Fire damage" (our addition). */
+const BOILS = /Being\s+underwater\s+doesn't\s+grant\s+Resistance/;
+
 /** A monster's stat block, or `null` for a character. */
 const defOf = (ctx: EncounterContext, c: EncounterCombatant): MonsterDef | null =>
   c.monster === null ? null : monsterDef(ctx, c);
@@ -1028,12 +1106,16 @@ function withDodge(
   c: EncounterCombatant,
   plain: Combatant,
 ): Combatant {
-  let modified = withTraits(
-    withModifiers(encounter, c, withReaction(ctx, encounter, c, plain)),
+  let modified = withWater(
+    ctx,
     c,
-    defOf(ctx, c),
-    () => groundUnder(ctx, c),
-    () => lightOn(ctx, c),
+    withTraits(
+      withModifiers(encounter, c, withReaction(ctx, encounter, c, plain)),
+      c,
+      defOf(ctx, c),
+      () => groundUnder(ctx, c),
+      () => lightOn(ctx, c),
+    ),
   );
   // Conjure Animals: Advantage on Strength saves "while you're within 5 feet of the pack".
   const { position } = c;
@@ -2084,6 +2166,12 @@ function run(
     }));
   /** Whose damage the dice are, while the action of one creature is being carried out. */
   let damager: EncounterCombatant | null = null;
+  /** Whoever does damage that being underwater doesn't lessen, with the ability it uses now. */
+  let boiling: EncounterCombatant | null = null;
+  const startsBoiling = (c: EncounterCombatant, ability: string): void => {
+    const used = defOf(ctx, c)?.actions.find(({ name }) => name === ability);
+    boiling = used && BOILS.test(used.text) ? c : null;
+  };
   /** Whose zone does the damage being applied now, if one does. */
   let zoneOwner: EncounterCombatant | null = null;
   /** Hit Points come back now, and not by a spell. */
@@ -2916,6 +3004,19 @@ function run(
         // A witch's charms and curses (P35): Straw Double, Witch's Brand, Corn Dolly.
         if (witch.strawDouble(c, toTake(c, given), source)) continue;
         given = unresisted(c, given);
+        if (boiling && boiling === source && encounterCombatant(e, c.id, ctx).soaked) {
+          const { amount = 0, damage_type: type } = given;
+          const parts = given.instances ?? [{ amount, type: type ?? null }];
+          given = {
+            type: "damage",
+            critical: given.critical,
+            ...(given.resistances ? { resistances: given.resistances } : {}),
+            ...(given.immunities ? { immunities: given.immunities } : {}),
+            instances: parts.map((d) =>
+              d.type === "fire" ? { ...d, ignores_resistance: true } : d,
+            ),
+          };
+        }
         const more = toTake(c, given) > 0 ? witch.brand(c) : null;
         if (more) {
           const { amount = 0, damage_type: type } = given;
@@ -6673,6 +6774,8 @@ function run(
       return { modes, within_5ft, ally_adjacent };
     }
     modes.push(...sightModes(c, t));
+    if (isImpeded(ctx, e, c, line, ranged))
+      modes.push(modeReason("disadvantage", message("reason.underwater", { name: c.name })));
     within_5ft ??= distance <= 5;
     if (!ranged) {
       // An Opportunity Attack happens just before the target leaves the reach.
@@ -7225,6 +7328,7 @@ function run(
     },
   ): AttackResult => {
     let t = announced;
+    startsBoiling(c, attackName);
     let attacker = encounterCombatant(e, c.id, ctx);
     const { changed } = options;
     if (changed) {
@@ -15537,6 +15641,9 @@ function run(
       const effective = attackMode(view, null, {
         within_5ft: d <= 5,
         modes: [
+          ...(isImpeded(ctx, e, c, line, !melee)
+            ? [modeReason("disadvantage", message("reason.underwater", { name: c.name }))]
+            : []),
           ...(near
             ? [modeReason("disadvantage", message("reason.within_5ft", { name: near.name }))]
             : []),
@@ -16371,6 +16478,7 @@ function run(
             }),
           );
         }
+        startsBoiling(c, action.ability);
         result = saveEffectOn(c, user, action.ability, targets, action.cover, !!action.area);
       }
       if (!readied) c.used[cost] = true;

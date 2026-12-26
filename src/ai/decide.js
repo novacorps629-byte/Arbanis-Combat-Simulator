@@ -25,7 +25,7 @@ import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js'
 import { wildSteps } from './wild.js';
 import { monsterSteps } from './monsters.js';
 import { answerFor } from './react.js';
-import { inOrder, playForward, undoes } from './ahead.js';
+import { inOrder, playForward, rousedBy, undoes } from './ahead.js';
 import { aidOf, bestFrom, extrasOf, feetOut, goalOf, goesWith, likedRange, slotOf, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
 import { dangerAt, harm, lookAt, price, ruleWorth, shareLost, worth, worthOn } from './score.js';
 
@@ -156,7 +156,8 @@ function takeTurn(state, scene, ahead) {
         // A smite is for the hit it has just made, and what is free can still come after it.
         const now = planned && use.entry.does.smites && others.some(({ id }) => id === optionOf(whole).id || id === use.entry.id) ? here.does.free?.value ?? 0 : 0;
         // A charm that the attacks would end comes after them.
-        if (undoes(here.does.main, whole)) add(Math.min(whole.value, here.does.main.value / 2), optionOf(whole), 'from here');
+        if (slot === 'main' && rousedBy(here.does.bonus, whole)) add(Math.min(whole.value, here.does.bonus.value / 2), optionOf(whole), 'from here');
+        else if (undoes(here.does.main, whole)) add(Math.min(whole.value, here.does.main.value / 2), optionOf(whole), 'from here');
         else add(whole.value + early + now, optionOf(whole), 'from here');
       }
     }

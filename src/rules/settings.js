@@ -33,6 +33,9 @@ const SETTINGS = {
   // D68: whether the extra movement of a Dash with a Fly, Climb or Swim Speed is for 'any' movement,
   // or for its 'own' speed only.
   'dash.special': { value: 'any', isRight: (value) => ['any', 'own'].includes(value) },
+  // D231: whether whoever swims in deep water fights 'underwater' (page 16), or at the 'surface', where
+  // nothing changes.
+  'water.swimmers': { value: 'underwater', isRight: (value) => ['underwater', 'surface'].includes(value) },
   // D94: whether someone with a weapon that reaches 10 feet can make an Opportunity Attack only when
   // a creature leaves its 'longest' reach, or also when it leaves the 5 feet of 'each' shorter one.
   'opportunity.reach': { value: 'longest', isRight: (value) => ['longest', 'each'].includes(value) },

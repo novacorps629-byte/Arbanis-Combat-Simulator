@@ -104,7 +104,7 @@
       },
       {
         "name": "Steam Breath",
-        "text": "_Constitution Saving Throw:_ DC {if(class_level >= 14, spell_dc, 10)}, each creature in a 15-foot Cone. _Failure:_ 2d4{if(class_level >= 14, ' + ', '')}{if(class_level >= 14, pb, '')} Fire damage, and the target's Speed decreases by 10 feet until the end of the mephit's next turn. _Success:_ Half damage only.",
+        "text": "_Constitution Saving Throw:_ DC {if(class_level >= 14, spell_dc, 10)}, each creature in a 15-foot Cone. _Failure:_ 2d4{if(class_level >= 14, ' + ', '')}{if(class_level >= 14, pb, '')} Fire damage, and the target's Speed decreases by 10 feet until the end of the mephit's next turn. _Success:_ Half damage only. _Failure or Success:_ Being underwater doesn't grant Resistance to this Fire damage.",
         "recharge": "6",
         "save": {
           "ability": "con",

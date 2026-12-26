@@ -110,7 +110,7 @@ export function effectOf(state, action) {
   const who = action.id;
   const me = memberOf(state, who);
   if (action.type === 'attack') {
-    const does = attackEffect(viewOf(readyHands(state, action), who), action, () => martialChoices(state, me, action));
+    const does = attackEffect(viewOf(readyHands(state, action), who), action, () => martialChoices(state, me, action), around(state).catalog);
     const attack = does && blockOf(state, me)?.actions.find(({ name, attack: strikes }) => strikes && name === action.attack)?.attack;
     return attack ? { ...does, ...hitEffect({ ...attack, name: action.attack }) } : does;
   }
@@ -162,7 +162,7 @@ function assassinPart(state, me) {
   };
 }
 
-function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus, two_handed: twoHanded, riders = [] }, choices) {
+function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus, two_handed: twoHanded, riders = [] }, choices, catalog) {
   const line = view.attacks.find(({ name }) => name === attack);
   if (!line) return null;
   const parts = (light && line.light_extra_damage_parts) || (cleave && line.cleave_damage_parts)
@@ -177,6 +177,8 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
     ...(line.mastery === 'Graze' && line.ability ? { onMiss: Math.max(0, view.modifiers[line.ability]) } : {}),
     // Its own gear gives it Disadvantage: too heavy a weapon, or armor it isn't trained with.
     ...(line.too_heavy || (view.untrained_armor && ['str', 'dex'].includes(line.ability)) ? { tooHeavy: true } : {}),
+    // What water does to it (page 16).
+    ...(engine.isWeaponAttack(catalog, line) ? { weapon: line.damage_type === 'piercing' ? 'piercing' : 'other' } : {}),
     // Extra damage it may ask for, such as Colossus Slayer or Sneak Attack.
     ability: line.ability,
     ...(line.pact_weapon ? { pact: true } : {}),
@@ -913,7 +915,13 @@ function traitPart(state, c) {
     burns: has('entering') && average(has('entering').dice).dice,
   };
   const known = Object.fromEntries(Object.entries(minds).filter(([, value]) => value));
-  return { ...(Object.keys(known).length ? { minds: known } : {}), ...shieldCost(def) };
+  return { ...(Object.keys(known).length ? { minds: known } : {}), ...burstOf(def), ...shieldCost(def) };
+}
+
+/** What a creature does to whoever is beside it as it dies, on the average, such as a mephit's Death Burst. */
+function burstOf(def) {
+  const { save } = def?.traits.find(({ trigger, save: x }) => trigger === 'death' && x?.area && x.damage.length) ?? {};
+  return save ? { bursts: { feet: save.area.size, damage: 0.7 * save.damage.reduce((sum, part) => sum + part.average, 0) } } : {};
 }
 
 /** What Shield costs a stat block that casts it (Protective Magic): one of its uses, or nothing. */
@@ -985,8 +993,9 @@ function witchPart(state, c) {
   const line = viewOf(state, c.id).spellcasting.find(({ list }) => list === 'witch');
   if (!line) return {};
   const pet = state.encounter.combatants.find((x) => x.summon?.by === c.id && x.summon.source.endsWith(':familiar-bond'));
-  const { bites, ripens } = biteOf(sheetOf(state, c.character));
-  return { dc: line.save_dc, ...(bites || ripens ? { bites, ripens } : {}), ...(pet ? { familiar: pet.id } : {}) };
+  const sheet = sheetOf(state, c.character);
+  const { bites, ripens } = biteOf(sheet);
+  return { dc: line.save_dc, ...(bites || ripens ? { bites, ripens, festers: FESTERS.map((n) => n + sheet.proficiency_bonus) } : {}), ...(pet ? { familiar: pet.id } : {}) };
 }
 
 /** A Beast Master's companion, with what it has been told to do, or where a Cleric's illusion is (P53). */
@@ -1042,6 +1051,8 @@ export function ownPart(state, id) {
     // Turns that Time Stop still gives it, in which it can do nothing to anyone else.
     ...(c.time_stop ? { stopped: c.time_stop.left } : {}),
     flies: budgets.fly > 0,
+    // In deep water it fights underwater (page 16), which matters less with a Swim Speed.
+    ...(around(state).map.water.size && state.settings['water.swimmers'] === 'underwater' ? { dives: { swims: engine.hasSwimSpeed(context(state), c, state.encounter) } } : {}),
     // A familiar can't attack, but it can take the Help action (page 130).
     helper: Boolean(c.summon?.cannot_attack),
     // Told by a Suggestion to leave.

@@ -728,6 +728,8 @@ The rules are Allen's (the build kit V4), so none has an SRD page. The mephits' 
 
 The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules` (`build-resolution.ts`, `combatant.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `highest-spells.ts`, `witchcraft.ts`) and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/malefic-witch.rules.js`, `test/rules/cauldron-witch.rules.js` and `test/ai/witch-traditions.rules.js`, outside the engine.
 
+After Antigravity's review, `src/services/witchcraft.ts` also lets a witch use her own brews at her own strength, and gives everyone else the strongest on their side. Passed Down reaches whoever her familiar sees from level 18 (One Shadow).
+
 ### Casters, shape-changers and summoners (P32, 2026-12-25)
 
 What monsters do with spells, forms and other creatures, as data in `content/srd/patches.json`. Pages are from the SRD 5.2.1.
@@ -870,6 +872,19 @@ From the sheets Allen checked against the 2024 Player's Handbook. The subclasses
 - `schemas/`: regenerated with `npm run content`.
 
 The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-fifth.rules.js`, outside the engine.
+
+### Fighting underwater (D231, 2026-12-26)
+
+SRD page 16, "Underwater Combat", for every creature whose whole space is in the water of the caller's `grid`, at altitude 0.
+
+- **Weapons:** Disadvantage with a ranged or thrown weapon, whose range ends at its normal range. Disadvantage with a melee weapon that doesn't deal Piercing damage, without a Swim Speed. It is the attacker who has to be underwater.
+- **Fire:** Resistance in the creature's `defenses`. `soaked` on its view says that only the water gives it. An ability with the words "Being underwater doesn't grant Resistance to this Fire damage" goes through it.
+- **Which attacks are weapons':** a character's say so. A stat block's are when they are named after a weapon in the weapons table, or another kind of weapon such as a Sword, a Bow or a Harpoon (`namesWeapon`, which `src/rules/hands.js` now uses too).
+- **New setting `swimming`:** `underwater` (the default) or `surface`.
+- `src/index.ts` exports `hasSwimSpeed`, `isUnderwater`, `isWeaponAttack` and `namesWeapon`, and `tests/__snapshots__/api.test.ts.snap` has them too.
+- `src/services/encounter.ts`, `src/models/encounter.ts`, `src/rules/combatant.ts` and `src/messages/en.ts` have the rules. `schemas/` is regenerated.
+
+The tests are in `test/rules/underwater.rules.js` and `test/ai/underwater.rules.js`, outside the engine.
 
 ### Fast Hands and the Utilize action (doors, 2026-12-26)
 

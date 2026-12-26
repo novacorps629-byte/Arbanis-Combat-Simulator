@@ -64,7 +64,7 @@
       "traits": [
         {
           "name": "Steps of the Fey",
-          "text": "You can cast Misty Step without a spell slot, as often as your Charisma modifier (at least once) in each Long Rest. Whenever you cast it, choose one. Refreshing Step: you or a creature within 10 feet gains 1d10 Temporary Hit Points. Taunting Step: creatures within 5 feet of the space you left make a Wisdom save, or have Disadvantage on attacks against anyone but you until the start of your next turn."
+          "text": "You can cast Misty Step without a spell slot, as often as your Charisma modifier (at least once) in each Long Rest. Whenever you cast it, choose one. Refreshing Step: you or a creature you can see within 10 feet gains 1d10 Temporary Hit Points. Taunting Step: creatures within 5 feet of the space you left make a Wisdom save, or have Disadvantage on attacks against anyone but you until the start of your next turn."
         }
       ]
     },

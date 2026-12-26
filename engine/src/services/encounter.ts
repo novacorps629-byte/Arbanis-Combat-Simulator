@@ -244,7 +244,14 @@ import {
   subclassFeatures,
   superiorityOf,
 } from "./subclasses";
-import { neededComponents, psychicSpell, UNBOUND } from "./subclasses-fifth";
+import {
+  canTurnPsychic,
+  isWarlocks,
+  neededComponents,
+  psychicSpell,
+  schoolOf,
+  UNBOUND,
+} from "./subclasses-fifth";
 import { ELEMENTS, isRooted, SMITTEN } from "./subclasses-second";
 import { burnsOf } from "./subclasses-third";
 import { brewDose, hexedBy, type SaveSource, witchcraft } from "./witchcraft";
@@ -887,7 +894,6 @@ const lastingSays = (
     | "spell_fails"
     | "aloft"
     | "wards"
-    | "sees_invisible"
     | "vapor"
     | "befuddled"
     | "upended"
@@ -1641,10 +1647,13 @@ function run(
     auraOf: (c) => paladinAuras().find(({ by }) => by === c)?.squares ?? null,
     fail: (why) => fail(why),
     sees: (c, t) => canSee(e, ctx, c, t),
+    seesSpace: (c, t) => seesSpace(e, ctx, c, t),
     seesAt: (c, t, at) => seesSpace(e, ctx, c, { ...t, position: at, altitude: c.altitude }),
     inShadow: (c) => inShadow(ctx, c),
     checkTeleport: (c, name, feet, to) =>
       checkTeleport(c, { name, mechanics: { teleports: feet } } as unknown as SpellDef, to),
+    checkPlace: (c, name, feet, to) =>
+      checkTeleport(c, { name, mechanics: { teleports: feet } } as unknown as SpellDef, to, false),
     teleport: (c, to) => teleport(c, to),
     comesBack: (c) => comeBack(c, false),
     isDead: (c) => c.character !== null && characterRef(ctx, c).state.dead,
@@ -2071,6 +2080,7 @@ function run(
         // A reroll protects the reactor or an ally that was hit, within range of the reactor.
         if (struck && struck.id !== x.id && !alliesOf(e, x.id, struck)) return false;
         // Improve Fate (p. 88) is for "you or another creature" and takes no Reaction; Countercharm (p. 32) sets self_ok.
+        if (self && m.others_only) return false;
         if (m.who === "ally" ? !ally : m.who === "enemy" ? ally : self && !costless && !m.self_ok)
           return false;
         // Only in the reactor's interest: spoiling an enemy's roll, helping an ally's.
@@ -2650,7 +2660,13 @@ function run(
     const chance = slow?.modifier.spell_fails;
     if (!slow || !chance || ctx.trial || !/\bS\b/.test(components)) return null;
     const d100 = rng.int(1, 100);
-    rng.note?.({ kind: "chance", by: c.id, dice: [d100], total: d100, why: slow.label });
+    rng.note?.({
+      kind: "chance",
+      by: c.id,
+      dice: [d100],
+      total: d100,
+      why: `${slow.label}, a d100 for a Somatic spell`,
+    });
     const fails = d100 <= chance;
     if (fails) rng.note?.({ kind: "fizzles", by: c.id, dice: [], why: slow.label });
     notes.push(
@@ -2969,6 +2985,15 @@ function run(
   };
   const wasting = (c: EncounterCombatant) =>
     e.effects.find((x) => x.target === c.id && lookup(ctx.catalog.conditions, x.condition)?.wastes);
+  /** The reaction of a creature that lashes out at whoever damages it (Berserk Lashing; P53). */
+  const lashOf = (c: EncounterCombatant): { name: string; uses: string } | null => {
+    if (c.monster === null) return null;
+    for (const { name, reacts } of monsterDef(ctx, c).reactions)
+      if (reacts?.to === "struck" && reacts.lashes) return { name, uses: reacts.uses };
+    return null;
+  };
+  /** Whom something that lashes out has been damaged by in this action. */
+  const lashed: { t: EncounterCombatant; by: EncounterCombatant }[] = [];
   const applyTo = (c: EncounterCombatant, actions: readonly PlayAction[]): void => {
     if (actions.length) touches(c);
     for (const original of actions) {
@@ -3002,7 +3027,10 @@ function run(
         consumed = witch.cornDolly(c, toTake(c, given), source);
       }
       // Other Temporary Hit Points take the place of a brew's, and don't end with it.
-      if (given.type === "set_temp_hp" && e.marks.some((m) => m.on === c.id && m.modifier?.lends_temp_hp)) {
+      if (
+        given.type === "set_temp_hp" &&
+        e.marks.some((m) => m.on === c.id && m.modifier?.lends_temp_hp)
+      ) {
         const { temp_hp: had } = encounterCombatant(e, c.id, ctx);
         if (given.replace !== false || given.amount > had)
           e.marks = e.marks.filter((m) => !(m.on === c.id && m.modifier?.lends_temp_hp));
@@ -3096,6 +3124,7 @@ function run(
         if (dealt > 0 && damager && damager.id !== c.id) {
           acted.add(damager.id);
           subclasses.wounded(c, damager);
+          if (c.monster !== null && lashOf(c)) lashed.push({ t: c, by: damager });
           const psychic = instances.filter((d) => d.type === "psychic");
           const felt = psychic.reduce((sum, d) => sum + adjustDamage(d, defenses).amount, 0);
           subclasses.reflects(c, damager, felt);
@@ -5015,7 +5044,8 @@ function run(
       // "You return … when the spell ends if you are on the Ethereal Plane" (Blink; P24).
       if (t?.away && t.away.spell === m.label && (m.modifier.blinks || t.away.by === m.by))
         comeBack(t, false);
-      if (t && m.modifier.lends_temp_hp) applyTo(t, [{ type: "set_temp_hp", amount: 0, replace: true }]);
+      if (t && m.modifier.lends_temp_hp)
+        applyTo(t, [{ type: "set_temp_hp", amount: 0, replace: true }]);
       if (!t || outOfFight(ctx, t)) continue;
       const { after } = m.modifier;
       if (after) {
@@ -7951,14 +7981,7 @@ function run(
     const found = def.reactions.find((x) => x.reacts?.to === "struck");
     if (found?.reacts?.to !== "struck") return;
     const { uses, lashes } = found.reacts;
-    // Berserk Lashing of a Construct Spirit (P53): the attack, or else it moves nearer.
-    if (lashes) {
-      const line = encounterCombatant(e, t.id, ctx).attacks.find((x) => x.name === uses);
-      if (!line || outOfFight(ctx, by) || alliesOf(e, by.id, t)) return;
-      if ((feetApart(ctx, t, by) ?? 0) > (line.reach ?? 5)) return;
-      if (reactsWith(t, found.name, by)) ripostes(t, by, uses);
-      return;
-    }
+    if (lashes) return;
     const save = def.actions.find((x) => x.name === uses)?.save;
     if (!save) return;
     const near = (x: EncounterCombatant) =>
@@ -7967,6 +7990,26 @@ function run(
       (feetApart(ctx, t, x) ?? 0) <= (save.range ?? 5);
     const at = near(by) ? by : e.combatants.find(near);
     if (at && reactsWith(t, found.name, by)) monsterSave(t, uses, save, at);
+  };
+  /**
+   * Berserk Lashing of a Construct Spirit (P53), once the action that did the damage is over: its
+   * attack against that creature if it can make it, or else half its Speed nearer to it.
+   */
+  const lashOut = (): boolean => {
+    const all = lashed.splice(0);
+    for (const { t, by } of all) {
+      const found = lashOf(t);
+      if (!found || !hasReaction(t) || outOfFight(ctx, t) || outOfFight(ctx, by)) continue;
+      if (alliesOf(e, by.id, t) || !t.position || !by.position) continue;
+      const line = encounterCombatant(e, t.id, ctx).attacks.find((x) => x.name === found.uses);
+      const half = Math.floor(speedOf(ctx, t, e) / 10) * 5;
+      const close = !!line && (feetApart(ctx, t, by) ?? 0) <= (line.reach ?? 5);
+      if (!close && half < 5) continue;
+      if (!reactsWith(t, found.name, by)) continue;
+      if (close) ripostes(t, by, found.uses);
+      else displace(t, by, half, "pull");
+    }
+    return all.length > 0;
   };
   /** One attack against whoever has just missed it, when that is within its reach (P31). */
   const ripostes = (t: EncounterCombatant, by: EncounterCombatant, attack: string): void => {
@@ -8699,11 +8742,13 @@ function run(
     c: EncounterCombatant,
     spell: SpellDef,
     to: AirPoint | undefined,
+    /** `false`: something appears there, and `c` stays where it is. */
+    goes = true,
   ): void => {
     const feet = spell.mechanics?.teleports ?? 0;
     if (!to || !c.position)
       fail(message("refusal.teleport_where", { spell: spell.name, example: "`to: {x, y}`" }));
-    if (conditionSays(ctx, c, "no_teleport"))
+    if (goes && conditionSays(ctx, c, "no_teleport"))
       refuse(message("refusal.no_teleport", { name: c.name }));
     // Dimension Door (p. 123) goes wherever its caster says, and fails if someone is there.
     const unseen = spell.mechanics?.brings !== undefined;
@@ -10909,11 +10954,7 @@ function run(
    * 120 feet of the dragon". The first place to choose is the nearest to the one it left. Of a
    * dragon that can't choose any more, or without a map, nothing: then it comes back where it was.
    */
-  const putsBack = (
-    t: EncounterCombatant,
-    away: AirPoint,
-    within: number,
-  ): GridPoint | null => {
+  const putsBack = (t: EncounterCombatant, away: AirPoint, within: number): GridPoint | null => {
     const c = e.combatants.find((x) => x.id === t.away?.by);
     if (!c?.position || outOfFight(ctx, c)) return null;
     const size = spaceOf(ctx, t);
@@ -12083,10 +12124,15 @@ function run(
             );
       if (other.id === held.item) fail(message("refusal.same_recipe"));
       play(c, { type: "use_item", id: held.id, spend_only: true });
-      play(c, { type: "add_item", item: other.id, ...(how.variant ? { variant: how.variant } : {}) });
+      play(c, {
+        type: "add_item",
+        item: other.id,
+        ...(how.variant ? { variant: how.variant } : {}),
+      });
       notes.push(message("brew.transmuted", { name: c.name, item: item.name, other: other.name }));
     } else {
-      if (item.throws) fail(message("refusal.not_a_support_brew", { feature: f.name, item: item.name }));
+      if (item.throws)
+        fail(message("refusal.not_a_support_brew", { feature: f.name, item: item.name }));
       for (const x of allies) {
         if (x !== c && !alliesOf(e, c.id, x))
           fail(message("refusal.not_an_ally", { feature: f.name, name: x.name }));
@@ -12612,6 +12658,15 @@ function run(
         monsterSave(x, trait.name, save, t);
       }
     }
+    // Heated Body of a Construct Spirit (P53): whoever starts a turn Grappled by it is burnt too.
+    for (const { source } of e.effects.filter(
+      (x) => x.condition === "grappled" && x.target === t.id,
+    )) {
+      const by = e.combatants.find((x) => x.id === source);
+      if (!by || by.monster === null || outOfFight(ctx, by) || outOfFight(ctx, t)) continue;
+      const heat = traitWith(monsterDef(ctx, by), "scorches");
+      if (heat?.scorches_held) traitDamage(t, heat.name, heat.scorches);
+    }
   };
   /** The squares of a Cube of so many squares with a creature's space in the middle (Ink Cloud). */
   const cubeAround = ({ x, y }: GridPoint, space: number, size: number) => {
@@ -12735,7 +12790,10 @@ function run(
     if (line.always?.length) special.apply(c, t, line.always, cause);
   };
   /** An effect that does nothing but trouble Concentration. */
-  const distracts = ({ modifiers, conditions }: NonNullable<SaveActionLine["effects"]>[number]): boolean =>
+  const distracts = ({
+    modifiers,
+    conditions,
+  }: NonNullable<SaveActionLine["effects"]>[number]): boolean =>
     !conditions.length && modifiers.length > 0 && modifiers.every((m) => m.concentration_saves);
   /** The damage a creature takes from something, by type, and whether that puts it at 0. */
   const measured = (t: EncounterCombatant, what: () => void) => {
@@ -13202,9 +13260,7 @@ function run(
           deed.feet !== undefined &&
           (!canSee(e, ctx, c, t) || (feetApart(ctx, c, t) ?? 0) > deed.feet);
         const unaware =
-          deed.feet === undefined &&
-          !canSee(e, ctx, t, c) &&
-          conditionsOf(ctx, t).has("deafened");
+          deed.feet === undefined && !canSee(e, ctx, t, c) && conditionsOf(ctx, t).has("deafened");
         if (outOfFight(ctx, t) || (t !== c && (far || unaware))) {
           no();
           return;
@@ -17377,7 +17433,19 @@ function run(
         !!characterRestSheet(c).limited_uses.find((x) => x.key === action.free)?.casts?.silent;
       // Nor has the Darkness of Shadow Arts (Warrior of Shadow).
       const wordless = mute || !!action.free?.endsWith(":shadow-arts");
-      if (!wordless && /\bV\b/.test((wish ?? spell).components) && conditionSays(ctx, c, "no_verbal"))
+      // Psychic Spells (Great Old One; P53) is for Warlock spells, not for an item's or a Wish.
+      const ofPact =
+        c.character !== null && !action.item && isWarlocks(characterRestSheet(c), spell.id);
+      const { rules: unspoken } = encounterCombatant(e, c.id, ctx);
+      if (
+        !wordless &&
+        /\bV\b/.test(
+          wish || action.item
+            ? (wish ?? spell).components
+            : neededComponents(spell, unspoken, ofPact),
+        ) &&
+        conditionSays(ctx, c, "no_verbal")
+      )
         refuse(message("refusal.no_verbal", { name: c.name, spell: spell.name }));
       // Through a magic item (our addition): no slot, no components, and the item pays.
       const through = action.item ? powerFor(c, action.item, action.power) : null;
@@ -17510,16 +17578,12 @@ function run(
       const quickened = !!metaOf("quickened");
       const changed: SpellDef = second?.spell ?? first?.spell ?? spell;
       // Psychic Spells (Great Old One; P53): "you can change its damage type to Psychic".
-      const ofPact =
-        c.character !== null &&
-        !outside &&
-        !through &&
-        characterRestSheet(c).spells.some((x) => x.id === spell.id && x.source === "Warlock");
       const minds =
         ofPact &&
+        !outside &&
+        !through &&
         action.damage_type === "psychic" &&
-        !!spell.mechanics?.damage.length &&
-        !spell.mechanics.damage_types.includes("psychic") &&
+        canTurnPsychic(spell) &&
         encounterCombatant(e, c.id, ctx).rules.includes("psychic_spells");
       const plainCast = minds ? psychicSpell(changed) : changed;
       // Divine Intervention and the like cast it with a use of their own, not with a slot (P22).
@@ -18029,9 +18093,12 @@ function run(
       subclasses.spent(c, spell);
       if (slotted) subclasses.enchants(c, spell, slot_level ?? spell.level, what === "action");
       // "if … Dispel Magic … fails to stop a spell, that spell slot isn't expended" (Abjurer; P53)
-      const spared = slotted && spell.mechanics?.dispels && !dispelled && !action.pact;
+      const spared = slotted && spell.mechanics?.dispels && !dispelled;
       if (spared && encounterCombatant(e, c.id, ctx).rules.includes("spell_breaker"))
-        play(c, { type: "restore_slot", level: paid });
+        play(
+          c,
+          action.pact ? { type: "restore_pact_slot" } : { type: "restore_slot", level: paid },
+        );
       if (spell.mechanics?.summon) {
         const there = new Set(e.combatants);
         summonCreatures(c, cast, result as SpellCastResult, action.summon);
@@ -18233,6 +18300,7 @@ function run(
   if (highest.settle()) sweep();
   for (const done of spellStrikes.splice(0)) done();
   if (subclasses.settle()) sweep();
+  if (lashOut()) sweep();
   if (highest.suppress()) sweep();
   const still = timeless();
   if (still && (disturbed || outOfFight(ctx, still))) {
@@ -19085,7 +19153,7 @@ export function spellRangeBonus(
     if (r.spell === spell.id && base >= r.min_range) bonus += r.bonus;
   }
   // Improved Illusions (P53): "an Illusion spell … has a range of 10+ feet": 60 feet more.
-  if (sheet.rules.includes("improved_illusions") && spell.school.toLowerCase() === "illusion")
+  if (sheet.rules.includes("improved_illusions") && schoolOf(spell, sheet.rules) === "illusion")
     bonus += base >= 10 ? 60 : 0;
   return bonus;
 }
@@ -19228,7 +19296,10 @@ export function canSee(
     conditionsOf(ctx, t).has("invisible") &&
     // See Invisibility: "you see creatures … that have the Invisible condition as if they were
     // visible". Mind Spike: "it gains no benefit from that condition against you".
-    !lastingSays(e, c.id, "sees_invisible") &&
+    !e.marks.some(({ on, modifier }) => {
+      const feet = on === c.id ? modifier?.sees_invisible : undefined;
+      return feet === true || (typeof feet === "number" && (feetApart(ctx, c, t) ?? 0) <= feet);
+    }) &&
     !e.marks.some(
       (m) => m.on === t.id && (m.kind === "revealed" || (m.kind === "tracked" && m.by === c.id)),
     );

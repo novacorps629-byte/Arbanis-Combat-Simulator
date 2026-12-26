@@ -11,6 +11,7 @@ import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
 import type { FeatureActionLine } from "../rules/sheet";
 import type { computePlaySheet } from "./play";
+import { afterCast } from "./spell-turn";
 import type { SubclassTools } from "./subclasses";
 import type { SubclassKit } from "./subclasses-second";
 
@@ -70,7 +71,9 @@ export function fourthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     if (!amounts) return;
     says(c, RESILIENCE);
     shields(c, amounts.own);
-    for (const x of friends(c).slice(0, 5)) shields(x, amounts.others);
+    // "up to five creatures you can see"
+    const seen = friends(c).filter((x) => tools.sees(c, x));
+    for (const x of seen.slice(0, 5)) shields(x, amounts.others);
   };
   /** What Radiant Soul adds to a spell cast now: once per turn. */
   const radiance = (c: C): number =>
@@ -118,9 +121,9 @@ export function fourthSubclasses(tools: SubclassTools, kit: SubclassKit) {
   };
 
   // --- Diviner ---------------------------------------------------------------------------------
-  /** Expert Divination: a Divination spell from a slot gives back a lower one. */
+  /** Expert Divination: a Divination spell from a slot of level 2 or higher gives back a lower one. */
   const divines = (c: C, spell: SpellDef, level: number): void => {
-    if (spell.level < 2 || !/^divination$/i.test(spell.school)) return;
+    if (level < 2 || !/^divination$/i.test(spell.school)) return;
     if (!knows(c, "expert_divination")) return;
     const spent = (tools.sheetOf(c)?.play.spell_slots ?? [])
       .filter((x) => x.spent > 0 && x.level < level && x.level <= 5)
@@ -147,7 +150,10 @@ export function fourthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     const worth = (list: C[]) =>
       list.reduce((sum, x) => sum + (tools.allied(x.id, c) ? -1.5 : 1), 0);
     const [there, here] = [beside(left), beside(c)];
-    const near = [c, ...friends(c)].filter((x) => apart(c, x) <= 10);
+    // Refreshing Step: itself, or someone it can see.
+    const near = [c, ...friends(c)].filter(
+      (x) => apart(c, x) <= 10 && (x === c || tools.sees(c, x)),
+    );
     const lacks = near.filter((x) => tools.view(x.id).temp_hp < 6);
     lacks.sort((a, b) => tools.view(a.id).hp - tools.view(b.id).hp);
     const later = knows(c, "misty_escape");
@@ -232,14 +238,25 @@ export function fourthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     struck = [];
     for (const c of all) {
       const free = leftOf(c, "steps-of-the-fey") > 0;
-      if (!up(c) || !tools.hasReaction(c) || (!free && !pactSlots(c))) continue;
+      // Without a free use, any spell slot that Misty Step fits in: a Pact Magic slot first.
+      const slot = c.cast_this_turn.slot
+        ? undefined
+        : tools.sheetOf(c)?.play.spell_slots.find((x) => x.level >= 2 && x.spent < x.total);
+      const pact = !c.cast_this_turn.slot && pactSlots(c) > 0;
+      if (!up(c) || !tools.hasReaction(c) || !(free || pact || slot)) continue;
       const { hp, max_hp } = tools.view(c.id);
       const beset = foes(c).some((x) => apart(c, x) <= 5);
       if (!ask(c, ESCAPE, null, beset && hp <= max_hp / (free ? 1.5 : 3))) continue;
       slips(c, ESCAPE, () => {
         c.used.reaction = true;
+        c.cast_this_turn = afterCast(c.cast_this_turn, {
+          level: 2,
+          slotted: !free,
+          quickened: false,
+        });
         if (free) spend(c, "steps-of-the-fey");
-        else tools.play(c, { type: "spend_pact_slot" });
+        else if (pact) tools.play(c, { type: "spend_pact_slot" });
+        else if (slot) tools.play(c, { type: "spend_slot", level: slot.level });
       });
     }
   };

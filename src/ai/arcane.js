@@ -4,7 +4,7 @@
 // changed with comes with its option (src/rules/metamagic.js).
 
 import { distance } from '../core/grid.js';
-import { dangerAt, failChance, getsThrough, harm, price, shareLost, TURNS, worth, worthOn } from './score.js';
+import { dangerAt, failChance, getsThrough, harm, has, price, shareLost, TURNS, worth, worthOn } from './score.js';
 
 const TRANSMUTABLE = ['acid', 'cold', 'fire', 'lightning', 'poison', 'thunder'];
 
@@ -120,6 +120,13 @@ function subclassSteps(scene, { options, elsewhere, wants }) {
     const pressed = standing.some((x) => !x.flies && gap(x) <= 10);
     const value = (wants ? 0.3 * worth(me) : 0) + (pressed ? 0.15 * worth(me) : 0) - points(1);
     if (value > 0) steps.push({ first: true, value, option: flesh, why: wants ? 'to fly to where it wants to be' : 'to fly out of reach' });
+  }
+  // Eyes for whoever is Invisible, before anything else is done with the turn.
+  const eyes = flesh ?? options.find(({ action, cost }) => action.spell === 'see-invisibility' && cost === 'bonus_action');
+  const lost = standing.filter((x) => has(x, 'invisible') && x.seen === false && (eyes !== flesh || gap(x) <= 60));
+  if (eyes && lost.length) {
+    const value = 0.4 * Math.max(...lost.map(worth)) - (flesh ? points(1) : price(scene, { limited: true }));
+    if (value > 0) steps.push({ first: true, value, option: eyes, why: 'to see who is Invisible' });
   }
   // It hurts everyone around, enemy or friend, and leaves them behind.
   const [implosion] = all('warping-implosion');

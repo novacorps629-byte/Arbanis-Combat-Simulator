@@ -97,9 +97,11 @@ const sheetOf = (state, id) => {
 /** Psychic Spells (Great Old One, P53): whether this Warlock spell can deal Psychic damage instead. */
 export function turnsPsychic(state, me, spell) {
   const m = spell?.mechanics;
-  if (me.character === null || !m?.damage?.length || m.damage_types?.includes('psychic') || m.damage.every(({ type }) => type === 'psychic')) return false;
+  // Hex deals its damage with each hit, and Hunger of Hadar some of it at the start of a turn.
+  const dealt = [...(m?.damage ?? []), ...(m?.mark ? [m.mark] : []), ...(m?.zone?.starts ? [m.zone.starts] : [])];
+  if (me.character === null || !(m?.damage?.length || m?.mark) || m.damage_types?.includes('psychic') || dealt.every(({ type }) => type === 'psychic')) return false;
   const sheet = sheetOf(state, me.character);
-  return sheet.rules.includes('psychic_spells') && sheet.spells.some(({ id, source }) => id === spell.id && source === 'Warlock');
+  return sheet.rules.includes('psychic_spells') && engine.isWarlocks(sheet, spell.id);
 }
 /** The damage types to choose from for a spell that has several. */
 export const typesOf = (state, me, spell) => [...spell.mechanics.damage_types, ...(turnsPsychic(state, me, spell) ? ['psychic'] : [])];
@@ -774,6 +776,15 @@ function druidPart(state, c) {
     },
   };
 }
+/** How many Misty Steps an Archfey Warlock has left without a slot, and more than 0 when each brings something (P53). */
+function feyPart(state, c) {
+  const use = c.character === null ? undefined : sheetOf(state, c.character).play.uses.find(({ key }) => key.endsWith(':steps-of-the-fey'));
+  if (!use) return {};
+  const { rules, spellcasting } = viewOf(state, c.id);
+  const dc = spellcasting.find(({ list }) => list === 'warlock')?.save_dc ?? 10;
+  const dread = { roll: 'save', ability: 'wis', dc, half: false, range: 30, damage: { dice: 11, flat: 0, types: ['psychic'] } };
+  return { feySteps: Math.max(1, use.max - use.spent), ...(rules.includes('misty_escape') ? { dreadful: dread } : {}) };
+}
 /** What an Aberrant Sorcerer goes by (P53): wings, and what Warping Implosion does to everyone within 30 feet. */
 function sorcererPart(state, c) {
   const { actions, spellcasting } = sheetOf(state, c.character);
@@ -812,6 +823,7 @@ function martialPart(state, c) {
     vibrates: vibrating(state, c.id),
     ...druidPart(state, c),
     ...sorcererPart(state, c),
+    ...feyPart(state, c),
     // A Warrior of the Elements, whose strikes can be of any element.
     attuned: viewOf(state, c.id).rules.includes('elemental_attunement'),
   };
@@ -970,7 +982,9 @@ function holdingOf(state, c) {
       else if (!zone.shields_from && side !== c.side && position) does.push({ on: id, condition: zone.choice === 'box' ? 'enclosed' : 'caged' });
     }
   }
-  return { level, does };
+  // The spirits that stay only as long as it does (Summon Beast and the like).
+  const spirits = combatants.filter(({ summon }) => summon?.by === c.id && summon.concentration && summon.label === held).map(({ id }) => id);
+  return { level, does, spirits };
 }
 
 /** What the tactics need to know about a witch: the DC of her charms, and who her familiar is. */
@@ -988,9 +1002,17 @@ function witchPart(state, c) {
 function companionPart(state, c) {
   if (c.character === null) return {};
   const there = fromDouble(state, c);
-  if (there) return { double: spaceOf(there, c.id) };
+  if (there) return { double: spaceOf(there, c.id), clericLevel: sheetOf(state, c.character).classes.find(({ class_id: id }) => id === 'cleric')?.level ?? 0 };
+  const mind = sheetOf(state, c.character).limited_uses.find(({ key: id }) => id.endsWith(':clairvoyant-combatant'));
+  if (mind) {
+    // One link at a time, and after the first it costs a Pact Magic slot.
+    const { on = null } = state.encounter.marks.find(({ kind, by }) => kind === 'linked' && by === c.id) ?? {};
+    const { uses, pact_magic: pact } = sheetOf(state, c.character).play;
+    const spent = uses.some(({ key: id, max, spent: gone }) => id === mind.key && gone >= max);
+    return { mind: { on, level: spent ? pact?.slot_level ?? 0 : 0 } };
+  }
   const beast = beastOf(state, c);
-  return beast ? { companion: { id: beast.id, told: heeds(state, beast) ?? null } } : {};
+  return beast ? { companion: { id: beast.id, told: heeds(state, beast) ?? null, trained: Boolean(blockOf(state, beast)?.bonus_actions.length) } } : {};
 }
 
 /** How many more Legendary Actions a creature can take before its next turn. */
@@ -1051,9 +1073,9 @@ export function ownPart(state, id) {
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)
       .map(({ on, damage, item }) => ({ on, damage: average(damage.dice).dice, ...(item ? { attack: view.attacks.find((line) => line.item === item)?.name } : {}) })),
     strikes: c.summon?.cannot_attack ? [] : view.attacks.filter((line) => !line.granted_only).map((line) => {
-      const { dice, flat } = damageOf(line.damage_parts);
+      const { dice, flat, types } = damageOf(line.damage_parts);
       return {
-        name: line.name, weapon: Boolean(line.weapon), melee: line.kind === 'melee', bonus: line.attack_bonus, damage: dice + flat,
+        name: line.name, weapon: Boolean(line.weapon), melee: line.kind === 'melee', bonus: line.attack_bonus, damage: dice + flat, types,
         reach: line.reach ?? 0, range: line.range?.normal ?? 0, ability: line.ability ?? null,
         ...(line.pact_weapon ? { pact: true } : {}),
       };

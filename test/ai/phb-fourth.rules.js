@@ -55,6 +55,43 @@ test('an Abjurer mends its ward when it is worn down and it could drop', () => {
   }), (done, tactics) => assert.ok(uses(done, 'arcane-ward'), `${tactics}: ${done.ids}`));
 });
 
+const effect = (target, condition, source, label) => ({ id: `e-${condition}`, target, source, label, condition, concentration: false, ends: null, ends_on: [], escape_dc: null, level: 2 });
+const unseen = (copy) => {
+  copy.encounter.effects.push(effect('ogre', 'invisible', 'ogre', 'Invisibility'));
+  copy.encounter.combatants.find(({ id }) => id === 'ogre').conditions.push('invisible');
+};
+
+test('a Diviner and an Aberrant Sorcerer see who is Invisible before they do anything else', () => {
+  both(position(diviner(11), ['C5'], ['ogre G5'], unseen), ({ ids }, tactics) => assert.equal(ids[0], 'spell:see-invisibility:free', `${tactics}: ${ids}`));
+  both(position(aberrant(14), ['C5'], ['ogre G5'], unseen), ({ ids }, tactics) => {
+    assert.ok(ids[0].includes(':revelation-in-flesh') && ids[1] === 'use:sight', `${tactics}: ${ids}`);
+  });
+});
+
+test('an Abjurer frees a Paralyzed friend with its Bonus Action', () => {
+  const made = position(abjurer(11), ['C5', 'fighter E5'], ['bandit J5', 'ogre F5'], (copy) => {
+    copy.encounter.effects.push(effect('fighter', 'paralyzed', 'bandit', 'Hold Person'));
+    copy.characters.fighter.state.conditions.push('paralyzed');
+  });
+  const { ids } = turn(made, 'fast');
+  assert.ok(ids.includes('spell:dispel-magic:bonus:fighter'), `${ids}`);
+});
+
+test('a Clockwork Sorcerer calls its Cavalcade when several friends are nearly down', () => {
+  both(position(clockwork(18), ['C5', 'fighter D5', 'cleric D6', 'ranger E5'], ['stone-giant I5'], (copy, state) => {
+    for (const id of ['fighter', 'cleric', 'ranger']) copy.characters[id].state.hp.current = 5;
+    state.hp.current = 30;
+    state.spell_slots_spent = [4, 3, 3, 3, 3, 1, 1, 1, 1];
+  }), (done, tactics) => assert.ok(uses(done, 'clockwork-cavalcade'), `${tactics}: ${done.ids}`));
+});
+
+test('an Archfey Warlock beside an enemy steps away with a free Misty Step', () => {
+  both(position(archfey(11), ['C5', 'fighter D8'], ['ogre D5', 'ogre A3'], (copy, state) => {
+    state.hp.current = 30;
+    state.pact_slots_spent = 3;
+  }), ({ ids }, tactics) => assert.ok(ids.includes('spell:misty-step:free'), `${tactics}: ${ids}`));
+});
+
 /** Every die told in the log, and a fight that ends. */
 const foes = {
   5: ['ogre I5', 'bandit J7'],

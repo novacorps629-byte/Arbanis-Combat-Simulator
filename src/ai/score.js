@@ -28,7 +28,7 @@ export const STRANGERS = [
 ];
 
 const clamp = (low, value, high) => Math.min(high, Math.max(low, value));
-const has = (creature, ...names) => names.some((name) => creature.conditions.includes(name));
+export const has = (creature, ...names) => names.some((name) => creature.conditions.includes(name));
 
 /** What a side can tell about an enemy: its AC, Hit Points and how hard it hits. */
 export function estimate(x, { round, cunning }) {
@@ -398,8 +398,14 @@ export function heldWorth(scene) {
   // Animal Shapes don't end with Concentration.
   const { shape, concentrating } = scene.me;
   const form = shape && concentrating && !['wild-shape', 'animal-shapes'].includes(shape.source) ? worth(scene.me) : 0;
-  scene.held ??= Math.max(level > 5 ? HELD_PER_LEVEL * level : HELD, form, keptWorth(scene) + highWorth(scene));
+  scene.held ??= Math.max(level > 5 ? HELD_PER_LEVEL * level : HELD, form, keptWorth(scene) + highWorth(scene) + spiritWorth(scene));
   return scene.held;
+}
+/** What the spirits still do that would go with it: as much as a new one would, less for one that is hurt. */
+function spiritWorth({ me, friends, profile: { priorities }, standing }) {
+  if (!standing.length) return 0;
+  return friends.filter(({ id, down }) => !down && me.holding?.spirits?.includes(id))
+    .reduce((sum, x) => sum + (priorities.kill / 3) * x.power * TURNS * 0.8 * Math.min(1, 0.4 + x.left / x.max), 0);
 }
 /** What a spell of level 6 to 9 does that isn't a condition or a changed roll. Looking ahead doesn't see it. */
 function highWorth(scene) {
@@ -592,14 +598,20 @@ function alsoWorth(scene, also, target) {
   return sum;
 }
 
+/** What the conditions a spell keeps on a creature are worth to it. */
+const holding = (x, conditions = []) => (x ? Math.max(0, ...conditions.map((id) => HOLDS[id] ?? 0)) * 1.5 * Math.max(x.power, 4) : 0);
+
 /** Whether a creature is under this spell already. */
 const again = ({ lays }, { under }) => lays !== undefined && Boolean(under?.includes(lays));
 
-/** What ending spells is worth: those the other side cast count for it, and one's own against it. */
-function dispelWorth({ me }, { dispels, level }, counts) {
+/**
+ * What ending spells is worth: those the other side cast count for it, and one's own against it. A
+ * spell that holds someone costs it its turns for as long as it lasts.
+ */
+function dispelWorth({ me }, { dispels, level }, counts, held = null) {
   return dispels.reduce((sum, spell) => {
     const chance = spell.level <= level ? 1 : Math.max(0.05, (15 - spell.level) / 20);
-    return sum + (counts(spell.side) ? 1 : spell.side === me.side ? -1 : 0) * chance * 4 * (spell.level + 1);
+    return sum + (counts(spell.side) ? 1 : spell.side === me.side ? -1 : 0) * chance * (4 * (spell.level + 1) + holding(held, spell.conditions));
   }, 0);
 }
 
@@ -666,7 +678,7 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
     }
     // Conjure Minor Elementals: more damage from each hit of the turns after this one.
     if (does.boosts && scene.standing.some(({ near }) => near <= 30) && !again(does, target)) sum += (priorities.kill / 3) * 0.6 * does.boosts * (TURNS - 1);
-    if (does.dispels) sum += dispelWorth(scene, does, (side) => side !== me.side) * (0.5 + teamwork);
+    if (does.dispels) sum += dispelWorth(scene, does, (side) => side !== me.side, target) * (0.5 + teamwork);
     // Flame Blade, Dragon's Breath: what it does with that on its turns, over what it does anyway.
     if (does.arms && !target.down && !again(does, target)) sum += 0.6 * (priorities.kill / 3) * Math.max(0, does.arms - target.power) * TURNS;
     // An image between it and the enemy: whoever can't see it attacks with Disadvantage.
@@ -700,7 +712,7 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
     }
     return sum;
   }
-  if (does.dispels) return dispelWorth(scene, does, (side) => side === target.side);
+  if (does.dispels) return dispelWorth(scene, does, (side) => side === target.side, target);
   if (target.down) return shareLost(full(does.damage), 5, 5) * 2;
 
   if (looksImmune(scene, does, target)) return 0;
@@ -770,6 +782,8 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   sum += brokenWorth(scene, does, target);
   // A scratch would only wake it.
   if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power;
+  // Whoever a Hypnotic Pattern holds can wait, as long as someone else is still fighting.
+  if (target.dazed && expected > 0 && expected < left && scene.standing.some(({ dazed, wakes }) => !dazed && !wakes)) sum -= chance * HOLDS.incapacitated * target.power;
   if (target.rouses && expected > 0 && expected < left) sum -= control * rousedWorth(scene, does, target, { chance, expected, attacks });
   if (does.also) {
     // It only matters for someone the hit itself doesn't drop.

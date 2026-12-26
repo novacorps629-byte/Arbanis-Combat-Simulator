@@ -12,6 +12,7 @@ import type { DamagePart } from "../rules/damage";
 import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
 import type { AttackLine, FeatureActionLine } from "../rules/sheet";
+import type { PlaySheet } from "./play";
 import type { SubclassTools } from "./subclasses";
 import type { SubclassKit } from "./subclasses-second";
 
@@ -27,6 +28,13 @@ const STRIKES = "Dreadful Strikes";
 const TWIST = "Beguiling Twist";
 const WANDERER = "Misty Wanderer";
 const FURY = "Bestial Fury";
+/** Whether this character's spell counts as a Warlock spell: also one that its patron gives. */
+export function isWarlocks(sheet: PlaySheet, id: string): boolean {
+  const patron = sheet.classes.find((x) => x.class_id === "warlock")?.subclass;
+  return sheet.spells.some(
+    (x) => x.id === id && (x.source === "Warlock" || (!!patron && x.source === patron)),
+  );
+}
 /** The side of a Tricksy spirit's Cube of Darkness, in squares. */
 const DARK = 2;
 
@@ -42,6 +50,7 @@ export function psychicSpell(spell: SpellDef): SpellDef {
   const m = spell.mechanics;
   if (!m) return spell;
   const swap = <T extends { type: DamageType }>(x: T): T => ({ ...x, type: "psychic" });
+  const starts = m.zone?.starts;
   return {
     ...spell,
     mechanics: {
@@ -51,10 +60,23 @@ export function psychicSpell(spell: SpellDef): SpellDef {
       ...(m.follow_up
         ? { follow_up: { ...m.follow_up, damage: m.follow_up.damage.map(swap) } }
         : {}),
+      // Hex, and what Hunger of Hadar does at the start of a turn.
+      ...(m.mark ? { mark: swap(m.mark) } : {}),
+      ...(m.zone && starts ? { zone: { ...m.zone, starts: swap(starts) } } : {}),
       ...(m.upcast ? { upcast: { ...m.upcast, damage: m.upcast.damage.map(swap) } } : {}),
     },
   };
 }
+
+/** Whether Psychic Spells can change what this spell deals. */
+export const canTurnPsychic = ({ mechanics: m }: SpellDef): boolean =>
+  !!m && (m.damage.length > 0 || !!m.mark) && !m.damage_types.includes("psychic");
+
+/** A spell's school: with Phantasmal Creatures the two spirits are called as Illusions. */
+export const schoolOf = (spell: SpellDef, rules: readonly string[]): string =>
+  rules.includes("phantasmal_creatures") && ["summon-beast", "summon-fey"].includes(spell.id)
+    ? "illusion"
+    : spell.school.toLowerCase();
 
 /** The components a spell still needs for this caster (Psychic Spells, Improved Illusions). */
 export function neededComponents(
@@ -62,7 +84,7 @@ export function neededComponents(
   rules: readonly string[],
   warlocks: boolean,
 ): string {
-  const school = spell.school.toLowerCase();
+  const school = schoolOf(spell, rules);
   const without = (which: RegExp) =>
     spell.components
       .split(/,\s*(?![^(]*\))/)
@@ -194,7 +216,8 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     );
     if (!by || !hex?.damage || !knows(by, "create_thrall")) return [];
     c.features_used.push(THRALL);
-    return [{ dice: hex.damage.dice, bonus: 0, type: hex.damage.type }];
+    // "extra Psychic damage … equal to the bonus damage of that spell", whatever type that has.
+    return [{ dice: hex.damage.dice, bonus: 0, type: "psychic" }];
   };
   /** Thought Shield: whoever deals Psychic damage takes as much. */
   const reflects = (c: C, by: C, psychic: number): void => {
@@ -264,7 +287,9 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
   const wanders = (c: C, from: AirPoint): void => {
     if (e.round === 0 || !knows(c, "misty_wanderer") || !up(c) || !c.position) return;
     const left = { ...c, position: { x: from.x, y: from.y }, altitude: from.altitude ?? 0 };
-    const near = kit.friends(c).filter((x) => x.position && apart(left, x) <= 5);
+    const near = kit
+      .friends(c)
+      .filter((x) => x.position && apart(left, x) <= 5 && tools.sees(c, x));
     if (!near.length) return;
     // Worth it for someone hurt, when it takes them farther from the enemies.
     const close = (at: C) => Math.min(...foes(c).map((x) => apart(at, x)));
@@ -291,11 +316,15 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     const slot = leftOf(t, "illusory-self")
       ? null
       : tools.sheetOf(t)?.play.spell_slots.find((x) => x.level >= 2 && x.spent < x.total);
-    if (slot === undefined) return false;
+    // Another class's Pact Magic slot will do as well.
+    const pact = slot === undefined ? tools.sheetOf(t)?.play.pact_magic : null;
+    const pays = !!pact && pact.slot_level >= 2 && pact.spent < pact.slots;
+    if (slot === undefined && !pays) return false;
     const { hp, max_hp } = tools.view(t.id);
-    if (!ask(t, SELF, by, !slot || hp <= max_hp / 3)) return false;
+    if (!ask(t, SELF, by, slot === null || hp <= max_hp / 3)) return false;
     t.used.reaction = true;
     if (slot) tools.play(t, { type: "spend_slot", level: slot.level });
+    else if (pays) tools.play(t, { type: "spend_pact_slot" });
     else spend(t, "illusory-self");
     says(t, SELF, by);
     return true;
@@ -386,8 +415,9 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
       return over(t.position.x, x) && over(t.position.y, y);
     };
     let best: { x: number; y: number; caught: number } | null = null;
-    for (let y = top - DARK - 1; y <= top + size + 1; y++)
-      for (let x = left - DARK - 1; x <= left + size + 1; x++) {
+    // Right beside the spirit: with a square between them it would be 10 feet away.
+    for (let y = top - DARK; y <= top + size; y++)
+      for (let x = left - DARK; x <= left + size; x++) {
         if (x < 0 || y < 0) continue;
         const all = e.combatants.filter((t) => up(t) && inside(t, x, y));
         if (all.some((t) => tools.allied(t.id, c))) continue;

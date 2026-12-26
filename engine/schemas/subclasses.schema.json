@@ -1342,6 +1342,7 @@
               "thought_shield",
               "create_thrall",
               "improved_illusions",
+              "phantasmal_creatures",
               "illusory_self",
               "dreadful_strikes",
               "beguiling_twist",
@@ -2516,6 +2517,9 @@
                         }
                       },
                       "self_ok": {
+                        "type": "boolean"
+                      },
+                      "others_only": {
                         "type": "boolean"
                       }
                     },

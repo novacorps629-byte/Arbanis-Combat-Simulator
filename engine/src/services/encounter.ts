@@ -18,6 +18,7 @@ import {
   type ItemPower,
   type Modifier,
   ModifierSchema,
+  type MonsterAction,
   MonsterActionSchema,
   type MonsterDef,
   MonsterEffectSchema,
@@ -215,6 +216,8 @@ import {
 } from "./lifetimes";
 import {
   attachedTo,
+  EMPTY,
+  nestledIn,
   chargedFeet,
   hangsOn,
   heldBy,
@@ -451,7 +454,8 @@ export function encounterCombatant(
       { conditions: ctx.catalog.conditions },
     );
     // An ability waiting to recharge can't be used.
-    const ready = (name: string) => !c.expended.includes(name);
+    const locked = modifiersOn(encounter, c.id).flatMap(({ modifier: m }) => m.locks ?? []);
+    const ready = (name: string) => !c.expended.includes(name) && !locked.includes(name);
     // Investment of the Chain Master (SRD p. 73; P26): familiar uses Warlock's spell save DC.
     let ownerDc: number | null = null;
     if (c.summon?.chain_master) {
@@ -484,7 +488,9 @@ export function encounterCombatant(
       id: c.id,
       name: c.name,
       inspiration_die: c.inspiration?.die ?? null,
-      attacks: base.attacks.filter((a) => ready(a.name)),
+      attacks: base.attacks
+        .filter((a) => ready(a.name))
+        .map((a) => (c.shattered ? withoutAntlers(def, a) : a)),
       save_actions: base.save_actions
         .filter((a) => ready(a.name) && inTurn(def, c, a.name))
         .map((sa) => (ownerDc !== null ? { ...sa, dc: ownerDc } : sa)),
@@ -527,6 +533,28 @@ export function encounterCombatant(
       : {}),
   });
 }
+
+/** What someone does for another (Who?; P38). An area takes in whoever is there. */
+const HELPFUL: ReadonlySet<string> = new Set([
+  "cast",
+  "feature",
+  "help",
+  "undo",
+  "use",
+  "use_item",
+  "wake",
+]);
+
+/** An attack without the damage that went with what has shattered (Glass Antlers; P38). */
+const withoutAntlers = <T extends { name: string; damage_parts: readonly DamagePart[] }>(
+  def: MonsterDef,
+  a: T,
+): T => {
+  const lost = traitWith(def, "shatters")?.shatters;
+  return lost?.attack === a.name
+    ? { ...a, damage_parts: a.damage_parts.filter((d) => d.type !== lost.loses) }
+    : a;
+};
 
 /** Under a curse that takes one of its attacks away (Hag-Ridden; P35). */
 const hagRidden = (ctx: EncounterContext, c: EncounterCombatant): boolean =>
@@ -718,6 +746,79 @@ function groundUnder(ctx: EncounterContext, c: EncounterCombatant): Ground | nul
   return ctx.grid.ground({ ...c.position, altitude: c.altitude }, spaceOf(ctx, c));
 }
 
+/** Under the snow (P38): it is there, and the ground where it is has any. */
+const isSnowed = (ctx: EncounterContext, c: EncounterCombatant): boolean =>
+  c.snowed === true && groundUnder(ctx, c)?.bare !== true;
+
+/**
+ * Feels Footsteps (P38): whether someone on the snow has moved or acted since the start of its own
+ * last turn. Before its first turn it is walking about like anyone else.
+ */
+function isFelt(e: Encounter, ctx: EncounterContext, t: EncounterCombatant): boolean {
+  if (t.altitude || groundUnder(ctx, t)?.bare) return false;
+  return hasStirred(e, t);
+}
+
+/** Whether someone has moved or acted since the start of its own last turn, or hasn't had one. */
+function hasStirred(e: Encounter, t: EncounterCombatant): boolean {
+  const waits = e.round <= 1 && e.order.indexOf(t.id) > e.turn;
+  return waits || t.moved > 0 || t.used.action || t.used.bonus_action || t.used.reaction;
+}
+
+/**
+ * Whether `c`, which goes by vibration, doesn't notice `t` (The Humming; P38): too far away, and
+ * completely still since the start of its own last turn. A spell that it keeps up gives it away.
+ */
+export function isUnnoticed(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  t: EncounterCombatant,
+): boolean {
+  const feet = traitWith(defOf(ctx, c), "senses_moving")?.senses_moving;
+  if (feet === undefined || c.side === t.side || (feetApart(ctx, c, t) ?? 0) <= feet) return false;
+  if (hasStirred(e, t) || ctx.settings?.humming?.includes(t.id)) return false;
+  // Whoever it holds it doesn't lose.
+  if (e.effects.some((x) => x.source === c.id && x.target === t.id && x.condition === "grappled"))
+    return false;
+  return !(t.monster === null ? characterRef(ctx, t).state.concentration : t.concentration);
+}
+
+/**
+ * The squares that a creature gets to under the snow with its Speed (From Below; P38): beneath
+ * whoever stands there, but not through a wall, rock, ice or water.
+ */
+export function waysUnder(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+): ReadonlySet<string> {
+  const start = c.position;
+  if (!start) return new Set();
+  const size = spaceOf(ctx, c);
+  const ground = { ...terrainOf(e, ctx, c, 0), creatures: new Map() };
+  const bare = (at: AirPoint) => ctx.grid?.ground?.(at, size).bare === true;
+  const found = new Set([squareKey(start)]);
+  let edge: AirPoint[] = [{ x: start.x, y: start.y, altitude: 0 }];
+  for (let left = speedOf(ctx, c, e); left >= 5 && edge.length; left -= 5) {
+    const next: AirPoint[] = [];
+    for (const at of edge)
+      for (const [dx, dy] of AROUND) {
+        const to = { x: at.x + dx, y: at.y + dy, altitude: 0 };
+        if (found.has(squareKey(to)) || bare(to) || stepBlocked(ground, at, to, size)) continue;
+        found.add(squareKey(to));
+        next.push(to);
+      }
+    edge = next;
+  }
+  return found;
+}
+
+/** The eight squares around one. */
+const AROUND = [-1, 0, 1].flatMap((dx) =>
+  [-1, 0, 1].filter((dy) => dx || dy).map((dy) => [dx, dy] as const),
+);
+
 /** Whether a creature is underwater: all of it in the water, by the caller's map (our addition). */
 export function isUnderwater(ctx: EncounterContext, c: EncounterCombatant): boolean {
   if (ctx.settings?.swimming === "surface" || !c.position || c.altitude) return false;
@@ -851,6 +952,20 @@ export function authorityOver(
   return null;
 }
 
+/** The conditions it can't have while the one who leads its hive is still up (Hive Mind; P38). */
+function hiveImmunities(
+  ctx: EncounterContext,
+  e: Encounter,
+  c: EncounterCombatant,
+): readonly string[] {
+  return (statBlockOf(ctx, c)?.traits ?? []).flatMap(({ hive }) =>
+    hive &&
+    e.combatants.some((x) => x.monster === hive.monster && x.side === c.side && !outOfFight(ctx, x))
+      ? hive.conditions
+      : [],
+  );
+}
+
 /** The conditions it has Advantage on saves against: Hold the Nest, Under the Banner (P38). */
 function steadiedAgainst(
   ctx: EncounterContext,
@@ -916,6 +1031,7 @@ const lastingSays = (
     | "action_or_bonus"
     | "no_bonus"
     | "move_or_action"
+    | "forgotten"
     | "no_legendary"
     | "one_attack"
     | "spell_fails"
@@ -1142,11 +1258,18 @@ function withDodge(
       defOf(ctx, c),
       () => groundUnder(ctx, c),
       () => lightOn(ctx, c),
+      () => isUnderwater(ctx, c),
     ),
   );
   const steady = steadiedAgainst(ctx, encounter, c);
   if (steady.length)
     modified = { ...modified, save_against: [...(modified.save_against ?? []), ...steady] };
+  const minded = hiveImmunities(ctx, encounter, c);
+  if (minded.length)
+    modified = {
+      ...modified,
+      condition_immunities: [...modified.condition_immunities, ...minded],
+    };
   // Conjure Animals: Advantage on Strength saves "while you're within 5 feet of the pack".
   const { position } = c;
   if (position) {
@@ -1430,6 +1553,7 @@ function run(
     addModifiers: (t, by, label, list, on) => addModifiers(t, by, label, list, on),
     endEffect: (effect, why) => endEffect(effect, why),
     displace: (t, from, feet, way) => displace(t, from, feet, way),
+    raise: (t, altitude) => raise(t, altitude),
     putAt: (c, to) => putAt(c, to),
     placeWith: (c, t, place) => placeWith(c, t, place),
     sheds: (t, condition) => sheds(t, condition),
@@ -2423,13 +2547,19 @@ function run(
     const own = t.monster !== null && hasReaction(t) ? monsterDef(ctx, t).reactions : [];
     for (const { name, reacts } of own) {
       if (reacts?.to !== "hit" || reacts.melee) continue;
+      const most = dailyUses(ctx, t, name);
+      if (most !== null && (t.daily_used[name] ?? 0) >= most) continue;
       return {
         name,
         bonus: reacts.ac,
+        ...(reacts.misses ? { misses: true } : {}),
         used: () => {
           t.used.reaction = true;
+          if (most !== null) t.daily_used[name] = (t.daily_used[name] ?? 0) + 1;
           if (reacts.teleports) t.owed = name;
-          notes.push(message("reaction.parry", { name: t.name, feature: name, bonus: reacts.ac }));
+          if (reacts.misses) notes.push(message("reaction.uses", { name: t.name, reaction: name }));
+          else
+            notes.push(message("reaction.parry", { name: t.name, feature: name, bonus: reacts.ac }));
         },
       };
     }
@@ -3051,7 +3181,7 @@ function run(
     const worn = grantsOf(c, ctx.catalog).some(({ grants }) =>
       grants.condition_immunities.some((x) => x.condition === id),
     );
-    if (!lent && !worn) return false;
+    if (!lent && !worn && !hiveImmunities(ctx, e, c).includes(id)) return false;
     const condition = lookup(ctx.catalog.conditions, id)?.name ?? id;
     notes.push(message("monster.immune", { name: c.name, condition }));
     return true;
@@ -3956,7 +4086,20 @@ function run(
     const plain = prevented.length
       ? { ...view, condition_immunities: [...view.condition_immunities, ...prevented] }
       : view;
-    return subclasses.defied(c, t, warded(c.id, t, plain));
+    return subclasses.defied(c, t, preyedOn(t, warded(c.id, t, plain)));
+  };
+  /** What a monster does now is worse for those of this setting (Hum; P38). */
+  let preys: MonsterAction["preys"];
+  const preyedOn = (t: EncounterCombatant, view: Combatant): Combatant => {
+    if (!preys || !ctx.settings?.[preys]?.includes(t.id)) return view;
+    const mode = { label: preys, mode: "disadvantage" as const, rolls: ["save" as const] };
+    const modes = [...(view.roll_modes ?? []), { ...mode, abilities: [], against: false }];
+    return { ...view, roll_modes: modes };
+  };
+  const preysWith = (c: EncounterCombatant, name: string | undefined): MonsterAction["preys"] => {
+    const def = c.monster === null ? null : monsterDef(ctx, c);
+    const all = def ? [...def.actions, ...def.bonus_actions, ...def.legendary_actions] : [];
+    return all.find((a) => a.name === name)?.preys;
   };
   /** Holy Ward: "Advantage on any saving throw you are forced to make by a Fiend or an Undead". */
   const warded = (
@@ -3979,6 +4122,41 @@ function run(
   const basking = (label: string, view: Combatant, t: EncounterCombatant): Combatant => {
     const spell = spellNamed(label);
     return spell ? subclasses.dazzled(t, burnsOf(spell), view) : view;
+  };
+  /** Advantage for someone who sees through it (Forget Me against Truth Sense; P38). */
+  const eased = (by: string | undefined, t: EncounterCombatant, view: Combatant): Combatant => {
+    const rules: readonly string[] = view.rules;
+    const trait = (name: string) => name.toLowerCase().replaceAll(" ", "_") === by;
+    const has = by && (rules.includes(by) || defOf(ctx, t)?.traits.some((x) => trait(x.name)));
+    if (!has) return view;
+    const label = by.replaceAll("_", " ").replace(/\b[a-z]/g, (x) => x.toUpperCase());
+    const mode = { label, mode: "advantage" as const, rolls: ["save" as const] };
+    const modes = [...(view.roll_modes ?? []), { ...mode, abilities: [], against: false }];
+    return { ...view, roll_modes: modes };
+  };
+  /** The creatures that Weird Words reach differently (P38), while such a spell is cast. */
+  let wordsCast = false;
+  const wordedBy = (t: EncounterCombatant) =>
+    wordsCast ? traitWith(defOf(ctx, t), "worded") : undefined;
+  const throughWords = (t: EncounterCombatant, view: Combatant): Combatant => {
+    const trait = wordedBy(t);
+    if (!trait) return view;
+    const mode = { label: trait.name, mode: "disadvantage" as const, rolls: ["save" as const] };
+    const modes = [...(view.roll_modes ?? []), { ...mode, abilities: [], against: false }];
+    return { ...view, roll_modes: modes };
+  };
+  /** Not Twice (P38): Advantage against a spell that it has been a target of already. */
+  const notTwice = (t: EncounterCombatant, spell: SpellDef, view: Combatant): Combatant => {
+    const trait = traitWith(defOf(ctx, t), "wary");
+    if (!trait) return view;
+    const met = t.met_spells ?? [];
+    if (!met.includes(spell.id)) {
+      t.met_spells = [...met, spell.id];
+      return view;
+    }
+    const mode = { label: trait.name, mode: "advantage" as const, rolls: ["save" as const] };
+    const modes = [...(view.roll_modes ?? []), { ...mode, abilities: [], against: false }];
+    return { ...view, roll_modes: modes };
   };
   /** The same for a spell: Freedom of Movement keeps magic from holding `t` (p. 134). */
   const guardedFromSpell = (
@@ -4151,6 +4329,27 @@ function run(
         const { away: _, ...rest } = x;
         return x.id !== id ? x : away ? { ...rest, away } : rest;
       });
+  };
+  /** The magic items that someone carries and that work, by their ids. */
+  const magicOn = (t: EncounterCombatant) =>
+    carriedItems(carrierOf(ctx, t), ctx.catalog).filter((x) => x.magic && x.active);
+  /** Gnaw (P38): what has been gnawed stops working, and works again once that is over. */
+  const settleGnawed = (): void => {
+    for (const c of e.combatants) {
+      const all = c.character === null ? c.items : characterRef(ctx, c).state.inventory;
+      if (!all?.length) continue;
+      const gnawed = new Set(modifiersOn(e, c.id).map(({ modifier: m }) => m.gnaws));
+      for (const { id, gnawed: was = false } of [...all]) {
+        const now = gnawed.has(id);
+        if (now === was) continue;
+        if (c.character !== null) play(c, { type: "set_gnawed", id, gnawed: now });
+        else
+          c.items = c.items?.map((x) => {
+            const { gnawed: _, ...rest } = x;
+            return x.id !== id ? x : now ? { ...rest, gnawed: true } : rest;
+          });
+      }
+    }
   };
   /** Gives an item charges back. */
   const fillItem = (c: EncounterCombatant, id: string, charges: number): void => {
@@ -4797,9 +4996,12 @@ function run(
     }
     return true;
   };
-  /** What changes only `c`'s next attack roll (Vicious Mockery). */
-  const onceMarks = (c: EncounterCombatant): SpellMark[] =>
-    e.marks.filter((m) => m.on === c.id && m.modifier?.once && m.modifier.mode);
+  /** What changes only `c`'s next attack roll (Vicious Mockery), or the next with this item (Prank). */
+  const onceMarks = (c: EncounterCombatant, item?: string): SpellMark[] =>
+    e.marks.filter(
+      ({ on, modifier: m }) =>
+        on === c.id && m?.once && m.mode && (m.with_item === undefined || m.with_item === item),
+    );
   const onceReason = (c: EncounterCombatant, m: SpellMark): ModeReason =>
     modeReason(
       m.modifier?.mode ?? "disadvantage",
@@ -4904,6 +5106,23 @@ function run(
     const { amount: _, damage_type: __, ...rest } = a;
     return { ...rest, instances: [{ amount: total - amount, type: null }] };
   };
+  /** "until the end of its next turn" */
+  const nextTurnOf = (c: EncounterCombatant): EffectEnd => ({
+    ...{ at: "end" as const, of: c.id, count: 1 },
+    skip_current: current()?.id === c.id,
+  });
+  /** Cold damage or water puts out what it does with fire, until the end of its next turn (Doused; P38). */
+  const douse = (c: EncounterCombatant): void => {
+    const doused = traitWith(defOf(ctx, c), "doused_by");
+    if (!doused || outOfFight(ctx, c)) return;
+    const ends = nextTurnOf(c);
+    const mark = e.marks.find((m) => m.modifier?.locks && m.on === c.id && m.label === doused.name);
+    if (mark) mark.ends = ends;
+    else {
+      const modifier = ModifierSchema.parse({ locks: doused.doused_by.ability });
+      addModifiers(c, c.id, doused.name, [{ modifier, ends }], false);
+    }
+  };
   /** What damage of a type leaves on a monster (Aversion to Fire, Freeze; our additions). */
   const hurtBy = (
     c: EncounterCombatant,
@@ -4911,15 +5130,17 @@ function run(
     a: Extract<PlayAction, { type: "damage" }>,
   ): void => {
     const def = defOf(ctx, c);
-    if (!def || outOfFight(ctx, c)) return;
+    if (!def) return;
     const instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
     const took = (type: string) =>
       instances.some((d) => d.type === type && adjustDamage(d, before.defenses).amount > 0);
-    // "until the end of its next turn"
-    const ends = {
-      ...{ at: "end" as const, of: c.id, count: 1 },
-      skip_current: current()?.id === c.id,
-    };
+    const glass = traitWith(def, "shatters");
+    if (glass && !c.shattered && glass.shatters.types.some(took)) {
+      c.shattered = true;
+      burst(c, glass);
+    }
+    if (outOfFight(ctx, c)) return;
+    const ends = nextTurnOf(c);
     const averse = traitWith(def, "averse_to");
     if (averse && took(averse.averse_to)) {
       const modifier = ModifierSchema.parse({ rolls: ["attack", "check"], mode: "disadvantage" });
@@ -4930,6 +5151,8 @@ function run(
       const modifier = ModifierSchema.parse({ speed: -slowed.slowed_by.feet });
       addModifiers(c, c.id, slowed.name, [{ modifier, ends }], false);
     }
+    const doused = traitWith(def, "doused_by");
+    if (doused && took(doused.doused_by.type)) douse(c);
   };
   /** Damage from a monster's trait, rolled. */
   const traitDamage = (
@@ -5075,6 +5298,9 @@ function run(
     }
     const heat = traitWith(def, "scorches");
     if (heat && melee) traitDamage(c, heat.name, heat.scorches);
+    const startles = traitWith(def, "startles");
+    if (startles?.save && melee && !outOfFight(ctx, c))
+      monsterSave(t, startles.name, startles.save, c);
     if (melee && !armed) sticks(c, t);
     const stake = traitWith(def, "stake");
     if (
@@ -5258,7 +5484,11 @@ function run(
   const lendAuras = (): void => {
     const paladins = paladinAuras();
     const zones = e.zones.filter((z) => z.aura);
-    if (!paladins.length && !zones.length && !e.marks.some((m) => m.aura)) return;
+    const hushed = e.combatants.flatMap((c) => {
+      const feet = c.monster === null || c.defeated ? 0 : traitWith(defOf(ctx, c), "hushed")?.hushed;
+      return feet ? [{ c, feet }] : [];
+    });
+    if (!paladins.length && !zones.length && !hushed.length && !e.marks.some((m) => m.aura)) return;
     e.marks = e.marks.filter((m) => !m.aura);
     const lend = (on: string, by: string, label: string, modifier: Modifier): void => {
       const what = { kind: "modifier" as const, label, by, on, ends: null, damage: null };
@@ -5277,6 +5507,15 @@ function run(
         const inside = z.point === null && x.id === z.by;
         if (inside || standsIn(squares, x, aura.entirely)) lend(x.id, z.by, z.label, aura.modifier);
       }
+    }
+    // Hollow (P38): what Silence says of its Sphere, around the creature itself.
+    for (const { c, feet } of hushed) {
+      const modifier = ModifierSchema.parse({
+        immune: ["thunder"],
+        gives: ["deafened"],
+        no_verbal: true,
+      });
+      for (const x of [c, ...(emanationAround(c, feet) ?? [])]) lend(x.id, c.id, "Hollow", modifier);
     }
     if (!paladins.length) return;
     for (const x of e.combatants) {
@@ -5753,8 +5992,13 @@ function run(
     );
   };
   /** A monster's trait that saves when it dies (Death Burst, Death Throes), around its space. */
-  const deathBurst = (c: EncounterCombatant): void => {
-    const trait = monsterDef(ctx, c).traits.find((t) => t.trigger === "death" && t.save?.area);
+  const deathBurst = (c: EncounterCombatant): void =>
+    burst(
+      c,
+      monsterDef(ctx, c).traits.find((t) => t.trigger === "death" && t.save?.area),
+    );
+  /** A trait's saving throw for everyone around it. */
+  const burst = (c: EncounterCombatant, trait: MonsterAction | undefined): void => {
     const save = trait?.save;
     if (!trait || !save?.area) return;
     const around = emanationAround(c, save.area.size);
@@ -6211,6 +6455,7 @@ function run(
       if (x.used.reaction && traitWith(defOf(ctx, x), "reactive")) x.used.reaction = false;
     }
     delete c.seen_through;
+    if (isUnderwater(ctx, c)) douse(c);
     shunsLight(c);
     itemToggles(c);
     regenerate(c);
@@ -6513,6 +6758,7 @@ function run(
       steed.altitude = c.altitude;
     }
     lendAuras();
+    if (isUnderwater(ctx, c)) douse(c);
   };
   /**
    * Moves `t` up to `feet` feet straight away from `from` (or toward it), square by square, until
@@ -6528,6 +6774,8 @@ function run(
     along?: { x: number; y: number },
   ): number | null => {
     if (!t.position || !from.position) return null;
+    // Not to Be Moved (P38): against her will nothing moves her.
+    if (t.side !== from.side && traitWith(defOf(ctx, t), "immovable")) return 0;
     const size = spaceOf(ctx, t);
     const start = { ...t.position };
     const middle = (c: EncounterCombatant) => {
@@ -7743,7 +7991,7 @@ function run(
         ? chargedFeet([...c.run], spaceOf(ctx, c), t.position, spaceOf(ctx, t))
         : 0;
     const holds = new Set<DamageWhen>();
-    if (heldBySomeone(c, t)) holds.add("grappled");
+    holds.add(heldBySomeone(c, t) ? "grappled" : "unless_grappled");
     // "If the target is a Large or smaller creature and the boar moved 20+ feet straight toward it":
     // the size counts for the extra damage as it does for falling Prone.
     const most = line?.brings?.find((x) => x.charge && x.max_size)?.max_size;
@@ -7765,9 +8013,14 @@ function run(
     if (options.opportunity && target.rules.includes("escape_the_horde"))
       modes.push(modeReason("disadvantage", message("reason.escape_the_horde")));
     // Vicious Mockery: Disadvantage on c's next attack roll.
-    const once = onceMarks(c);
+    const once = onceMarks(c, line?.item);
     modes.push(...once.map((m) => onceReason(c, m)));
     modes.push(...curseModes(c, t));
+    // Charged (P38): "once per turn", and no longer once Glass Antlers have shattered.
+    const force =
+      !c.shattered && !c.riders_used.includes("charged")
+        ? traitWith(defOf(ctx, c), "charged")
+        : undefined;
     // Radiant Strikes (p. 56): "a Melee weapon or an Unarmed Strike"; Divine Favor: "Your attacks
     // with weapons deal an extra 1d4 Radiant damage on a hit."
     const more = [
@@ -7789,6 +8042,7 @@ function run(
               : [],
           )
         : []),
+      ...(force?.charged ? [force.charged] : []),
       ...suffered(c, t),
       ...boosted(c, t, options.element),
     ];
@@ -7945,6 +8199,7 @@ function run(
     if (!hit.hit) study(c, t);
     e.marks = e.marks.filter((m) => m !== mark && m !== sundered && !once.includes(m));
     if (hit.hit && savage) c.riders_used.push("savage-attacker");
+    if (hit.hit && force) c.riders_used.push("charged");
     const rollMsg = message("attack.roll", {
       total: hit.total,
       ac: hit.target_ac,
@@ -8565,15 +8820,20 @@ function run(
     const targets = targetIds.map(find);
     const line = user.save_actions.find((a) => a.name === name);
     const relevant = line?.ability === "dex";
+    preys = preysWith(c, name);
     let r: SaveActionResult;
     try {
       const combatants = targets.map((t) =>
         guarded(
           c,
           t,
-          withCover(
-            encounterCombatant(e, t.id, ctx),
-            coverFor(c, t, cover?.[t.id], { area, relevant }),
+          eased(
+            line?.eased_by,
+            t,
+            withCover(
+              encounterCombatant(e, t.id, ctx),
+              coverFor(c, t, cover?.[t.id], { area, relevant }),
+            ),
           ),
         ),
       );
@@ -8603,6 +8863,39 @@ function run(
     if (!canMove(ctx, c, e)) refuse(message("refusal.cant_move_speed", { name: c.name }));
     const own = speedOf(ctx, c, e);
     const size = spaceOf(ctx, c);
+    // From Below (P38): under the snow to a free space, where it bursts out among whoever is there.
+    if (sweeps.bursts !== undefined) {
+      const there = spaceAt(c, { x: to.x, y: to.y, altitude: 0 });
+      const taken = ctx.grid?.standBlocked(to, size) || spaceTaken(c, { ...to, altitude: 0 });
+      const bare = groundUnder(ctx, c)?.bare || groundUnder(ctx, there)?.bare;
+      if (taken || bare) fail(message("refusal.square_blocked", { x: to.x, y: to.y }));
+      if (gridDistance(c.position, 1, to, 1) > own)
+        refuse(message("refusal.move_more_feet_turn", { name: c.name, left: own }));
+      if (!waysUnder(e, ctx, c).has(squareKey(to)))
+        fail(message("refusal.square_blocked", { x: to.x, y: to.y }));
+      const before = zoneOccupants();
+      putAt(c, { x: to.x, y: to.y, altitude: 0 });
+      zoneEntries(before);
+      const feet = sweeps.bursts;
+      const near = e.combatants.filter(
+        (x) =>
+          x.id !== c.id &&
+          x.position &&
+          !x.altitude &&
+          !x.ethereal &&
+          !placeOf(e, x.id, c.id) &&
+          !insideOf(e, x.id) &&
+          !outOfFight(ctx, x) &&
+          !groundUnder(ctx, x)?.bare &&
+          (feetApart(ctx, c, x) ?? Number.POSITIVE_INFINITY) <= feet,
+      );
+      return saveEffectOn(
+        c,
+        user,
+        line.name,
+        near.map((x) => x.id),
+      );
+    }
     const over = (feet: number, left: number) => {
       if (feet > left) refuse(message("refusal.move_more_feet_turn", { name: c.name, left }));
     };
@@ -9690,7 +9983,8 @@ function run(
         magic &&
         encounterCombatant(e, c.id, ctx).rules.includes("spells_past_half_cover");
       const counts = (ignored && found !== "total") || past ? undefined : found;
-      return guardedFromSpell(c, t, withCover(encounterCombatant(e, t.id, ctx), counts));
+      const view = withCover(encounterCombatant(e, t.id, ctx), counts);
+      return guardedFromSpell(c, t, throughWords(t, notTwice(t, spell, view)));
     });
     views.splice(0, views.length, ...evading(targets, views));
     const casting = spell.mechanics?.save;
@@ -11008,7 +11302,15 @@ function run(
     }
     if (m.dispels) {
       const zone = e.zones.find((x) => x.id === options.dispelled);
-      if (!zone === !targets.length) {
+      // The item that a wickmite is in (Nestle; P38).
+      const mite = options.dispelled ? nestledIn(e, options.dispelled) : undefined;
+      if (mite) {
+        const range = spellRangeFeet(spell);
+        const holder = find(mite.target);
+        const d = feetApart(ctx, c, holder);
+        if (range !== null && d !== null && d > range)
+          refuse(message("refusal.feet_away_out_range", { target: holder.name, d, spell: spell.name, range }));
+      } else if (!zone === !targets.length) {
         fail(message("refusal.dispel_what", { spell: spell.name }));
       }
       if (zone) {
@@ -11099,7 +11401,7 @@ function run(
           fail(message("refusal.wears_armor", { name: t.name }));
         }
       }
-      const type = creatureTypeOf(ctx, t).toLowerCase();
+      const type = wordedBy(t) ? "humanoid" : creatureTypeOf(ctx, t).toLowerCase();
       if (m.only_types && !m.only_types.some((x) => x.toLowerCase() === type)) {
         fail(message("refusal.not_creature_type", { name: t.name, types: m.only_types }));
       }
@@ -11854,6 +12156,16 @@ function run(
         encounterCombatant(e, c.id, ctx).spellcasting.find((x) => x.source === r.spellcasting)
           ?.ability ?? "int";
       if (zone) dispelZone(c, zone, level, ability);
+      const mite = options.dispelled ? nestledIn(e, options.dispelled) : undefined;
+      if (mite) {
+        dispelled = true;
+        const x = find(options.dispelled as string);
+        const nestle = monsterDef(ctx, x).bonus_actions.find((a) => a.deed?.do === "nestle")?.deed;
+        endEffect(mite, message("why.dispelled"));
+        const { dice } = nestle as { dice: string };
+        const { total: amount } = rollDamage([{ dice, bonus: 0, type: "force" }], { rng });
+        applyTo(x, [{ type: "damage", instances: [{ amount, type: "force" }] }]);
+      }
       for (const t of reached) dispel(c, t, level, ability);
     }
     if (m.clears_fog && options.point && m.area) {
@@ -13006,6 +13318,25 @@ function run(
       y: y - aside + Math.floor(i / size),
     }));
   };
+  /** Spell-Flowers (P38): one enemy that it sees, the nearest, and damage of a type at random. */
+  const bloom = (
+    c: EncounterCombatant,
+    name: string,
+    save: NonNullable<MonsterAction["save"]>,
+    types: readonly DamageType[],
+  ): void => {
+    const feet = (x: EncounterCombatant) => feetApart(ctx, c, x) ?? Number.POSITIVE_INFINITY;
+    const [t] = e.combatants
+      .filter((x) => !alliesOf(e, x.id, c) && x.id !== c.id && !outOfFight(ctx, x))
+      .filter((x) => feet(x) <= (save.area?.size ?? 0) && canSee(e, ctx, c, x))
+      .filter((x) => !swallowedApart(e, c.id, x.id) && encounterCombatant(e, x.id, ctx).hp > 0)
+      .sort((a, b) => feet(a) - feet(b));
+    if (!t) return;
+    const n = rng.int(1, types.length);
+    rng.note?.({ kind: "chance", by: c.id, dice: [n], total: n, why: name });
+    const type = types[n - 1] as DamageType;
+    monsterSave(c, name, { ...save, damage: save.damage.map((d) => ({ ...d, type })) }, t);
+  };
   /** What surrounds a monster at the end of its own turns (Mucus Cloud, in the water; P31). */
   const ownTurnAuras = (c: EncounterCombatant, at: "start" | "end"): void => {
     if (c.monster === null || c.defeated) return;
@@ -13014,6 +13345,10 @@ function run(
     for (const trait of monsterDef(ctx, c).traits) {
       const { save, trigger, underwater } = trait;
       if (trigger !== `own_turn_${at}` || !save?.area || (underwater && !inWater(c))) continue;
+      if (trait.flowers) {
+        bloom(c, trait.name, save, trait.flowers);
+        continue;
+      }
       for (const t of [...e.combatants]) {
         if (t.id === c.id || outOfFight(ctx, t) || swallowedApart(e, c.id, t.id)) continue;
         if (starts && t.id === c.summon?.by) continue;
@@ -13440,7 +13775,11 @@ function run(
       return;
     }
     const own = legend ? undefined : def.actions.find((a) => a.name === action.ability);
-    const line = legend ?? own ?? def.bonus_actions.find((a) => a.name === action.ability);
+    const line =
+      legend ??
+      own ??
+      def.bonus_actions.find((a) => a.name === action.ability) ??
+      def.traits.find((a) => a.name === action.ability);
     const deed = line?.deed;
     if (!line || !deed) {
       no();
@@ -13495,6 +13834,52 @@ function run(
         no();
         return;
       }
+    }
+    // Command the Pack (P38): whom it can sense, through rock as well, and who can still react.
+    if (deed.do === "command") {
+      const x = find(action.ally ?? "");
+      const able =
+        x !== c &&
+        alliesOf(e, x.id, c) &&
+        x.monster !== null &&
+        deed.monsters.includes(x.monster) &&
+        !outOfFight(ctx, x) &&
+        !conditionsOf(ctx, x).has("incapacitated") &&
+        hasReaction(x);
+      if (!able) {
+        no();
+        return;
+      }
+    }
+    // Drop from Above (P38): no action, but a fall that it chooses.
+    if (deed.do === "drop") {
+      const t = find(action.target ?? "");
+      const level = t.position && { ...t, altitude: c.altitude };
+      const under = !!level && (feetApart(ctx, c, level) ?? 99) <= 5 && t.altitude < c.altitude;
+      const fits =
+        current()?.id === c.id &&
+        t !== c &&
+        !outOfFight(ctx, t) &&
+        c.altitude >= deed.from &&
+        under &&
+        canMove(ctx, c, e);
+      if (!fits || !c.position) {
+        no();
+        return;
+      }
+      canAct(c);
+      notes.push(message("monster.uses", { name: c.name, label: line.name }));
+      const here = { x: c.position.x, y: c.position.y, altitude: 0 };
+      if (spaceTaken(c, here) || ctx.grid?.standBlocked(here, spaceOf(ctx, c))) {
+        const free = special.nearestSpace({ ...c, altitude: 0 }, t, 30);
+        if (!free) {
+          no();
+          return;
+        }
+        putAt(c, { ...free, altitude: 0 });
+      } else putAt(c, here);
+      special.apply(c, t, [deed.effect], { label: line.name });
+      return;
     }
     // Part of its Multiattack, it costs nothing more (the Roper's Reel).
     const part = !!own && action.multiattack === true;
@@ -13559,6 +13944,73 @@ function run(
         for (const x of who) displace(find(x.target), c, deed.feet, "pull");
         break;
       }
+      case "command": {
+        // The attack uses the Reaction itself, and the caller makes the move right after this.
+        const x = find(action.ally ?? "");
+        if (!action.attack && !deed.called) x.used.reaction = true;
+        const told = { name: c.name, reaction: line.name, ally: x.name };
+        notes.push(message("reaction.calls", told));
+        break;
+      }
+      case "nestle": {
+        const t = find(action.target ?? "");
+        const item = magicOn(t).find((x) => x.id === action.item);
+        if (!item || nestledIn(e, c.id) || t === c || (feetApart(ctx, c, t) ?? 0) > 5) {
+          no();
+          return;
+        }
+        const nestles: typeof EMPTY = {
+          ...EMPTY,
+          conditions: ["nestled"],
+          ends_on: ["target_down", "source_down"],
+          place: "possessing",
+        };
+        special.apply(c, t, [nestles], { label: line.name });
+        const now = nestledIn(e, c.id);
+        if (now) now.item = item.id;
+        notes.push(message("monster.nestles", { name: c.name, item: item.name, by: t.name }));
+        break;
+      }
+      case "gnaw":
+      case "prank": {
+        const nest = nestledIn(e, c.id);
+        const t = find(action.target ?? "");
+        const item = magicOn(t).find((x) => x.id === action.item);
+        const near = nest
+          ? nest.target === t.id && nest.item === action.item
+          : deed.do === "gnaw" && t !== c && (feetApart(ctx, c, t) ?? 0) <= 5;
+        if (!item || !near) {
+          no();
+          return;
+        }
+        if (deed.do === "gnaw") {
+          const gnaws = ModifierSchema.parse({ gnaws: item.id });
+          const effect = { ...EMPTY, until: "start_of_mine" as const, modifiers: [gnaws] };
+          if (item.charges_left) fillItem(t, item.id, -1);
+          special.apply(c, t, [effect], { label: `${line.name}: ${item.name}` });
+          notes.push(message("monster.gnaws", { name: c.name, item: item.name, by: t.name }));
+          break;
+        }
+        const prank = { rolls: ["attack" as const], mode: "disadvantage" as const, once: true };
+        const effect = {
+          ...EMPTY,
+          save: { ability: deed.ability, dc: deed.dc },
+          modifiers: [ModifierSchema.parse({ ...prank, with_item: item.id })],
+        };
+        special.apply(c, t, [effect], { label: line.name });
+        break;
+      }
+      case "summon": {
+        const to = action.to;
+        const spot = to && { ...c, position: { x: to.x, y: to.y }, altitude: 0, size: "medium" };
+        if (!spot || (feetApart(ctx, c, spot) ?? 0) > deed.feet) {
+          no();
+          return;
+        }
+        const after = currentCombatant(e)?.id;
+        bringOne(c, deed.monster, spot.position, line.name, { turn: "after_caster", after });
+        break;
+      }
       case "bind": {
         const t = find(action.target ?? "");
         const check = checkRoll(c, { skill: deed.skill }, deed.dc);
@@ -13600,7 +14052,7 @@ function run(
       case "shift": {
         const to = deed.forms.find((x) => x.is === action.form);
         const was = formNow(ctx, c, deed);
-        if (!to || to === was) {
+        if (!to || to === was || (deed.stays && was === deed.forms[0])) {
           no();
           return;
         }
@@ -14523,6 +14975,15 @@ function run(
     if (idle || SOLID.has(does.type) || (does.type === "feature" && needsHands(doer, does.feature)))
       fail(message("refusal.vapor", { name: doer.name }));
   }
+  // Who? (P38): someone forgotten can't be chosen by its allies, except to attack it.
+  if (doer && HELPFUL.has(action.type) && !("area" in action && action.area)) {
+    const { target, targets = [] } = action as { target?: string; targets?: readonly string[] };
+    for (const id of new Set([...(target ? [target] : []), ...targets])) {
+      const t = e.combatants.find((x) => x.id === id);
+      if (t && t !== doer && alliesOf(e, t.id, doer) && lastingSays(e, t.id, "forgotten"))
+        fail(message("refusal.forgotten", { name: doer.name, target: t.name }));
+    }
+  }
   if (doer?.last_hit && TOO_LATE.has(action.type)) {
     const rides =
       action.type === "cast" && lookup(ctx.catalog.spells, action.spell)?.mechanics?.after_hit;
@@ -14549,6 +15010,7 @@ function run(
         // "The stalker has the Invisible condition" (our addition).
         conditions: def.traits.flatMap((t) => t.always_has ?? []),
         in_lair: action.in_lair ?? false,
+        ...(traitWith(def, "under_snow") ? { snowed: true } : {}),
         ...(action.items?.length ? { items: action.items } : {}),
         auto_legendary_resistance: action.auto_legendary_resistance ?? true,
       });
@@ -14942,6 +15404,7 @@ function run(
         }
       }
       if (!released) c.moved += walked;
+      if (walked && traitWith(defOf(ctx, c), "under_snow")) c.snowed = true;
       if (leapt) c.bounded = true;
       zoneMoveDamage(c, zoneSteps);
       for (const [x, steps] of dragSteps) zoneMoveDamage(x, steps);
@@ -16718,6 +17181,7 @@ function run(
       const c = find(action.id);
       canAct(c);
       acted.add(c.id);
+      delete c.snowed; // It breaks the surface to attack (Under the Snow; P38).
       const legend = legendaryLine(encounterCombatant(e, c.id, ctx));
       if (legend && ![...legend.attacks, legend.uses].includes(action.attack))
         fail(message("refusal.not_in_legendary", { name: c.name, action: legend.name }));
@@ -16860,6 +17324,7 @@ function run(
       canAct(c);
       if (c.expended.includes(action.ability))
         refuse(message("refusal.hasnt_recharged", { name: c.name, ability: action.ability }));
+      delete c.snowed;
       const own = encounterCombatant(e, c.id, ctx);
       const legend = legendaryLine(own);
       // A legendary action's own save, or the ability that it uses (P33).
@@ -18014,6 +18479,7 @@ function run(
       const plainCast = minds ? psychicSpell(changed) : changed;
       // Divine Intervention and the like cast it with a use of their own, not with a slot (P22).
       const free = action.free ? freeCast(c, spell, action.free, slot_level) : null;
+      wordsCast = free?.key.endsWith(":focus-points") === true;
       if (free?.magic_action) what = "action";
       if (free?.bonus_action) what = "bonus_action";
       if (free?.key.endsWith(":mantle-command")) subclasses.majesty(c);
@@ -18408,6 +18874,8 @@ function run(
       const had = new Set<unknown>([...e.marks, ...e.zones]);
       dispelled = false;
       const shared = area === null ? subclasses.shares(c, spell, aimed) : undefined;
+      const exposed = aimed.map(find).filter((x) => wordedBy(x));
+      for (const x of exposed) x.exposed = [wordedBy(x)?.worded as DamageType];
       result = castBy(c, given, shared ? [...aimed, shared] : aimed, {
         shared,
         toward: action.area?.toward,
@@ -18472,6 +18940,7 @@ function run(
             }
           : {}),
       });
+      for (const x of exposed) delete x.exposed;
       if (free?.blessed)
         for (const x of [...e.marks, ...e.zones])
           if (!had.has(x) && x.by === c.id && x.label === spell.name) x.blessed = true;
@@ -18729,6 +19198,7 @@ function run(
   if (subclasses.settle()) sweep();
   if (lashOut()) sweep();
   if (highest.suppress()) sweep();
+  settleGnawed();
   const still = timeless();
   if (still && (disturbed || outOfFight(ctx, still))) {
     delete still.time_stop;
@@ -18819,6 +19289,7 @@ function formNow(
     (c.form && forms.find((x) => x.is === c.form)) ||
     (ctx.settings?.mimic !== "own_form" && start("hiding")) ||
     (ctx.settings?.shapes === "fighting" && start("fighting")) ||
+    start("always") ||
     (forms[0] as MonsterForm)
   );
 }
@@ -19040,6 +19511,7 @@ export function speedOf(
   const steed = c.rides ? e.combatants.find((x) => x.id === c.rides) : undefined;
   if (steed) return speedOf(ctx, steed, e, kind);
   // Possession: "it uses the possessed target's Speed" (P31).
+  if (nestledIn(e, c.id)) return 0;
   const held = e.effects.find((x) => x.source === c.id && x.place === "possessing");
   const body = held && e.combatants.find((x) => x.id === held.target);
   if (body) return speedOf(ctx, body, e, kind);
@@ -19054,8 +19526,14 @@ export function speedOf(
     );
     const lent = (which: SpeedKind) => (which === "walk" ? c.summon?.speed : undefined);
     const chain = (which: SpeedKind) => (c.summon?.chain_master?.speed === which ? 40 : 0);
+    const { speed: speeds, traits } = monsterDef(ctx, c);
+    // Under the Snow (P38): its Burrow Speed is for snow, and it moves with it wherever there is any.
+    const snowy = traits.some((t) => t.under_snow);
+    const digs = snowy && !conditionsOf(ctx, c).has("prone") && !groundUnder(ctx, c)?.bare;
+    const written = (which: SpeedKind) =>
+      snowy && which === "burrow" ? 0 : speeds[which === "walk" && digs ? "burrow" : which];
     const plain = (which: SpeedKind) =>
-      stopped ? 0 : Math.max(lent(which) ?? monsterDef(ctx, c).speed[which] ?? 0, chain(which));
+      stopped ? 0 : Math.max(lent(which) ?? written(which) ?? 0, chain(which));
     own = c.items?.length
       ? (which) =>
           which === "burrow" ? plain(which) : speedWithItems(c, ctx.catalog, which, plain)
@@ -19225,7 +19703,8 @@ function reorder(e: Encounter, ctx: EncounterContext): void {
     if (f.initiative === null) continue;
     // After the caster and the creatures already following it.
     let at = e.order.indexOf(leaderOf(f) as string);
-    while (at + 1 < e.order.length && followers.some((x) => x.id === e.order[at + 1])) at++;
+    // "Acts at once" (P38): before whoever else follows that creature.
+    while (!f.summon?.after && at + 1 < e.order.length && followers.some((x) => x.id === e.order[at + 1])) at++;
     e.order.splice(at + 1, 0, f.id);
   }
   // Thief's Reflexes (SRD p. 64; our addition): "You can take two turns during the first round of
@@ -19258,7 +19737,7 @@ function followsCaster(e: Encounter, c: EncounterCombatant): boolean {
 }
 /** After whom it takes its turns. A simulacrum "acts on your turn in combat" (p. 162; P27). */
 const leaderOf = (c: EncounterCombatant): string | undefined =>
-  c.summon?.turn === "after_caster" ? c.summon.by : c.simulacrum?.by;
+  c.summon?.turn === "after_caster" ? (c.summon.after ?? c.summon.by) : c.simulacrum?.by;
 
 /**
  * Move to the next combatant who can take a turn (from the current one if `advance` is false),
@@ -19287,6 +19766,7 @@ function skipToActive(
     }
     e.turn = index;
     resetTurn(c);
+    c.turn_from = e.next_effect;
     return c;
   }
   return fail(message("refusal.no_one_left_take"));
@@ -19698,6 +20178,27 @@ function ownSenses(ctx: EncounterContext, c: EncounterCombatant): Senses {
 }
 
 /**
+ * Whether `c` can tell where `t` is when a creature of Arbanis says so (P38): nobody sees what is
+ * under the snow, what hunts there goes by footsteps, and Forget Me hides whoever used it.
+ * `null`: nothing of the kind.
+ */
+function seesSnow(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  t: EncounterCombatant,
+): boolean | null {
+  if (c.id === t.id) return null;
+  if (e.marks.some((m) => m.on === c.id && m.by === t.id && m.modifier?.overlooks)) return false;
+  if (isSnowed(ctx, t) || isUnnoticed(e, ctx, c, t)) return false;
+  const feels = traitWith(defOf(ctx, c), "feels")?.feels;
+  if (feels === undefined || !c.position || !t.position) return null;
+  const feet = feetApart(ctx, c, t) ?? 0;
+  const { blindsight } = sensesOf(e, ctx, c);
+  return feet <= blindsight || (feet <= feels && isFelt(e, ctx, t));
+}
+
+/**
  * Whether nothing on the caller's `grid` (walls, smoke, darkness) keeps `c` from seeing `t`'s
  * space. Always true without a `grid`; the Blinded and Invisible conditions aren't looked at.
  */
@@ -19708,6 +20209,8 @@ export function seesSpace(
   t: EncounterCombatant,
 ): boolean {
   if (groundBetween(c, t, feetApart(ctx, c, t) ?? 0)) return false;
+  const snow = seesSnow(e, ctx, c, t);
+  if (snow !== null) return snow;
   if (!ctx.grid || !c.position || !t.position) return true;
   const walls = sightWallsOf(e, ctx, c);
   return ctx.grid.look(gridSpace(ctx, c), sensesAgainst(e, ctx, c, t), gridSpace(ctx, t), walls)
@@ -19727,6 +20230,8 @@ export function canSee(
 ): boolean {
   if (c.id === t.id) return true;
   if (groundBetween(c, t, feetApart(ctx, c, t) ?? 0)) return false;
+  const snow = seesSnow(e, ctx, c, t);
+  if (snow !== null) return snow;
   const blinded = conditionsOf(ctx, c).has("blinded");
   // Faerie Fire: "can't benefit from the Invisible condition".
   const invisible =
@@ -19938,7 +20443,7 @@ export function dailyUses(
 ): number | null {
   const def = statBlockOf(ctx, c);
   if (!def) return null;
-  const all = [...def.actions, ...def.bonus_actions, ...def.reactions];
+  const all = [...def.actions, ...def.bonus_actions, ...def.reactions, ...def.legendary_actions];
   return all.find((a) => a.name === name)?.per_day ?? null;
 }
 
@@ -20312,6 +20817,8 @@ export function moverOf(
     ? e.zones.flatMap((z) => (["wall-of-force", "forcecage"].includes(z.spell) ? z.segments : []))
     : [];
   const clings = !!traitWith(def, "clings");
+  const snowy = !!traitWith(def, "under_snow");
+  const bareAt = (at: AirPoint) => ctx.grid?.ground?.(at, size).bare === true;
   const onIce = traitWith(def, "ice_walk") ? { on_ice: true } : {};
   const levels = new Map<number, Terrain>();
   const terrain = (altitude: number): Terrain => {
@@ -20429,6 +20936,8 @@ export function moverOf(
       // As mist, "it can't pass through liquid" (p. 336): it has to stay above water.
       if (mist && !to.altitude && ctx.grid?.water?.({ x: to.x, y: to.y }, size))
         return { why: message("refusal.mist_water", { name: c.name }).text };
+      // "Snow swimmers never come up onto" rock or ice (P38).
+      if (snowy && !bareAt(from) && bareAt(to)) return { why: `${c.name} stays in the snow` };
       if (upended) return { why: `${c.name} hangs in the air` };
       const circle = circles.find(
         (x) => x.squares.has(squareKey(to)) !== x.squares.has(squareKey(from)),
@@ -20936,6 +21445,9 @@ export function mapCover(
           creatures,
           screens,
         );
+  // Under the Snow (P38): "it has Three-Quarters Cover".
+  if (isSnowed(ctx, t) && !["three_quarters", "total"].includes(r.degree))
+    return { degree: "three_quarters", by: null };
   return { degree: r.degree, by: r.by === null ? null : (others[r.by]?.name ?? null) };
 }
 

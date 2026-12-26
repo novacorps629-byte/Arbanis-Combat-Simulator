@@ -40,7 +40,7 @@ import { abilityRefusal, addMonster, namedAbilities, partName, withMultiattack }
 import { startDeed } from '../handlers/monster-deeds.js';
 import { addHoly, castBefore, cursesOn, floodOf, lightsOf, offerHoly, usualPicks, vitalityFrom } from './holy.js';
 import { itemsFor, withGear } from './gear.js';
-import { fightSettings } from './settings.js';
+import { fightSettings, listed } from './settings.js';
 import { addReadied, describeTrigger, readyRefusal, releasedAction } from './ready.js';
 import { endTurn } from './turns.js';
 import '../handlers/command.js';
@@ -510,6 +510,8 @@ export const context = (state, rng) => ({
     unrated: state.settings['polymorph.unrated'],
     suffocating: state.settings['suffocating.starts'],
     banner: state.settings['company.banner'],
+    dreaming: ['hum.dreaming', 'hum.humming', 'hum.answering'].flatMap((name) => listed(state.settings[name])),
+    humming: ['hum.humming', 'hum.answering'].flatMap((name) => listed(state.settings[name])),
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
     wind: state.settings['wind.turned'],
     raised: state.settings['weirdWords.covers'] === 'all' ? 'all' : 'first',
@@ -752,7 +754,7 @@ const ALLOWED = {
   pull_up: ['zone'],
   feature: null,
   save_action: ['ability', 'targets', 'area', 'multiattack', 'replaces', 'path'],
-  deed: ['ability', 'to', 'target', 'multiattack', 'form', 'targets', 'trees'],
+  deed: ['ability', 'to', 'target', 'multiattack', 'form', 'targets', 'trees', 'ally', 'attack', 'item'],
   undo: ['target', 'effect'],
   sever: ['effect', 'attack'],
   let_go: ['effect'],
@@ -1589,7 +1591,7 @@ function learn(state, events, action) {
     if (event.type === 'damage') dealer = event.who ?? null;
     if (event.type === 'attack' && sideOf(event.who) !== sideOf(event.target)) {
       // A natural 1 or 20 says nothing about AC. Cover is seen, so it is taken off.
-      if (event.d20 === 1 || event.critical || event.parry || event.decoy) continue;
+      if (event.d20 === 1 || event.critical || event.parry || event.thwarted || event.decoy) continue;
       const total = event.total - (event.cover?.ac ?? 0);
       update(sideOf(event.who), event.target, (old) => {
         // When the AC has changed, such as after Shield, the newest attack counts.
@@ -1755,6 +1757,8 @@ export function observe(state, side) {
       // Inside a Resilient Sphere, where nothing gets at it (page 158).
       ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.enclosed) ? { enclosed: true } : {}),
       ...(c.side !== side && isInBody(state, c.id) ? { enclosed: true } : {}),
+      // In somebody's magic item (Nestle; P38).
+      ...(encounter.effects.some(({ source, condition }) => source === c.id && condition === 'nestled') ? { nestled: true } : {}),
       // Swallowed: nothing from outside gets at it. And away on the Ethereal Plane (P31).
       ...(insideOf(state, c.id) ? { inside: insideOf(state, c.id) } : {}),
       ...(c.ethereal ? { ethereal: true, ...(c.side === side ? {} : { enclosed: true }) } : {}),

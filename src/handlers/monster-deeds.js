@@ -13,7 +13,7 @@ import { key, squareName } from '../core/grid.js';
 import { blockOf, engineCheck, isDown, memberOf } from '../rules/fight.js';
 import { addAfter, addReaction, addTask, ask, doNext, wouldAsk } from '../rules/moments.js';
 import { abilityOf, carriedBy, swimsTo, wayTo } from '../rules/monster-options.js';
-import { feetBetween, spaceOf, startMove } from '../rules/movement.js';
+import { feetBetween, moveOptions, spaceOf, startMove } from '../rules/movement.js';
 import { canReact, canSee } from '../rules/senses.js';
 import { squaresToAppear } from '../rules/spell-options.js';
 import { addTurnStep } from '../rules/turns.js';
@@ -27,6 +27,16 @@ export function startDeed(work, action) {
   const way = deed?.do === 'move' && action.to ? wayTo(state, me, action) : null;
   const held = deed?.carrying ? carriedBy(state, me) : [];
   const { to, ...stays } = action;
+  // Command the Pack (P38): what it tells one of its pack to do, with that one's own Reaction.
+  if (deed?.do === 'command') {
+    const { ally, attack, target } = action;
+    const path = attack ? null : moveOptions(state, memberOf(state, ally), null, { apart: true })
+      .find(({ action: { path: way } }) => squareName(way.at(-1)) === squareName(to) && (way.at(-1).altitude ?? 0) === (to.altitude ?? 0))?.action.path;
+    if (!attack && !path) throw new Error(`${memberOf(state, ally).name} can't get there.`);
+    doNext(work, { kind: 'told', id: ally, attack, target, path });
+    work.act(stays);
+    return;
+  }
   work.act(deed?.do === 'move' ? stays : action);
   // A tree that walks is no tree on the map any more, for the next treant.
   if (action.trees) work.state.uprooted = [...(state.uprooted ?? []), ...action.trees.map(({ x, y }) => key(x, y))];
@@ -39,6 +49,11 @@ export function startDeed(work, action) {
   else startMove(work, move, deed.feet ? undefined : 0);
 }
 
+addTask('told', (work, { id, attack, target, path }) => {
+  if (path) return void startMove(work, { type: 'move', id, path }, 0);
+  const strike = { type: 'attack', id, attack, target, reaction: true };
+  if (!engineCheck(work.state, strike).length) work.act(strike);
+});
 addTask('deed-moves', (work, { move }) => work.act(move));
 addTask('deed-hides', (work, { id }) => {
   const hide = { type: 'hide', id };

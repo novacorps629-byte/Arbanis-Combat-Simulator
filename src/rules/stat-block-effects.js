@@ -54,7 +54,7 @@ const RULES = {
   wakes: at(`this effect ends for (?:the target|the creature|a creature) if (?:it|the target|the creature) takes damage or (?:a creature within 5 feet of it takes|someone uses|another creature uses) an action to (?:shake or slap )?wake (?:it|the target)${END}`),
   push: at(`(?:(?:the target|it) )?is pushed (?:up to )?(\\d+) feet (?:straight )?away(?: from the [a-z' -]+?)?${END}`),
   pushes: at(`the [a-z' -]+? pushes the target up to (\\d+) feet straight away from itself${END}`),
-  pull: at(`(?:the [a-z' -]+? pulls the target up to (\\d+) feet straight toward itself|(?:(?:the target|it) )?is pulled (?:up to )?(\\d+) feet (?:straight )?toward (?:it|the [a-z' -]+?))${END}`),
+  pull: at(`(?:the [a-z' -]+? pulls the target up to (\\d+) feet straight toward (?:it|her|him)self|(?:(?:the target|it) )?is pulled (?:up to )?(\\d+) feet (?:straight )?toward (?:it|the [a-z' -]+?))${END}`),
 };
 
 /** Text with plain dashes and apostrophes, on one line, without its marks for bold and italics. */
@@ -234,6 +234,7 @@ export function readTargets(words) {
   cut(" (?:that is )?within (\\d+) feet(?: of (?:it|itself|the [a-z' -]+?)(?= and\\b| that\\b|[,. ]*$))?", (_, feet) => { within = Number(feet); });
   cut(" (?:that )?(?:it|the [a-z' -]+?) can see(?= )", () => { targets.seen = true; });
   cut(" that can see (?:it|the [a-z' -]+?)(?= and\\b|[,. ]*$)", () => { targets.sees = true; });
+  cut(" (?:and |that )?can hear (?:it|her|him|the [a-z' -]+?)(?=[,. ]*$)", () => { targets.hears = true; });
   cut(" (?:and |that is )?aware of (?:it|its presence|the [a-z' -]+?)(?=[,. ]*$)");
   cut(' that isn\'t currently affected by this [a-z]+', () => { targets.unaffected = true; });
   cut(` (?:and |that )?isn't an? (${KINDS})(?: or (${KINDS}))?(?=(?: in an?)?[,. ]*$)`, (_, one, two) => { targets.not_types = [one, two].filter(Boolean).map((x) => x.toLowerCase()); });

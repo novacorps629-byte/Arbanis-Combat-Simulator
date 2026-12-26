@@ -592,6 +592,7 @@ export const FEATURE_RULES = [
   "controlled_chaos",
   // P53, group 5.
   "psychic_spells",
+  "truth_sense",
   "eldritch_hex",
   "thought_shield",
   "create_thrall",
@@ -1851,6 +1852,16 @@ export const ModifierSchema = z.object({
   ac_min: z.int().nullable().default(null),
   /** Feet added to its Speed; negative to take away. */
   speed: z.int().default(0),
+  /** It can't use this ability of its stat block (Doused; P38). */
+  locks: z.string().optional(),
+  /** This item of its own, by its id, doesn't work and is only what it was made from (Gnaw; P38). */
+  gnaws: z.string().optional(),
+  /** Only attack rolls made with this item of its own, by its id (Prank; P38). */
+  with_item: z.string().optional(),
+  /** It can't see whoever did this to it (Forget Me; P38). */
+  overlooks: z.boolean().optional(),
+  /** Its allies can't choose it for a helpful spell or action (Who?; P38). */
+  forgotten: z.boolean().optional(),
   /** Special speeds it has meanwhile: feet, or `speed` for "equal to its Speed" (Fly). */
   speeds: z
     .partialRecord(
@@ -3543,6 +3554,8 @@ export const MonsterEffectSchema = z.strictObject({
   /** Feet straight away from the monster, or toward it. */
   push: z.int().optional(),
   pull: z.int().optional(),
+  /** Feet straight up, where an `aloft` modifier keeps it (Loose Gravity; P38). */
+  lifts: z.int().min(5).optional(),
   /** Rolls and Speed that change for the target, or for the monster itself, until `until`. */
   modifiers: z.array(ModifierSchema).default([]),
   own: z.array(ModifierSchema).default([]),
@@ -3585,10 +3598,14 @@ export const MonsterTargetsSchema = z.strictObject({
   /** It has one of these conditions, from the monster itself with `mine`. */
   conditions: z.array(z.string()).optional(),
   mine: z.boolean().optional(),
+  /** It has Grappled the target since before this turn (the Snow Swimmer's Swallow; P38). */
+  held_before: z.boolean().optional(),
   /** Or it's Charmed by the monster's spell of this name, and so willing (a vampire's Bite; P32). */
   or_charmed: z.string().optional(),
   /** "each enemy": its own side is left out. */
   enemies: z.boolean().optional(),
+  /** It isn't Deafened (Hum; P38). */
+  hears: z.boolean().optional(),
   /** It can see the monster, or the monster can see it. */
   sees: z.boolean().optional(),
   seen: z.boolean().optional(),
@@ -3685,10 +3702,12 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
           /** A cloud of mist: no actions, in anyone's space, Resistance to all damage but sunlight's. */
           mist: z.boolean().optional(),
           /** The one a mimic lies in wait in, and the one to fight in (settings `mimic`, `shapes`). */
-          starts: z.enum(["hiding", "fighting"]).optional(),
+          starts: z.enum(["hiding", "fighting", "always"]).optional(),
         }),
       )
       .min(2),
+    /** Once in its true form it stays in it for the rest of the fight (Unfold; P38). */
+    stays: z.boolean().optional(),
     /** Not in sunlight or running water (the vampire). */
     dry: z.boolean().optional(),
   }),
@@ -3736,6 +3755,32 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
     sizes: z.array(z.string()).min(1),
     effect: MonsterEffectSchema,
   }),
+  /**
+   * One of these monsters on its side uses its Reaction to move up to its Speed or make one attack
+   * (Command the Pack; P38). The caller makes the move or the attack. `called`: it only moves, toward
+   * the one that calls, and without its Reaction (Call the Stalkers).
+   */
+  z.strictObject({
+    do: z.literal("command"),
+    monsters: z.array(z.string()).min(1),
+    called: z.boolean().optional(),
+  }),
+  /** It goes into a magic item that a creature beside it carries (Nestle; P38). `dice`: a dispelling's Force damage. */
+  z.strictObject({ do: z.literal("nestle"), dice: Dice }),
+  /** A magic item beside it or around it doesn't work until its next turn, and loses a charge (Gnaw; P38). */
+  z.strictObject({ do: z.literal("gnaw") }),
+  /** Whoever uses the item that it is in saves, or has Disadvantage on the next attack with it (Prank; P38). */
+  z.strictObject({ do: z.literal("prank"), ability: z.enum(ABILITIES), dc: z.int() }),
+  /**
+   * One of these appears within so many feet, fights for it, and takes its turns right after the
+   * creature whose turn it is now, so at once (Chewers from the Wall, Split Cocoon; P38).
+   */
+  z.strictObject({ do: z.literal("summon"), monster: z.string(), feet: z.int().min(5) }),
+  /**
+   * It lets go of a wall at least `from` feet up and lands on a creature under it or beside the
+   * wall, which costs it nothing (Drop from Above; P38). `effect` has the save.
+   */
+  z.strictObject({ do: z.literal("drop"), from: z.int().min(5), effect: MonsterEffectSchema }),
   /** It swallows a creature it has Grappled, without a save. */
   z.strictObject({
     do: z.literal("swallow"),
@@ -3758,7 +3803,9 @@ const MonsterReactionSchema = z.discriminatedUnion("to", [
   /** More AC against any attack that hit it; `parry` is for melee attacks only. */
   z.strictObject({
     to: z.literal("hit"),
-    ac: z.int(),
+    ac: z.int().default(0),
+    /** The hit misses, whatever the roll was (Stutter; P38). */
+    misses: z.boolean().optional(),
     melee: z.boolean().default(false),
     /** Then: it teleports this far and blinds those beside it; or, on a miss, it makes this attack. */
     teleports: z.int().optional(),
@@ -3830,7 +3877,7 @@ export type MonsterReaction = z.infer<typeof MonsterReactionSchema>;
  * A trait or action of a stat block. `text` is always the SRD's; `attack` (an attack roll) or
  * `save` (a saving throw effect, like a breath weapon) hold what combat can resolve.
  */
-export const MonsterActionSchema = z.strictObject({
+const MonsterActionObject = z.strictObject({
   name: z.string(),
   text: z.string(),
   /** `5–6`: it recharges on those d6 rolls. */
@@ -3907,6 +3954,8 @@ export const MonsterActionSchema = z.strictObject({
       /** Or this one, as the target chooses (Seize; P38). */
       or: z.enum(ABILITIES).optional(),
       dc: z.int(),
+      /** A character with this rule, or a creature with this trait, has Advantage (Forget Me; P38). */
+      eased_by: z.string().optional(),
       /** On a failed save. */
       damage: z.array(MonsterDamageSchema).default([]),
       on_success: z.enum(["half", "none"]).default("none"),
@@ -3939,6 +3988,11 @@ export const MonsterActionSchema = z.strictObject({
           leap: z.int().optional(),
           costs: z.int().optional(),
           stops: z.boolean().optional(),
+          /**
+           * Or it goes under the snow to a free space, and the save is for each creature on the snow
+           * within so many feet of where it bursts out (From Below; P38).
+           */
+          bursts: z.int().min(5).optional(),
         })
         .optional(),
     })
@@ -4161,10 +4215,64 @@ export const MonsterActionSchema = z.strictObject({
   averse_to: z.enum(DAMAGE_TYPES).optional(),
   /** Damage of this type slows it by so many feet (Freeze). */
   slowed_by: z.strictObject({ type: z.enum(DAMAGE_TYPES), feet: z.int().min(5) }).optional(),
+  /** Damage of this type, or being underwater, keeps it from using this ability until the end of its next turn (Doused; P38). */
+  doused_by: z.strictObject({ type: z.enum(DAMAGE_TYPES), ability: z.string() }).optional(),
+  /**
+   * The first damage of one of these types breaks something of its body: its `save` hits everyone
+   * near it, and its attack `attack` no longer deals damage of the type `loses` (Glass Antlers; P38).
+   * What it is `charged` with is lost as well.
+   */
+  shatters: z
+    .strictObject({
+      types: z.array(z.enum(DAMAGE_TYPES)).min(1),
+      attack: z.string().optional(),
+      loses: z.enum(DAMAGE_TYPES).optional(),
+    })
+    .optional(),
+  /**
+   * It moves under the snow with its Burrow Speed: any ground but ice, water or a map whose floor is
+   * rock. There nobody sees it and it has Three-Quarters Cover, until it attacks (Under the Snow; P38).
+   */
+  under_snow: z.boolean().optional(),
+  /**
+   * Beyond its Blindsight it senses only creatures on snow within so many feet, and none that has
+   * neither moved nor acted since the start of its own last turn (Feels Footsteps; P38).
+   */
+  feels: z.int().min(5).optional(),
+  /**
+   * To the spells that Weird Words cast it is a Humanoid, with Disadvantage on its saves, and
+   * Vulnerable to this type of damage from them (P38).
+   */
+  worded: z.enum(DAMAGE_TYPES).optional(),
+  /**
+   * It senses vibration: whoever stays completely still it notices only within so many feet, whatever
+   * its other senses are (The Humming; P38). Not someone who hums along with it, by the setting.
+   */
+  senses_moving: z.int().min(5).optional(),
+  /** Those in any stage of the hum, by the setting, have Disadvantage on their saves (Hum; P38). */
+  preys: z.enum(["dreaming"]).optional(),
+  /** Once per turn, a hit of its deals this much more damage (Charged; P38). */
+  charged: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+  /** Its `save`, at the end of its turn, is for one enemy, with damage of one of these types at random (Spell-Flowers; P38). */
+  flowers: z.array(z.enum(DAMAGE_TYPES)).min(1).optional(),
+  /** Whoever hits it with a melee attack roll makes its `save` (Quicksilver; P38). */
+  startles: z.boolean().optional(),
+  /** There is no sound within so many feet of it, as in the Silence spell (Hollow; P38). */
+  hushed: z.int().min(5).optional(),
+  /** A creature with this trait on its side that sees someone tells it where they are (Of One Mind; P38). */
+  one_mind: z.boolean().optional(),
+  /** Nobody else's side pushes or pulls it (Not to Be Moved; P38). */
+  immovable: z.boolean().optional(),
+  /** Advantage on saves against any spell that it has been a target of already (Not Twice; P38). */
+  wary: z.boolean().optional(),
+  /** Immune to these conditions while an ally with this stat block is still up (Hive Mind; P38). */
+  hive: z.strictObject({ monster: z.string(), conditions: z.array(z.string()).min(1) }).optional(),
   /** The ground in an Emanation of so many feet is Difficult Terrain (Aberrant Ground). */
   rough_ground: z.int().min(5).optional(),
-  /** Attack rolls against it have Disadvantage unless it's Incapacitated (Blurred Form). */
-  blurred: z.boolean().optional(),
+  /** Attack rolls against it have Disadvantage unless it's Incapacitated (Blurred Form); `dim`: in Dim Light (No Shadow; P38). */
+  blurred: z.union([z.boolean(), z.literal("dim")]).optional(),
+  /** `blurred` stops while it is underwater (Never Quite There; P38). */
+  washes_off: z.boolean().optional(),
   /**
    * Advantage on saves against these conditions while an ally is within so many feet, or while it
    * sees its company's `banner`, which the setting of that name says (P38).
@@ -4201,7 +4309,11 @@ export const MonsterActionSchema = z.strictObject({
    */
   origin: z.enum(DAMAGE_TYPES).optional(),
 });
-export type MonsterAction = z.infer<typeof MonsterActionSchema>;
+export interface MonsterAction extends z.infer<typeof MonsterActionObject> {}
+interface MonsterActionInput extends z.input<typeof MonsterActionObject> {}
+/** Typed by name: a stat block has five lists of them, too long for the compiler to write out (TS7056). */
+export const MonsterActionSchema: z.ZodType<MonsterAction, MonsterActionInput> =
+  MonsterActionObject;
 
 const abilityRecord = z.strictObject({
   str: z.int(),
@@ -4217,6 +4329,8 @@ export const MonsterSchema = z.strictObject({
   ...entity,
   /** The SRD heading it's listed under, when several stat blocks share one (Animated Objects). */
   group: z.string().nullable().default(null),
+  /** The SRD creature that a template changed (P38): what it had before works as it does there. */
+  made_from: z.string().optional(),
   /** `Large`, or `Medium or Small`. */
   size: z.string(),
   /** `Dragon (Chromatic)`. */

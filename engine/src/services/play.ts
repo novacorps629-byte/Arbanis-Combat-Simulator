@@ -180,12 +180,14 @@ export function carriedItems(
   catalog: Catalog,
 ): CarriedItem[] {
   return state.inventory.map((i) => {
-    const magic = lookup(catalog.magic_items, i.item) ?? null;
+    const own = lookup(catalog.magic_items, i.item) ?? null;
+    // Gnaw (P38): a gnawed item is only what it was made from.
+    const magic = i.gnawed ? null : own;
     // Rod of Lordly Might (P46): the weapon that its button has turned it into.
     const shifted = Object.entries(magic?.shifts ?? {}).find(([toggle]) =>
       state.active?.includes(`item:${i.id}:${toggle}`),
     )?.[1];
-    const base = shifted ?? (magic ? (i.base ?? onlyBase(magic)) : i.item);
+    const base = shifted ?? (own ? (i.base ?? onlyBase(own)) : i.item);
     const active = magic
       ? (magic.active_when === "carried" || i.equipped) &&
         (!magic.attunement || i.attuned) &&
@@ -193,7 +195,7 @@ export function carriedItems(
       : false;
     return {
       id: i.id,
-      name: itemName(catalog, i, magic, base),
+      name: itemName(catalog, i, own, base),
       base,
       magic,
       qty: i.qty,
@@ -1717,6 +1719,12 @@ export function applyAction(
       const item = needItem(action.id);
       if (action.away) item.away = true;
       else delete item.away;
+      break;
+    }
+    case "set_gnawed": {
+      const item = needItem(action.id);
+      if (action.gnawed) item.gnawed = true;
+      else delete item.gnawed;
       break;
     }
     case "spend_power": {

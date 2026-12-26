@@ -62,6 +62,7 @@ import {
 import { carriedPowers } from "./items";
 import { computePlaySheet, spellSlots } from "./play";
 import { optionReason, refusalCode } from "./refusals";
+import { isGranted } from "./subclasses";
 
 /** Dice that always land in the middle: a dry run checks legality, not outcomes. */
 const middle: Rng = { int: (min, max) => Math.floor((min + max) / 2) };
@@ -469,7 +470,7 @@ export function combatantOptions(
     }
     if (
       c.granted_attacks &&
-      (c.granted_attacks.attack === line.name || c.granted_attacks.attack === "*") &&
+      isGranted(c.granted_attacks.attack, line.name) &&
       c.granted_attacks.count > 0
     ) {
       attacks.push(

@@ -66,7 +66,12 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
 
   // --- Eldritch Knight -------------------------------------------------------------------------
   /** Eldritch Strike: a weapon hit spoils the target's next save against the knight's spells. */
-  const landed = (c: C, t: C, line: AttackLine | undefined, hit: AttackResult): void => {
+  const landed = (
+    c: C,
+    t: C,
+    line: AttackLine | undefined,
+    hit: Pick<AttackResult, "hit">,
+  ): void => {
     if (!hit.hit || !line?.weapon || !up(t) || !knows(c, "eldritch_strike")) return;
     e.marks = e.marks.filter((m) => !(m.kind === "opened" && m.by === c.id && m.on === t.id));
     mark("opened", ELDRITCH, c, t, { ends: until(c, "end") });
@@ -227,10 +232,6 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
     if (!tools.sheetOf(c)?.form) return [];
     c.features_used.push(LUNAR);
     return [{ dice: "2d10", bonus: 0, type: "radiant" }];
-  };
-  /** Moonlight Step's Advantage is for one attack, a spell's too. */
-  const aimed = (c: C): void => {
-    e.marks = e.marks.filter((m) => !(m.kind === "stepped" && m.on === c.id && m.word === "any"));
   };
   /** Who has been hurt by whom in this action, while a Fount of Moonlight is around someone. */
   let wounds: { on: C; by: C }[] = [];
@@ -466,7 +467,6 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
   };
 
   return {
-    aimed,
     dazzles,
     enchants,
     feature,

@@ -230,6 +230,8 @@ import {
   CAST_ACTION,
   maneuverSkills,
   subclassFeatures,
+  ATTACK_ACTION,
+  isGranted,
   superiorityOf,
 } from "./subclasses";
 import { ELEMENTS, isRooted, SMITTEN } from "./subclasses-second";
@@ -6610,6 +6612,41 @@ function run(
     return f?.reduces_attack_damage ? { name: f.name, ...f.reduces_attack_damage } : null;
   };
   /** One attack by `c` on `t`, applied: riders once per turn, notes, damage. */
+  /** What subclasses do after a spell's attack rolls, once the spell has done all it does. */
+  const spellStrikes: (() => void)[] = [];
+  /** A spell's melee hit, whose damage a Battle Master parries if it wants to. */
+  const parriedSpell = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    spellName: string,
+    hit: SpellTargetResult,
+  ): SpellTargetResult => {
+    const total = hit.instances.reduce((sum, d) => sum + d.amount, 0);
+    const way = total > 0 ? subclasses.parries(t, true) : null;
+    if (!way) return hit;
+    const view = encounterCombatant(e, t.id, ctx);
+    const rolled = { total: hit.attack?.total ?? 0, ac: view.armor_class, count: 0, reasons: [] };
+    const ask = message("decision.reduce", {
+      name: c.name,
+      target: t.name,
+      attack: spellName,
+      roll: message("attack.roll", rolled),
+      reaction: way.name,
+    });
+    if (!decide(decision("deflect_attacks", view, ask, true))) return hit;
+    t.used.reaction = true;
+    const reduce = [{ dice: `1d${way.pays()}`, bonus: way.bonus, type: "none" }];
+    let cut = rollDamage(reduce, { rng }).total;
+    const told = { name: t.name, reaction: way.name, amount: Math.min(cut, total) };
+    notes.push(message("reaction.reduces", told));
+    const instances = hit.instances.map((d) => {
+      const off = Math.min(d.amount, cut);
+      cut -= off;
+      return { ...d, amount: d.amount - off };
+    });
+    const actions = hit.actions.map((a) => (a.type === "damage" ? { ...a, instances } : a));
+    return { ...hit, instances, actions };
+  };
   /** An ally of `c`, not Incapacitated, within 5 feet of `t` (Sneak Attack, Pack Tactics). */
   const allyNextTo = (c: EncounterCombatant, t: EncounterCombatant): boolean =>
     e.combatants.some((x) => {
@@ -7053,7 +7090,11 @@ function run(
       thrown: !!options.thrown,
       opportunity: !!options.opportunity,
       flurry: !!options.granted && !!c.granted_attacks?.feature?.endsWith(":flurry-of-blows"),
-      charged,
+      lunged:
+        (c.run?.length ?? 0) >= 2 &&
+        !options.opportunity &&
+        !options.granted &&
+        current()?.id === c.id,
       more: options.more ?? [],
     });
     striking = true;
@@ -7226,7 +7267,7 @@ function run(
         notes.push(message("reaction.halves", { name: t.name, reaction: dodge }));
       }
       // Deflect Attacks: the target's reaction takes 1d10 + modifiers off the attack's damage.
-      const deflect: (Reducing & { pays?: () => void }) | null =
+      const deflect: (Reducing & { pays?: () => number }) | null =
         reactionThatReduces(t, !!line && withWeapon(line), melee) ?? subclasses.parries(t, melee);
       if (
         deflect &&
@@ -7236,8 +7277,10 @@ function run(
         const view = encounterCombatant(e, t.id, ctx);
         if (decide(decision("deflect_attacks", view, ask, true))) {
           t.used.reaction = true;
-          deflect.pays?.();
-          const reduce = [{ dice: deflect.dice, bonus: deflect.bonus, type: "none" }];
+          const sides = deflect.pays?.();
+          const reduce = [
+            { dice: sides ? `1d${sides}` : deflect.dice, bonus: deflect.bonus, type: "none" },
+          ];
           let cut = rollDamage(reduce, { rng }).total;
           const total = instances.reduce((a, d) => a + d.amount, 0);
           notes.push(
@@ -9084,7 +9127,23 @@ function run(
         parryFor: (index) => {
           const t = targets[index] as EncounterCombatant;
           const melee = spell.mechanics?.attack === "melee";
-          return (melee ? parryOf(t) : null) ?? guardOf(t) ?? shieldOf(t);
+          return [
+            (melee ? parryOf(t) : null) ?? guardOf(t) ?? shieldOf(t) ?? [],
+            subclasses.guard(t),
+          ].flat();
+        },
+        strikeFor: (aim) => {
+          const at = () => targets[aim()] as EncounterCombatant;
+          const own = subclasses.attack(c, at, undefined, {
+            melee: spell.mechanics?.attack === "melee",
+            thrown: false,
+            opportunity: false,
+            flurry: false,
+            lunged: false,
+            more: [],
+            spell: cast.damage_type ?? spell.mechanics?.damage[0]?.type ?? null,
+          });
+          return { ...own, rolled: (attack) => spellStrikes.push(() => own.done(attack)) };
         },
         redirect,
         missed: (index) => study(c, targets[index] as EncounterCombatant),
@@ -9119,6 +9178,15 @@ function run(
     } catch (error) {
       if (error instanceof RangeError) fail(ruleReason(error));
       throw error;
+    }
+    // Parry (Battle Master; our addition): the damage of any melee attack roll.
+    if (spell.mechanics?.attack === "melee") {
+      const parried = r.targets.map((hit) =>
+        hit.attack?.hit
+          ? parriedSpell(c, targets[hit.target] as EncounterCombatant, spell.name, hit)
+          : hit,
+      );
+      r = { ...r, targets: parried };
     }
     // Shield: "you take no damage from Magic Missile".
     r = {
@@ -12561,11 +12629,13 @@ function run(
       delete c.first_action;
     } else if (c.used.action && extraAction(e, c).includes("attack")) {
       c.extra_used = true; // Haste: "the Attack action (one attack only)"
+      c.features_used.push(ATTACK_ACTION);
     } else if (c.used.action) refuse(message("refusal.no_attacks_left_turn", { name: c.name }));
     else {
       // The Attack action: Extra Attack, Multiattack, or Thirsting/Devouring Blade (SRD p. 74-75).
       c.used.action = true;
       c.first_action = "attack";
+      c.features_used.push(ATTACK_ACTION);
       const base = encounterCombatant(e, c.id, ctx).attacks_per_action;
       const pact =
         pactWeapon && c.character !== null
@@ -12580,9 +12650,15 @@ function run(
   };
   /** "When you take the Attack action": what comes with it starts it, with every attack still to make. */
   const startAttacking = (c: EncounterCombatant): void => {
-    if (e.round === 0 || c.used.action) return;
+    if (e.round === 0) return;
+    if (c.used.action) {
+      if (!c.features_used.includes(ATTACK_ACTION))
+        refuse(message("refusal.no_attack_action", { name: c.name }));
+      return;
+    }
     c.used.action = true;
     c.first_action = "attack";
+    c.features_used.push(ATTACK_ACTION);
     c.attacks_left = lastingSays(e, c.id, "one_attack")
       ? 1
       : encounterCombatant(e, c.id, ctx).attacks_per_action;
@@ -12593,7 +12669,7 @@ function run(
     const granted = c.granted_attacks;
     if (!granted || granted.count === 0)
       refuse(message("refusal.no_granted_attacks_left", { name: c.name }));
-    if (granted && granted.attack !== "*" && granted.attack !== attack)
+    if (granted && !isGranted(granted.attack, attack))
       fail(message("refusal.granted_attacks_are", { attack: granted.attack }));
     if (granted && granted.count > 0) granted.count -= 1;
   };
@@ -16757,10 +16833,6 @@ function run(
         if (what === "action" && !inAttack) delete c.first_action;
       }
       if (what === "action" && !through) c.features_used.push(CAST_ACTION);
-      if ((result as SpellCastResult).targets.some((x) => x.attack)) {
-        subclasses.aimed(c);
-        subclasses.avenges(c);
-      }
       payUses();
       break;
     }
@@ -16933,6 +17005,7 @@ function run(
   if (e.effects.length > lasted) sweep();
   if (settleShapes()) sweep();
   if (highest.settle()) sweep();
+  for (const done of spellStrikes.splice(0)) done();
   if (subclasses.settle()) sweep();
   if (highest.suppress()) sweep();
   const still = timeless();

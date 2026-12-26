@@ -3,7 +3,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { onTurnOf } from '../rules/arena.js';
+import { applyOption, legalOptions } from '../../src/rules/fight.js';
+import { onTurnOf, withDice } from '../rules/arena.js';
 import { hero } from '../rules/heroes.js';
 import { playOut, scene, turn } from './tactics.js';
 
@@ -43,6 +44,24 @@ test('a Zealot heals itself when it is badly hurt, and not when it is well', () 
 test('a Zealot of level 14 takes its divine form as it starts to rage', () => {
   both(position(zealot(14), ['C5'], ['stone-giant D5', 'ogre H8']), (done, tactics) =>
     assert.ok(uses(done, 'rage-of-the-gods'), `${tactics}: ${done.ids}`));
+});
+
+test('a Zealot turns to Necrotic damage against someone known to resist Radiant', () => {
+  const types = (foe) => {
+    const made = position(zealot(6), ['C5'], [`${foe} D5`], (copy, mine) => { mine.active = ['barbarian:rage']; });
+    made.state.encounter.marks.push({ kind: 'known', label: 'Know Your Enemy', by: made.state.encounter.combatants[0].id, on: foe, ends: null, damage: null });
+    return turn(made).done.filter(({ kind }) => kind === 'attack').flatMap(({ action }) => action.riders ?? []).filter(({ rider }) => rider === 'divine-fury').map(({ type }) => type);
+  };
+  assert.ok(types('deva').every((type) => type === 'necrotic') && types('deva').length);
+  assert.ok(types('ogre').every((type) => type === 'radiant') && types('ogre').length);
+});
+
+test('a Battle Master with attacks and no movement left keeps its target in reach', () => {
+  const me = master(5, 'pushing-attack', 'disarming-attack', 'maneuvering-attack');
+  const { state } = position(me, ['C5'], ['ogre D5'], (copy, mine, get) => { get(me).moved = 30; });
+  const asked = applyOption(withDice(state, [20, 19]), legalOptions(state).find(({ id }) => id === 'attack:Greatsword:ogre')).state;
+  const [first] = legalOptions(asked);
+  assert.notEqual(first.id, 'use:pushing_attack');
 });
 
 /** Every die told in the log, and a fight that ends. */

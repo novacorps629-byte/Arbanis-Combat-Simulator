@@ -131,13 +131,13 @@ const formIn = (option) => option?.action.summon.forms[0].replace('-mephit', '')
 /** The feet between a square and a creature `size` squares wide. */
 const away = ({ x, y }, at, size = 1) => 5 * Math.max(at.x - x, x - (at.x + size - 1), at.y - y, y - (at.y + size - 1));
 
-/** An ogre that the witch holds with Hideous Laughter. */
-const laughing = (left, foes, me, change) => {
+/** An ogre, or another enemy, that the witch holds with Hideous Laughter. */
+const laughing = (left, foes, me, change, held = 'ogre') => {
   const made = placed(left, foes, me, change);
-  const cast = legalOptions(made.state).find(({ id }) => id === 'spell:hideous-laughter:ogre');
+  const cast = legalOptions(made.state).find(({ id }) => id === `spell:hideous-laughter:${held}`);
   let { state } = applyOption(withDice(made.state, [20, 1], [20, 1]), cast);
   while (state.encounter.pending) ({ state } = applyOption(state, legalOptions(state).at(-1)));
-  assert.ok(state.encounter.effects.some(({ target, condition }) => target === 'ogre' && condition === 'incapacitated'), 'it laughs');
+  assert.ok(state.encounter.effects.some(({ target, condition }) => target === held && condition === 'incapacitated'), 'it laughs');
   return { ...made, state };
 };
 
@@ -214,4 +214,40 @@ test('a blow on the way that could end her Concentration keeps her where she is'
   const free = wayHarm({ ...scene, me: { ...scene.me, concentrating: false } }, walk);
   assert.ok(held > free);
   assert.equal(wayHarm(scene, walk, true), 0, 'not when she Disengages');
+});
+
+// --- after Antigravity's review of pull request 80 --------------------------------------------------
+
+test('a Malefic Witch lays no curse that bites on a giant that laughs under her own spell, also when it is alone', () => {
+  const me = witch('malefic-witch', 17, 'hideous-laughter');
+  const made = laughing([`${me} C5`, 'fighter D9'], ['fire-giant H5'], me, undefined, 'fire-giant');
+  for (let round = 0; round < 2; round++) {
+    const state = onTurnOf(made.state, me, (_, get) => { get(me).used = { action: false, bonus_action: false, reaction: false }; }, made.from);
+    const { done } = turn({ ...made, state }, 'fast');
+    assert.deepEqual(done.filter(({ action }) => action.feature?.startsWith('witch:')).map(({ id }) => id), []);
+  }
+});
+
+test('Crann leaves an enemy that is laughing alone', () => {
+  const me = witch('cauldron-witch', 11, 'hideous-laughter');
+  const made = laughing([`${me} C5`, 'fighter D9'], ['ogre H5'], me);
+  const state = onTurnOf(made.state, 'crann', (_, get) => { get('crann').position = { x: 6, y: 4 }; }, made.from);
+  const { events } = turn({ ...made, state }, 'fast');
+  assert.deepEqual(events.filter(({ type, who }) => type === 'hp' && who === 'ogre'), []);
+});
+
+test("a mephit's own turn never ends where its Death Burst would reach a friend, not even up in the air", () => {
+  const me = witch('cauldron-witch', 11);
+  const made = placed([`${me} C5`, 'fighter D5'], ['frost-giant F5'], me, (copy, get) => {
+    carrying(copy, me, ['smoke-pot']);
+    get('crann').position = { x: 2, y: 3 };
+  });
+  const { state } = applyOption(made.state, legalOptions(made.state).find(isBoil));
+  const mephit = state.encounter.combatants.find(({ summon }) => summon?.source === 'witch:boil-over').id;
+  for (const from of [{ x: 7, y: 8 }, { x: 4, y: 4 }]) {
+    const start = onTurnOf(state, mephit, (_, get) => { get(mephit).position = from; }, made.from);
+    const { encounter } = turn({ ...made, state: start }, 'fast').state;
+    const at = (id) => encounter.combatants.find((x) => x.id === id).position;
+    for (const friend of [me, 'fighter', 'crann']) assert.ok(away(at(mephit), at(friend)) > 5, `${friend}, from ${from.x},${from.y}`);
+  }
 });

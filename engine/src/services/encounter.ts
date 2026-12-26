@@ -1030,10 +1030,14 @@ function withDodge(
       };
     }
   }
-  const original =
+  const calmer =
     plain.conditions.includes("frightened") && fearOutOfSight(ctx, encounter, c)
       ? { ...modified, condition_rolls: withoutCondition(modified.condition_rolls, "frightened") }
       : modified;
+  // Blessing of the Trickster (Trickery Domain; P53).
+  const original = encounter.marks.some((m) => m.kind === "sly" && m.on === c.id)
+    ? { ...calmer, advantages: [...calmer.advantages, "check.stealth" as const] }
+    : calmer;
   // Aura of Authority: Advantage on saving throws (attack rolls: in the encounter's modes).
   const view = authorityOver(encounter, ctx, c)
     ? {
@@ -12896,6 +12900,8 @@ function run(
   };
   /** Who has just taken the Magic action, whichever way (SRD p. 185; our addition). */
   let magicBy: string | null = null;
+  /** Brings back whoever casts from the space of its illusion (Invoke Duplicity; P53). */
+  let comesHome: (() => void) | undefined;
   /** An action on its turn (or a Bonus Action, when a feature allows it: Cunning Action). */
   const takeAction = (c: EncounterCombatant, name: string, bonus?: boolean): void => {
     onTurn(c, name);
@@ -16414,6 +16420,7 @@ function run(
       if (highest.deadened(c)) fail(message("refusal.antimagic", { name: c.name }));
       if (subclasses.stolenFrom(c, action.spell))
         fail(message("refusal.stolen", { name: c.name, spell: spell.name }));
+      if (action.from_double) comesHome = subclasses.standsIn(c, spell, action.targets ?? []);
       // Wish (p. 175): "duplicate any other spell of level 8 or lower. If you use it this way, you
       // don't need to meet any requirements to cast that spell, including costly components."
       const wish = action.wish ? (lookup(ctx.catalog.spells, "wish") as SpellDef) : null;
@@ -17098,6 +17105,7 @@ function run(
       notes.push(message("feature.dark_ones_blessing", { name: w.name, amount }));
     }
   }
+  comesHome?.();
   // What had just been done, for the martial classes' own (P21; our addition).
   for (const c of e.combatants) {
     const was = spentBefore.get(c.id);

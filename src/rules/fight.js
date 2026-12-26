@@ -20,6 +20,7 @@ import { credit, describeAction } from '../log/events.js';
 import { abilitiesOf, cursersOf, effectOf, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart, turnsPsychic } from './effects.js';
 import { isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
+import { fromDouble, onlyFromDouble } from './double.js';
 import { addFeature, addMore, inAttacks, recoverable, swiftly, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful, vinePoints } from './more-options.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.js';
@@ -675,7 +676,7 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element', 'damage_type'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'in_attack'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'in_attack', 'from_double'],
   again: ['spell', 'area', 'target', 'word', 'condition', 'form'],
   recover: [],
   end_zone: ['zone'],
@@ -746,6 +747,12 @@ function refusal(state, action) {
   }
 
   const me = memberOf(state, who);
+  if (action.type === 'cast' && action.from_double) {
+    const there = fromDouble(state, me);
+    if (!there) return `${me.name} has no illusion to cast from.`;
+    const { from_double: _, ...cast } = action;
+    return refusal(there, cast);
+  }
   if (isSentAway(state, who) && !GOING.includes(action.type)) return `${me.name} only wants to leave.`;
   // Fast Hands is the engine's to check, for an item used so.
   if (action.bonus_action && !['use_item', 'cast'].includes(action.type) && !quickActions(state, who).includes(action.type)) {
@@ -1153,6 +1160,13 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
           }
         }
       } else offer(undefined, {}, more);
+    }
+
+    // From where its illusion stands (Invoke Duplicity).
+    const there = fromDouble(state, me);
+    if (there) {
+      const more = onlyFromDouble(state, me, options, legalOptions(there, { tried, moves: false }));
+      options.push(...more.filter((option) => !tried || !whyNot(state, option).length));
     }
 
     if (economy.action && !me.readied) addReadied(state, me, listed, add);

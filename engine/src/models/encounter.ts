@@ -679,6 +679,10 @@ export const SpellMarkSchema = z.object({
     "surge",
     // P53: `by` sees through `on` (Clairvoyant Combatant).
     "linked",
+    // P53: `on` has the Blessing of the Trickster; and `by` has an illusion of itself, whose zone is
+    // `word` (Invoke Duplicity).
+    "sly",
+    "doubled",
   ]),
   /** What a `kept` spell needs to do the same again. */
   kept: z
@@ -849,6 +853,8 @@ export const ZoneSchema = z.object({
   // the pieces of a wall that can be broken, whose lines `segments` has too.
   level: z.int().optional(),
   opaque: z.boolean().optional(),
+  /** An illusion of its caster, who can cast from there (Invoke Duplicity; P53). */
+  double: z.object({ altitude: z.int() }).optional(),
   /** An image that stops the sight of everyone but `unaffected`, and the check to see through it. */
   image: z.object({ dc: z.int() }).optional(),
   /** Where a Line from its caster points, as squares from the caster's space (Gust of Wind). */
@@ -1417,6 +1423,8 @@ const CastActionSchema = z.object({
         .optional(),
     })
     .optional(),
+  /** From the space of its caster's illusion (Invoke Duplicity; P53). */
+  from_double: z.boolean().optional(),
   /** This spell is what Wish duplicates (P27). */
   wish: z.boolean().optional(),
   /** Targets' cover, by id: +2 or +5 to AC and Dexterity saves; Total Cover can't be targeted. */

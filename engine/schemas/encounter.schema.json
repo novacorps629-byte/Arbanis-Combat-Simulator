@@ -1083,7 +1083,9 @@
                         "omen",
                         "bastion",
                         "surge",
-                        "linked"
+                        "linked",
+                        "sly",
+                        "doubled"
                       ]
                     },
                     "kept": {
@@ -3003,6 +3005,9 @@
                               }
                             }
                           },
+                          "from_double": {
+                            "type": "boolean"
+                          },
                           "wish": {
                             "type": "boolean"
                           },
@@ -4637,7 +4642,9 @@
               "omen",
               "bastion",
               "surge",
-              "linked"
+              "linked",
+              "sly",
+              "doubled"
             ]
           },
           "kept": {
@@ -6217,6 +6224,19 @@
           },
           "opaque": {
             "type": "boolean"
+          },
+          "double": {
+            "type": "object",
+            "properties": {
+              "altitude": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "altitude"
+            ]
           },
           "image": {
             "type": "object",
@@ -10014,6 +10034,9 @@
                         }
                       }
                     },
+                    "from_double": {
+                      "type": "boolean"
+                    },
                     "wish": {
                       "type": "boolean"
                     },
@@ -12389,6 +12412,9 @@
                   }
                 }
               }
+            },
+            "from_double": {
+              "type": "boolean"
             },
             "wish": {
               "type": "boolean"

@@ -7,6 +7,7 @@ import * as engine from '../../engine/dist/index.js';
 import { placeArea } from '../core/area.js';
 import { parseDice } from '../core/dice.js';
 import { key, spaceSquares, squareName } from '../core/grid.js';
+import { fromDouble } from './double.js';
 import { effectOf, itemCasting } from './effects.js';
 import { around, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
 import { otherWeapons } from './hands.js';
@@ -404,6 +405,25 @@ const SECOND = {
     const point = viewOf(state, me.id).rules.includes('improved_shadow_step') && sheet.play.uses.some(({ key: id, max, spent }) => id === 'monk:focus-points' && max > spent);
     if (shaded.length) offer({ to: shaded[0] }, { choose: { to: { feet: 60, squares: shaded.map(squareName) } } });
     if (point && all.length) offer({ to: all[0], amount: 1 }, { label: `${entry.label} (1 Focus Point, in any light, with an Unarmed Strike)`, choose: { to: { feet: 60, squares: all.map(squareName) } } });
+  },
+  blessing_of_the_trickster({ state, me, entry, offer, on }) {
+    const { on: has } = state.encounter.marks.find(({ kind, by }) => kind === 'sly' && by === me.id) ?? {};
+    if (has !== me.id) offer({ target: me.id }, { label: `${entry.label} on ${me.name}`, target: me.id });
+    on(others(state, me, { ally: true }).filter(({ id }) => id !== has));
+  },
+  invoke_duplicity({ state, me, entry, offer }) {
+    const squares = toEnemies(state, me, squaresToAppear(state, me, 30));
+    if (squares.length) offer({ to: squares[0] }, { label: `${entry.label}, within 30 feet`, choose: { to: { feet: 30, squares: squares.map(squareName) } } });
+  },
+  move_duplicity({ state, me, entry, offer }) {
+    const there = fromDouble(state, me);
+    if (!there) return;
+    const near = (position) => feetBetween(state, spaceOf(state, me.id), { ...spaceOf(state, me.id), position, altitude: 0 }) <= 120;
+    const squares = toEnemies(there, me, squaresToAppear(there, me, 30, false, me)).filter(near);
+    if (squares.length) offer({ to: squares[0] }, { label: `${entry.label}, up to 30 feet`, choose: { to: { squares: squares.map(squareName) } } });
+  },
+  end_duplicity({ state, me, offer }) {
+    if (fromDouble(state, me)) offer();
   },
   move_darkness({ state, me, offer }) {
     const zone = state.encounter.zones.find(({ by, spell, point }) => by === me.id && spell === 'darkness' && point);

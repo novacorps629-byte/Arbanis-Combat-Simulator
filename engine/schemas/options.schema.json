@@ -7124,6 +7124,9 @@
                       },
                       "additionalProperties": false
                     },
+                    "from_double": {
+                      "type": "boolean"
+                    },
                     "wish": {
                       "type": "boolean"
                     },
@@ -9562,6 +9565,9 @@
                 }
               },
               "additionalProperties": false
+            },
+            "from_double": {
+              "type": "boolean"
             },
             "wish": {
               "type": "boolean"

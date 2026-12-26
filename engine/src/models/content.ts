@@ -587,6 +587,9 @@ export const FEATURE_RULES = [
   "beguiling_twist",
   "fey_reinforcements",
   "misty_wanderer",
+  "invoke_duplicity",
+  "tricksters_transposition",
+  "improved_duplicity",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -773,6 +776,10 @@ export const SUBCLASS_FEATURES = [
   "arcane_ward",
   "surge_teleport",
   "clairvoyant_combatant",
+  "blessing_of_the_trickster",
+  "invoke_duplicity",
+  "move_duplicity",
+  "end_duplicity",
 ] as const;
 
 /**

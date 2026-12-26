@@ -1347,7 +1347,10 @@
               "dreadful_strikes",
               "beguiling_twist",
               "fey_reinforcements",
-              "misty_wanderer"
+              "misty_wanderer",
+              "invoke_duplicity",
+              "tricksters_transposition",
+              "improved_duplicity"
             ]
           }
         },
@@ -1578,7 +1581,11 @@
                   "clockwork_cavalcade",
                   "arcane_ward",
                   "surge_teleport",
-                  "clairvoyant_combatant"
+                  "clairvoyant_combatant",
+                  "blessing_of_the_trickster",
+                  "invoke_duplicity",
+                  "move_duplicity",
+                  "end_duplicity"
                 ]
               },
               "activates": {

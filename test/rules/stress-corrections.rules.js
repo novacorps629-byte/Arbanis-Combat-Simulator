@@ -33,6 +33,14 @@ test('Searing Vengeance: whoever can\'t regain Hit Points stays down and still m
   assert.ok(hp(done.state, 'ogre') < 500, 'the burst comes all the same');
 });
 
+test('Ice Knife: the burst passes over whoever the attack itself has defeated, and still hits the others', () => {
+  mage(5, 'ice-knife');
+  const start = duel(['mage A1'], ['guard G5', 'ogre H5'], { change: (_, find) => { find('guard').hp = 1; } });
+  const done = take(start, 'spell:ice-knife:guard', { dice: [[20, 19], [10, 10], [20, 1], [20, 1]] });
+  assert.ok(get(done.state, 'guard').defeated);
+  assert.ok(hp(done.state, 'ogre') < 500);
+});
+
 test('Hurl Through Hell: whoever left from the air and can\'t fly comes back there and falls', () => {
   const fiend = hero('warlock', 14, { wanted: ['fiend-patron', 'eldritch-blast'], name: 'fiend-patron-14' });
   const hit = take(duel([`${fiend} C5`], ['ogre G5']), 'spell:eldritch-blast:ogre', { dice: [[20, 19]] }).state;

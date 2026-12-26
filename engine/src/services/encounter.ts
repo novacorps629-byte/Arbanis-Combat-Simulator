@@ -10336,6 +10336,8 @@ function run(
       );
       for (const hit of r.follow_up.targets) {
         const t = all[hit.target] as EncounterCombatant;
+        // The attack itself has defeated it already, so the burst does nothing more to it.
+        if (outOfFight(ctx, t)) continue;
         spendLegendaryResistance(t, hit.save);
         notes.push(targetNote(t.name, hit));
         hunts(c, t, () => applyTo(t, hit.actions));

@@ -678,3 +678,15 @@ What monsters do with spells, forms and other creatures, as data in `content/srd
 - **After Antigravity's review of pull request 68.** The deed `ethereal` can be a spell (`spell`, the ghost's), can't be done in an Antimagic Field (p. 109) or while befuddled, and needs a save in a Forcecage (p. 134). Moonbeam holds only whoever was shape-shifted when it failed the save, and a vampire that it holds is destroyed at 0 Hit Points. A cloud of mist can't be on a water square, only above it (p. 336). The dryad's Charm Monster ends when it casts the spell again (p. 282).
 
 The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules` (`shapes.ts`, `rng.ts`), `src/services` (`encounter.ts`, `monster-effects.ts`, `options.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/casters-shapes.rules.js` and `test/ai/casters-shapes.rules.js`, outside the engine.
+
+### Legendary Actions (P33, 2026-12-26)
+
+The engine had Legendary Resistance and Legendary Actions of one step. Now they can do several things in the order of their text, as data in `content/srd/patches.json`. Pages are from the SRD 5.2.1; the rule is on p. 257.
+
+- **What a stat block can say.** A Legendary Action can have a `deed` that moves or teleports before its attack, or after its spell or save (`deed_last`), Hit Points it `regains` (Psychic Drain, p. 258), and a `wave` around the monster or around the space it left (Deathly Teleport, p. 304; World-Shaking Movement, p. 332). `bolster` can shield someone else for a time (Shimmering Shield, p. 334). Effects can have `concentration_saves` (Cloud of Insects, p. 264), `banishes` (Banish, p. 292) and `exhausts` (Weight of Years, p. 328).
+- **After a turn and before the next.** `next_turn` with `phase: "end"` only ends the turn, and the next `next_turn` goes on from there (`turn_over`). Without `phase` nothing changes.
+- **Step by step.** `legendary` with `begins` spends the use, and `legendary_owed` holds what it still may do. Its parts are the usual actions `attack`, `cast`, `save_action` and `deed` with `legendary: true`, in the order of the text and each only once, and its moves have `apart`. None of them takes an action, an attack or movement of its own turn. The old form in one step still works.
+- **Coffin Nail** (P35) is asked when a Legendary Action begins, so nothing of it happens.
+- **The decision `puts_back`** asks the dragon where a banished creature comes back, within 120 feet of itself.
+
+The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules/combatant.ts`, `src/services` (`by-hand.ts`, `encounter.ts`, `monster-effects.ts`) and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `engine/tests/legendary.test.ts`, and in `test/rules/legendary.rules.js` and `test/ai/legendary.rules.js` outside the engine.

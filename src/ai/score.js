@@ -669,6 +669,8 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
     if (does.strike) sum += (priorities.kill / 3) * Math.max(0, struck(does.strike, target.attacksPerAction) - ownPower(target)) * TURNS * 0.8;
     // Giant Insect: one more on its side, for as long as it and the spell last.
     if (does.summons && !Array.isArray(does.summons)) sum += (priorities.kill / 3) * struck(does.summons, does.summons.attacks) * TURNS * 0.8;
+    // A Healing Draught that is boiled over heals nobody, and there may be several who need it (P36).
+    if (does.denies) sum -= [...new Set([me, ...scene.friends])].reduce((all, x) => all + (x.dead || x.summoned ? 0 : worthOn(scene, { roll: 'none', damage: does.damage, heal: does.denies }, x)), 0);
     // Antilife Shell: nobody who lives comes close.
     if (does.shell && scene.standing.length) {
       const kept = scene.standing.filter(({ kind }) => !does.shell.except.some((type) => kind.startsWith(type))).length / scene.standing.length;
@@ -753,6 +755,7 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   sum += brokenWorth(scene, does, target);
   // A scratch would only wake it.
   if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power;
+  if (target.rouses && expected > 0 && expected < left) sum -= control * rousedWorth(scene, does, target, { chance, expected, attacks });
   if (does.also) {
     // It only matters for someone the hit itself doesn't drop.
     const stays = clamp(0, 2 * (1.25 - full(does.damage) * dulls / left), 1);
@@ -793,6 +796,18 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   const freed = target.tamed && expected > 0 && scene.profile.cunning >= 0.25 && scene.standing.some((x) => !x.tamed) ? chance * CHARMED.friend * worth(target) * (1 - shareLost(expected, left, max)) : 0;
   // `gains` is what a hit does for itself, such as staying hidden.
   return sum * wanted(scene, target) - freed + chance * (does.gains ?? 0);
+}
+
+/**
+ * What it costs to hurt someone who gets a new save with each blow, with Advantage (Hideous
+ * Laughter). A strong blow is worth that, and a scratch isn't, least of all on whom one holds oneself.
+ */
+function rousedWorth({ me }, { roll, half }, target, { chance, expected, attacks }) {
+  const mine = (me.keeps ?? []).some(({ on, condition }) => on === target.id && condition);
+  const small = Math.max(0, 1 - expected / ((mine ? 0.5 : 0.35) * target.left));
+  const wakes = 1 - (1 - 0.6) ** Math.max(1, attacks);
+  // Half damage is damage too.
+  return small * (roll === 'none' || half ? 1 : chance) * wakes * 1.5 * HOLDS.incapacitated * target.power;
 }
 
 /** What the best of its attacks is worth against whoever it would hurt most. */
@@ -840,6 +855,21 @@ export function groundHarm(scene, space) {
   // Attacks with Disadvantage do about a third less.
   if (lit) sum += 0.3 * worth({ power: Math.max(me.power, 4) }) / TURNS + (light.damage ? harm(scene, light.damage) + 0.02 * light.damage : 0);
   return sum + 0.02 * damage;
+}
+
+/** What a friend that bursts as it dies, such as a mephit, will do to whoever stands beside it (P36). */
+export function burstHarm(scene, space) {
+  const { me, friends, grid, standing } = scene;
+  if (!standing.length || me.summoned && me.bursts) return 0;
+  const near = friends.filter((x) => x !== me && !x.down && x.space && x.bursts && distance(grid, space, x.space) <= x.bursts.feet);
+  return near.reduce((sum, { bursts: { damage } }) => sum + Math.max(harm(scene, damage), 0.3 * shareLost(damage, Math.max(1, me.left), me.max) * worth({ power: Math.max(me.power, 4) })) + (me.concentrating ? 0.25 * heldWorth(scene) : 0), 0);
+}
+/** The other way round: a creature that bursts keeps away from its friends when it can. */
+export function burstsBeside(scene, space) {
+  const { me, friends, grid, profile } = scene;
+  if (!me.bursts) return 0;
+  return friends.filter((x) => x !== me && !x.down && x.space && !x.summoned && distance(grid, space, x.space) <= me.bursts.feet)
+    .reduce((sum, x) => sum + (0.5 + profile.teamwork) * 0.5 * shareLost(me.bursts.damage, Math.max(1, x.left), x.max) * worth({ power: Math.max(x.power, 4) }), 0);
 }
 
 /** How little a creature minds danger. Someone fearless minds none at all. */

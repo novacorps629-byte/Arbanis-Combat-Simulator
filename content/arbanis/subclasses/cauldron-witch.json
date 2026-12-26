@@ -77,7 +77,7 @@
       "traits": [
         {
           "name": "Boil Over",
-          "text": "You have one extra brew charge each Long Rest, and know two extra Common recipes. As a Bonus Action you can expend one finished brew of your inventory, of any recipe, to boil it over into an Ice Mephit that fights for you for 1 minute. Your mephits act right after your turn."
+          "text": "You have one extra brew charge each Long Rest, and know two extra Common recipes. As a Bonus Action you can expend one finished brew of your inventory, of any recipe, to boil it over into an Ice Mephit that fights for you for 1 minute. It appears in an unoccupied space you can see within 60 feet of you. Your mephits act right after your turn."
         }
       ]
     },

@@ -1599,6 +1599,8 @@ export function observe(state, side) {
       opened: encounter.marks.some(({ kind, on, by, others }) => on === c.id && ['advantage_against', 'outlined'].includes(kind) && !(others && by === encounter.order[encounter.turn])) || isReckless(state, c),
       // Anyone can see that a blow would wake it, as after the Rogue's Knock Out or Sleep.
       wakes: encounter.effects.some(({ target, condition, ends_on: ends }) => target === c.id && condition === 'unconscious' && ends.includes('damage')),
+      // And that each blow gives it a new save, as with Hideous Laughter.
+      rouses: encounter.effects.some(({ target, condition, repeat_on_damage: rouses }) => target === c.id && rouses && ['incapacitated', 'unconscious', 'stunned', 'paralyzed'].includes(condition)),
       // Unseen isn't unknown: only someone who has hidden can't be placed (page 14).
       // Charmed by this side, so that it leaves everyone on it alone, until they hurt it.
       tamed: encounter.marks.some(({ on, by, modifier }) => on === c.id && modifier?.charmed && modifier.charmed !== 'charmer' && memberOf(state, by)?.side === side),

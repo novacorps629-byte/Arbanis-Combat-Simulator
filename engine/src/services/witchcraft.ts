@@ -95,17 +95,23 @@ export function hexedBy(e: Encounter, ctx: EncounterContext, c: C): number {
   }
   return sum;
 }
-/** The witch who made a brew: the highest one on the side of whoever uses it. */
-const brewerFor = (e: Encounter, ctx: EncounterContext, c: C): C | undefined =>
-  e.combatants
-    .filter((x) => x.character !== null && x.side === c.side)
-    .map((x) => ({ x, level: witchLevel(ctx, x) }))
-    .filter(({ level }) => level > 0)
-    .sort((a, b) => b.level - a.level)[0]?.x;
+/** The level her brews count as: strong from 9, and from 6 with Potent Brewing (P36). */
+const steepedAt = (ctx: EncounterContext, x: C): number =>
+  rulesOf(ctx, x).includes("potent_brewing") ? Math.max(witchLevel(ctx, x), 9) : witchLevel(ctx, x);
+/**
+ * The witch who made a brew: a witch uses her own, and anyone else has it from the witch on their side
+ * whose brews are the strongest.
+ */
+const brewerFor = (e: Encounter, ctx: EncounterContext, c: C): C | undefined => {
+  if (c.character !== null && witchLevel(ctx, c) > 0) return c;
+  return e.combatants
+    .filter((x) => x.character !== null && x.side === c.side && witchLevel(ctx, x) > 0)
+    .map((x) => ({ x, steeped: steepedAt(ctx, x), level: witchLevel(ctx, x) }))
+    .sort((a, b) => b.steeped - a.steeped || b.level - a.level)[0]?.x;
+};
 /**
  * A brew as its witch made it: strong from level 9 (6 with Potent Brewing, P36), and deep-steeped from
- * 15. Without a witch on
- * the side of `c`, it is a level 1 witch's.
+ * 15. Without a witch on the side of `c`, it is a level 1 witch's.
  */
 export function brewDose(
   e: Encounter,
@@ -115,8 +121,7 @@ export function brewDose(
 ): Brew & { readonly witch: number } {
   const maker = brewerFor(e, ctx, c);
   const witch = maker ? witchLevel(ctx, maker) : 1;
-  const potent = maker && rulesOf(ctx, maker).includes("potent_brewing");
-  const steeped = potent ? Math.max(witch, 9) : witch;
+  const steeped = maker ? steepedAt(ctx, maker) : 1;
   return { ...(brew.findLast((b) => b.level <= steeped) ?? (brew[0] as Brew)), witch };
 }
 
@@ -346,10 +351,13 @@ export function witchcraft(tools: WitchTools) {
    */
   const passDown = (x: C, t: C, curses: readonly EncounterEffect[]): void => {
     if (tools.outOfFight(x) || tools.conditionsOf(x).has("incapacitated") || !tools.hasReaction(x)) return;
+    // One Shadow: "either of them can be the one who sees the target".
+    const shadow = shadowOf(x);
     const near = e.combatants.filter(
       (y) =>
         y !== t && y !== x && !tools.allied(x.id, y) && !tools.outOfFight(y) && !y.away &&
-        (tools.feetApart(t, y) ?? Number.POSITIVE_INFINITY) <= 60 && tools.canSee(x, y),
+        (tools.feetApart(t, y) ?? Number.POSITIVE_INFINITY) <= 60 &&
+        (tools.canSee(x, y) || (shadow !== null && tools.canSee(shadow, y))),
     );
     const ways = curses.flatMap((curse) =>
       near

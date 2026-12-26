@@ -15778,6 +15778,13 @@
             "surface"
           ]
         },
+        "landing": {
+          "type": "string",
+          "enum": [
+            "same",
+            "nearest"
+          ]
+        },
         "split_maximum": {
           "type": "string",
           "enum": [

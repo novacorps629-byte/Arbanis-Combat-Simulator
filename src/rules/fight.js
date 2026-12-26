@@ -17,7 +17,7 @@ import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
-import { abilitiesOf, cursersOf, effectOf, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart } from './effects.js';
+import { abilitiesOf, cursersOf, effectOf, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart, witheringCost } from './effects.js';
 import { isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, inAttacks, recoverable, swiftly, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful, vinePoints } from './more-options.js';
@@ -1001,6 +1001,8 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     // Two places for one wall, or a Teleport with and without friends: `spell:teleport:2`.
     const id = option.id ?? optionId({ named, ...option });
     times.set(id, (times.get(id) ?? 0) + 1);
+    const withers = option.does && witheringCost(state, me, option.action.free);
+    if (withers) option.does = { ...option.does, ...withers };
     options.push({ ...option, id: times.get(id) > 1 ? `${id}:${times.get(id)}` : id, who });
     return true;
   };
@@ -1541,8 +1543,11 @@ function askedOf(state, side, { kind, recommended, about, action }) {
   const { dc, ...known } = about ?? {};
   const isOwn = (id) => memberOf(state, id)?.side === side;
   const does = about?.d20 !== undefined && action.type === 'cast' && isOwn(action.id) ? effectOf(state, action) : null;
+  // A charm that turns a save round is told which spell that was against. Everyone saw it cast (P35).
+  const against = kind === 'charm' && /^save_/.test(about?.moment ?? '') && action.type === 'cast' ? effectOf(state, action) : null;
+  const { dc: _, bonus: __, ...stake } = against ?? {};
   const powers = kind === 'item_hit' ? hitPowers(state, about.by, about.target) : null;
-  return { kind, recommended, ...(powers ? { powers } : {}), ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}) };
+  return { kind, recommended, ...(powers ? { powers } : {}), ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}), ...(against ? { stake } : {}) };
 }
 
 export function observe(state, side) {

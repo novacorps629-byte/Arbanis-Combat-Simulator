@@ -460,8 +460,17 @@ function itemWorth(scene, does, target) {
   return sum;
 }
 
+/**
+ * How easy the fight looks, from 1 to 4: the Hit Points of its own side against the damage the enemies
+ * may do. Withering takes Hit Points for up to three Long Rests, so it is for a fight that needs it (P35).
+ */
+export function easeOf({ friends, standing }) {
+  const threat = standing.reduce((sum, x) => sum + x.power, 0) * TURNS;
+  return clamp(1, friends.reduce((sum, x) => sum + x.left, 0) / Math.max(1, threat), 4);
+}
+
 /** What a use of something with a limit costs. A profile that spends freely hardly minds. */
-export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share, backfires = 0, points = false, charge }) {
+export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share, backfires = 0, withers = 0, points = false, charge }) {
   const { spending } = scene.profile;
   const each = 5 * (1.1 - spending);
   // A higher slot than a spell needs could have been a better spell. One Focus Point of many is
@@ -474,7 +483,7 @@ export function price(scene, { level = 0, above = 0, limited = false, concentrat
   // so one's own slot goes first.
   // An animal's running charge is only a number of feet, and costs nothing.
   const charges = charge?.level ? charge.level * each * (charge.gone ? 1.1 : 0.5 * Math.min(1.5, 0.5 + charge.share)) : 0;
-  return charges + (points ? 0 : slot + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
+  return charges + (points ? 0 : slot + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0) + (withers ? (3 + 2 * withers) * each * easeOf(scene) : 0);
 }
 
 /** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */
@@ -604,7 +613,8 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
       const need = target.down ? 0 : target.left <= target.max / 4 ? 1.6 : target.left <= target.max / 2 ? 1 : 0.3;
       sum += care * Math.max(target.power, 4) * TURNS * (target.down ? 0.75 + 0.4 * gained : gained * need);
     }
-    if (does.temporary > target.temporary && !target.down) sum += care * Math.max(target.power, 4) * TURNS * 0.3 * (does.temporary - target.temporary) / target.max;
+    // A witch's familiar comes back after the fight, so it needs them least (P35).
+    if (does.temporary > target.temporary && !target.down) sum += (target.huntsFor ? 0.4 : 1) * care * Math.max(target.power, 4) * TURNS * 0.3 * (does.temporary - target.temporary) / target.max;
     if (does.removes) {
       // The best that ends: what the condition takes from its next turns. A curse goes on for longer.
       const worst = Math.max(0, ...does.removes.filter((id) => suffers(target, id)).map((id) => (id === 'curse' ? 0.8 : HOLDS[id] ?? 0)));

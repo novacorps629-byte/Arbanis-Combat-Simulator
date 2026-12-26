@@ -267,8 +267,9 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     level,
     ...(above ? { above } : {}),
     concentration: spell.concentration && !casts?.blessed,
-    // Withering takes twice her witch level off her Hit Points (P35).
-    ...(casts?.withers ? { backfires: 2 * witchLevelOf(state, me) } : {}),
+    ...witheringCost(state, me, free),
+    // It has one already: a second only ends the first, which can still move and strike (P35).
+    ...((casts?.blessed || m.force?.moves) && isUp(state, me, spell) ? { useless: true } : {}),
     ...(m.again || m.zone?.moves_along || m.quick || (m.force && m.attack && spell.concentration && !m.acts) ? { keeps: m.again?.economy === 'action' ? 'action' : 'free' } : {}),
     sight: /you can see/.test(spell.description),
     ...(heal ? { heal } : {}),
@@ -316,6 +317,14 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   };
 }
 
+const isUp = ({ encounter: { zones, marks } }, me, { name }) => [...zones, ...marks].some(({ by, label }) => by === me.id && label === name);
+
+/** Withering takes twice her witch level off her Hit Points, for three Long Rests or from level 20 one (P35). */
+export function witheringCost(state, me, free) {
+  if (!free || me.character === null || !sheetOf(state, me.character)?.limited_uses.find(({ key }) => key === free)?.casts?.withers) return null;
+  const level = witchLevelOf(state, me);
+  return { level: 0, backfires: 2 * level, withers: level >= 20 ? 1 : 3 };
+}
 const witchLevelOf = (state, me) => engine.computePlaySheet(state.characters[me.character].build, state.characters[me.character].state, around(state).catalog).classes.find(({ class_id: id }) => id === 'witch')?.level ?? 0;
 
 /** What the spells of levels 6 to 9 do that no other spell does (highest-spells.ts in the engine). */

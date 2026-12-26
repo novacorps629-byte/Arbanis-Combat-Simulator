@@ -1568,6 +1568,14 @@ function run(
     const c = e.combatants.find((x) => x.id === by);
     return c ? { by: c, what: spellNamed(label)?.brew ? "brew" : "spell" } : null;
   };
+  /** Whether the item being used is a witch's brew, looked up before the last one is used up (P35). */
+  const usesBrew = ((): boolean => {
+    if (action.type !== "use_item") return false;
+    const by = e.combatants.find((x) => x.id === action.id);
+    const held = by && carrierOf(ctx, by).inventory.find((i) => i.id === action.item);
+    const item = lookup(ctx.catalog.magic_items, held?.item ?? action.item);
+    return Boolean(item?.throws || item?.brew);
+  })();
   /** By default a save is against what the creature whose action it is does. */
   const savingFrom = (): SaveSource | null => {
     if (saving !== undefined) return saving;
@@ -1578,11 +1586,8 @@ function run(
       case "again":
       case "lift":
         return { by, what: "spell" };
-      case "use_item": {
-        const held = carrierOf(ctx, by).inventory.find((i) => i.id === action.item);
-        const item = lookup(ctx.catalog.magic_items, held?.item ?? action.item);
-        return { by, what: item?.throws || item?.brew ? "brew" : "effect" };
-      }
+      case "use_item":
+        return { by, what: usesBrew ? "brew" : "effect" };
       case "feature":
       case "attack":
       case "unarmed":
@@ -2759,6 +2764,12 @@ function run(
           given = unresisted(c, { ...rest, instances: [...parts, more] });
         }
         consumed = witch.cornDolly(c, toTake(c, given), source);
+      }
+      // Other Temporary Hit Points take the place of a brew's, and don't end with it.
+      if (given.type === "set_temp_hp" && e.marks.some((m) => m.on === c.id && m.modifier?.lends_temp_hp)) {
+        const { temp_hp: had } = encounterCombatant(e, c.id, ctx);
+        if (given.replace !== false || given.amount > had)
+          e.marks = e.marks.filter((m) => !(m.on === c.id && m.modifier?.lends_temp_hp));
       }
       let a: PlayAction =
         given.type === "damage"
@@ -4680,6 +4691,7 @@ function run(
       // "You return … when the spell ends if you are on the Ethereal Plane" (Blink; P24).
       if (t?.away && t.away.spell === m.label && (m.modifier.blinks || t.away.by === m.by))
         comeBack(t, false);
+      if (t && m.modifier.lends_temp_hp) applyTo(t, [{ type: "set_temp_hp", amount: 0, replace: true }]);
       if (!t || outOfFight(ctx, t)) continue;
       const { after } = m.modifier;
       if (after) {
@@ -6638,6 +6650,22 @@ function run(
     if (outOfFight(ctx, t)) fail(message("refusal.already_defeated", { name: t.name }));
     if (!t.position || gridDistance(at, size, t.position, spaceOf(ctx, t)) > reach)
       fail(message("refusal.force_target", { target: t.name }));
+  };
+  /** A vine sprouts "in an unoccupied space you can see" (Grasping Vine; P35). */
+  const checkSprout = (c: EncounterCombatant, spell: SpellDef, at: GridPoint): void => {
+    const taken = e.combatants.find(
+      (x) =>
+        x.position &&
+        !outOfFight(ctx, x) &&
+        x.altitude < 5 &&
+        gridDistance(at, 1, x.position, spaceOf(ctx, x)) === 0,
+    );
+    if (taken) fail(message("refusal.space", { taken: taken.name }));
+    const stands = ctx.grid?.standBlocked(at, 1);
+    if (stands) fail(message("refusal.cant_move", { name: spell.name, ...at, why: stands }));
+    if (!c.position) return;
+    if (conditionsOf(ctx, c).has("blinded") || !seesSpace(e, ctx, c, spaceAt(c, at)))
+      refuse(message("refusal.cant_see_space", { name: c.name, spell: spell.name }));
   };
   /** The size of a spell's area, larger with a higher slot for some (Fog Cloud). */
   const spellSize = (spell: SpellDef, slot: number | null | undefined): SpellArea => {
@@ -10210,6 +10238,12 @@ function run(
     if (m.consumes && c.character !== null && !options.no_materials && !carried(c, m.consumes)) {
       const item = lookup(ctx.catalog.gear, m.consumes)?.name ?? m.consumes;
       fail(message("refusal.needs_item", { spell: spell.name, item }));
+    }
+    // "M (a melee weapon worth 1+ SP)" (Steel Wind Strike; P35). Every melee weapon is worth that much.
+    if (m.needs_melee_weapon && c.character !== null && !options.no_materials) {
+      const { inventory } = characterRef(ctx, c).state;
+      if (!inventory.some((x) => lookup(ctx.catalog.weapons, x.base ?? x.item)?.kind === "melee"))
+        fail(message("refusal.needs_melee_weapon", { spell: spell.name, name: c.name }));
     }
     // "… that can hear and understand you" (Suggestion, p. 166; Mass Suggestion, p. 148).
     for (const t of m.heard ? targets : []) {
@@ -14512,7 +14546,13 @@ function run(
         applyTo(t, [{ type: "stabilize" }]);
         notes.push(message("spell.stabilizes", { name: t.name }));
       } else if (temporary) {
+        // Those of a brew last as long as it says, when they are more than it had (Vigor Broth).
+        const more = temporary > encounterCombatant(e, t.id, ctx).temp_hp;
         applyTo(t, [{ type: "set_temp_hp", amount: temporary, replace: false }]);
+        if (brewed && more) {
+          const ends = { at: "start" as const, of: t.id, count: brewed.rounds, skip_current: false };
+          addModifiers(t, c.id, item.name, [{ modifier: ModifierSchema.parse({ lends_temp_hp: true }), ends }], false);
+        }
       } else if (brewed && !drinks) {
         for (const condition of rids)
           cure(t, condition, message("why.restored", { spell: item.name }));
@@ -16873,6 +16913,7 @@ function run(
             zone: null,
           }
         : null;
+      if (force && spell.mechanics?.force?.unoccupied) checkSprout(c, spell, force.at);
       if (force)
         for (const id of action.targets ?? [])
           checkForce(

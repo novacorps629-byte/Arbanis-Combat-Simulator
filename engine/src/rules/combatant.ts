@@ -141,6 +141,8 @@ export interface Combatant {
   readonly indomitable?: number | null;
   /** The bonus of a reroll with Fanatical Focus, while it can (Path of the Zealot; our addition). */
   readonly fanatical_focus?: number | null;
+  /** It can take a Reaction to reroll it (Living Legend of the Oath of Glory; our addition). */
+  readonly living_legend?: boolean;
   /** The Superiority Die it can add to a failed check with one of these skills (our addition). */
   readonly maneuver_checks?: { readonly die: number; readonly skills: readonly string[] } | null;
   /** Dice on its rolls for a while (Bless, Bane). */
@@ -308,6 +310,8 @@ export interface DecisionAbout {
   /** The spell being cast and its level, when the one who reacts may know them (our addition). */
   readonly spell?: string;
   readonly level?: number;
+  /** What the rest of a hit should do on average (our addition). */
+  readonly expects?: number;
 }
 
 /**
@@ -1781,6 +1785,8 @@ export interface SaveResult {
   readonly indomitable?: boolean;
   /** It was rerolled with Fanatical Focus instead (our addition). */
   readonly refocused?: boolean;
+  /** It was rerolled with Living Legend instead (our addition). */
+  readonly rewritten?: boolean;
   /** The d20 rolled again with Heroic Inspiration: the die it replaced, and the new one. */
   readonly heroic?: { readonly from: number; readonly again: number };
   /** Dark One's Own Luck (SRD p. 76; P26): 1d10 added to the saving throw. */
@@ -1880,15 +1886,24 @@ export function rollSavingThrow(
   let indomitable = false;
   // Fanatical Focus (Path of the Zealot; our addition) does the same with the Rage Damage bonus.
   const focus = combatant.indomitable == null ? (combatant.fanatical_focus ?? null) : null;
-  const reroll = combatant.indomitable ?? focus;
+  // Living Legend (Oath of Glory; our addition), without a bonus.
+  const legend = combatant.indomitable == null && focus === null && !!combatant.living_legend;
+  const reroll = combatant.indomitable ?? focus ?? (legend ? 0 : null);
   if (total < dc && reroll !== null) {
-    const question = message(focus === null ? "decision.indomitable" : "decision.refocus", {
-      name: combatant.name,
-      what,
-      total,
-      dc,
-      bonus: reroll,
-    });
+    const question = message(
+      legend
+        ? "decision.rewrite_save"
+        : focus === null
+          ? "decision.indomitable"
+          : "decision.refocus",
+      {
+        name: combatant.name,
+        what,
+        total,
+        dc,
+        bonus: reroll,
+      },
+    );
     const kind = focus === null ? "indomitable" : "feature_choice";
     if (decide(decision(kind, combatant, question, dc - bonus - reroll - lasting <= 20))) {
       indomitable = true;
@@ -2021,8 +2036,9 @@ export function rollSavingThrow(
     ...base,
     roll,
     total,
-    indomitable: indomitable && focus === null,
+    indomitable: indomitable && focus === null && !legend,
     ...(indomitable && focus !== null ? { refocused: true } : {}),
+    ...(indomitable && legend ? { rewritten: true } : {}),
     ...(turned ? { resisted: true } : {}),
     ...(evaded ? { evaded } : {}),
     ...(darkLuck !== null ? { dark_ones_own_luck: darkLuck } : {}),
@@ -2444,7 +2460,8 @@ export function rollAbilityCheck(
   // Ambush, Commanding Presence and Tactical Assessment (Battle Master; our addition).
   const maneuver = combatant.maneuver_checks;
   let maneuvered = false;
-  if (dc !== null && total < dc && skill && maneuver?.skills.includes(skill)) {
+  const able = !combatant.conditions.includes("incapacitated");
+  if (dc !== null && total < dc && skill && able && maneuver?.skills.includes(skill)) {
     const told = { name: combatant.name, what: rolled, total, dc, die: maneuver.die };
     const ask = message("decision.maneuver_check", told);
     if (decide(decision("feature_choice", combatant, ask, dc - total <= maneuver.die))) {

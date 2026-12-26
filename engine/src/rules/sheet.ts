@@ -932,6 +932,7 @@ export function computeSheet(
     // Martial Arts works only "while you are unarmed or wielding only Monk weapons and you aren't
     // wearing armor or wielding a Shield" (p. 50).
     martialArtsDie: armor === null && shield === null && !play?.other_weapon ? martialArtsDie : 0,
+    danceDie: 0,
   };
   if (martialArtsDie && attackContext.martialArtsDie === 0) {
     warnings.push("Martial Arts doesn't work while you wear armor or wield a Shield.");
@@ -939,6 +940,12 @@ export function computeSheet(
   const allRules = [
     ...new Set([...res.sources, ...itemSources].flatMap((src) => src.grants.rules)),
   ];
+  // Dazzling Footwork (College of Dance; our addition): without armor or a Shield.
+  if (allRules.includes("dazzling_footwork") && armor === null && shield === null) {
+    const bard = classLevels.get("bard") ?? 0;
+    const die = lookup(catalog.classes, "bard")?.progression["Bardic Die"]?.[bard - 1];
+    attackContext.danceDie = Number(/(\d+)$/.exec(String(die))?.[1] ?? 0);
+  }
   const pactWeapon = allRules.includes("pact_of_the_blade") ? (play?.pact_weapon ?? null) : null;
   const attacks: AttackLine[] = [unarmedStrike(attackContext)];
   if (form) {
@@ -1847,7 +1854,12 @@ interface AttackContext {
   featIds: ReadonlySet<string>;
   /** Martial Arts die size (6 = d6) while it applies, else 0. */
   martialArtsDie: number;
+  /** The Bardic Inspiration die of Dazzling Footwork (College of Dance), else 0 (our addition). */
+  danceDie: number;
 }
+
+/** What an Unarmed Strike with Dazzling Footwork says of itself (College of Dance; our addition). */
+export const DANCING = "Dazzling Footwork";
 
 function unarmedStrike(ctx: AttackContext): AttackLine {
   const strMod = abilityModifier(ctx.scores.str);
@@ -1872,6 +1884,12 @@ function unarmedStrike(ctx: AttackContext): AttackLine {
     reach: 5,
     range: null,
   });
+  if (ctx.danceDie && ctx.danceDie >= ctx.martialArtsDie) {
+    const best = Math.max(strMod, dexMod);
+    const parts = [{ dice: `1d${ctx.danceDie}`, bonus: dexMod, type: "bludgeoning" }];
+    const made = line(best + ctx.pb, parts, [DANCING]);
+    return { ...made, ability: dexMod >= strMod ? "dex" : "str" };
+  }
   if (!ctx.martialArtsDie) {
     // 1 + Strength modifier, never below 0.
     const parts = [{ dice: null, bonus: Math.max(0, 1 + strMod), type: "bludgeoning" }];

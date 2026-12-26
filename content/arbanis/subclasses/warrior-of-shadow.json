@@ -1,0 +1,126 @@
+{
+  "id": "warrior-of-shadow",
+  "name": "Warrior of Shadow",
+  "source": "arbanis",
+  "class": "monk",
+  "description": "A Monk who fights from the dark. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "cantrips": [
+        "minor-illusion"
+      ],
+      "rules": [
+        "shadow_arts"
+      ],
+      "effects": [
+        {
+          "target": "darkvision",
+          "op": "add",
+          "value": 60
+        }
+      ],
+      "resources": [
+        {
+          "id": "shadow-arts",
+          "name": "Shadow Arts",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "darkness"
+            ],
+            "at_will": true
+          }
+        }
+      ],
+      "actions": [
+        {
+          "id": "move-darkness",
+          "name": "Shadow Arts: Move Darkness",
+          "economy": "free",
+          "turn_start": true,
+          "subclass": "move_darkness"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Shadow Arts",
+          "text": "Spend 1 Focus Point to cast Darkness without components. You see through it, and can move it to a point within 60 feet of you at the start of each of your turns. You have Darkvision out to 60 feet, or 60 feet more than you had, and know the Minor Illusion cantrip."
+        }
+      ]
+    },
+    "6": {
+      "actions": [
+        {
+          "id": "shadow-step",
+          "name": "Shadow Step",
+          "economy": "bonus_action",
+          "subclass": "shadow_step"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Shadow Step",
+          "text": "While entirely in Dim Light or Darkness, you can use a Bonus Action to teleport up to 60 feet to a free space you can see that is also in Dim Light or Darkness. Your next melee attack this turn has Advantage."
+        }
+      ]
+    },
+    "11": {
+      "rules": [
+        "improved_shadow_step"
+      ],
+      "traits": [
+        {
+          "name": "Improved Shadow Step",
+          "text": "You can spend 1 Focus Point to use Shadow Step whatever the light is. When you do, you can make an Unarmed Strike right after you teleport, as part of the same Bonus Action."
+        }
+      ]
+    },
+    "17": {
+      "toggles": [
+        {
+          "id": "cloak-of-shadows",
+          "name": "Cloak of Shadows",
+          "grants": {
+            "rules": [
+              "cloaked"
+            ]
+          },
+          "rounds": 10,
+          "ends_on": [
+            "incapacitated"
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "cloak-of-shadows",
+          "name": "Cloak of Shadows",
+          "economy": "action",
+          "uses": "focus-points",
+          "cost": 3,
+          "activates": "cloak-of-shadows",
+          "subclass": "cloak_of_shadows"
+        },
+        {
+          "id": "shadow-flurry",
+          "name": "Shadow Flurry",
+          "economy": "bonus_action",
+          "while_active": "cloak-of-shadows",
+          "attacks": {
+            "attack": "Unarmed Strike",
+            "count": 3
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Cloak of Shadows",
+          "text": "While entirely in Dim Light or Darkness, spend 3 Focus Points and take a Magic action to become a shadow for 1 minute, until you are Incapacitated or until you end your turn in Bright Light. You are Invisible, can move through occupied spaces as Difficult Terrain, and can use Flurry of Blows without Focus Points."
+        }
+      ]
+    }
+  }
+}

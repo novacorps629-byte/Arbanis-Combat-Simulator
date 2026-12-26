@@ -54,6 +54,13 @@ This downloads Node.js for Windows, checks that it is the right file, and writes
 
 The map is drawn by `web/ground.js`, for this screen and the replay page. Both pages have it and `web/frames.js` copied in where they say `/* SHARED */`.
 
+## The character screen
+
+"Make or change a character" on the start page opens `web/character.html`, with `src/run/character-screen.js` behind it. The engine's character builder decides what may be chosen.
+
+- Characters are saved in `content/arbanis/characters` with `"source": "the character screen"`. Those that came with the simulator are never written over, but can be copied.
+- `carry` on a saved character is the extra gear it brings to a new fight. A saved fight keeps the gear it was saved with, and uses the character's newest class, level, abilities and spells.
+
 ## The paste screen
 
 "Paste a stat block" on the start page, and "Paste its stat block" where monsters are added to a fight, open a screen for the text of a creature. `src/run/creature-screen.js` does the work, with the same reader as `sim import-monster` below.
@@ -170,6 +177,7 @@ The saved file holds each character's full build under `characters`, so the figh
 - `subclasses/warrior-of-the-weird-sisterhood.json` is the Monk subclass from Chapter 5, with everything in it but the Friends cantrip. `sim fight "a level 11 monk of the weird sisterhood against a troll"` plays one. The setting `weirdWords.covers=first` keeps Empowered Words to the first three spells.
 - `subclasses/assassin.json` is the Rogue's Assassin, from the sheet Allen checked against the 2024 Player's Handbook. It isn't in the SRD, so it stays out of any online version (P43). `sim fight "a level 11 assassin rogue against 2 ogres"` plays one.
 - `subclasses/battle-master.json`, `gloom-stalker.json`, `oath-of-vengeance.json`, `path-of-the-zealot.json` and `college-of-valor.json` come from the same kind of sheets, and stay out of an online version too. The Battle Master's 20 maneuvers are in `features`. `sim fight "a level 5 battle master fighter against 2 ogres"` plays one. The tests of such subclasses share `test/rules/duel.js`.
+- `subclasses/path-of-the-wild-heart.json`, `path-of-the-world-tree.json`, `college-of-dance.json`, `warrior-of-the-elements.json`, `warrior-of-mercy.json`, `warrior-of-shadow.json`, `oath-of-glory.json` and `oath-of-the-ancients.json` are the second group, and stay out of an online version too. `sim fight "a level 11 warrior of shadow monk against 2 ogres"` plays one.
 - A map's `squares` can have `water`, a list of squares deep enough to swim in. Moving through them costs 1 extra foot for each foot, except with a Swim Speed. An octopus's Ink Cloud and the other abilities that work only "while underwater" need it too. No map has any yet.
 - A map can also mark `sunlight: true` (or `squares.sunlight` for sunlit squares), `floor: "rock"` (default `"earth"`), `squares.running` (running water, which must also be in `water`), `squares.ice` (Difficult Terrain except with Ice Walk), and `squares.rock` (solid rock, which may overlap `wall` squares for natural rock). All are optional.
 - A map's `squares` can also have `trees`, a list of the squares with living trees, and `plants`, a list of the squares where plants grow, or `"all"`. They change nothing by themselves. Tree Stride (the spell and the dryad's), Plant Growth and Speak with Plants go by them. The Forest Road, the Light Woodland and the Open Field have them.

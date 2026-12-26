@@ -1,0 +1,128 @@
+{
+  "id": "warrior-of-mercy",
+  "name": "Warrior of Mercy",
+  "source": "arbanis",
+  "class": "monk",
+  "description": "A Monk whose touch heals or harms. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "skills": [
+        "insight",
+        "medicine"
+      ],
+      "tools": [
+        "herbalism-kit"
+      ],
+      "rules": [
+        "hand_of_harm"
+      ],
+      "actions": [
+        {
+          "id": "hand-of-healing",
+          "name": "Hand of Healing",
+          "economy": "action",
+          "uses": "focus-points",
+          "target": "creature",
+          "range": 5,
+          "heal": {
+            "dice": "1d6",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "1d8"
+              },
+              {
+                "level": 11,
+                "dice": "1d10"
+              },
+              {
+                "level": 17,
+                "dice": "1d12"
+              }
+            ],
+            "bonus": "wis"
+          },
+          "subclass": "hand_of_healing"
+        },
+        {
+          "id": "hand-of-healing-in-flurry",
+          "name": "Hand of Healing (in a Flurry of Blows)",
+          "economy": "free",
+          "target": "creature",
+          "range": 5,
+          "heal": {
+            "dice": "1d6",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "1d8"
+              },
+              {
+                "level": 11,
+                "dice": "1d10"
+              },
+              {
+                "level": 17,
+                "dice": "1d12"
+              }
+            ],
+            "bonus": "wis"
+          },
+          "subclass": "hand_of_healing_in_flurry"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Hand of Harm",
+          "text": "Once per turn when you hit with an Unarmed Strike, you can spend 1 Focus Point to deal one roll of your Martial Arts die plus your Wisdom modifier in extra Necrotic damage."
+        },
+        {
+          "name": "Hand of Healing",
+          "text": "As a Magic action, spend 1 Focus Point to touch a creature and give it back one roll of your Martial Arts die plus your Wisdom modifier in Hit Points. In a Flurry of Blows, you can replace one of the strikes with this for free."
+        },
+        {
+          "name": "Implements of Mercy",
+          "text": "You are proficient in Insight, Medicine and the Herbalism Kit."
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "physicians_touch"
+      ],
+      "traits": [
+        {
+          "name": "Physician's Touch",
+          "text": "Your Hand of Harm also leaves its target Poisoned until the end of your next turn. Your Hand of Healing can also end one of these on the creature: Blinded, Deafened, Paralyzed, Poisoned or Stunned."
+        }
+      ]
+    },
+    "11": {
+      "resources": [
+        {
+          "id": "flurry-of-healing-and-harm",
+          "name": "Flurry of Healing and Harm",
+          "max": {
+            "ability": "wis",
+            "min": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Flurry of Healing and Harm",
+          "text": "In a Flurry of Blows you can replace any of the strikes with a Hand of Healing, and use Hand of Harm with one of them for free. You can do this as many times per Long Rest as your Wisdom modifier (at least once)."
+        }
+      ]
+    },
+    "17": {
+      "traits": [
+        {
+          "name": "Hand of Ultimate Mercy",
+          "text": "As a Magic action, spend 5 Focus Points to bring a creature that died within the last 24 hours back to life. The simulator leaves this for after the fight."
+        }
+      ]
+    }
+  }
+}

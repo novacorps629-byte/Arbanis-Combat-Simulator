@@ -478,8 +478,8 @@ export function price(scene, { level = 0, above = 0, limited = false, concentrat
   const slot = Math.min(level, 5) + 0.4 * Math.max(0, level - 5);
   // Charges of an item come back with the dawn, so they are cheaper than a slot for the same spell.
   // The last ones are dearer, and most of all the very last when the item may break. A scroll is gone
-  // for good.
-  const charges = charge ? charge.level * each * (charge.gone ? 1.5 : charge.last ? 1.1 : 0.5 * Math.min(1.5, 0.5 + charge.share)) : 0;
+  // for good. An animal's running charge is only a number of feet, and costs nothing.
+  const charges = charge?.level ? charge.level * each * (charge.gone ? 1.5 : charge.last ? 1.1 : 0.5 * Math.min(1.5, 0.5 + charge.share)) : 0;
   return charges + (points ? 0 : slot + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
 }
 

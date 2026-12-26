@@ -71,5 +71,27 @@ test('Battle Magic: a weapon attack as a Bonus Action after a spell that takes a
   assert.equal(get(ready, me).used.bonus_action, true);
   const strike = legalOptions(ready).find(({ kind, action }) => kind === 'attack' && action.granted && action.attack !== 'Unarmed Strike');
   assert.ok(strike);
+  assert.equal(legalOptions(ready).some(({ action }) => action.granted && (action.type === 'unarmed' || action.attack === 'Unarmed Strike')), false, 'with a weapon');
   assert.equal(only(take(ready, strike).events, 'attack').length, 1);
+});
+
+test('Combat Inspiration goes with a spell attack roll too, on both sides', () => {
+  const me = valor(5);
+  const bolt = hero('wizard', 5, { wanted: ['fire-bolt', 'shocking-grasp'] });
+  const given = (caster) => {
+    const sides = caster ? [[`${me} C3`, `${bolt} D2`], ['ogre H3']] : [[`${me} C3`, 'guard D2'], [`${bolt} H3`]];
+    const { state } = take(duel(...sides), `feature:bard:bardic-inspiration:${caster ? bolt : 'guard'}`);
+    const next = take(state, 'end-turn').state;
+    return caster ? next : take(next, 'end-turn').state;
+  };
+  const mine = given(true);
+  const [plain, more] = [{}, { 'Combat Inspiration': 'use' }].map((answers) =>
+    take(mine, 'spell:fire-bolt:ogre', { dice: [[20, 15], [10, 4], [10, 4], [8, 7]], answers }));
+  assert.equal(lost(mine, more, 'ogre') - lost(mine, plain, 'ogre'), 7);
+  const theirs = given(false);
+  const [{ attack_bonus: bonus }] = sheet(theirs, bolt).spellcasting;
+  const { armor_class: ac } = viewOf(theirs, 'guard');
+  const stopped = take(theirs, 'spell:fire-bolt:guard', { dice: [[20, ac - bonus + 2], [8, 3]], answers: { 'Combat Inspiration': 'use' } });
+  assert.equal(only(stopped.events, 'attack')[0].hit, false);
+  assert.equal(get(stopped.state, 'guard').used.reaction, true);
 });

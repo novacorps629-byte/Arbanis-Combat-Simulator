@@ -1287,6 +1287,7 @@
                   "attack.str",
                   "attack.spell",
                   "attacked",
+                  "check.acrobatics",
                   "check.athletics",
                   "check.stealth",
                   "check.perception",
@@ -1316,6 +1317,7 @@
                       "attack.str",
                       "attack.spell",
                       "attacked",
+                      "check.acrobatics",
                       "check.athletics",
                       "check.stealth",
                       "check.perception",
@@ -1504,7 +1506,29 @@
               "fanatical_focus",
               "rage_of_the_gods",
               "combat_inspiration",
-              "cantrip_attack"
+              "cantrip_attack",
+              "rage_of_the_wilds",
+              "power_of_the_wilds",
+              "vitality_of_the_tree",
+              "branches_of_the_tree",
+              "battering_roots",
+              "dazzling_footwork",
+              "inspiring_movement",
+              "tandem_footwork",
+              "leading_evasion",
+              "elemental_attunement",
+              "elemental_epitome",
+              "hand_of_harm",
+              "physicians_touch",
+              "shadow_arts",
+              "improved_shadow_step",
+              "cloaked",
+              "aura_of_alacrity",
+              "glorious_defense",
+              "living_legend",
+              "aura_of_warding",
+              "undying_sentinel",
+              "swift_spells"
             ]
           }
         },
@@ -1709,7 +1733,15 @@
                   "warrior_of_the_gods",
                   "zealous_presence",
                   "rage_of_the_gods",
-                  "battle_magic"
+                  "battle_magic",
+                  "travel_along_the_tree",
+                  "elemental_attunement",
+                  "hand_of_healing",
+                  "hand_of_healing_in_flurry",
+                  "shadow_step",
+                  "move_darkness",
+                  "cloak_of_shadows",
+                  "inspiring_smite"
                 ]
               },
               "activates": {

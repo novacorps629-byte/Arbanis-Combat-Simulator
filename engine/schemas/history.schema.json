@@ -1092,7 +1092,9 @@
                                     "vowed",
                                     "feinted",
                                     "lunging",
-                                    "known"
+                                    "known",
+                                    "tree_life",
+                                    "stepped"
                                   ]
                                 },
                                 "kept": {
@@ -2673,12 +2675,6 @@
                       "free_move": {
                         "type": "string"
                       },
-                      "haunts": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
                       "horde": {
                         "type": "array",
                         "items": {
@@ -2986,7 +2982,12 @@
                                         "enum": [
                                           "necrotic",
                                           "psychic",
-                                          "radiant"
+                                          "radiant",
+                                          "acid",
+                                          "cold",
+                                          "fire",
+                                          "lightning",
+                                          "thunder"
                                         ]
                                       }
                                     },
@@ -4796,7 +4797,9 @@
                           "vowed",
                           "feinted",
                           "lunging",
-                          "known"
+                          "known",
+                          "tree_life",
+                          "stepped"
                         ]
                       },
                       "kept": {
@@ -7675,6 +7678,11 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
+                            },
+                            "expects": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
@@ -10509,7 +10517,12 @@
                       "enum": [
                         "necrotic",
                         "psychic",
-                        "radiant"
+                        "radiant",
+                        "acid",
+                        "cold",
+                        "fire",
+                        "lightning",
+                        "thunder"
                       ]
                     }
                   },
@@ -12601,7 +12614,12 @@
               "enum": [
                 "necrotic",
                 "psychic",
-                "radiant"
+                "radiant",
+                "acid",
+                "cold",
+                "fire",
+                "lightning",
+                "thunder"
               ]
             }
           },
@@ -12641,6 +12659,28 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 9007199254740991
+            },
+            "to": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "multipleOf": 0.5
+                },
+                "y": {
+                  "type": "number",
+                  "multipleOf": 0.5
+                },
+                "altitude": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ]
             },
             "level": {
               "type": "integer",

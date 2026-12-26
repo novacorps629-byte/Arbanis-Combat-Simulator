@@ -4,7 +4,7 @@
 
 import { distance } from '../core/grid.js';
 import { shinesBetter } from './holy.js';
-import { dangerAt, failChance, getsThrough, harm, looksImmune, price, TURNS, worth, worthOn } from './score.js';
+import { dangerAt, failChance, getsThrough, harm, looksImmune, price, shareLost, TURNS, worth, worthOn } from './score.js';
 
 const D6 = 3.5;
 const BRUTAL_DIE = 5.5;
@@ -42,8 +42,18 @@ export function formsOf(scene, does, x, mode, attacks) {
     ...(usable.length ? { riders: usable.map(({ id, type }) => ({ rider: id, ...(type ? { type } : {}) })) } : {}),
     ...(does.twoHanded ? { two_handed: true } : {}),
   };
+  // Divine Fury: "Necrotic or Radiant", whichever isn't known to do less.
+  const through = (type) => getsThrough(scene, { damage: { types: [type] } }, x);
+  if (change.riders && through('necrotic') > through('radiant')) {
+    change.riders = change.riders.map((r) => (r.rider === 'divine-fury' ? { ...r, type: 'necrotic' } : r));
+  }
   const damage = { ...does.damage, ...does.twoHanded };
   if (change.force_damage) damage.types = ['force'];
+  // The first element that isn't known to do nothing.
+  if (scene.me.attuned && does.attack === 'Unarmed Strike') {
+    change.damage_type = choose.damage_type.find((type) => getsThrough(scene, { damage: { types: [type] } }, x) >= 1) ?? choose.damage_type[0];
+    damage.types = [change.damage_type];
+  }
   // Sacred Weapon: "either Radiant damage or its normal damage type" (page 56).
   if (scene.me.shines === does.attack && does.melee && !x.friend && shinesBetter(scene, does, x)) {
     damage.types = ['radiant'];
@@ -173,7 +183,7 @@ export function martialSteps(scene, { options, strikes, elsewhere, acted, reache
 }
 
 /**
- * The Battle Master, Zealot and Oath of Vengeance (P50 to P53, from Allen's sheets). Rally, Evasive
+ * The Battle Master, Zealot, Oath of Vengeance and the second group (P50 to P53, from Allen's sheets). Rally, Evasive
  * Footwork and Warrior of the Gods are weighed like spells, by what effects.js says of them.
  */
 function subclassSteps(scene, { options, strikes, acted, reached }) {
@@ -210,6 +220,31 @@ function subclassSteps(scene, { options, strikes, acted, reached }) {
     const gain = near.reduce((sum, x) => sum + 0.32 * x.power, 0) - 0.5 * price(scene, { limited: true });
     if (gain > 0) steps.push({ value: gain, option: zeal, why: 'to spur its friends on' });
   }
+  // The second group (P53): what makes a tough fight easier for all of it.
+  const lasting = (name, gain, share, why) => {
+    const [option] = all(name);
+    const value = gain - price(scene, { limited: true, ...(share ? { share } : {}) });
+    if (option && value > 0) steps.push({ first: true, value, option, why });
+  };
+  const focus = (cost) => cost / Math.max(cost, me.focus?.left ?? 0);
+  if ((me.focus?.left ?? 0) >= 2) lasting('elemental-attunement', 0.2 * worth(me) + 0.2, focus(1), 'to strike from farther away');
+  lasting('living-legend', 0.25 * worth(me), 0, 'to miss less');
+  const threat = harm(scene, dangerAt(scene, me, me.space));
+  lasting('elder-champion', 0.1 * worth(me) + 0.3 * shareLost(10 * TURNS, Math.max(1, me.left), me.max) * worth(me), 0, 'to heal every turn');
+  const [cloak] = all('cloak-of-shadows');
+  const hides = 0.3 * worth(me) + 0.4 * threat * TURNS - price(scene, { limited: true, share: focus(3) });
+  if (cloak && hides > 0) steps.push({ value: hides, option: cloak, why: 'to be unseen' });
+  // Nobody can be got to on foot: a leap to the nearest of them.
+  if (!reached && !acted) {
+    for (const [name, why] of [['travel-as-rage-starts', 'to get there'], ['eagle', 'to get there'], ['shadow-step', 'to get there and strike with Advantage'], ['travel-along-the-tree', 'to get there']]) {
+      // With a Focus Point, a strike follows a Shadow Step.
+      const leap = all(name).find(({ action }) => action.amount) ?? all(name)[0];
+      if (leap) steps.push({ value: 0.03 * worth(me) + 0.1, option: leap, why });
+    }
+  }
+  // One of the strikes of a Flurry of Blows, for a friend who needs it more.
+  const mercy = best(all('hand-of-healing-in-flurry'), (x) => worthOn(scene, { roll: 'none', damage: { dice: 0, flat: 0, types: [] }, range: 5, heal: me.martialDie + 3 }, x));
+  if (mercy?.value > strikes()) steps.push({ value: mercy.value, option: mercy.option, why: `to heal ${mercy.x.name}` });
   const [angel] = all('avenging-angel');
   if (angel && me.aura) {
     const near = standing.filter((x) => distance(scene.grid, me.space, x.space) <= me.aura.feet + 10 && !looksImmune(scene, { conditions: [{ condition: 'frightened' }] }, x));

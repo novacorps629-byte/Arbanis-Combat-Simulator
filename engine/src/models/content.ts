@@ -236,7 +236,7 @@ const Dice = z.string().regex(/^\d+d\d+$/, "dice like 8d6");
 
 /**
  * What a feature can give Advantage on: `save.<ability>`, `check.<ability>`, `initiative`,
- * `check.athletics` (Remarkable Athlete), `check.stealth` (Cloak of Elvenkind),
+ * `check.athletics` (Remarkable Athlete), `check.acrobatics` (Peerless Athlete), `check.stealth` (Cloak of Elvenkind),
  * `check.perception` (Rod of Alertness),
  * `save_against.poisoned` (Periapt of Health) and `save_against.charmed` (Fey Ancestry: saves to avoid
  * or end the Charmed condition), both our additions,
@@ -246,6 +246,7 @@ const Dice = z.string().regex(/^\d+d\d+$/, "dice like 8d6");
 export type AdvantageTarget =
   | `save.${Ability}`
   | `check.${Ability}`
+  | "check.acrobatics"
   | "check.athletics"
   | "check.stealth"
   | "check.perception"
@@ -260,6 +261,7 @@ export const ADVANTAGE_TARGETS: readonly AdvantageTarget[] = [
   "attack.str",
   "attack.spell",
   "attacked",
+  "check.acrobatics",
   "check.athletics",
   "check.stealth",
   "check.perception",
@@ -516,6 +518,28 @@ export const FEATURE_RULES = [
   "rage_of_the_gods",
   "combat_inspiration",
   "cantrip_attack",
+  "rage_of_the_wilds",
+  "power_of_the_wilds",
+  "vitality_of_the_tree",
+  "branches_of_the_tree",
+  "battering_roots",
+  "dazzling_footwork",
+  "inspiring_movement",
+  "tandem_footwork",
+  "leading_evasion",
+  "elemental_attunement",
+  "elemental_epitome",
+  "hand_of_harm",
+  "physicians_touch",
+  "shadow_arts",
+  "improved_shadow_step",
+  "cloaked",
+  "aura_of_alacrity",
+  "glorious_defense",
+  "living_legend",
+  "aura_of_warding",
+  "undying_sentinel",
+  "swift_spells",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -676,6 +700,14 @@ export const SUBCLASS_FEATURES = [
   "zealous_presence",
   "rage_of_the_gods",
   "battle_magic",
+  "travel_along_the_tree",
+  "elemental_attunement",
+  "hand_of_healing",
+  "hand_of_healing_in_flurry",
+  "shadow_step",
+  "move_darkness",
+  "cloak_of_shadows",
+  "inspiring_smite",
 ] as const;
 
 /**

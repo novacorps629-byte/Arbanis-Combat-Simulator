@@ -95,7 +95,7 @@ export function holdsWeapon(state, who, action) {
   if (isCharacter(state, who)) return grip(state, who, action) !== null;
   const empty = state.dropped?.includes(who);
   const regained = state.regained?.[who];
-  if (action.option || !(empty || regained) || !isWeapon(state, who, action.attack)) return true;
+  if (action.option || !(empty || regained) || !isWeapon(state, action.attack)) return true;
   if (empty) return false;
   return regained.free || regained.weapons.includes(action.attack);
 }
@@ -112,7 +112,7 @@ export function useWeapon(state, action, before) {
     return;
   }
   const regained = action.type !== 'unarmed' && state.regained?.[action.id];
-  if (!regained || regained.weapons.includes(action.attack) || !isWeapon(state, action.id, action.attack)) return;
+  if (!regained || regained.weapons.includes(action.attack) || !isWeapon(state, action.attack)) return;
   state.regained = { ...state.regained, [action.id]: { weapons: [...regained.weapons, action.attack], free: false } };
 }
 
@@ -237,7 +237,6 @@ function grip(state, who, action) {
  * it a Blade (the Cultist Fanatic's Pact Blade). Claws and teeth are neither. The Gear entry can't
  * tell, because it leaves out equipment that is supernatural or highly specialized (page 255).
  */
-function isWeapon(state, who, attack) {
-  const names = Object.values(around(state).catalog.weapons).map(({ name }) => name);
-  return [...names, 'Blade'].some((name) => ` ${attack} `.includes(` ${name} `));
+function isWeapon(state, attack) {
+  return engine.namesWeapon(around(state).catalog, attack);
 }

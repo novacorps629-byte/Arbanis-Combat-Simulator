@@ -1501,6 +1501,14 @@ function run(
     checkTeleport: (c, name, feet, to) =>
       checkTeleport(c, { name, mechanics: { teleports: feet } } as unknown as SpellDef, to),
     teleport: (c, to) => teleport(c, to),
+    goesTo: (c, label, feet, spoken) => {
+      if (!c.position || conditionSays(ctx, c, "no_teleport") || highest.deadened(c)) return null;
+      const mute = modifiersOn(e, c.id).some(({ modifier: m }) => m.no_verbal);
+      if (spoken && (mute || conditionSays(ctx, c, "no_verbal"))) return null;
+      const from = { ...c.position, altitude: c.altitude };
+      const to = returnsTo(c, from, { spell: label, squares: Math.floor(feet / 5) });
+      return to && squareKey(to) !== squareKey(from) ? { ...to, altitude: c.altitude } : null;
+    },
   });
   /** What the saving throw being made is against, when it isn't what the action says (P35). */
   let saving: SaveSource | null | undefined;
@@ -2770,6 +2778,7 @@ function run(
         else if (c.monster !== null && t.hp > 0 && taken.hp === 0) {
           survives = fortitude(c, t, instances, dealt, a.critical ?? false);
         }
+        if (dealt > 0) subclasses.taken(c);
         if (dealt > 0 && damager && damager.id !== c.id) {
           acted.add(damager.id);
           subclasses.wounded(c, damager);
@@ -7266,6 +7275,10 @@ function run(
         instances = instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));
         notes.push(message("reaction.halves", { name: t.name, reaction: dodge }));
       }
+      // Beguiling Defenses (Archfey Patron; our addition).
+      const beguiled = instances.some((d) => d.amount > 0) && subclasses.beguiles(t, c);
+      if (beguiled)
+        instances = instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));
       // Deflect Attacks: the target's reaction takes 1d10 + modifiers off the attack's damage.
       const deflect: (Reducing & { pays?: () => number }) | null =
         reactionThatReduces(t, !!line && withWeapon(line), melee) ?? subclasses.parries(t, melee);
@@ -7326,6 +7339,12 @@ function run(
           applyTo(t, [{ type: "damage", instances, critical: hit.critical_hit, ...resistances }]);
       });
       delete t.exposed;
+      if (beguiled)
+        subclasses.beguiled(
+          t,
+          c,
+          instances.reduce((sum, d) => sum + adjustDamage(d, defenses).amount, 0),
+        );
       if (line) afterTouching(c, t, line, melee, hurt);
       if (melee) strikesBack(t, c);
       if (line?.on_hit) itemHits(c, t, line, hit, target.hp, thrown);
@@ -9188,6 +9207,21 @@ function run(
       );
       r = { ...r, targets: parried };
     }
+    // Beguiling Defenses (Archfey Patron; our addition): any attack roll.
+    if (spell.mechanics?.attack) {
+      const halved = r.targets.map((hit) => {
+        const t = targets[hit.target] as EncounterCombatant;
+        const hurts = hit.attack?.hit && hit.instances.some((d) => d.amount > 0);
+        if (!hurts || !subclasses.beguiles(t, c)) return hit;
+        const instances = hit.instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));
+        const { defenses } = encounterCombatant(e, t.id, ctx);
+        const dealt = instances.reduce((sum, d) => sum + adjustDamage(d, defenses).amount, 0);
+        spellStrikes.push(() => subclasses.beguiled(t, c, dealt));
+        const actions = hit.actions.map((a) => (a.type === "damage" ? { ...a, instances } : a));
+        return { ...hit, instances, actions };
+      });
+      r = { ...r, targets: halved };
+    }
     // Shield: "you take no damage from Magic Missile".
     r = {
       ...r,
@@ -10818,7 +10852,11 @@ function run(
         targets.find((t) => t !== c),
         options.to,
       );
-    else if (m.teleports && options.to) teleport(c, options.to);
+    else if (m.teleports && options.to) {
+      const from = c.position && { ...c.position, altitude: c.altitude };
+      teleport(c, options.to);
+      if (from && spell.id === "misty-step") subclasses.steps(c, from);
+    }
     else if (m.arrives && options.to) teleport(c, options.to);
     if (m.restores_slot && c.character !== null) {
       const { spell_slots_spent: spent } = characterRef(ctx, c).state;
@@ -16816,7 +16854,7 @@ function run(
       if (channel) overchannelHurts(c, channel, slot_level ?? spell.level);
       if (!outside && !through) c.cast_this_turn = afterCast(c.cast_this_turn, thisCast);
       afterCasting(c, spell, result as SpellCastResult, action.vitality);
-      if (slotted) subclasses.enchants(c, spell, slot_level ?? spell.level);
+      if (slotted) subclasses.enchants(c, spell, slot_level ?? spell.level, what === "action");
       if (spell.mechanics?.summon) {
         summonCreatures(c, cast, result as SpellCastResult, action.summon);
         const steed = e.combatants.find(

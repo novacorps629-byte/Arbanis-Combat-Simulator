@@ -54,6 +54,12 @@ export interface SubclassTools extends HighestTools {
   inShadow(c: C): boolean;
   checkTeleport(c: C, label: string, feet: number, to: AirPoint | undefined): void;
   teleport(c: C, to: AirPoint): void;
+  /**
+   * Where it picks to go with a teleport outside its own Bonus Action, such as Misty Step as a
+   * Reaction: a free space it can see within `feet`. `null` if it stays, or can't. `spoken`: it takes
+   * a word.
+   */
+  goesTo(c: C, label: string, feet: number, spoken: boolean): AirPoint | null;
 }
 
 /** What an attack has to do with it, for `attack`. */
@@ -675,6 +681,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const settle = (): boolean => {
     const changed = later.settle();
     third.settle();
+    fourth.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
       const on = e.combatants.find((x) => x.id === m.on);
@@ -886,10 +893,14 @@ export function subclassFeatures(tools: SubclassTools) {
       strides: later.strides,
       turnEnds: later.turnEnds,
       dazzles: third.dazzles,
+      beguiled: fourth.beguiled,
+      beguiles: fourth.beguiles,
       cunning: fourth.cunning,
       radiance: fourth.radiance,
       radiated: fourth.radiated,
       sears: fourth.sears,
+      steps: fourth.steps,
+      taken: fourth.taken,
       flares: third.flares,
       majestic: third.majestic,
       majesty: third.majesty,
@@ -903,9 +914,10 @@ export function subclassFeatures(tools: SubclassTools) {
       tripsToo: third.tripsToo,
     } as const),
     /** Right after a spell cast with a slot. */
-    enchants: (c: C, spell: SpellDef, level: number) => {
+    enchants: (c: C, spell: SpellDef, level: number, action: boolean) => {
       third.enchants(c, spell);
       fourth.divines(c, spell, level);
+      if (action) fourth.bewitches(c, spell);
     },
     attack,
     avenges,

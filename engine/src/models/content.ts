@@ -560,6 +560,10 @@ export const FEATURE_RULES = [
   "portent",
   "greater_portent",
   "expert_divination",
+  "steps_of_the_fey",
+  "misty_escape",
+  "beguiling_defenses",
+  "bewitching_magic",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 

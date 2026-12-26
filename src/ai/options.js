@@ -102,9 +102,12 @@ export function usesOf(scene, extras = []) {
   // from a slot first, unless the item makes it much stronger.
   const ownFirst = ({ kind, action, does: { charge } }) => kind === 'item' && (charge?.gone || charge?.last)
     && view.can.some((own) => own.kind === 'spell' && own.action.spell === action.spell && own.does.level <= charge.level + 1 && charge.level <= own.does.level + 1);
+  // Healing Word in a level 8 slot heals little more than in a level 5 one, and gives up a far better spell (P28).
+  const tooDear = ({ kind, action, does: { heal, above, level } }) => kind === 'spell' && heal && level > 5 && above >= 3
+    && view.can.some((own) => own.kind === 'spell' && own.action.spell === action.spell && own.does.level < level);
   for (const entry of [...view.can, ...extras, ...help]) {
     const { does, kind } = entry;
-    if (ownFirst(entry)) continue;
+    if (ownFirst(entry) || tooDear(entry)) continue;
     // Another shape is weighed against all of a turn (wild.js).
     // So is leaving, and stopping time (highest.js).
     if (does.extraAction || does.grants || does.shape || does.parts?.[0]?.does.shape || does.leaves || does.stops || does.useless || does.recalls) continue;
@@ -401,7 +404,8 @@ function closer(scene, use, target, space, mode) {
  */
 function regret(scene, does, x) {
   const { me, profile, standing } = scene;
-  const keen = Math.max(1, standing.reduce((sum, y) => sum + wanted(scene, y), 0) / Math.max(1, standing.length));
+  // As much as the enemy it wants the most, or a blow at that one would outweigh a friend (P28).
+  const keen = Math.max(1, ...standing.map((y) => wanted(scene, y)));
   const care = (1.5 + 2 * profile.teamwork) * keen;
   const power = Math.max(x.power, 4);
   if (x.down) return does.damage.dice + does.damage.flat > 0 && does.roll !== 'none' ? care * worth({ power }) / 3 : 0;

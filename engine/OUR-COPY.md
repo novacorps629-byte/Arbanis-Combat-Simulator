@@ -1055,3 +1055,12 @@ Allen's canon changed, and Allen chose to bring it in.
 - **Weird Mastery.** `limit` in `casts.costs` names another resource that each casting takes a use of: Geas twice and Mass Suggestion once per Long Rest.
 
 The code is in `src/services/encounter.ts`, `src/services/options.ts` and `src/models/content.ts`. The tests are in `test/rules/weird-sisterhood.rules.js`.
+
+## Cleave reaches only whoever is beside the first target (P28, 26 December 2026)
+
+The options already listed only creatures within 5 feet of the first one (page 90), but the action itself didn't check it. Now it refuses anyone else.
+
+- `src/services/encounter.ts`: the check.
+- `src/messages/en.ts`: the line that says why.
+
+The test is in `test/rules/stress-corrections.rules.js`.

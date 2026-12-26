@@ -570,7 +570,9 @@ function run(state, action) {
   const { pending } = state.encounter;
   const hands = readyHands(state, action.type === 'decide' ? pending.action : action);
   const result = engine.applyEncounterAction(state.encounter, action, context(hands, rng));
-  const view = (id) => viewOf(state, id);
+  // Whoever only joins during the action, such as a Troll's severed limb, isn't there before it.
+  const joined = follow({ ...state, encounter: result.encounter }, state);
+  const view = (id) => viewOf(memberOf(state, id) ? state : joined, id);
   // An action that stops for a choice starts again once it is answered, with the same dice. So
   // only the last time, when it goes through, says what happened.
   const events = result.pending

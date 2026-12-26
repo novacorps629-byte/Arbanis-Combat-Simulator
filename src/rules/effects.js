@@ -110,7 +110,7 @@ export function effectOf(state, action) {
   const who = action.id;
   const me = memberOf(state, who);
   if (action.type === 'attack') {
-    const does = attackEffect(viewOf(readyHands(state, action), who), action, () => martialChoices(state, me, action), around(state).catalog);
+    const does = attackEffect(viewOf(readyHands(state, action), who), action, () => ({ ...martialChoices(state, me, action), ...besideFirst(state, me, action) }), around(state).catalog);
     const attack = does && blockOf(state, me)?.actions.find(({ name, attack: strikes }) => strikes && name === action.attack)?.attack;
     return attack ? { ...does, ...hitEffect({ ...attack, name: action.attack }) } : does;
   }
@@ -163,6 +163,15 @@ function assassinPart(state, me) {
     ...(first && rules.includes('death_strike') ? { deathStrike: 8 + bonus + modifiers.dex } : {}),
     ...(rules.includes('envenom_weapons') ? { envenoms: true } : {}),
   };
+}
+
+/** Whom a Cleave or Horde Breaker attack may be against: whoever is within 5 feet of the first (pages 61 and 90). */
+function besideFirst(state, me, { attack, thrown = false, cleave, horde }) {
+  const firsts = cleave ? [me.cleave?.target] : horde ? (me.horde ?? []).filter((x) => x.attack === attack && x.thrown === thrown).map(({ target }) => target) : null;
+  if (!firsts) return {};
+  const near = firsts.map((id) => memberOf(state, id)).filter((x) => x?.position).map(({ id }) => spaceOf(state, id));
+  const beside = ({ id, position }) => id !== me.id && !firsts.includes(id) && position && !(horde && me.attacked_ids?.includes(id)) && near.some((space) => feetBetween(state, space, spaceOf(state, id)) <= 5);
+  return { only: state.encounter.combatants.filter(beside).map(({ id }) => id) };
 }
 
 function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus, two_handed: twoHanded, riders = [] }, choices, catalog) {

@@ -871,3 +871,16 @@ From the sheets Allen checked against the 2024 Player's Handbook. The subclasses
 - `schemas/`: regenerated with `npm run content`.
 
 The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-fifth.rules.js`, outside the engine.
+
+### Fighting underwater (D230, 2026-12-26)
+
+SRD page 16, "Underwater Combat", for every creature whose whole space is in the water of the caller's `grid`, at altitude 0.
+
+- **Weapons:** Disadvantage with a ranged or thrown weapon, whose range ends at its normal range. Disadvantage with a melee weapon that doesn't deal Piercing damage, without a Swim Speed. It is the attacker who has to be underwater.
+- **Fire:** Resistance in the creature's `defenses`. `soaked` on its view says that only the water gives it. An ability with the words "Being underwater doesn't grant Resistance to this Fire damage" goes through it.
+- **Which attacks are weapons':** a character's say so. A stat block's are when they are named after a weapon in the weapons table, or a Blade (`namesWeapon`, which `src/rules/hands.js` now uses too).
+- **New setting `swimming`:** `underwater` (the default) or `surface`.
+- `src/index.ts` exports `hasSwimSpeed`, `isUnderwater`, `isWeaponAttack` and `namesWeapon`, and `tests/__snapshots__/api.test.ts.snap` has them too.
+- `src/services/encounter.ts`, `src/models/encounter.ts`, `src/rules/combatant.ts` and `src/messages/en.ts` have the rules. `schemas/` is regenerated.
+
+The tests are in `test/rules/underwater.rules.js` and `test/ai/underwater.rules.js`, outside the engine.

@@ -401,7 +401,7 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
         // What comes once a turn, such as a Sneak Attack, is only in the first.
         const { dice: dies, flat: fixed } = (i ? does.rest ?? does : does).damage;
         const whole = dies + fixed;
-        const hit = strike(board, dice, me, on, { bonus: does.bonus, damage: whole * dulls, dice: dies * dulls, melee: Boolean(does.melee), cover: target.cover ?? 0, critical: does.critical });
+        const hit = strike(board, dice, me, on, { bonus: does.bonus, damage: whole * dulls, dice: dies * dulls, melee: Boolean(does.melee), mode: target.impeded ? -1 : 0, cover: target.cover ?? 0, critical: does.critical });
         if (!hit && does.onMiss) hurt(board, dice, on, does.onMiss);
         if (hit && !i && on.left > 0) {
           for (const { dc, conditions } of does.also ?? []) {

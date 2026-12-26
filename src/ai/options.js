@@ -3,7 +3,7 @@
 // are looked at closely, for cover and sight, because that takes longer.
 
 import { placeArea } from '../core/area.js';
-import { distance, key, parseSquare, spaceSquares } from '../core/grid.js';
+import { distance, inWater, key, parseSquare, spaceSquares } from '../core/grid.js';
 import { coverFrom, lineClear, look } from '../core/sight.js';
 import { sparing, transmuted, twins } from './arcane.js';
 import { auraWorth } from './holy.js';
@@ -283,14 +283,20 @@ const cover = ({ grid, profile }, { position: { x, y } }) => profile.cunning >= 
 /** Whether the ground is between two spaces, because someone has burrowed. */
 const isBelow = (one, two, feet) => (one.altitude < 0 || two.altitude < 0) && !(one.altitude < 0 && two.altitude < 0 && feet <= 5);
 
+/** Whether a weapon is hard to use from a space because it is underwater (page 16). */
+const isImpeded = ({ grid, me }, { weapon, melee }, space) => Boolean(weapon && me.dives && !space.altitude && !(melee && (me.dives.swims || weapon === 'piercing')))
+  && inWater(grid, space.position, space.size);
+
 /** Whether a use can reach a target from a space, and with Advantage or not. */
 function aimFrom(scene, use, target, space, threatened) {
   const feet = distance(scene.grid, space, target.x.space);
   if (target.x !== scene.me && isBelow(space, target.x.space, feet)) return null;
   if (feet > use.reach && !(target.x === scene.me)) return null;
   if (target.does.roll !== 'attack') return 0;
+  const impeded = isImpeded(scene, target.does, space);
+  if (impeded && !target.does.melee && feet > (target.does.range ?? 0)) return null;
   const ally = scene.friends.some((y) => y !== scene.me && !y.down && y.space && distance(scene.grid, y.space, target.x.space) <= 5);
-  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, ability: target.does.ability, attack: target.does.attack, favors: target.does.favors });
+  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, impeded, ability: target.does.ability, attack: target.does.attack, favors: target.does.favors });
 }
 
 /**
@@ -324,7 +330,8 @@ function choicesFrom(scene, uses, space, closely) {
         if (seen === null) continue;
         ({ value, behind, mode: how } = seen);
       }
-      found.push({ use, target: target.forms ? { ...target, ...target.forms[how + 1] } : target, value, behind });
+      const aimed = target.forms ? { ...target, ...target.forms[how + 1] } : target;
+      found.push({ use, target: isImpeded(scene, target.does, space) ? { ...aimed, impeded: true } : aimed, value, behind });
     }
     if (!found.length) continue;
     found.sort((a, b) => b.value - a.value);

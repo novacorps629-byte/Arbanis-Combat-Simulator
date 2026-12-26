@@ -78,12 +78,13 @@ export function decide(state, profiles, tactics = 'fast') {
 }
 
 /**
- * Whether staying out of reach in the air would only put the fight off (P28): it has nothing that
- * reaches farther than its claws, and nobody on its side fights on the ground meanwhile.
+ * Whether staying out of reach, in the air or under the ground, would only put the fight off (P28):
+ * it has nothing that reaches farther than its claws, and nobody on its side fights on the ground
+ * meanwhile.
  */
-const isStuckAloft = ({ me, friends }, uses) => (me.flies || me.space.altitude > 0)
+const isStuckApart = ({ me, friends }, uses) => (me.flies || me.space.altitude !== 0)
   && !uses.some(({ reach, targets }) => reach >= 15 && targets.some(({ x }) => !x.friend))
-  && !friends.some((x) => x !== me && !x.down && x.space && !(x.space.altitude >= 10));
+  && !friends.some((x) => x !== me && !x.down && x.space && !(x.space.altitude >= 10) && !(x.space.altitude < 0));
 
 function takeTurn(state, scene, ahead) {
   const { me, profile } = scene;
@@ -112,7 +113,7 @@ function takeTurn(state, scene, ahead) {
   const others = listed.filter(({ to }) => !to);
   const uses = usesOf(scene, extrasOf(scene, others)).filter(({ slot }) => !runs || slot !== 'main')
     .map((use) => inStoppedTime(scene, use)).filter(({ targets }) => targets.length);
-  scene.mustLand = !runs && mayAct && isStuckAloft(scene, uses);
+  scene.mustMeet = !runs && mayAct && isStuckApart(scene, uses);
   const goal = scene.standing.length ? goalOf(scene, uses) : null;
   const aid = scene.standing.length ? aidOf(scene, uses) : null;
   const range = likedRange(scene);
@@ -261,7 +262,8 @@ function takeTurn(state, scene, ahead) {
       const option = others.find((o) => o.action.type === 'dash' && o.cost === cost) ?? others.find((o) => o.dashes && o.cost === cost);
       if (option) add((option.dashes ? -price(scene, { level: 1, concentration: true }) : 0) + (worth(me) / 12) * (runs ? 3 : 0.4 + profile.aggression) + 0.2, option, runs ? 'to run away' : `to reach ${goal.name}`);
     }
-    if (mayAct && !reached) {
+    // To Dodge up there for ever ends nothing, when it could go and strike instead (P28).
+    if (mayAct && !reached && !(scene.mustMeet && best.does.main?.value > 0)) {
       const option = others.find(({ action }) => action.type === 'dodge');
       if (option) add(0.4 * threat + 0.06, option, 'nothing better to do');
     }

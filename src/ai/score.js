@@ -942,16 +942,18 @@ export function bestBlow(scene) {
 /** The damage a creature can expect in a round when it stands in a space. */
 export function dangerAt(scene, who, space) {
   // Nobody gets at someone who has burrowed, or whom a Banishment has taken off the map.
-  if (!space || space.altitude < 0) return 0;
+  if (!space || (space.altitude < 0 && !scene.mustMeet)) return 0;
+  // When only a fight close by can end this, out of reach is no safer than beside them (P28).
+  const waits = scene.mustMeet && (space.altitude < 0 || space.altitude >= 10);
   let sum = 0;
   for (const x of scene.standing) {
     if (has(x, 'paralyzed', 'stunned', 'unconscious', 'incapacitated', 'petrified')) continue;
     const feet = distance(scene.grid, space, x.space);
     // Next to it, a walk away from it, or only in range of a bow or a spell.
-    const reached = feet <= 5 ? 1 : feet <= 35 ? 0.75 : feet <= 65 ? 0.45 : 0.3;
+    const reached = feet <= 5 || (waits && feet <= 35) ? 1 : feet <= 35 ? 0.75 : feet <= 65 ? 0.45 : 0.3;
     // Up in the air it is out of reach of whoever stands on the ground, and has only that to fear
     // that flies too or shoots.
-    const above = !scene.mustLand && space.altitude >= 10 && !(x.altitude > 0) && feet > 5 && feet <= 35;
+    const above = !waits && space.altitude >= 10 && !(x.altitude > 0) && feet > 5 && feet <= 35;
     sum += x.power * (above ? 0.45 : reached);
   }
   // They won't all go for the same one.

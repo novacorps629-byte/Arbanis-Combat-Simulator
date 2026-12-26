@@ -1,0 +1,123 @@
+{
+  "id": "celestial-patron",
+  "name": "Celestial Patron",
+  "source": "arbanis",
+  "class": "warlock",
+  "description": "A Warlock whose pact is with a being of the Upper Planes, and who heals and burns with its light. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "cantrips": [
+        "light",
+        "sacred-flame"
+      ],
+      "spells": [
+        "aid",
+        "cure-wounds",
+        "guiding-bolt",
+        "lesser-restoration"
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "daylight",
+              "revivify"
+            ]
+          }
+        },
+        {
+          "level": 7,
+          "grants": {
+            "spells": [
+              "guardian-of-faith",
+              "wall-of-fire"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "greater-restoration",
+              "summon-celestial"
+            ]
+          }
+        }
+      ],
+      "resources": [
+        {
+          "id": "healing-light",
+          "name": "Healing Light",
+          "max": {
+            "per_class_level": 1,
+            "plus": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "healing-light",
+          "name": "Healing Light",
+          "economy": "bonus_action",
+          "target": "creature",
+          "range": 60,
+          "subclass": "healing_light"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Healing Light",
+          "text": "You have a pool of d6s, one more than your Warlock level, which comes back on a Long Rest. As a Bonus Action, spend up to your Charisma modifier of them (at least one) on yourself or a creature you can see within 60 feet, which regains the total in Hit Points."
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "radiant_soul"
+      ],
+      "resistances": [
+        "radiant"
+      ],
+      "traits": [
+        {
+          "name": "Radiant Soul",
+          "text": "You have Resistance to Radiant damage. Once per turn, a spell of yours that deals Radiant or Fire damage deals your Charisma modifier more to one of its targets."
+        }
+      ]
+    },
+    "10": {
+      "rules": [
+        "celestial_resilience"
+      ],
+      "traits": [
+        {
+          "name": "Celestial Resilience",
+          "text": "After a Short or Long Rest, or Magical Cunning, you gain your Warlock level plus your Charisma modifier in Temporary Hit Points. Up to five others you can see gain half your Warlock level plus your Charisma modifier."
+        }
+      ]
+    },
+    "14": {
+      "rules": [
+        "searing_vengeance"
+      ],
+      "resources": [
+        {
+          "id": "searing-vengeance",
+          "name": "Searing Vengeance",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Searing Vengeance",
+          "text": "When you or an ally within 60 feet is about to make a Death Saving Throw, that creature can regain half its maximum Hit Points and stand up. Creatures of your choice within 30 feet of it take 2d8 plus your Charisma modifier in Radiant damage and are Blinded until the end of that turn. Once in each Long Rest."
+        }
+      ]
+    }
+  }
+}

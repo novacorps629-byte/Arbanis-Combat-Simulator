@@ -237,6 +237,17 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
   for (const id of alive().sort((a, b) => hp(a).current / hp(a).max - hp(b).current / hp(b).max)) {
     for (let caster; hp(id).current < hp(id).max / 2 && (caster = healer()); ) cure(id, caster);
   }
+  // Celestial Resilience (P53): Temporary Hit Points after the rest, for up to five others too.
+  for (const id of alive()) {
+    const amounts = engine.celestialResilience(sheet(id));
+    if (!amounts) continue;
+    const others = alive().filter((x) => x !== id).slice(0, 5);
+    for (const [who, amount] of [[id, amounts.own], ...others.map((x) => [x, amounts.others])]) {
+      if (amount <= hp(who).temp) continue;
+      act(who, { type: 'set_temp_hp', amount });
+      tell('action', id, { does: 'Celestial Resilience', targets: [who] });
+    }
+  }
   // Someone who came round is Prone, but not after an hour's rest.
   for (const id in all) all[id].state = frozen({ ...all[id].state, conditions: all[id].state.conditions.filter((x) => x !== 'prone') });
   return { party: all, events: events.map((event, i) => ({ n: i + 1, round: 0, turn: null, ...event })) };

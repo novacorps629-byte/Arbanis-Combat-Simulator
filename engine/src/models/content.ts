@@ -251,6 +251,7 @@ export type AdvantageTarget =
   | "check.stealth"
   | "check.perception"
   | "save_against.charmed"
+  | "save_against.frightened"
   | "save_against.poisoned"
   | "initiative"
   | "attack.str"
@@ -266,6 +267,7 @@ export const ADVANTAGE_TARGETS: readonly AdvantageTarget[] = [
   "check.stealth",
   "check.perception",
   "save_against.charmed",
+  "save_against.frightened",
   "save_against.poisoned",
   ...ABILITIES.map((a) => `save.${a}` as const),
   ...ABILITIES.map((a) => `check.${a}` as const),
@@ -567,6 +569,24 @@ export const FEATURE_RULES = [
   "twinkling_constellations",
   "cosmic_omen",
   "beguiling_magic",
+  // P53, group 4.
+  "celestial_resilience",
+  "radiant_soul",
+  "searing_vengeance",
+  "portent",
+  "greater_portent",
+  "expert_divination",
+  "steps_of_the_fey",
+  "misty_escape",
+  "beguiling_defenses",
+  "bewitching_magic",
+  "trance_of_order",
+  "arcane_ward",
+  "projected_ward",
+  "spell_breaker",
+  "spell_shell",
+  "wild_magic_surge",
+  "controlled_chaos",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -748,6 +768,13 @@ export const SUBCLASS_FEATURES = [
   "oceanic_gift",
   "oceanic_gift_for_both",
   "starry_form",
+  "healing_light",
+  "revelation_in_flesh",
+  "warping_implosion",
+  "bastion_of_law",
+  "clockwork_cavalcade",
+  "arcane_ward",
+  "surge_teleport",
 ] as const;
 
 /**
@@ -1017,7 +1044,7 @@ export const FeatureActionSchema = z.strictObject({
    * `damage` (our addition): a damage roll, only to `subtract` from it; `when` says nothing there.
    *
    * `when: before` (our addition) is offered before any die is rolled: `add` or `subtract` as
-   * above, `advantage` or `disadvantage`, or `replace`, where the d20 is `bonus` instead of being
+   * above, `advantage` or `disadvantage`, `normal` (neither counts; P53), or `replace`, where the d20 is `bonus` instead of being
    * rolled. `against` limits attack rolls to those aimed at you, or at you or an ally. The reactor
    * must see the creature the range is measured to, unless `sees` is false.
    */
@@ -1032,6 +1059,7 @@ export const FeatureActionSchema = z.strictObject({
         "reroll_advantage",
         "advantage",
         "disadvantage",
+        "normal",
         "replace",
       ]),
       against: z.enum(["any", "you", "ally"]).default("any"),
@@ -1184,6 +1212,10 @@ export const ResourceSchema = z.strictObject({
       chosen: z.strictObject({ choice: z.string(), second: z.boolean().optional() }).optional(),
       /** Its use isn't spent (Spell Mastery, Eldritch Invocations; P24, P26). */
       at_will: z.boolean().optional(),
+      /** Each casting takes as many uses of this resource as the spell's level (Psionic Sorcery; P53). */
+      points: z.string().optional(),
+      /** Without Verbal or Somatic components (Psionic Sorcery; P53). */
+      silent: z.boolean().optional(),
       /** Only targeting its caster ("on yourself", SRD pp. 72-74; P26). */
       self_only: z.boolean().optional(),
       /** Every die of its healing or Temporary Hit Points shows its highest number (Fiendish Vigor, SRD p. 73; P26). */
@@ -2017,7 +2049,12 @@ export type Modifier = z.infer<typeof ModifierSchema>;
 const SpellModifierSchema = ModifierSchema.extend({
   on: z.enum(["target", "hit", "failed_save", "saved"]).default("target"),
   until: z
-    .enum(["start_of_your_next_turn", "end_of_your_next_turn", "end_of_its_next_turn"])
+    .enum([
+      "start_of_your_next_turn",
+      "end_of_your_next_turn",
+      "start_of_its_next_turn",
+      "end_of_its_next_turn",
+    ])
     .nullable()
     .default(null),
   /** It repeats the spell's save at the end of each of its turns to end it (Slow). */
@@ -3459,6 +3496,11 @@ export const MonsterEffectSchema = z.strictObject({
   grants: z.string().optional(),
   /** The monster regains these Hit Points (Consume Life). */
   regains: Dice.optional(),
+  /**
+   * These Temporary Hit Points go to the monster or to a creature on its side within 10 feet of the
+   * target, whoever is worst off (a Celestial Spirit's Radiant Mace; P53).
+   */
+  shields: Dice.optional(),
   /** Under it already, the target's Hit Point maximum drops by this instead (the death dog). */
   again_drains: Dice.optional(),
   /** Feet straight away from the monster, or toward it. */
@@ -3468,7 +3510,7 @@ export const MonsterEffectSchema = z.strictObject({
   modifiers: z.array(ModifierSchema).default([]),
   own: z.array(ModifierSchema).default([]),
   /** The next attack roll against the target has Advantage; it can't regain Hit Points. */
-  marks: z.array(z.enum(["advantage_against", "no_healing"])).default([]),
+  marks: z.array(z.enum(["advantage_against", "no_healing", "no_opportunity_attacks"])).default([]),
   /** Its `no_healing` counts only out of the water (Mucus Cloud). */
   dries: z.boolean().optional(),
   /** More damage, such as a charge's. */
@@ -3694,7 +3736,12 @@ const MonsterReactionSchema = z.discriminatedUnion("to", [
     beside: z.int(),
   }),
   /** It uses another of its abilities on whoever hit it (Reflexive Antennae). */
-  z.strictObject({ to: z.literal("struck"), uses: z.string() }),
+  z.strictObject({
+    to: z.literal("struck"),
+    uses: z.string(),
+    /** `uses` is an attack, at whoever hit it from within its reach (Berserk Lashing; P53). */
+    lashes: z.boolean().optional(),
+  }),
   /**
    * In the water, when it takes damage or a creature ends its turn within `within` feet: ink fills
    * a Cube of `size` feet around it, and then it swims away (Ink Cloud). The caller makes the move.
@@ -3840,9 +3887,13 @@ export const MonsterActionSchema = z.strictObject({
   /**
    * A trait's `save` happens when the monster dies (Death Burst), in its area; or when a creature
    * starts its turn in its area, unless the monster is Incapacitated (Stench; P31, our addition);
-   * or at the end of each of the monster's own turns, for everyone in its area (Mucus Cloud).
+   * or at the end of each of the monster's own turns, for everyone in its area (Mucus Cloud), or at
+   * the start of them, for all but its summoner (an Aberrant Spirit's Whispering Aura; P53).
    */
-  trigger: z.enum(["death", "turn_start", "own_turn_end"]).nullable().default(null),
+  trigger: z
+    .enum(["death", "turn_start", "own_turn_start", "own_turn_end"])
+    .nullable()
+    .default(null),
   /** It only works while the monster is in the water (P31, our addition). */
   underwater: z.boolean().optional(),
   /** One of several that take turns: the `n`th use of the ability `of` (the Sphinx's Roar). */
@@ -4019,6 +4070,8 @@ export const MonsterActionSchema = z.strictObject({
       damage: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
     })
     .optional(),
+  /** Damage to whoever hits it with a melee attack roll (a Construct Spirit's Heated Body; P53). */
+  scorches: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
   /** Damage at the start of its turns to whoever it grapples or is grappled by (Barbed Hide). */
   barbed: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
   /** Bloodied at the start of its turn, it goes berserk on a 6 on 1d6 (Berserk). */

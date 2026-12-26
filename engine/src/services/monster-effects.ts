@@ -586,6 +586,20 @@ export function monsterEffects(tools: MonsterTools) {
         tools.mends(c, amount);
         notes.push(message("monster.feeds", { name: c.name, amount }));
       }
+      if (x.shields) {
+        const missing = (y: C) => tools.view(y.id).hp / tools.view(y.id).max_hp;
+        const near = e.combatants
+          .filter((y) => y === c || (y.side === c.side && (tools.feetApart(t, y) ?? 99) <= 10))
+          .filter((y) => !tools.outOfFight(y))
+          .sort((a, b) => missing(a) - missing(b));
+        const { rolls: dice, total: amount } = roll(x.shields, rng);
+        rng.note?.({ kind: "chance", by: c.id, dice, total: amount, why: label });
+        const who = near.find((y) => tools.view(y.id).temp_hp < amount);
+        if (who) {
+          tools.applyTo(who, [{ type: "set_temp_hp", amount }]);
+          notes.push(message("feature.temp_hp", { name: who.name, amount }));
+        }
+      }
       if (x.kills) {
         end(t, x.kills);
         if (tools.outOfFight(t) && !stays) continue;

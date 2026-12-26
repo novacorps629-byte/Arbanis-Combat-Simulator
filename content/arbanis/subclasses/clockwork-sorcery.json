@@ -1,0 +1,186 @@
+{
+  "id": "clockwork-sorcery",
+  "name": "Clockwork Sorcery",
+  "source": "arbanis",
+  "class": "sorcerer",
+  "description": "A Sorcerer in tune with order itself, who evens out luck and wards against harm. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "spells": [
+        "aid",
+        "alarm",
+        "lesser-restoration",
+        "protection-from-evil-and-good"
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "dispel-magic",
+              "protection-from-energy"
+            ]
+          }
+        },
+        {
+          "level": 7,
+          "grants": {
+            "spells": [
+              "freedom-of-movement",
+              "summon-construct"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "greater-restoration",
+              "wall-of-force"
+            ]
+          }
+        }
+      ],
+      "resources": [
+        {
+          "id": "restore-balance",
+          "name": "Restore Balance",
+          "max": {
+            "ability": "cha",
+            "min": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "restore-balance",
+          "name": "Restore Balance",
+          "economy": "reaction",
+          "uses": "restore-balance",
+          "range": 60,
+          "modifies_roll": {
+            "rolls": [
+              "attack",
+              "save",
+              "check"
+            ],
+            "when": "before",
+            "sign": "normal",
+            "self_ok": true
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Restore Balance",
+          "text": "When a creature you can see within 60 feet is about to make a D20 Test with Advantage or Disadvantage, you can use your Reaction to make it a normal roll. As often as your Charisma modifier, at least once, in each Long Rest."
+        }
+      ]
+    },
+    "6": {
+      "actions": [
+        {
+          "id": "bastion-of-law",
+          "name": "Bastion of Law",
+          "economy": "action",
+          "target": "creature",
+          "range": 30,
+          "subclass": "bastion_of_law"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Bastion of Law",
+          "text": "As a Magic action, spend 1 to 5 Sorcery Points to ward yourself or a creature you can see within 30 feet with as many d8s. When it takes damage it can spend any of those dice and take their total off the damage. The ward lasts until your next Long Rest, or until you make another."
+        }
+      ]
+    },
+    "14": {
+      "resources": [
+        {
+          "id": "trance-of-order",
+          "name": "Trance of Order",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "toggles": [
+        {
+          "id": "trance-of-order",
+          "name": "Trance of Order",
+          "grants": {
+            "rules": [
+              "trance_of_order"
+            ]
+          },
+          "rounds": 10
+        }
+      ],
+      "actions": [
+        {
+          "id": "trance-of-order",
+          "name": "Trance of Order",
+          "economy": "bonus_action",
+          "uses": "trance-of-order",
+          "activates": "trance-of-order"
+        },
+        {
+          "id": "restore-trance-of-order",
+          "name": "Trance of Order: Restore",
+          "economy": "free",
+          "uses": "sorcery-points",
+          "cost": 5,
+          "restores": {
+            "resource": "trance-of-order"
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Trance of Order",
+          "text": "As a Bonus Action, for 1 minute, attack rolls against you can't have Advantage, and a 9 or lower on your own d20 counts as a 10. Once per Long Rest, or again for 5 Sorcery Points."
+        }
+      ]
+    },
+    "18": {
+      "resources": [
+        {
+          "id": "clockwork-cavalcade",
+          "name": "Clockwork Cavalcade",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "clockwork-cavalcade",
+          "name": "Clockwork Cavalcade",
+          "economy": "action",
+          "uses": "clockwork-cavalcade",
+          "subclass": "clockwork_cavalcade"
+        },
+        {
+          "id": "restore-clockwork-cavalcade",
+          "name": "Clockwork Cavalcade: Restore",
+          "economy": "free",
+          "uses": "sorcery-points",
+          "cost": 7,
+          "restores": {
+            "resource": "clockwork-cavalcade"
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Clockwork Cavalcade",
+          "text": "As a Magic action, spirits of order fill a 30-foot Cube that starts at you. They share out up to 100 Hit Points among creatures of your choice there, mend objects, and end spells of level 6 or lower on whom you choose. Once per Long Rest, or again for 7 Sorcery Points."
+        }
+      ]
+    }
+  }
+}

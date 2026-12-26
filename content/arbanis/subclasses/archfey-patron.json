@@ -1,0 +1,120 @@
+{
+  "id": "archfey-patron",
+  "name": "Archfey Patron",
+  "source": "arbanis",
+  "class": "warlock",
+  "description": "A Warlock whose pact is with a lord of the fey, and who is never where the blow lands. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "spells": [
+        "calm-emotions",
+        "faerie-fire",
+        "misty-step",
+        "phantasmal-force",
+        "sleep"
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "blink",
+              "plant-growth"
+            ]
+          }
+        },
+        {
+          "level": 7,
+          "grants": {
+            "spells": [
+              "dominate-beast",
+              "greater-invisibility"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "dominate-person",
+              "seeming"
+            ]
+          }
+        }
+      ],
+      "rules": [
+        "steps_of_the_fey"
+      ],
+      "resources": [
+        {
+          "id": "steps-of-the-fey",
+          "name": "Steps of the Fey",
+          "max": {
+            "ability": "cha",
+            "min": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "misty-step"
+            ]
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Steps of the Fey",
+          "text": "You can cast Misty Step without a spell slot, as often as your Charisma modifier (at least once) in each Long Rest. Whenever you cast it, choose one. Refreshing Step: you or a creature within 10 feet gains 1d10 Temporary Hit Points. Taunting Step: creatures within 5 feet of the space you left make a Wisdom save, or have Disadvantage on attacks against anyone but you until the start of your next turn."
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "misty_escape"
+      ],
+      "traits": [
+        {
+          "name": "Misty Escape",
+          "text": "When you take damage, you can cast Misty Step as a Reaction. Steps of the Fey has two more choices. Disappearing Step: you are Invisible until the start of your next turn, or until you attack, deal damage or cast a spell. Dreadful Step: creatures within 5 feet of the space you left or the one you arrive in make a Wisdom save, or take 2d10 Psychic damage."
+        }
+      ]
+    },
+    "10": {
+      "rules": [
+        "beguiling_defenses"
+      ],
+      "condition_immunities": [
+        {
+          "condition": "charmed"
+        }
+      ],
+      "resources": [
+        {
+          "id": "beguiling-defenses",
+          "name": "Beguiling Defenses",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Beguiling Defenses",
+          "text": "You can't be Charmed. When a creature you can see hits you with an attack roll, you can use your Reaction to halve the damage, and the attacker makes a Wisdom save or takes as much Psychic damage as you took. Once in each Long Rest, or by spending a Pact Magic slot."
+        }
+      ]
+    },
+    "14": {
+      "rules": [
+        "bewitching_magic"
+      ],
+      "traits": [
+        {
+          "name": "Bewitching Magic",
+          "text": "Right after you cast an Enchantment or Illusion spell with an action and a spell slot, you can cast Misty Step as part of that action without a slot."
+        }
+      ]
+    }
+  }
+}

@@ -815,3 +815,32 @@ From Antigravity's review of group 3. The disputed points were checked against R
 - **Left as it was:** the simulator treats an unconscious friend as willing, and Oceanic Gift is steered with the Druid's own Bonus Action.
 
 The code is in `src/services/encounter.ts`, `subclasses.ts` and `subclasses-third.ts`, and `src/models/content.ts`. The tests are in `test/rules/third-corrections.rules.js`.
+
+### Celestial, Archfey, Aberrant, Clockwork, Wild Magic, Abjurer and Diviner (P53, group 4, 2026-12-26)
+
+The rules of seven more subclasses that aren't in the SRD, from the sheets Allen checked. The subclasses, their spells and the three spirits they summon are in `content/arbanis`, outside the engine. New files hold what they do: `src/services/subclasses-fourth.ts`, `subclasses-sorcerers.ts` (Aberrant), `subclasses-wards.ts` (Abjurer, Clockwork) and `wild-magic.ts`. `subclasses.ts` calls them at the same moments as its own.
+
+- **New `rules`** for what a fight has to know of, such as `portent`, `steps_of_the_fey`, `trance_of_order`, `arcane_ward`, `spell_breaker` and `wild_magic_surge`.
+- **New `subclass` values** on an action: `healing_light`, `revelation_in_flesh`, `warping_implosion`, `bastion_of_law`, `clockwork_cavalcade`, `arcane_ward`, `surge_teleport`.
+- **`sign: normal` in `modifies_roll`:** neither Advantage nor Disadvantage counts (Restore Balance). A feature that is free and used before a roll no longer spends a Reaction (Tides of Chaos).
+- **`points` and `silent` in `casts`:** a spell paid with Sorcery Points, without Verbal or Somatic components.
+- **`plus`** in the size of a resource, which can also combine a class level and an ability.
+- **In stat blocks:** `lashes`, `scorches`, `shields`, and the trigger `own_turn_start`, for the three spirits.
+- **New marks:** `bastion` and `surge`.
+- **Damage passes the wards** in `applyTo`, before Hit Points are lost.
+- **Simplified:**
+  - The Surge rows that Allen approved a simple version for. The computer picks the place or target of a random spell.
+  - Whoever comes back through Reincarnate has 1 Hit Point.
+  - Taunting Step and Dreadful Step also catch friends.
+  - Clockwork Cavalcade heals the worst off first, and ends only spells the other side cast.
+  - Radiant Soul doesn't add to what a zone does later.
+  - Berserk Lashing answers only an attacker within its reach. Heated Body does nothing to whoever is Grappled.
+  - Telepathic Speech does nothing in a fight.
+  - The numbers of the three spirits come from an unofficial summary of the 2024 rules.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/build-validation.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/sheet.ts`, `src/services/encounter.ts`, `src/services/highest-spells.ts`, `src/services/lifetimes.ts`, `src/services/monster-effects.ts`, `src/services/options.ts`, `src/services/play.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-fourth.rules.js`, outside the engine.

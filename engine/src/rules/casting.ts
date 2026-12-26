@@ -24,6 +24,7 @@ import {
   lucky,
   type ModeReason,
   modeReason,
+  orderly,
   othersReact,
   overcomes,
   type ParryReaction,
@@ -144,6 +145,8 @@ export interface CastOptions {
   seek?: (target: number, total: number, ac: number) => number | null;
   /** Every damage die shows its highest number (Overchannel). */
   maximized?: boolean;
+  /** Damage that Radiant Soul adds to the Radiant or Fire damage to one target (P53). */
+  radiance?: number;
 }
 
 export interface SpellAttackRoll {
@@ -246,6 +249,8 @@ export interface SpellCastResult {
   readonly messages: readonly Message[];
   /** Rolled by hand (`by_hand`): the caster's dice. */
   readonly by_hand?: SpellDice;
+  /** Which of the results Radiant Soul added its damage to (P53; our addition). */
+  readonly radiant?: number;
 }
 
 export interface SpellFollowUpResult {
@@ -320,6 +325,7 @@ export function castSpell(
     empower = (rolled) => rolled,
     seek,
     maximized = false,
+    radiance = 0,
   }: CastOptions = {},
 ): SpellCastResult {
   if (caster.no_spells)
@@ -568,22 +574,28 @@ export function castSpell(
       if (more) target = { ...target, armor_class: target.armor_class + more };
       const what = message("roll.spell_attack_with", { spell: spell.name });
       const strike = strikeFor?.(() => index);
-      const before = reactBefore({ kind: "attack", roller: caster, at: target }, what, decide);
       const shot = shots.get(index) ?? 0;
       shots.set(index, shot + 1);
       // Conditions change the roll like a weapon attack's; a melee spell attack is within 5 ft.
       const near = () => within_5ft?.[index] ?? m.attack === "melee";
-      const effective = attackMode(caster, target, {
+      const how = {
         spell: true,
         mode,
         within_5ft: near(),
-        modes: [
-          ...(m.attack === "ranged" ? modes : []),
-          ...(modesFor?.(index, shot) ?? []),
-          ...before.modes,
-        ],
+        modes: [...(m.attack === "ranged" ? modes : []), ...(modesFor?.(index, shot) ?? [])],
+      };
+      const plain = attackMode(caster, target, how).mode;
+      const before = reactBefore(
+        { kind: "attack", roller: caster, at: target, mode: () => plain },
+        what,
+        decide,
+      );
+      const effective = attackMode(caster, target, {
+        ...how,
+        modes: [...how.modes, ...before.modes],
+        balanced: before.balanced,
       });
-      let roll = d20Or(before.d20, effective.mode, rng);
+      let roll = orderly(caster, d20Or(before.d20, effective.mode, rng));
       let critical_miss = roll.d20 === 1;
       let total = roll.d20 + bonus;
       total += lastingDice(caster, "attack", null, before.dice, rng);
@@ -839,6 +851,27 @@ export function castSpell(
     follow_up = { ability: f.save.ability, dc, damage: resolved.damage, targets: resolved.targets };
   }
 
+  // Radiant Soul of the Celestial Patron: "add your Charisma modifier to that spell's damage
+  // against one of those targets". Here that is the first one the spell has its full effect on.
+  const lit = (r: SpellTargetResult) =>
+    r.instances.findIndex((x) => x.amount > 0 && (x.type === "radiant" || x.type === "fire"));
+  let radiant: number | undefined;
+  if (radiance) {
+    const able = [...results.keys()].filter((i) => lit(results[i] as SpellTargetResult) >= 0);
+    radiant = able.find((i) => !results[i]?.save?.success) ?? able[0];
+    const r = radiant === undefined ? undefined : results[radiant];
+    if (radiant !== undefined && r) {
+      const at = lit(r);
+      const instances = r.instances.map((x, i) =>
+        i === at ? { ...x, amount: x.amount + radiance } : x,
+      );
+      const target = targets[r.target] as Combatant;
+      const again = targetResult(r.target, target, { instances, critical: r.critical });
+      const actions = [...again.actions, ...r.actions.filter((x) => x.type !== "damage")];
+      results[radiant] = { ...r, instances, outcome: again.outcome, actions };
+    }
+  }
+
   if (m.heal) {
     const healing = healRoll(healParts(m, modifier, above), caster, rng);
     // Disciple of Life: "that creature regains additional Hit Points … 2 plus the spell slot's
@@ -872,6 +905,7 @@ export function castSpell(
     damage_parts: parts,
     targets: results,
     follow_up,
+    ...(radiant === undefined ? {} : { radiant }),
     notes: [],
     messages: [],
   };

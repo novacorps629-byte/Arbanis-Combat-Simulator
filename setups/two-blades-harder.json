@@ -1,0 +1,40 @@
+{
+  "id": "two-blades-harder",
+  "name": "Two blades and their gang",
+  "type": "setup",
+  "source": "Playtest fights, harder",
+  "rulesVersion": "1.0",
+  "sayAs": ["harder two blades", "fight two harder"],
+  "map": "stone-yard-16x12",
+  "sides": [
+    {
+      "name": "party",
+      "profile": "careful-party",
+      "members": [
+        { "use": "halvard", "at": "D6", "profile": "careful-halvard" },
+        { "use": "karzith", "at": "D8", "profile": "careful-karzith" },
+        { "use": "thalion", "at": "B9", "profile": "careful-thalion" },
+        { "use": "ailsa-kit", "at": "B7", "profile": "careful-ailsa", "carry": { "healing-draught": 2, "smoke-pot": 1 } }
+      ]
+    },
+    {
+      "name": "enemies",
+      "members": [
+        { "use": "warrior-veteran", "at": "M5", "profile": "veteran-duelist" },
+        { "use": "berserker", "at": "M8", "profile": "raging-berserker" },
+        { "use": "tough", "at": "N4", "profile": "eager-raiders" },
+        { "use": "tough", "at": "N9", "profile": "eager-raiders" },
+        { "use": "bandit", "at": "O2", "profile": "eager-raiders" },
+        { "use": "bandit", "at": "O3", "profile": "eager-raiders" },
+        { "use": "bandit", "at": "O4", "profile": "eager-raiders" },
+        { "use": "bandit", "at": "O6", "profile": "eager-raiders" },
+        { "use": "bandit", "at": "O7", "profile": "eager-raiders" },
+        { "use": "bandit", "at": "O9", "profile": "eager-raiders" },
+        { "use": "bandit", "at": "O10", "profile": "eager-raiders" },
+        { "use": "bandit", "at": "O11", "profile": "eager-raiders" }
+      ]
+    }
+  ],
+  "limits": { "maxRounds": 30 },
+  "options": { "attackDowned": false }
+}

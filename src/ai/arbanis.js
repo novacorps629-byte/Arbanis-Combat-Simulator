@@ -63,7 +63,9 @@ function charmWorth(scene, { feature, by, target, total = 0, stake }, choice) {
     case 'Straw Double': return shareLost(total, Math.max(1, me.left), me.max) * kept(me);
     // It heals her familiar as well, when that is within 100 feet.
     case 'Rekindling': return [me, ...friends.filter((x) => x.huntsFor === me.id && !x.down && x.space && me.space && distance(scene.grid, me.space, x.space) <= 100)]
-      .reduce((sum, x) => sum + Math.max(0, 1 - x.left / x.max) * kept(x), 0);
+      .reduce((sum, x) => sum + Math.max(0, 1 - x.left / x.max) * kept(x), 0)
+      // It also saves whoever this damage would take to 0 Hit Points.
+      + (aimed?.friend && total >= aimed.left ? kept(aimed) : 0);
     // It costs the Reaction and no charge, and the curse is a new one for whoever gets it (P36).
     case 'Passed Down': {
       const [condition, to] = (choice ?? '').split('@');

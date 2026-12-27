@@ -5,7 +5,7 @@ import { placeArea } from '../core/area.js';
 import { parseDice } from '../core/dice.js';
 import { distance, key, spaceSquares, squareName } from '../core/grid.js';
 import * as engine from '../../engine/dist/index.js';
-import { around, context, isDead, isDown, memberOf, viewOf } from './fight.js';
+import { around, castingFor, context, isDead, isDown, memberOf, viewOf } from './fight.js';
 import { spaceOf } from './movement.js';
 import { isHiddenFrom } from './senses.js';
 
@@ -17,7 +17,6 @@ const averageOf = (dice) => {
 const sumOf = (parts = []) => parts.reduce((sum, { dice, bonus = 0 }) => sum + averageOf(dice) + bonus, 0);
 const feetOf = ({ range }) => (/^1 mile/.test(range) ? 5280 : Number.parseInt(range, 10) || 5);
 const feetTo = (state, one, two) => distance(around(state).map, spaceOf(state, one), spaceOf(state, two));
-const castingOf = (state, me) => viewOf(state, me.id).spellcasting[0] ?? {};
 
 const present = (state) => state.encounter.combatants.filter((x) => x.position && !isDead(state, x));
 /** Its own side, itself too. */
@@ -40,7 +39,7 @@ function harmOf(state, me, spell, slot) {
   const m = spell.mechanics;
   const dice = sumOf(m.damage) + (slot - spell.level) * sumOf(m.upcast?.damage);
   return {
-    roll: 'save', ability: m.save.ability, dc: castingOf(state, me).save_dc ?? 10, half: m.save.on_success === 'half',
+    roll: 'save', ability: m.save.ability, dc: castingFor(state, me.id, spell).save_dc ?? 10, half: m.save.on_success === 'half',
     damage: { dice, flat: 0, types: m.damage.map(({ type }) => type) },
   };
 }
@@ -140,7 +139,7 @@ function cages(state, me, { spell, slot }, offer) {
 function lightDoes(state, me, spell, slot, squares, except = []) {
   const harm = harmOf(state, me, spell, slot);
   const { heals } = spell.mechanics.zone;
-  const heal = averageOf(heals.dice) + (slot - spell.level) * averageOf(heals.upcast) + Math.max(0, castingOf(state, me).modifier ?? 0);
+  const heal = averageOf(heals.dice) + (slot - spell.level) * averageOf(heals.upcast) + Math.max(0, castingFor(state, me.id, spell).modifier ?? 0);
   const inside = present(state).filter(isIn(state, squares)).filter(({ id }) => !except.includes(id));
   const parts = [];
   for (const x of inside) {
@@ -260,7 +259,7 @@ function words(state, me, { spell, slot }, offer) {
   const m = spell.mechanics;
   const caught = enemiesOf(state, me).filter((x) => feetTo(state, me.id, x.id) <= m.within);
   if (!caught.length) return;
-  const does = { roll: 'save', ability: m.save.ability, dc: castingOf(state, me).save_dc ?? 10, half: false, damage: nothing, heeds: { word: 'divine' } };
+  const does = { roll: 'save', ability: m.save.ability, dc: castingFor(state, me.id, spell).save_dc ?? 10, half: false, damage: nothing, heeds: { word: 'divine' } };
   const targets = caught.map(({ id }) => id);
   offer(undefined, { targets }, {
     way: caught.map(({ name }) => name).join(', '), choose: { targets },
@@ -403,7 +402,7 @@ export function addHighest(state, me, { add, canPay }) {
         for (const one of conditions) {
           const { condition } = one;
           const modifiers = spell.mechanics.modifiers?.filter((x) => x.with_condition === condition) ?? [];
-          const does = { roll: 'save', ability: save.ability, dc: castingOf(state, me).save_dc ?? 10, half: false, damage: nothing, range: spell.mechanics.within, conditions: [one], ...(modifiers.length ? { modifiers } : {}) };
+          const does = { roll: 'save', ability: save.ability, dc: castingFor(state, me.id, spell).save_dc ?? 10, half: false, damage: nothing, range: spell.mechanics.within, conditions: [one], ...(modifiers.length ? { modifiers } : {}) };
           option({ id: `spell:again:${spell.id}:${condition}:${x.id}`, label: `${label} (${condition}) at ${x.name}`, target: x.id, does }, { target: x.id, condition });
         }
       }

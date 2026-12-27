@@ -6,7 +6,7 @@ import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { spaceSquares } from '../core/grid.js';
 import { lightAt } from '../core/sight.js';
-import { around, blockOf, context, goesWith, isDown, memberOf, monsterOf, plain, viewOf } from './fight.js';
+import { around, blockOf, castingFor, context, goesWith, isDown, memberOf, monsterOf, plain, viewOf } from './fight.js';
 import { holdsWeapon, readyHands } from './hands.js';
 import { holyEffect, holyPart, isWorthAUse } from './holy.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
@@ -226,8 +226,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, 
   const m = spell?.mechanics;
   if (!m) return null;
   const view = viewOf(state, me.id);
-  const source = me.monster === null ? sheetOf(state, me.character).spells.find((line) => line.id === id)?.source : via;
-  const casting = from?.casting ?? view.spellcasting.find((line) => line.source === source) ?? view.spellcasting[0] ?? {};
+  const casting = from?.casting ?? view.spellcasting.find((line) => line.source === via) ?? castingFor(state, me.id, spell);
   const level = from?.level ?? slot ?? spell.level;
   const above = Math.max(0, level - spell.level);
   // What needs a place, or a spell to end, comes with its options (spell-options.js).

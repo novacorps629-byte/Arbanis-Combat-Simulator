@@ -114,7 +114,8 @@ export function readEffects(words, { onHit = false } = {}) {
     const before = rest;
     const [said, one, two] = found;
     const given = [one, two].filter(Boolean).map((x) => x.toLowerCase());
-    const effect = { conditions: given };
+    // "the Blinded and Deafened conditions": neither depends on the other.
+    const effect = { conditions: given, ...(given.length > 1 ? { apart: true } : {}) };
     let tail = null;
     for (let more = true; more;) {
       more = false;

@@ -334,6 +334,7 @@ export {
   type CombatantSpellcasting,
   type ConditionMode,
   type ConditionRolls,
+  spellcastingFor,
   combatantFromMonster,
   combatantFromSnapshot,
   conditionRolls,

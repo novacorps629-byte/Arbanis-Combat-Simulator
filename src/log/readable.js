@@ -94,7 +94,7 @@ function teller(events) {
       creatures.set(c.id, { ...c });
       return `${c.name} appears at ${c.at} (AC ${c.ac}, ${c.hp}/${c.max} HP)`;
     },
-    left: (e) => `${name(e.who)} leaves the map from ${e.from}`,
+    left: (e) => `${name(e.who)} leaves the map${e.from ? ` from ${e.from}` : ''}`,
     stopped: (e) => `${name(e.who)} stops at ${e.at} on the way to ${e.short}`,
     action: (e, turn) => {
       const at = [e.target, ...(e.targets ?? [])].filter((id) => id && id !== e.who).map(name);

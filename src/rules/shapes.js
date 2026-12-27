@@ -4,7 +4,7 @@
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { effectOf } from './effects.js';
-import { around, context, follow, isDead, isDown, memberOf, viewOf } from './fight.js';
+import { around, castingFor, context, follow, isDead, isDown, memberOf, viewOf } from './fight.js';
 import { formsUnder } from './highest-options.js';
 
 const averageOf = (dice) => {
@@ -130,7 +130,7 @@ export function formsFor(state, id) {
  */
 export function offerForms(state, me, { spell, targets, range, slot }, offer) {
   const { form_rules: rules, save } = spell.mechanics;
-  const { save_dc: dc } = viewOf(state, me.id).spellcasting[0] ?? {};
+  const { save_dc: dc } = castingFor(state, me.id, spell);
   const shaped = [];
   for (const id of targets.ids) {
     const x = memberOf(state, id);

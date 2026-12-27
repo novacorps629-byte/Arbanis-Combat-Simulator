@@ -499,6 +499,7 @@ export function monsterEffects(tools: MonsterTools) {
       ...(x.lures ? { lures: true } : {}),
       ...(x.shares_damage ? { shares_damage: true } : {}),
       ...(x.becomes ? { becomes: x.becomes } : {}),
+      ...(x.apart && rest.length ? { apart: true } : {}),
       ...(x.controls ? { controls: true } : {}),
       ...(x.others_hurt ? { repeat_spares: true } : {}),
       ...(lasting ? { with_marks: true } : {}),

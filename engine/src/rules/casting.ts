@@ -15,6 +15,7 @@ import {
   attackMode,
   type Combatant,
   type CombatantSpellcasting,
+  spellcastingFor,
   type D20Roll,
   type Decide,
   d20Or,
@@ -987,8 +988,8 @@ function healParts(m: SpellMechanics, modifier: number, above: number): DamagePa
 }
 
 /**
- * The spellcasting feature to cast with: the one named by `source`, else the best (highest
- * save DC) whose spell list includes the spell, else the best overall.
+ * The spellcasting feature to cast with: the one named by `source`, else what `spellcastingFor`
+ * finds.
  */
 function pickSpellcasting(
   caster: Combatant,
@@ -1000,13 +1001,7 @@ function pickSpellcasting(
     if (!named) throw new RuleError(message("rule.no_spellcasting", { name: caster.name, source }));
     return named;
   }
-  const best = (lines: readonly CombatantSpellcasting[]) =>
-    lines.reduce<CombatantSpellcasting | null>(
-      (top, s) => (top === null || s.save_dc > top.save_dc ? s : top),
-      null,
-    );
-  const onList = caster.spellcasting.filter((s) => s.list !== null && spell.lists.includes(s.list));
-  return best(onList) ?? best(caster.spellcasting);
+  return spellcastingFor(caster.spellcasting, spell) ?? null;
 }
 
 function toInstances(rolled: RolledDamage, dealer?: Combatant): DamageInstance[] {

@@ -294,9 +294,13 @@ function prepare(state, side) {
       }
       if (!mechanics?.lasts) continue;
       const { build, state: now } = state.characters[character];
-      const slot = engine.computePlaySheet(build, now, catalog).play.spell_slots.find((x) => x.level >= level && x.spent < x.total);
-      if (!slot) continue;
-      const cast = (targets) => ({ type: 'cast', id, spell, targets, slot_level: slot.level });
+      const { spells, play, limited_uses: uses } = engine.computePlaySheet(build, now, catalog);
+      const slot = spells.some((x) => x.id === spell) && play.spell_slots.find((x) => x.level >= level && x.spent < x.total);
+      // Without a slot for it, a feature that casts it: Heroes' Feast with Withering.
+      const use = !slot && uses.find(({ key, casts }) => casts?.spells?.includes(spell) && play.uses.some((x) => x.key === key && x.spent < x.max));
+      if (!slot && !use) continue;
+      const pays = slot ? { slot_level: slot.level } : { free: use.key, slot_level: level };
+      const cast = (targets) => ({ type: 'cast', id, spell, targets, ...pays });
       // On the caster when it is for one creature, else on those with the fewest Hit Points.
       const wanted = (range === 'Touch' || range === 'Self') && !(mechanics.targets > 1) ? [id] : state.encounter.combatants
         .filter((c) => c.side === side && c.character !== null)
@@ -554,6 +558,9 @@ export function viewOf(state, id) {
   }
   return known.byId.get(id);
 }
+
+/** The spellcasting a creature casts a spell with: its DC, attack bonus and modifier, or nothing. */
+export const castingFor = (state, id, spell) => engine.spellcastingFor(viewOf(state, id).spellcasting, spell) ?? {};
 
 /** Before the fight: an action that rolls nothing. */
 function setUp(state, action) {
@@ -1431,17 +1438,21 @@ export function applyOption(state, option) {
   }
   carryOn(work);
   // Teleport, Plane Shift and the like: gone from this fight, as if they had left the map.
+  const whereFrom = (id) => {
+    const { position } = memberOf(state, id) ?? {};
+    return position ? squareName(position) : undefined;
+  };
   const departed = work.state.encounter.combatants.filter((x) => x.departed && !work.state.fled.some(({ id }) => id === x.id));
   if (work.state.over) {
     // Nobody of theirs is left, so the fight ended there and then.
     for (const { id, side } of departed) {
-      work.events.push({ type: 'left', who: id });
+      work.events.push({ type: 'left', who: id, from: whereFrom(id) });
       work.state.fled = [...work.state.fled, { id, side }];
     }
   } else if (departed.length) {
     const now = engine.currentCombatant(work.state.encounter)?.id;
     for (const { id } of departed) {
-      work.events.push({ type: 'left', who: id });
+      work.events.push({ type: 'left', who: id, from: whereFrom(id) });
       doNext(work, { kind: 'gone', id });
     }
     if (departed.some(({ id }) => id === now)) endTurn(work);

@@ -10,7 +10,7 @@ import { key, spaceSquares, squareName } from '../core/grid.js';
 import { fromDouble } from './double.js';
 import { offerCauldron } from './cauldron.js';
 import { effectOf, itemCasting } from './effects.js';
-import { around, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
+import { around, castingFor, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
 import { otherWeapons } from './hands.js';
 import { handWords, typeAgainst } from './higher-options.js';
 import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
@@ -46,11 +46,9 @@ export const GRIPPED = { condition: 'grappled', until: null, escape: 'either' };
 
 /** A lasting force's attack (Spiritual Weapon) with the slot it was cast with. */
 function forceDoes(state, me, spell, zone) {
-  const known = sheetOf(state, me)?.spells.find(({ id }) => id === spell.id);
-  const { spellcasting } = viewOf(state, me.id);
   const [item, power] = spell.id.split('--');
   const casting = spell.item_power ? itemCasting(state, me.id, around(state).catalog.magic_items[item].powers.find(({ id }) => id === power))
-    : spellcasting.find(({ source }) => source === known?.source) ?? spellcasting[0];
+    : castingFor(state, me.id, spell);
   const { damage, upcast, attack, save, drags, grips } = spell.mechanics;
   const above = zone.force.slot_level - spell.level;
   return doing({

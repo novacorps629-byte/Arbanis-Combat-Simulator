@@ -1093,6 +1093,15 @@ A summoned creature that disappears when it drops isn't in the fight any more, b
 
 The simulator asks about it on someone else's turn in `src/handlers/cleave.js`. The tests are in `test/rules/stress-corrections.rules.js`.
 
+## Spells without a voice (P28, 27 December 2026)
+
+A condition that takes a creature's voice, such as Stolen Voice, stopped its spells, but not one that a feature casts, such as the spell of Magic Initiate. Silence missed those too. Both stop them now. Subtle Spell needs no words, so it works without a voice.
+
+- `src/services/encounter.ts`: `isVoiceless`, which the cast and the feature both ask.
+- `src/index.ts`: exports it, so that the tactics don't plan with spells that can't be cast. The list of public names in `tests/__snapshots__/api.test.ts.snap` has it too.
+
+The tests are in `test/ai/voiceless.rules.js`.
+
 ## Legendary Resistance says what the save is for (P34, 27 December 2026)
 
 The question whether to use Legendary Resistance now carries `about`: what the save is for (empty for a spell's own save, or one a blow brings with it), the uses left, and `against`, the conditions a failed save would bring. The simulator's tactics weigh that. What happens is the same.

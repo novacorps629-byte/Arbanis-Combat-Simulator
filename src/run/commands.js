@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readableLog, readableRest } from '../log/readable.js';
 import { compareResults } from './compare.js';
+import { DM_OPTIONS } from './dm-commands.js';
 import { listing, slug } from './names.js';
 import { askResult } from './query.js';
 import { count, details, headline } from './report.js';
@@ -30,6 +31,7 @@ const COMMANDS = {
   ask: { usage: 'sim ask latest --count hagstone --where changed-result', words: [0, 1], options: { about: text, count: text, where: many, who: text, part: text }, act: ask },
   compare: { usage: 'sim compare <result> <result>', words: [2, 2], options: {}, act: compare },
   'import-monster': { usage: 'sim import-monster creature.txt [--save] [--name "New Name"] [--id new-name] [--replace]', words: [1, 1], options: { save: flag, replace: flag, name: text, id: text }, act: importMonster },
+  dm: { usage: 'sim dm status --game <folder>', words: [1, 13], options: DM_OPTIONS, act: dungeonMaster },
 };
 export const isCommand = (name) => Object.hasOwn(COMMANDS, name);
 
@@ -282,6 +284,12 @@ async function compare([first, second], _, { root }) {
   const [worst] = plans.sort((a, b) => b.quick.unfinished.missing.length - a.quick.unfinished.missing.length);
   const all = [...lines, ...(worst ? cautions(worst) : [])];
   return { sentence: worst ? withCaution(sentence, worst) : sentence, lines: all, data: { ...data, details: all } };
+}
+
+/** The commands of a dungeon master who runs a game's fights here (dm.js). */
+async function dungeonMaster(words, options, { contentRoot }) {
+  const { dm } = await import('./dm.js');
+  return dm(words, options, await readContent(contentRoot));
 }
 
 /** Reads a plain-text monster stat block for checking, and saves it only when told to with --save. */

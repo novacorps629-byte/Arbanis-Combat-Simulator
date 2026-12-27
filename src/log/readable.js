@@ -180,6 +180,7 @@ function teller(events) {
     'wall-damage': (e) => (e.target ? `(the ${e.label} on ${name(e.target)} ${e.left ? `has ${e.left} HP left` : 'is destroyed'})` : e.left ? `(that section of the ${e.label} has ${e.left} HP left)` : `(that section of the ${e.label} breaks)`),
     'zone-added': (e) => `${e.label} appears`,
     'zone-ended': () => 'an area ends',
+    ruling: (e) => `the dungeon master decides: ${e.why}`,
     'unexplained-dice': (e) => `also rolled ${listing(e.dice)}, and the engine didn't say why`,
   };
   return { fight, creatures, name, tell };
@@ -228,7 +229,7 @@ export function readableLog(events) {
       finish();
       const rounds = `${event.rounds} round${event.rounds === 1 ? '' : 's'}`;
       const how = event.reason === 'fled' ? `, and the others have fled` : '';
-      lines.push('', '## Result', '', event.winner ? `${event.winner} wins after ${rounds}${how}.` : `A draw after ${rounds}.`);
+      lines.push('', '## Result', '', event.reason === 'stopped' ? `Stopped after ${rounds}.` : event.winner ? `${event.winner} wins after ${rounds}${how}.` : `A draw after ${rounds}.`);
       for (const c of creatures.values()) lines.push(`- ${c.name}: ${c.hp}/${c.max} HP.`);
     } else if (turn && tell[event.type]) {
       const words = tell[event.type](event, event.turn);

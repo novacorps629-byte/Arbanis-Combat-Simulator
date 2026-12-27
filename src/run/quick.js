@@ -18,7 +18,7 @@ export const HOME = fileURLToPath(new URL('../../', import.meta.url));
 const DEFAULT_MAP = 'open-field-20x12';
 const LONGEST_ID = 60;
 /** The tactics of a ready-made character, by class. */
-const TACTICS = {
+export const TACTICS = {
   bard: 'careful-healer', cleric: 'careful-healer', druid: 'careful-healer',
   sorcerer: 'careful-caster', warlock: 'careful-caster', wizard: 'careful-caster',
   ranger: 'archer', rogue: 'archer',

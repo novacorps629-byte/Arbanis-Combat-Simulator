@@ -89,6 +89,9 @@ node bin/sim.js import-map <file> --name old-barn
 node bin/sim.js import-monster <file>  read a pasted monster stat block and check it
                                        (--save to save it, --name "New Name" to rename it,
                                        --replace to write over one that you saved before)
+node bin/sim.js dm status --game <folder>
+                                       run a game's fights for a dungeon master, move by move
+                                       (DUNGEON-MASTER.md has all of it)
 node bin/sim.js --version              print the version
 node bin/sim.js --help                 print this help
 

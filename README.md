@@ -167,6 +167,16 @@ Every result of such a fight says that it is provisional until the replays are a
 
 The saved file holds each character's full build under `characters`, so the fight stays the same when the way characters are made changes. In a cloud session, commit new files in `setups` and `profiles`, or they are lost with the session.
 
+## Running a game's fights
+
+`sim dm` is for a dungeon master, usually Claude in another project, that runs a fight with a player at the table. The player says what the characters do, and the simulator rolls, keeps the rules and plays the enemies. [DUNGEON-MASTER.md](DUNGEON-MASTER.md) says how to use it.
+
+- `src/run/dm-fight.js` is the fight: starting one, finding the move that is meant, playing on to the next choice of a player, taking a move back. It works on data alone
+- `src/run/dm.js` has the commands and the files, and `src/run/dm-commands.js` how they are written
+- `src/log/players.js` tells what happened without numbers, and without enemies that nobody can see
+- `src/run/dm-map.js` makes maps from a drawing, and `src/run/dm-character.js` characters from a sheet. Their formats are at the top of each file, with examples in `test/run/dm`
+- All of a game is kept in a folder outside this repository (`--game`). A fight there holds everything it needs, and is saved after every move. When the simulator was updated in the meantime, it goes on with the new rules
+
 ## Marking a map
 
 "Mark a map" on the start page opens `web/mark.html` inside the simulator, where "Save map" puts the map and its picture straight into `content/maps`, ready for any fight. `src/run/map-screen.js` does the work. A map that was made on the page can be changed and saved again, unless a saved fight wouldn't work on it any more. The other maps can be opened too, and saved under another name.

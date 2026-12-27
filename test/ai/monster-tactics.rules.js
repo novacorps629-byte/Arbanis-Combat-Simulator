@@ -3,13 +3,15 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOption, observe } from '../../src/rules/fight.js';
+import { applyOption, legalOptions, observe } from '../../src/rules/fight.js';
 import { decide } from '../../src/ai/decide.js';
 import { worthResisting } from '../../src/ai/boss.js';
 import { fullProfile } from '../../src/ai/profile.js';
 import { lookAt } from '../../src/ai/score.js';
+import { failedSave } from '../../src/rules/effects.js';
 import { tacticsOf } from '../../src/run/quick.js';
-import { changed, content } from '../rules/arena.js';
+import { changed, content, withDiceIn } from '../rules/arena.js';
+import { hero } from '../rules/heroes.js';
 import { like, scene, turn } from './tactics.js';
 
 const { monsters } = content.catalog;
@@ -45,6 +47,7 @@ const stake = ({ dice = 0, half = false, types = ['fire'], ...rest } = {}) => ({
 test('a boss stops what takes its turns, and lets a fall pass', () => {
   assert.equal(spends(stake({ conditions: [{ condition: 'paralyzed', repeat_save: true }] })), true);
   assert.equal(spends(stake({ conditions: [{ condition: 'stunned' }] }), { amount: 1 }), true);
+  assert.equal(spends(stake({ conditions: [{ condition: 'gone' }] }), { amount: 1 }), true, 'Banishment');
   assert.equal(spends(stake({ conditions: [{ condition: 'prone' }] }), { amount: 1 }), false);
 });
 
@@ -75,6 +78,89 @@ test('what a Legendary Resistance is asked for comes with what the failed save w
   }
   assert.ok(seen[0]?.stake?.damage, JSON.stringify(seen));
   assert.ok(seen[0].amount >= 1);
+});
+
+/**
+ * What a boss is asked about Legendary Resistance after a save that shows 1, and what it answers.
+ * `dice` are the ones thrown before that save.
+ */
+function answers(left, boss, pick, { change = () => {}, dice = [], profile = 'proud-dragon' } = {}) {
+  const id = boss.split(' ')[0];
+  const made = scene(left, [boss], { profiles: [{}, profile] });
+  const start = changed(made.state, (copy, get) => change(get(id), copy, get), made.from);
+  const option = legalOptions(start).find(pick);
+  assert.ok(option, `no such option: ${legalOptions(start).map((x) => x.id).join(' ')}`);
+  let { state } = applyOption(withDiceIn(made.from, start, ...dice, [20, 1]), option);
+  for (let i = 0; i < 12 && state.encounter.pending; i++) {
+    const { asked } = observe(state, 'right');
+    const next = decide(state, made.profiles, 'fast');
+    if (asked?.kind === 'legendary_resistance') return { asked, spends: !/^No/.test(next.label), hp: state.encounter.combatants.find((x) => x.id === id).hp };
+    ({ state } = applyOption(state, next));
+  }
+  throw new Error('It was never asked.');
+}
+
+test('fire that does nothing to a red dragon costs it no Legendary Resistance', () => {
+  const { asked, spends: yes } = answers(['red-dragon-wyrmling B5'], 'adult-red-dragon D5', ({ action }) => action.type === 'save_action' && action.ability === 'Fire Breath');
+  assert.equal(asked.stake.damage.dice, 0);
+  assert.equal(yes, false);
+});
+
+test('only the part of a spell that gets through counts, also when a boss is nearly down', () => {
+  const priest = hero('cleric', 9, { wanted: ['flame-strike'], name: 'boss-priest' });
+  const strike = (hp) => answers([`${priest} B5`], 'adult-red-dragon H5', ({ action }) => action.type === 'cast' && action.spell === 'flame-strike', { change: (me) => { me.hp = hp; } });
+  // 5d6 Radiant gets through, and 5d6 Fire doesn't (page 131).
+  assert.equal(strike(30).asked.stake.damage.dice, 17.5);
+  assert.equal(strike(12).spends, true, 'that would drop it');
+});
+
+test('a boss doesn\'t spend its last use on a new save against being Poisoned', () => {
+  const asked = { feature: 'Ray of Sickness', amount: 1, against: ['poisoned'], stake: { roll: 'save', damage: { dice: 0, flat: 0, types: [] }, conditions: [{ condition: 'poisoned', rounds: 1 }] } };
+  assert.equal(spends(asked), false);
+});
+
+test('a boss spends its last use on a new save against being Paralyzed', () => {
+  const { state } = scene(['vampire C5'], ['knight H5'], { profiles: ['cunning-mastermind', {}] });
+  const held = lookAt(observe(state, 'left'), 'vampire', fullProfile(like('cunning-mastermind')));
+  held.me.conditions = ['paralyzed', 'incapacitated'];
+  const stakes = { roll: 'save', damage: { dice: 0, flat: 0, types: [] }, conditions: [{ condition: 'paralyzed', rounds: 1 }] };
+  assert.equal(worthResisting(held, { feature: 'Hold Monster', amount: 1, stake: stakes }), true);
+});
+
+test('what stands behind a save by name is known: a zone, a Trip Attack, a new save', () => {
+  const { state } = scene(['bandit C5'], ['vampire H5']);
+  const none = { dice: 0, flat: 0, types: [] };
+  const about = (more, type = 'move') => failedSave(state, more, { type, id: 'bandit' });
+  // The engine tells what gets through a creature's Immunity and Resistance.
+  assert.deepEqual(about({ feature: '', against: [], deals: 16 }), { roll: 'save', damage: { ...none, dice: 16 }, conditions: [] });
+  assert.deepEqual(about({ feature: 'Trip Attack', against: ['prone'], deals: 0 }, 'attack').conditions, [{ condition: 'prone' }]);
+  assert.deepEqual(about({ feature: 'Hold Monster', against: ['paralyzed'], deals: 0 }, 'next_turn').conditions, [{ condition: 'paralyzed', rounds: 1 }]);
+  assert.equal(about({ feature: 'Something Else', against: [] }), null, 'it could be anything');
+});
+
+test('a boss keeps its last use when only its own Concentration is at stake', () => {
+  const { state } = scene(['mummy-lord C5'], ['knight H5'], { profiles: ['steadfast-guardian', {}] });
+  const seen = lookAt(observe(state, 'left'), 'mummy-lord', fullProfile(like('steadfast-guardian')));
+  Object.assign(seen.me, { concentrating: 'insect-plague', holding: { level: 5 } });
+  seen.held = 1000;
+  assert.equal(worthResisting(seen, { feature: 'Concentration', amount: 2 }), true);
+  assert.equal(worthResisting(seen, { feature: 'Concentration', amount: 1 }), false);
+});
+
+test('the damage of a spell\'s zone is known when a boss walks into it', () => {
+  const priest = hero('cleric', 9, { wanted: ['spirit-guardians'], name: 'boss-spirits' });
+  const made = scene([`${priest} B5`], ['tarrasque K5'], { profiles: [{}, 'rampaging-titan'] });
+  const cast = legalOptions(made.state).find(({ action }) => action.type === 'cast' && action.spell === 'spirit-guardians');
+  let { state } = applyOption(made.state, cast);
+  state = changed(state, (copy, get) => {
+    copy.encounter.turn = copy.encounter.order.indexOf('tarrasque');
+    get('tarrasque').position = { ...get(priest).position, x: get(priest).position.x + 1 };
+  }, made.from);
+  const { state: after } = applyOption(withDiceIn(made.from, state, [20, 1], [20, 1]), legalOptions(state).find(({ id }) => id === 'end-turn'));
+  const { asked } = observe(after, 'right');
+  assert.equal(asked?.kind, 'legendary_resistance');
+  assert.ok(asked.stake.damage.dice >= 13.5 && asked.stake.damage.dice < 40, JSON.stringify(asked));
+  assert.match(decide(after, made.profiles, 'fast').label, /^No/);
 });
 
 // --- who runs -----------------------------------------------------------------------------------------

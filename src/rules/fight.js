@@ -17,7 +17,7 @@ import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
-import { abilitiesOf, castBack, cursersOf, effectOf, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart, turnsPsychic, witheringCost, zoneEffect } from './effects.js';
+import { abilitiesOf, castBack, cursersOf, effectOf, failedSave, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart, turnsPsychic, witheringCost } from './effects.js';
 import { isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
 import { addTask, answer, answerRefusal, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
 import { fromDouble, onlyFromDouble } from './double.js';
@@ -1717,9 +1717,6 @@ const insideOf = (state, id) => state.encounter.effects.find(({ target, place })
 /** Whether it is a ghost in someone's body, where nobody can aim at it. */
 const isInBody = (state, id) => state.encounter.effects.some(({ source, place }) => source === id && place === 'possessing');
 
-/** A save that keeps off these conditions and nothing else. Null when it isn't known what it keeps off. */
-const onlyBrings = (against) => (against?.length ? { roll: 'save', damage: { dice: 0, flat: 0, types: [] }, conditions: against.filter((x) => x !== 'moved').map((condition) => ({ condition })) } : null);
-
 /**
  * What a side is asked in the middle of a roll. It knows the DC of a save that an enemy makes, which
  * is its own side's, and what its own spell would do. It doesn't know an enemy's DC.
@@ -1731,9 +1728,7 @@ function askedOf(state, side, { kind, recommended, about, action }) {
     : kind === 'reflect_enchantment' ? castBack(state, about.target, about) : null;
   // A charm that turns a save round is told which spell that was against. Everyone saw it cast (P35).
   const against = kind === 'charm' && /^save_/.test(about?.moment ?? '') && action.type === 'cast' ? effectOf(state, action) : null;
-  // Whoever has failed a save saw the spell too, or stands in its area (P34). A save against the spell
-  // itself comes without a name, and so does one against what a blow brings with it, such as Topple.
-  const failed = kind !== 'legendary_resistance' ? null : about.feature ? zoneEffect(state, about.feature) : action.type === 'cast' ? effectOf(state, action) : onlyBrings(about.against);
+  const failed = kind === 'legendary_resistance' ? failedSave(state, about, action) : null;
   const { dc: _, bonus: __, ...stake } = against ?? failed ?? {};
   const powers = kind === 'item_hit' ? hitPowers(state, about.by, about.target) : null;
   return { kind, recommended, ...(powers ? { powers } : {}), ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}), ...(against ?? failed ? { stake } : {}) };

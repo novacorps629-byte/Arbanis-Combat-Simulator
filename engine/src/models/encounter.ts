@@ -1133,6 +1133,8 @@ export const PendingSchema = z.object({
       expects: z.int().optional(),
       /** The conditions a failed save would bring (our addition, P34). */
       against: z.array(z.string()).optional(),
+      /** And the damage it would do on average. */
+      deals: z.number().optional(),
     })
     .optional(),
 });

@@ -2749,6 +2749,9 @@
                               "items": {
                                 "type": "string"
                               }
+                            },
+                            "deals": {
+                              "type": "number"
                             }
                           },
                           "required": [

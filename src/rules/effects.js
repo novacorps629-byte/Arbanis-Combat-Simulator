@@ -960,16 +960,21 @@ function traitPart(state, c) {
   return { ...(Object.keys(known).length ? { minds: known } : {}), ...burstOf(def), ...shieldCost(def), ...(def?.legendary_resistance?.hp ? { resistCost: def.legendary_resistance.hp } : {}) };
 }
 
-/** What a failed save against a spell's area does to someone in it, such as Spirit Guardians, by the area's name (P34). */
-export function zoneEffect(state, label) {
-  const zone = state.encounter.zones.find((z) => z.label === label && z.save);
-  if (!zone) return null;
-  const parts = zone.damage.map(({ dice, bonus }) => ({ ...average(dice), bonus }));
-  return {
-    roll: 'save', ability: zone.save.ability, half: zone.save.on_success === 'half',
-    damage: { dice: parts.reduce((sum, x) => sum + x.dice, 0), flat: parts.reduce((sum, x) => sum + x.flat + x.bonus, 0), types: zone.damage.map(({ type }) => type) },
-    ...(zone.conditions.length ? { conditions: zone.conditions.map((condition) => ({ condition, ...(zone.until ? { until: zone.until } : {}) })) } : {}),
-  };
+/**
+ * What a save that has just failed would do to someone, for whoever may still turn it into a success
+ * (P34). The engine tells the damage, after their Immunity and Resistance, and the conditions. A spell
+ * or an ability can do more than that, such as a Command, and has no other name for its own save.
+ * Null when it isn't known: then it could be anything.
+ */
+export function failedSave(state, { feature, against = [], deals }, action) {
+  const own = !feature && action.type !== 'attack' ? effectOf(state, action) : null;
+  const damage = deals === undefined ? null : { dice: deals, flat: 0, types: [] };
+  if (own?.roll === 'save') return { ...own, ...(damage ? { damage } : {}) };
+  // A new save at the end of a turn comes again a turn later.
+  const again = action.type === 'next_turn';
+  const conditions = against.filter((x) => x !== 'moved').map((condition) => ({ condition, ...(again ? { rounds: 1 } : {}) }));
+  if (damage ? !damage.dice && !against.length : feature || !against.length) return null;
+  return { roll: 'save', damage: damage ?? { ...NOTHING, types: [] }, conditions };
 }
 
 /** What a creature does to whoever is beside it as it dies, on the average, such as a mephit's Death Burst. */

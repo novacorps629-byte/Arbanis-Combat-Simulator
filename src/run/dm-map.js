@@ -114,21 +114,19 @@ export function readScene(text, options = {}) {
 
   // Map rows: non-empty lines until blank
   const mapRows = [];
-  while (i < rawLines.length && rawLines[i].trim()) {
-    mapRows.push(rawLines[i]);
+  while (i < rawLines.length && rawLines[i].trim() && !rawLines[i].trim().startsWith('at ') && !rawLines[i].trim().startsWith('light at ')) {
+    mapRows.push(rawLines[i].replace(/\s+$/, ''));
     i++;
   }
   while (i < rawLines.length && !rawLines[i].trim()) i++;
 
-  // Remaining: at and light
+  // Collect at and light lines from anywhere
   const atLines = [];
   const lightLines = [];
-  while (i < rawLines.length) {
-    const line = rawLines[i].trim();
+  for (const raw of rawLines) {
+    const line = raw.trim();
     if (line.startsWith('at ')) atLines.push(line);
     else if (line.startsWith('light at ')) lightLines.push(line);
-    else if (line) problems.push(`Unknown line: ${line}`);
-    i++;
   }
 
   const name = headers.name;
@@ -169,7 +167,7 @@ export function readScene(text, options = {}) {
 
   const squares = {
     wall: [], difficult: [], shallow: [], water: [], running: [], ice: [],
-    rock: [], plants: [], trees: [], raised: {}, obscured: {}, cover: {},
+    rock: [], plants: [], trees: [], sunlight: [], raised: {}, obscured: {}, cover: {},
   };
   const marks = {};
   const doorPositions = [];
@@ -246,21 +244,17 @@ export function readScene(text, options = {}) {
         }
       }
     }
-    // Determine orientation
-    let lrSolid = true;
-    let udSolid = true;
-    for (const g of group) {
-      const left = g.x > 0 ? mapRows[g.y]?.[g.x - 1] : null;
-      const right = g.x < width - 1 ? mapRows[g.y]?.[g.x + 1] : null;
-      const up = g.y > 0 ? mapRows[g.y - 1]?.[g.x] : null;
-      const down = g.y < height - 1 ? mapRows[g.y + 1]?.[g.x] : null;
-      lrSolid &&= isSolid(left, g.x === 0) && isSolid(right, g.x === width - 1);
-      udSolid &&= isSolid(up, g.y === 0) && isSolid(down, g.y === height - 1);
-    }
     const minX = Math.min(...group.map(g => g.x));
     const maxX = Math.max(...group.map(g => g.x));
     const minY = Math.min(...group.map(g => g.y));
     const maxY = Math.max(...group.map(g => g.y));
+    // Judge solid by the whole group (ends)
+    const leftSolid = minX === 0 || SOLID_SIGNS.has(mapRows[minY]?.[minX - 1] || '.');
+    const rightSolid = maxX === width - 1 || SOLID_SIGNS.has(mapRows[minY]?.[maxX + 1] || '.');
+    const upSolid = minY === 0 || SOLID_SIGNS.has(mapRows[minY - 1]?.[minX] || '.');
+    const downSolid = maxY === height - 1 || SOLID_SIGNS.has(mapRows[maxY + 1]?.[minX] || '.');
+    const lrSolid = leftSolid && rightSolid;
+    const udSolid = upSolid && downSolid;
     if (lrSolid && udSolid) {
       problems.push(`Door has solid on all sides near ${squareNameFrom(minX, minY)}.`);
     } else if (!lrSolid && !udSolid) {
@@ -283,9 +277,10 @@ export function readScene(text, options = {}) {
     }
     const range = m[1];
     const words = m[2].split(',').map(w => w.trim().toLowerCase());
-    const [startStr, endStr] = range.split('-');
-    const start = squareAt(startStr);
-    const end = squareAt(endStr || startStr);
+    const parts = range.split('-');
+    let start = squareAt(parts[0]);
+    let end = squareAt(parts[1] || parts[0]);
+    if (start && end && (start.x > end.x || start.y > end.y)) [start, end] = [end, start];
     if (!start || !end) {
       problems.push(`Bad squares in ${line}`);
       continue;
@@ -301,7 +296,7 @@ export function readScene(text, options = {}) {
           if (word === 'difficult') squares.difficult.push(sq);
           else if (word === 'shallow') squares.shallow.push(sq);
           else if (word === 'water') squares.water.push(sq);
-          else if (word === 'running water') squares.running.push(sq);
+          else if (word === 'running water') { squares.running.push(sq); squares.water.push(sq); }
           else if (word === 'ice') squares.ice.push(sq);
           else if (word === 'undergrowth') {
             squares.plants.push(sq);
@@ -312,7 +307,7 @@ export function readScene(text, options = {}) {
             squares.cover[sq] = 'half';
           } else if (word === 'fog') squares.obscured[sq] = 'heavy';
           else if (word === 'haze') squares.obscured[sq] = 'light';
-          else if (word === 'sunlight') { /* map level or ignore for now */ }
+          else if (word === 'sunlight') squares.sunlight.push(sq);
           else if (word === 'half cover') squares.cover[sq] = 'half';
           else if (word === 'three-quarters cover') squares.cover[sq] = 'three-quarters';
           else if (word === 'total cover') squares.cover[sq] = 'total';

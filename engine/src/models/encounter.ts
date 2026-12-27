@@ -564,6 +564,8 @@ export const EncounterEffectSchema = z.object({
   // Our additions, for what a monster's ability does (P31, `MonsterEffectSchema`).
   /** It ends together with this effect, which has the rest. */
   tied_to: z.string().optional(),
+  /** Those that are tied to it don't depend on its own condition, and stay when only that is cured. */
+  apart: z.boolean().optional(),
   /** Hurt, the target repeats the save without Advantage (Dominate Mind). */
   repeat_plain: z.boolean().optional(),
   /** Damage by its source gives no such save (Luring Song). */

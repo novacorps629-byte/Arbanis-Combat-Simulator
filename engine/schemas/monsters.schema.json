@@ -4352,6 +4352,9 @@
         "becomes": {
           "type": "string"
         },
+        "apart": {
+          "type": "boolean"
+        },
         "corrodes": {
           "type": "string",
           "enum": [

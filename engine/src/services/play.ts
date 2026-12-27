@@ -646,6 +646,7 @@ export function combatantFromCharacter(
               save_dc: line.save_dc,
               attack_bonus: line.attack_bonus,
               modifier: sheet.modifiers[line.ability],
+              spells: line.spells,
             },
           ],
     ),

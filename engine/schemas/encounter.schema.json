@@ -3205,6 +3205,9 @@
         "tied_to": {
           "type": "string"
         },
+        "apart": {
+          "type": "boolean"
+        },
         "repeat_plain": {
           "type": "boolean"
         },

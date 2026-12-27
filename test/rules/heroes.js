@@ -28,14 +28,14 @@ const known = new Map();
  * A Human of one class, from level 1 to 20, with the class's standard scores. The character's id
  * in a fight is the class and level, such as "monk-6", or the name given.
  */
-export function hero(classId, level, { wanted = [], name = `${classId}-${level}` } = {}) {
+export function hero(classId, level, { wanted = [], name = `${classId}-${level}`, background = 'criminal', bonus = { dex: 1, con: 1, int: 1 } } = {}) {
   if (!known.has(name)) {
     let build = builder.setClass(createBuild(), catalog, classId).build;
     build = builder.setSpecies(build, catalog, 'human').build;
-    build = builder.setBackground(build, catalog, 'criminal').build;
+    build = builder.setBackground(build, catalog, background).build;
     build = builder.setAbilityMethod(build, catalog, 'standard_array').build;
     build = builder.setBaseScores(build, catalog, { ...catalog.classes[classId].standard_array }).build;
-    build = builder.setBackgroundBonus(build, catalog, { dex: 1, con: 1, int: 1 }).build;
+    build = builder.setBackgroundBonus(build, catalog, bonus).build;
     build = complete(builder.setName(build, catalog, name).build, wanted);
     for (let i = 2; i <= level; i++) build = complete(builder.levelUp(build, catalog, classId).build, wanted);
     known.set(name, build);

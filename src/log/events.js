@@ -53,6 +53,11 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
   const actor = action.id;
   let cause = causeOf(action, nameOf);
 
+  /** What was going on before something with a name of its own came in between, such as an area. */
+  const causes = [];
+  /** The last of those, for what nothing else explains. */
+  let aside;
+
   const opening = openingEvent(action, changes, nameOf, owed);
   if (opening) add(opening);
 
@@ -256,12 +261,12 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       placed.add(by);
       add({ type: 'away', who: by, gone: to === null, at: to && squareName(to), forever, cause: why });
     },
-    teleports({ by, from, to }) {
+    teleports({ by, from, to, why }) {
       placed.add(by);
       // Whoever was away before it, or is after it, has no place at one end: the note knows both.
       const moved = changes.find(({ type, id }) => type === 'moved' && id === by);
       const change = moved?.from && moved.to ? moved : { from, to };
-      add({ type: 'move', who: by, ...places(change), feet: 0, cause });
+      add({ type: 'move', who: by, ...places(change), feet: 0, cause: why ?? cause });
     },
     batters: ({ by, dice: rolled, why, zone, section, d20, mode, bonus, total, hit, critical, ac }) =>
       add({
@@ -279,14 +284,19 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     severed: ({ by, target, why, dealt, left }) => add({ type: 'wall-damage', who: by, target, label: why, dealt, left }),
     // What damage does to a body: a pudding splits, a Hydra loses a head and grows two (P31).
     changes: ({ by, what, count, label }) => add({ type: 'body', who: by, what, count, label }),
-    because({ by, why }) {
+    because({ by, why, scoped }) {
+      if (scoped) causes.push(cause);
+      if (scoped) aside = why;
       cause = why;
       // Coming down from the air is told before what it did. Whoever was away has no place it came from.
       const change = changes.find((x) => x.type === 'moved' && x.id === by && x.to && x.from?.altitude > 0);
-      if (change && !placed.has(by) && !(action.type === 'move' && by === actor)) {
+      if (!scoped && change && !placed.has(by) && !(action.type === 'move' && by === actor)) {
         placed.add(by);
         add({ type: 'move', who: by, ...places(change), feet: 0, cause });
       }
+    },
+    because_over() {
+      cause = causes.pop();
     },
     taken({ target, parts, absorbed, critical, from, to }) {
       const isGraze = grazed === target;
@@ -324,6 +334,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
   flush();
 
   // What changed and hasn't been told yet.
+  cause ??= aside;
   for (const change of changes) {
     if (started && endsWithTurn(change, ending)) continue;
     if (change.type === 'hp') {

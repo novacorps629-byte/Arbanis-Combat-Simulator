@@ -3598,6 +3598,12 @@ export const MonsterEffectSchema = z.strictObject({
   kills: z.enum(["zero", "dead", "stable"]).optional(),
   /** A cursed creature that drops to 0 Hit Points becomes this monster, with 10 Hit Points. */
   becomes: z.string().optional(),
+  /**
+   * Its conditions don't depend on each other ("has the Blinded and Deafened conditions"), so a cure
+   * for one leaves the others. Without it they are gone with the first ("while Poisoned, the target
+   * has the Paralyzed condition").
+   */
+  apart: z.boolean().optional(),
   /** Its nonmagical armor takes a −1 penalty; `any`: armor, or else a weapon (Antennae). */
   corrodes: z.enum(["armor", "any"]).optional(),
   /** The target is on the monster's side while the first condition lasts (Dominate Mind). */

@@ -8,9 +8,9 @@ import { placeArea } from '../core/area.js';
 import { parseDice } from '../core/dice.js';
 import { key, spaceSquares, squareName } from '../core/grid.js';
 import { fromDouble } from './double.js';
-import { offerCauldron } from './cauldron.js';
+import { laidBy, offerCauldron } from './cauldron.js';
 import { effectOf, itemCasting } from './effects.js';
-import { around, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
+import { around, castingFor, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
 import { otherWeapons } from './hands.js';
 import { handWords, typeAgainst } from './higher-options.js';
 import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
@@ -46,11 +46,9 @@ export const GRIPPED = { condition: 'grappled', until: null, escape: 'either' };
 
 /** A lasting force's attack (Spiritual Weapon) with the slot it was cast with. */
 function forceDoes(state, me, spell, zone) {
-  const known = sheetOf(state, me)?.spells.find(({ id }) => id === spell.id);
-  const { spellcasting } = viewOf(state, me.id);
   const [item, power] = spell.id.split('--');
   const casting = spell.item_power ? itemCasting(state, me.id, around(state).catalog.magic_items[item].powers.find(({ id }) => id === power))
-    : spellcasting.find(({ source }) => source === known?.source) ?? spellcasting[0];
+    : castingFor(state, me.id, spell);
   const { damage, upcast, attack, save, drags, grips } = spell.mechanics;
   const above = zone.force.slot_level - spell.level;
   return doing({
@@ -870,7 +868,7 @@ export function addMore(state, me, { add, canPay }) {
     for (const item of usable((id) => catalog.magic_items[id]?.brew && !catalog.magic_items[id].throws && !catalog.magic_items[id].heal && !catalog.magic_items[id].temp_hp)) {
       const { removes, all, modifiers } = doseOf(state, me, item);
       const { variant } = items.find((x) => x.item === item);
-      const lays = modifiers.map((x) => ({ ...x, on: 'target', ...(x.resists?.includes('$variant') ? { resists: [variant] } : {}) }));
+      const lays = laidBy(state, me, modifiers, variant);
       const kind = catalog.magic_items[item].variants.find(({ id }) => id === variant)?.name;
       for (const x of [me, ...allies]) {
         const label = `${x === me ? 'Drink' : 'Give'} a ${nameOf(item)}${kind ? ` (${kind})` : ''}${x === me ? '' : ` to ${x.name}`}`;

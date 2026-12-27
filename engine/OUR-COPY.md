@@ -1112,6 +1112,17 @@ A condition that takes a creature's voice, such as Stolen Voice, stopped its spe
 
 The tests are in `test/ai/voiceless.rules.js`.
 
+## What the witch ability test found (27 December 2026)
+
+- A spell uses the ability of what gives it. Each spellcasting line now lists the spells it gives (`spells`, from `spellsGiven` in `src/rules/sheet.ts`), and `spellcastingFor` in `src/rules/combatant.ts` picks the line: one that gives the spell, else one whose list has it, else any. Before, the spells of a witch's tradition and of Withering used the ability of a Magic Initiate whose list had them. `src/index.ts` exports it, so the list of public names in `tests/__snapshots__/api.test.ts.snap` has it too.
+- Whether a creature is Dazed, Slowed or without a Bonus Action is read before an action is resolved, not after it (`limits` in `src/services/encounter.ts`). An action that ends Slow is still one action too many (page 163).
+- A note `because` can be for one part of an action only (`scoped`, ended by `because_over`), with `becauseOf` in `src/rules/rng.ts`. Charms use it, so that the rest of an enemy's spell keeps its own name in the log. The saves and the damage of an area use it as well, so that they name the area. `teleports` can say `why`.
+- An effect can be `apart`: when one of the conditions that came together is cured, the others stay as long as they would have (`leaveRest` in `src/services/encounter.ts`, `src/services/monster-effects.ts`, `src/models/content.ts`, `src/models/encounter.ts`).
+- Rekindling works "even if the damage would reduce either of them to 0 hit points" (Allen, 27 December 2026): `lastEmber` in `src/services/witchcraft.ts` asks before that damage.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules/witch-test-corrections.rules.js`.
+
 ## Legendary Resistance says what the save is for (P34, 27 December 2026)
 
 The question whether to use Legendary Resistance now carries `about`: what the save is for (empty for a spell's own save, or one a blow brings with it), the uses left, `against`, the conditions a failed save would bring, and `deals`, the damage it would do to this creature on average, after its Immunity and Resistance, when that is known. The simulator's tactics weigh that. What happens is the same.

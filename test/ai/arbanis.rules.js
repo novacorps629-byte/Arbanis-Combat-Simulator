@@ -182,3 +182,36 @@ test('Vigor Broth is for someone other than her familiar, and Rekindling is for 
   const low = (copy, get) => { get('crann').position = { x: 3, y: 5 }; get('crann').hp = 7; };
   assert.match(answers(placed([`${she} C5`], ['bandit D7'], 'bandit', low), 'Scimitar', 'crann', 19, 'Rekindling'), /^use:/);
 });
+
+test('she drinks a Warding Tonic against what an enemy is known to deal, and not against anything else', () => {
+  const me = hero('witch', 9);
+  const drinks = (variant, foe) => {
+    const made = placed([`${me} C5`, 'fighter G5'], [`${foe} J5`], me, (copy) => {
+      const { inventory } = copy.characters[me].state;
+      inventory.push({ ...inventory[0], id: 'tonic', item: 'warding-tonic', variant, base: null, qty: 1, equipped: false });
+    });
+    return turn(made, 'fast').ids.some((id) => id.startsWith('feature:warding-tonic'));
+  };
+  assert.equal(drinks('fire', 'adult-red-dragon'), true);
+  assert.equal(drinks('cold', 'adult-red-dragon'), false);
+  assert.equal(drinks('fire', 'ogre'), false);
+});
+
+test('an unhurt witch uses Rekindling for Crann when a Fire Breath would take it to 0, and it stays (T1)', () => {
+  const me = keeper('rekindling');
+  const { state: start, profiles } = placed([`${me} C5`, 'fighter D8'], ['adult-red-dragon H5'], 'adult-red-dragon', (_, get) => {
+    Object.assign(get('crann'), { position: { x: 3, y: 4 }, hp: 7 });
+  });
+  const breath = legalOptions(start).find(({ action }) => action.ability === 'Fire Breath');
+  let { state } = applyOption(start, { ...breath, action: { ...breath.action, area: { ...breath.action.area, point: { x: 2.5, y: 4.5 } } } });
+  const uses = [];
+  while (state.encounter.pending) {
+    const option = decide(state, profiles, 'fast');
+    if (state.encounter.pending.about?.feature?.startsWith('Rekindling')) uses.push(option.id);
+    ({ state } = applyOption(state, option));
+  }
+  const crann = state.encounter.combatants.find(({ id }) => id === 'crann');
+  assert.match(uses[0] ?? 'not asked', /^use:/);
+  assert.equal(crann.defeated, false);
+  assert.ok(crann.hp > 7);
+});

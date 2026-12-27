@@ -6,7 +6,7 @@ import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { distance, key, spaceSquares, squareName, standBlocked } from '../core/grid.js';
 import { itemCasting } from './effects.js';
-import { around, context, isDead, memberOf, viewOf } from './fight.js';
+import { around, castingFor, context, isDead, memberOf, viewOf } from './fight.js';
 import { itemPowers } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
 import { placesNear } from './nature.js';
@@ -113,7 +113,7 @@ function burnt(state, me, wall, spell, slot, casting) {
   const { mechanics, level } = spell;
   // Only fire burns on the inside. The other walls hurt whoever is in the wall itself (highest-options.js).
   if (!mechanics.damage.length || !mechanics.wall.side) return undefined;
-  const { save_dc: dc } = casting ?? viewOf(state, me.id).spellcasting[0] ?? {};
+  const { save_dc: dc } = casting ?? castingFor(state, me.id, spell);
   const away = mechanics.wall.round / 5;
   const near = (x) => spaceSquares(spaceOf(state, x.id)).some((at) =>
     Math.hypot(at.x + 0.5 - wall.center.x, at.y + 0.5 - wall.center.y) <= away + 1);

@@ -1589,7 +1589,7 @@
             {
               "id": "rekindling",
               "name": "Rekindling",
-              "description": "When you or your familiar takes damage while below a quarter of its Hit Point maximum, you regain all your Hit Points, and so does your familiar within 100 feet.",
+              "description": "When you or your familiar takes damage while below a quarter of its Hit Point maximum, you regain all your Hit Points, and so does your familiar within 100 feet. This works even if the damage would reduce either of you to 0 Hit Points.",
               "grants": {
                 "actions": [
                   {
@@ -2738,7 +2738,7 @@
             {
               "id": "rekindling",
               "name": "Rekindling",
-              "description": "When you or your familiar takes damage while below a quarter of its Hit Point maximum, you regain all your Hit Points, and so does your familiar within 100 feet.",
+              "description": "When you or your familiar takes damage while below a quarter of its Hit Point maximum, you regain all your Hit Points, and so does your familiar within 100 feet. This works even if the damage would reduce either of you to 0 Hit Points.",
               "grants": {
                 "actions": [
                   {

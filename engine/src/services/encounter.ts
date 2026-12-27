@@ -86,6 +86,7 @@ import {
   type ConditionMode,
   type ConditionRolls,
   checkAttack,
+  spellcastingFor,
   combatantFromMonster,
   type D20TestResult,
   type Decide,
@@ -157,7 +158,7 @@ import {
 } from "../rules/grid";
 import { withBonus } from "../rules/items";
 import { message, plainMessage, ruleReason, texts, toMessage } from "../rules/messages";
-import { mathRng, passNotes, type Rng } from "../rules/rng";
+import { becauseOf, mathRng, passNotes, type Rng } from "../rules/rng";
 import {
   challenge,
   formedMonster,
@@ -2869,13 +2870,11 @@ function run(
     const pact = sheet.play.pact_magic;
     const magic = !slot && pact && pact.slot_level >= spell.level && pact.spent < pact.slots;
     if (!slot && !magic) return null;
-    const lines = view.spellcasting;
-    const own = lines.filter((y) => y.list !== null && spell.lists.includes(y.list));
     return {
       spell,
       slotted: true,
       slot: slot?.level ?? pact?.slot_level ?? spell.level,
-      dc: Math.max(0, ...(own.length ? own : lines).map((y) => y.save_dc)),
+      dc: spellcastingFor(view.spellcasting, spell)?.save_dc ?? 0,
       // Spell Breaker (Abjurer; P53): "the slot isn't expended" when the spell isn't stopped.
       failed: () => {
         if (view.rules.includes("spell_breaker"))
@@ -3479,6 +3478,9 @@ function run(
           given = unresisted(c, { ...rest, instances: [...parts, more] });
         }
         consumed = witch.cornDolly(c, toTake(c, given), source);
+        // Nothing else keeps it up, and it can regain Hit Points.
+        if (!consumed && !wardOf(c) && !noHealingOf(c))
+          consumed = witch.lastEmber(c, toTake(c, given), source);
       }
       // Other Temporary Hit Points take the place of a brew's, and don't end with it.
       if (
@@ -5980,7 +5982,9 @@ function run(
    * spell says so; the damage is rolled once for all of them. When the save is the caster's to
    * force (Conjure Animals), the caster decides for each creature.
    */
-  const zoneSave = (z: Zone, ids: readonly string[], why: Message): void => {
+  const zoneSave = (z: Zone, ids: readonly string[], why: Message): void =>
+    becauseOf(rng, z.by, z.label, () => zoneSaves(z, ids, why));
+  const zoneSaves = (z: Zone, ids: readonly string[], why: Message): void => {
     if (highest.strikesZone(z, ids, why)) return;
     const save = z.save;
     // A djinni's whirlwind: its own save and effects, once per turn, and never for the djinni (P31).
@@ -6167,17 +6171,13 @@ function run(
         const { count, sides } = parseDiceExpression(d.dice);
         return { ...d, dice: `${count * n}d${sides}`, bonus: d.bonus * n };
       });
-      const rolled = rollDamage(parts, { rng });
-      const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
-      notes.push(
-        message("zone.move_damage", {
-          label: z.label,
-          name: c.name,
-          feet: n * 5,
-          dealt: dealtMsg(instances),
-        }),
-      );
-      applyZone(z, c, [{ type: "damage", instances }]);
+      becauseOf(rng, z.by, z.label, () => {
+        const rolled = rollDamage(parts, { rng });
+        const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
+        const told = { label: z.label, name: c.name, feet: n * 5, dealt: dealtMsg(instances) };
+        notes.push(message("zone.move_damage", told));
+        applyZone(z, c, [{ type: "damage", instances }]);
+      });
     }
   };
   /** Who is in each zone now, to find who enters one after a move. */
@@ -6216,13 +6216,15 @@ function run(
     for (const z of e.zones.filter((x) => at === "start_turn" && x.starts)) {
       if (!z.starts || z.unaffected.includes(c.id) || !inZone(z).includes(c.id)) continue;
       const by = e.combatants.find((x) => x.id === z.by);
-      rng.note?.({ kind: "because", by: c.id, dice: [], why: z.label });
-      const rolled = rollDamage([{ ...z.starts, bonus: 0 }], { rng });
-      const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
-      const told = { label: z.label, name: c.name, dealt: dealtMsg(instances) };
-      notes.push(message("effect.turn_damage", told));
-      applyZone(z, c, [{ type: "damage", instances }]);
-      if (by) hexed(by, c, []);
+      const { starts } = z;
+      becauseOf(rng, z.by, z.label, () => {
+        const rolled = rollDamage([{ ...starts, bonus: 0 }], { rng });
+        const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
+        const told = { label: z.label, name: c.name, dealt: dealtMsg(instances) };
+        notes.push(message("effect.turn_damage", told));
+        applyZone(z, c, [{ type: "damage", instances }]);
+        if (by) hexed(by, c, []);
+      });
     }
     for (const z of [...e.zones]) {
       if (!z.triggers.includes(at) || !inZone(z).includes(c.id)) continue;
@@ -9615,11 +9617,8 @@ function run(
     return pushed;
   };
   /** The save DC a creature casts a spell with. */
-  const spellDc = (c: EncounterCombatant, spell: SpellDef): number => {
-    const lines = encounterCombatant(e, c.id, ctx).spellcasting;
-    const own = lines.filter((x) => x.list !== null && spell.lists.includes(x.list));
-    return Math.max(0, ...(own.length ? own : lines).map((x) => x.save_dc));
-  };
+  const spellDc = (c: EncounterCombatant, spell: SpellDef): number =>
+    casterLine(c, spell)?.save_dc ?? 0;
   /** A spell's components as a stat block casts it: "requiring no Material components". */
   const lineComponents = (
     c: EncounterCombatant,
@@ -11443,9 +11442,7 @@ function run(
   ): Modifier => {
     const { chosen_ability, chosen_type, choice: _choice, side: _side, ...plain } = x;
     const type = picked.damage_type;
-    const casting = encounterCombatant(e, c.id, ctx).spellcasting;
-    const own = casting.filter((y) => y.list !== null && spell.lists.includes(y.list));
-    const modifier = Math.max(0, ...(own.length ? own : casting).map((y) => y.modifier));
+    const modifier = Math.max(0, casterLine(c, spell)?.modifier ?? 0);
     return {
       ...plain,
       ...(chosen_ability && picked.ability ? { abilities: [picked.ability] } : {}),
@@ -11578,9 +11575,7 @@ function run(
       (x) => x.target === target && x.source === c.id && x.label === spell.name,
     );
     if (act.needs_held && !held) fail(message("refusal.not_held", { spell: spell.name }));
-    const casting = encounterCombatant(e, c.id, ctx).spellcasting;
-    const own = casting.filter((x) => x.list !== null && spell.lists.includes(x.list));
-    const modifier = Math.max(0, ...(own.length ? own : casting).map((x) => x.modifier));
+    const modifier = Math.max(0, casterLine(c, spell)?.modifier ?? 0);
     const plain = { ...mechanics, attack: null, damage: [], upcast: null };
     return {
       ...spell,
@@ -12181,10 +12176,25 @@ function run(
     applyTo(t, [{ type: "remove_condition", condition }]);
     return true;
   };
+  /**
+   * "The target has the Blinded and Deafened conditions": ending the one that an effect is kept
+   * under leaves the other, which takes over how long it lasts and how it ends.
+   */
+  const leaveRest = (effect: EncounterEffect): void => {
+    if (!effect.apart) return;
+    const [next, ...others] = e.effects.filter((x) => x.tied_to === effect.id);
+    if (!next) return;
+    const { id, condition } = next;
+    for (const x of others) x.tied_to = id;
+    delete next.tied_to;
+    Object.assign(next, structuredClone(effect), { id, condition });
+    delete effect.with_marks;
+  };
   /** Ends a condition on a creature for good, whatever gave it. */
   const cure = (t: EncounterCombatant, condition: string, why: Message): void => {
     if (!cures(t, condition)) return;
     for (const x of e.effects.filter((y) => y.target === t.id && y.condition === condition)) {
+      leaveRest(x);
       endEffect(x, why);
     }
     sheds(t, condition);
@@ -12898,11 +12908,8 @@ function run(
   const spares = (t: EncounterCombatant, spell: string): boolean =>
     modifiersOn(e, t.id).some(({ modifier: m }) => m.spared_by?.includes(spell));
   /** The caster's line for a spell: its ability, modifier and bonuses. */
-  const casterLine = (c: EncounterCombatant, spell: SpellDef) => {
-    const lines = encounterCombatant(e, c.id, ctx).spellcasting;
-    const own = lines.filter((x) => x.list !== null && spell.lists.includes(x.list));
-    return [...(own.length ? own : lines)].sort((a, b) => b.save_dc - a.save_dc)[0];
-  };
+  const casterLine = (c: EncounterCombatant, spell: SpellDef) =>
+    spellcastingFor(encounterCombatant(e, c.id, ctx).spellcasting, spell);
   /** Alter Self: "You use your spellcasting ability modifier for the attack and damage rolls". */
   const withCaster = (c: EncounterCombatant, spell: SpellDef, modifier: Modifier): Modifier => {
     const line = casterLine(c, spell);
@@ -15610,6 +15617,12 @@ function run(
   const actionsOf = (x: EncounterCombatant) =>
     Number(x.used.action || x.extra_used === true) + Number(x.used.bonus_action);
   const actionsBefore = turnOf ? actionsOf(find(turnOf)) : 0;
+  // What limits it as the action begins counts, even if that action ends it (Dispel Magic on Slow).
+  const limits = {
+    dazed: !!turnOf && dazedNow(find(turnOf)),
+    one: !!turnOf && lastingSays(e, turnOf, "action_or_bonus"),
+    no_bonus: !!turnOf && lastingSays(e, turnOf, "no_bonus"),
+  };
   const deadBefore = new Set(e.combatants.filter((x) => outOfFight(ctx, x)).map((x) => x.id));
   if (
     ["attack", "cast", "wield", "save_action", "strike", "feature", "legendary", "lift"].includes(
@@ -15700,8 +15713,7 @@ function run(
       const spell = lookup(ctx.catalog.spells, action.spell);
       const most = defOf(ctx, c)?.traits.find((x) => x.stores !== undefined)?.stores;
       const lines = encounterCombatant(e, by.id, ctx).spellcasting;
-      const lists = spell?.lists ?? [];
-      const own = lines.find((x) => x.list !== null && lists.includes(x.list)) ?? lines[0];
+      const own = spell && spellcastingFor(lines, spell);
       const knows =
         by.character !== null
           ? computePlaySheet(
@@ -19835,14 +19847,14 @@ function run(
   // Daze: on its turn, only one of moving, an action and a Bonus Action.
   const turnNow = turnOf ? e.combatants.find((x) => x.id === turnOf) : undefined;
   if (turnNow && current()?.id === turnNow.id) {
-    const why = dazeRefusal(turnNow.name, dazedNow(turnNow), usesBefore, turnUses(turnNow));
+    const why = dazeRefusal(turnNow.name, limits.dazed, usesBefore, turnUses(turnNow));
     if (why) refuse(why);
     // Slow: "On its turns, it can take either an action or a Bonus Action, not both".
     const uses = actionsOf(turnNow);
-    if (uses > 1 && uses > actionsBefore && lastingSays(e, turnNow.id, "action_or_bonus")) {
+    if (uses > 1 && uses > actionsBefore && limits.one) {
       refuse(message("refusal.action_or_bonus", { name: turnNow.name }));
     }
-    if (turnNow.used.bonus_action && uses > actionsBefore && lastingSays(e, turnNow.id, "no_bonus"))
+    if (turnNow.used.bonus_action && uses > actionsBefore && limits.no_bonus)
       refuse(message("refusal.no_bonus", { name: turnNow.name }));
   }
   for (const r of reacted) {

@@ -600,6 +600,11 @@ export interface SpellcastingLine {
   readonly attack_bonus: number | null;
   /** How the class's levels count toward spell slots (`full`, `half`, `pact`), if at all. */
   readonly progression: "full" | "half" | "third" | "pact" | "own" | null;
+  /**
+   * The spells this feature gives, itself or through its class: those chosen for it, a subclass's
+   * always prepared ones and those a limited use casts (Withering). Our addition.
+   */
+  readonly spells: readonly string[];
 }
 
 export interface SpellLine {
@@ -1844,6 +1849,7 @@ function spellcastingSummary(
   spellbook: string[];
 } {
   const spellcasting: SpellcastingLine[] = [];
+  const given = spellsGiven(res);
   let casterLevel = 0;
   let pact: DerivedSheet["pact_magic"] = null;
   let own: { level: number; slots: readonly number[] } | null = null;
@@ -1858,6 +1864,7 @@ function spellcastingSummary(
       save_dc: ability ? 8 + pb + mod[ability] + spellSaveBonus : null,
       attack_bonus: ability ? pb + mod[ability] + spellAttackBonus : null,
       progression: sc.progression,
+      spells: [...(given.get(src) ?? [])],
     });
     const classLevel = src.class_id ? (classLevels.get(src.class_id) ?? 0) : 0;
     if (sc.progression === "full") casterLevel += classLevel;
@@ -1879,6 +1886,30 @@ function spellcastingSummary(
     casterLevel > 0 ? [...(catalog.creation.spell_slots[Math.min(casterLevel, 20) - 1] ?? [])] : [];
 
   return { spellcasting, slots, pact, ...spellLines(res, catalog) };
+}
+
+/**
+ * The spells that come from each spellcasting feature. A source without spellcasting of its own, such
+ * as a subclass, gives them through its class. Our addition.
+ */
+function spellsGiven(res: Resolution): Map<ActiveSource, Set<string>> {
+  const casting = res.sources.filter((src) => src.grants.spellcasting);
+  const given = new Map(casting.map((src) => [src, new Set<string>()]));
+  const add = (src: ActiveSource, ids: readonly string[]) => {
+    const through =
+      casting.find((x) => x === src) ??
+      casting.find((x) => src.class_id !== null && x.class_id === src.class_id);
+    if (through) for (const id of ids) given.get(through)?.add(id);
+  };
+  for (const src of res.sources) {
+    add(src, src.grants.cantrips);
+    add(src, src.grants.spells);
+    for (const { casts } of src.grants.resources) add(src, casts?.spells ?? []);
+  }
+  for (const choice of res.choices) {
+    if (choice.definition.kind === "spell") add(choice.source, res.contributed(choice));
+  }
+  return given;
 }
 
 /** The spells a character knows or has prepared, and those in its spellbook. */

@@ -28,6 +28,7 @@ import {
 } from "../rules/combatant";
 import { rollDamage } from "../rules/damage";
 import { message } from "../rules/messages";
+import { becauseOf } from "../rules/rng";
 import type { FeatureActionLine } from "../rules/sheet";
 import type { EncounterContext } from "./encounter";
 import type { MonsterTools } from "./monster-effects";
@@ -169,7 +170,6 @@ export function witchcraft(tools: WitchTools) {
     if (way === "reaction") x.used.reaction = true;
     else tools.play(x, { type: "use", key: f.fate as string });
     tools.play(x, { type: "use_feature", key: f.key });
-    rng.note?.({ kind: "because", by: x.id, dice: [], why: f.name });
     notes.push(message(way === "fate" ? "charm.used_free" : "charm.used", told(x, f)));
   };
   const told = (x: C, f: FeatureActionLine) => ({ name: x.name, charm: f.name });
@@ -214,14 +214,11 @@ export function witchcraft(tools: WitchTools) {
   };
   const damage = (x: C, t: C, dice: string, type: string, label: string, bonus = 0): void => {
     if (tools.outOfFight(t)) return;
-    rng.note?.({ kind: "because", by: t.id, dice: [], why: label });
-    const rolled = rollDamage([{ dice, bonus, type }], { rng });
-    tools.hurt(
-      x,
-      t,
-      rolled.parts.map((p) => ({ amount: p.total, type: p.type })),
-      label,
-    );
+    becauseOf(rng, t.id, label, () => {
+      const rolled = rollDamage([{ dice, bonus, type }], { rng });
+      const parts = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
+      tools.hurt(x, t, parts, label);
+    });
   };
   /** A condition on `t` from a charm, unless it can't have it. */
   const give = (
@@ -329,19 +326,22 @@ export function witchcraft(tools: WitchTools) {
       if (!near.length) return;
       notes.push(message("curse.bursts", { label, name: t.name }));
       const why = `Curse Burst (${label})`;
-      rng.note?.({ kind: "because", by: t.id, dice: [], why });
-      const { total } = rollDamage([{ dice: "1d6", bonus: 4, type: "necrotic" }], { rng });
-      for (const y of near) {
-        if (tools.outOfFight(y)) continue;
-        const save = tools.against({ by: x, what: "curse" }, () =>
-          rollSavingThrow(tools.guarded(x, y), "con", dcOf(x), { rng, decide, why }),
-        );
-        tools.spendLegendaryResistance(y, save);
-        const amount = save.success ? Math.floor(total / 2) : total;
-        const told = { label: why, name: y.name, save: tools.saveText(save), amount };
-        notes.push(message("curse.burst", told));
-        tools.hurt(x, y, [{ amount, type: "necrotic" }], why);
-      }
+      becauseOf(rng, t.id, why, () => burstOn(x, near, why));
+    }
+  };
+  /** What one burst does to those near it. */
+  const burstOn = (x: C, near: readonly C[], why: string): void => {
+    const { total } = rollDamage([{ dice: "1d6", bonus: 4, type: "necrotic" }], { rng });
+    for (const y of near) {
+      if (tools.outOfFight(y)) continue;
+      const save = tools.against({ by: x, what: "curse" }, () =>
+        rollSavingThrow(tools.guarded(x, y), "con", dcOf(x), { rng, decide, why }),
+      );
+      tools.spendLegendaryResistance(y, save);
+      const amount = save.success ? Math.floor(total / 2) : total;
+      const told = { label: why, name: y.name, save: tools.saveText(save), amount };
+      notes.push(message("curse.burst", told));
+      tools.hurt(x, y, [{ amount, type: "necrotic" }], why);
     }
   };
   /**
@@ -654,7 +654,12 @@ export function witchcraft(tools: WitchTools) {
       const question = message("decision.straw_double", { name: t.name });
       const picked = tools.pick(decision("returns", tools.view(t.id), question, true, { options }));
       const to = free.find(({ x, y }) => `${x},${y}` === picked) ?? sorted[0];
+      const from = t.position && { ...t.position, altitude: t.altitude };
       if (to) tools.putAt(t, { ...to, altitude: t.altitude });
+      if (to && from) {
+        const at = { ...to, altitude: t.altitude };
+        rng.note?.({ kind: "teleports", by: t.id, dice: [], from, to: at, why: h.f.name });
+      }
     }
     give(t, t, "invisible", h.f.name, next("start", t));
     return true;
@@ -684,12 +689,26 @@ export function witchcraft(tools: WitchTools) {
     }
     return null;
   };
+  /** Who has been asked about a Rekindling for this damage already. */
+  const kindled = new Set<string>();
+  /** She, and her familiar within 100 feet, regain all their Hit Points. */
+  const rekindles = (x: C, label: string): void => {
+    const pet = familiarOf(x);
+    for (const y of [x, ...(pet && !tools.outOfFight(pet) && within(x, pet, 100) ? [pet] : [])]) {
+      const view = tools.view(y.id);
+      const amount = view.max_hp - view.hp;
+      if (amount <= 0) continue;
+      becauseOf(rng, x.id, label, () => tools.mends(y, amount));
+      notes.push(message("feature.heals", { name: y.name, amount }));
+    }
+  };
   /**
    * Rekindling: "when she or her familiar takes damage while below one-quarter of its hit point
    * maximum, she regains all her hit points, and her familiar within 100 ft also regains all its hit
    * points". Told of the damage as it is taken, and asked about once it is over.
    */
   const rekindling = (t: C, had: number, by: C | null): void => {
+    if (kindled.delete(t.id)) return;
     const { hp, max_hp } = tools.view(t.id);
     const low = (tools.settings.charms_hurt === "after" ? hp : had) < max_hp / 4;
     if (!low || e.round === 0) return;
@@ -700,16 +719,33 @@ export function witchcraft(tools: WitchTools) {
         const own = tools.view(x.id);
         const about = { moment: "damage", by: by?.id ?? null, target: t.id } as const;
         if (ask(h, about, own.hp < own.max_hp / 2) === null) continue;
-        const pet = familiarOf(x);
-        for (const y of [x, ...(pet && !tools.outOfFight(pet) && within(x, pet, 100) ? [pet] : [])]) {
-          const view = tools.view(y.id);
-          const amount = view.max_hp - view.hp;
-          if (amount <= 0) continue;
-          tools.mends(y, amount);
-          notes.push(message("feature.heals", { name: y.name, amount }));
-        }
+        rekindles(x, h.f.name);
       }
     });
+  };
+  /**
+   * "This works even if the damage would reduce either of them to 0 hit points" (Allen, 27 December
+   * 2026). Asked before the damage, which then leaves `t` with 1 Hit Point until what this returns
+   * gives back the rest. Whoever would get nothing back isn't saved: a familiar too far away.
+   */
+  const lastEmber = (t: C, amount: number, by: C | null): (() => void) | null => {
+    const { hp, temp_hp, max_hp } = tools.view(t.id);
+    if (hp <= 0 || amount < hp + temp_hp) return null;
+    if (tools.settings.charms_hurt !== "after" && hp >= max_hp / 4) return null;
+    for (const h of holders("rekindling", by && by !== t ? by : null)) {
+      const { x, f } = h;
+      if (x !== t && (!isFamiliar(x, t) || !within(x, t, 100))) continue;
+      kindled.add(t.id);
+      const about = { moment: "damage", by: by?.id ?? null, target: t.id, total: amount } as const;
+      if (ask(h, about, true) === null) continue;
+      const modifier = ModifierSchema.parse({ wards: true, keeps_warding: true });
+      tools.addModifiers(t, x.id, f.name, [{ modifier, ends: next("start", x) }], false);
+      return () => {
+        e.marks = e.marks.filter((m) => !(m.on === t.id && m.by === x.id && m.label === f.name));
+        rekindles(x, f.name);
+      };
+    }
+    return null;
   };
   /**
    * Witch's Brand: "the first time on each turn the creature takes damage from anyone, it takes extra
@@ -831,6 +867,7 @@ export function witchcraft(tools: WitchTools) {
     strawDouble,
     cornDolly,
     rekindling,
+    lastEmber,
     brand,
     baleful,
     fester,

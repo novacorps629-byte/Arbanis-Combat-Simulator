@@ -133,6 +133,8 @@ export interface MonsterTools {
   outOfFight(c: C): boolean;
   canSee(a: C, b: C): boolean;
   seesSpace(a: C, b: C): boolean;
+  /** Whether `b` can hear what `a` says. */
+  canHear(a: C, b: C): boolean;
   feetApart(a: C, b: C): number | null;
   applyTo(c: C, actions: readonly PlayAction[]): void;
   play(c: C, action: PlayAction): void;
@@ -261,8 +263,7 @@ export function monsterEffects(tools: MonsterTools) {
       return no("refusal.lacks_condition_for");
     if (rule.enemies && (t.id === c.id || t.side === c.side)) return no("refusal.enemies_only");
     if (rule.lacks && traitsOf(t)?.some((x) => x.attuned)) return no("refusal.attuned");
-    if (rule.hears && tools.view(t.id).conditions.includes("deafened"))
-      return no("refusal.must_hear_it");
+    if (rule.hears && !tools.canHear(c, t)) return no("refusal.must_hear_it");
     if (rule.sees && !tools.canSee(t, c)) return no("refusal.must_see_it");
     if (rule.seen && !tools.canSee(c, t)) return no("refusal.unseen_target");
     if (rule.down && tools.view(t.id).hp > 0) return no("refusal.must_be_down");

@@ -1597,6 +1597,7 @@ function run(
     conditionsOf: (c) => conditionsOf(ctx, c),
     outOfFight: (c) => outOfFight(ctx, c),
     canSee: (a, b) => canSee(e, ctx, a, b),
+    canHear: (a, b) => canHear(a, b),
     seesSpace: (a, b) => seesSpace(e, ctx, a, b),
     feetApart: (a, b) => feetApart(ctx, a, b),
     applyTo: (c, actions) => applyTo(c, actions),
@@ -3265,10 +3266,11 @@ function run(
       if (x.monster === null || x.id === c.id || alliesOf(e, x.id, c)) continue;
       const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "rerolls");
       if (found?.reacts?.to !== "rerolls") continue;
-      const { within, hit, hears, save } = found.reacts;
+      const { within, hit, hears: heard, save } = found.reacts;
       if (hit && (kind !== "attack" || hits?.id !== x.id)) continue;
-      if ((feetApart(ctx, x, c) ?? 0) > within) continue;
-      if (hears && conditionsOf(ctx, c).has("deafened")) continue;
+      // Whoever has to roll is its target, and Total Cover keeps it from being one (pp. 190 and 179).
+      if (!inReach(e, ctx, x, c, within)) continue;
+      if (heard && !canHear(x, c)) continue;
       if (!reactsWith(x, found.name, c)) continue;
       if (save) {
         const view = guarded(x, c, encounterCombatant(e, c.id, ctx));
@@ -6973,8 +6975,11 @@ function run(
     notes.push(message("monster.spends_life", { name: c.name, label, amount }));
     const { hp } = encounterCombatant(e, c.id, ctx);
     rng.note?.({ kind: "because", by: c.id, dice: [], why: label });
-    if (hp <= amount) applyTo(c, [{ type: "damage", instances: [{ amount, type: null }] }]);
-    else if (c.hp !== null) c.hp -= amount;
+    // It pays with its own Hit Points, which Temporary Hit Points don't do for it.
+    if (hp <= amount) {
+      c.temp_hp = 0;
+      applyTo(c, [{ type: "damage", instances: [{ amount, type: null }] }]);
+    } else if (c.hp !== null) c.hp -= amount;
     else c.hp = hp - amount;
   };
   /** Put `c` on a square; another creature's space can't be the end of a move. */
@@ -10410,13 +10415,19 @@ function run(
      */
     const redirect = (index: number, total: number | null): number | null => {
       const t = targets[index] as EncounterCombatant;
-      const ally = redirectAttack(c, t, spell.name, total);
+      const swapped = redirectAttack(c, t, spell.name, total);
+      // Behind Me and the like (P38): a spell attack that hits is a hit as well.
+      const guard = swapped || total === null ? null : takesHitFor(c, t);
+      const ally = swapped ?? guard;
       if (!ally) return null;
+      // It "takes the hit instead", so its own AC makes no difference.
+      const { armor_class } = views[index] as Combatant;
       const at = spell.mechanics?.follow_up ? index : targets.length;
       const d = feetBetween(c, ally);
       targets[at] = ally;
       const view = withCover(encounterCombatant(e, ally.id, ctx), coverFor(c, ally, undefined));
-      views[at] = seenThrough(c, ally, view, view)[1];
+      const seen = seenThrough(c, ally, view, view)[1];
+      views[at] = guard ? { ...seen, armor_class } : seen;
       within_5ft[at] = d === null ? undefined : d <= 5;
       const inBurst = at === index ? nearby.indexOf(ally) : -1;
       if (inBurst >= 0) {
@@ -12012,9 +12023,12 @@ function run(
     if (!steed || steed.defeated) fail(message("refusal.no_steed", { name: c.name }));
     return steed;
   };
-  /** Not Deafened, by a Silence either. */
+  /** Not Deafened, by a Silence either, nor Unconscious. */
   const hears = (t: EncounterCombatant): boolean =>
-    !encounterCombatant(e, t.id, ctx).conditions.includes("deafened");
+    !encounterCombatant(e, t.id, ctx).conditions.some((x) => UNHEARING.has(x));
+  /** Whether `t` can hear what `c` says: "no sound can be created within" a Silence (p. 162). */
+  const canHear = (c: EncounterCombatant, t: EncounterCombatant): boolean =>
+    hears(t) && !modifiersOn(e, c.id).some(({ modifier: m }) => m.no_verbal);
   /** Whether this use casts everything with a Magic action, however long it usually takes. */
   const freeCastAs = (c: EncounterCombatant, key: string | undefined): boolean =>
     !!key &&
@@ -14677,7 +14691,6 @@ function run(
       case "raise": {
         const t = find(action.target ?? "");
         const label = line.name;
-        const d = feetApart(ctx, c, t);
         const mine = e.combatants.filter(
           (x) => x.summon?.by === c.id && x.summon.label === label && !outOfFight(ctx, x),
         );
@@ -14692,8 +14705,7 @@ function run(
           !t.departed &&
           type.toLowerCase().includes(deed.type) &&
           e.round - (t.died ?? e.round) <= deed.rounds &&
-          d !== null &&
-          d <= deed.feet &&
+          inReach(e, ctx, c, t, deed.feet) &&
           mine.length < deed.most;
         if (!fits || !t.position) fail(message("refusal.no_corpse", { target: t.name, label }));
         t.risen = true;
@@ -20368,6 +20380,9 @@ const partOf = (action: EncounterAction): string =>
   action.type === "deed" ? (action.wave ? "wave" : "deed") : "strike";
 
 /** What comes between a hit and a spell cast "immediately after" it. */
+/** Who has one of these hears nothing: an Unconscious creature is "unaware of [its] surroundings" (p. 191). */
+export const UNHEARING: ReadonlySet<string> = new Set(["deafened", "unconscious"]);
+
 /** What a cloud of mist can't do (Gaseous Form; P24). */
 const SOLID: ReadonlySet<string> = new Set([
   ...["attack", "unarmed", "cast", "save_action", "strike", "use_item", "wield", "again", "batter"],

@@ -79,7 +79,7 @@ export function abilityEffect(state, me, line, damageOf) {
   // Nothing happens to someone of the wrong size, when there is no damage either.
   const bare = !(damage.dice + damage.flat) && usual?.length && !always.length;
   const works = (x) => fits(state, x, asks) && (!asks.conditions || has(x))
-    && !(asks.hears && viewOf(state, x.id).conditions.includes('deafened'))
+    && !(asks.hears && viewOf(state, x.id).conditions.some((id) => ['deafened', 'unconscious'].includes(id)))
     && !(asks.safe && fits(state, x, { types: asks.safe }))
     && !(bare && !usual.some((effect) => fits(state, x, effect)))
     && !(asks.unaffected && state.encounter.effects.some(({ target, source, label }) => target === x.id && source === me.id && label === line.name))

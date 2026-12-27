@@ -132,7 +132,7 @@ function passages(state, me, spell) {
       }
     }
   }
-  return found.filter(({ from }) => engine.seesSpace(state.encounter, context(state), me, { ...me, position: from, altitude: 0 }));
+  return found.filter(({ from }) => engine.seesPlace(state.encounter, context(state), me, { ...me, position: from, altitude: 0 }));
 }
 
 /** Passwall: first the way that comes out nearest to an enemy, from where its caster stands. */

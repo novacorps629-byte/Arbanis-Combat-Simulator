@@ -212,6 +212,7 @@ export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded 
     /** The outside edges of what can't be seen into, for anyone and for Truesight. */
     murkEdges: edgesOf(new Set([...opaque, ...magicalDark])),
     smokeEdges: edgesOf(opaque),
+    darkEdges: edgesOf(magicalDark),
   };
   grid.furniture = furnitureSquares(grid);
   return grid;

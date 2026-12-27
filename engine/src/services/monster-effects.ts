@@ -16,6 +16,7 @@ import type {
 } from "../models/encounter";
 import type { Message } from "../models/messages";
 import type { PlayAction } from "../models/state";
+import { threatens } from "../rules/casting";
 import { type Combatant, type Decide, rollSavingThrow, type SaveResult } from "../rules/combatant";
 import { type DamagePart, rollDamage } from "../rules/damage";
 import { roll } from "../rules/dice";
@@ -213,6 +214,8 @@ export function monsterEffects(tools: MonsterTools) {
     const own = tools.typesOf(t).map((x) => x.toLowerCase());
     return types.some((x) => own.includes(x.toLowerCase()));
   };
+  const traitsOf = (t: C) =>
+    t.monster === null ? undefined : lookup(ctx.catalog.monsters, t.monster)?.traits;
   const smallEnough = (t: C, most: string) =>
     SIZES.indexOf(tools.sizeOf(t)) <= SIZES.indexOf(most.toLowerCase());
   const immuneTo = (c: C, t: C, label: string) =>
@@ -257,6 +260,7 @@ export function monsterEffects(tools: MonsterTools) {
     )
       return no("refusal.lacks_condition_for");
     if (rule.enemies && (t.id === c.id || t.side === c.side)) return no("refusal.enemies_only");
+    if (rule.lacks && traitsOf(t)?.some((x) => x.attuned)) return no("refusal.attuned");
     if (rule.hears && tools.view(t.id).conditions.includes("deafened"))
       return no("refusal.must_hear_it");
     if (rule.sees && !tools.canSee(t, c)) return no("refusal.must_see_it");
@@ -551,6 +555,11 @@ export function monsterEffects(tools: MonsterTools) {
       if (x.charge && (cause.charged ?? 0) < x.charge) continue;
       if (x.advantage && !cause.advantage) continue;
       if (x.drops && !cause.dropped) continue;
+      if (x.once_a_turn) {
+        const once = `once:${label}`;
+        if (c.riders_used.includes(once)) continue;
+        c.riders_used.push(once);
+      }
       // The monster's own part of it doesn't need the target.
       if (x.own.length) {
         const ends = endOf(c, c, x.until);
@@ -564,6 +573,13 @@ export function monsterEffects(tools: MonsterTools) {
       }
       // Ricochet (P38): the rest of its own turn's movement provokes nothing.
       if (x.slips_away && tools.current()?.id === c.id) c.disengaged = true;
+      // Dace's Bite (P38): what it drank it keeps, whether the target lives or not.
+      const drunk = x.feeds ? (cause.taken?.[x.feeds] ?? 0) : 0;
+      const fed = Math.floor(drunk * (x.feeds_share ?? 1));
+      if (fed > 0 && !tools.outOfFight(c)) {
+        tools.mends(c, fed);
+        notes.push(message("monster.feeds", { name: c.name, amount: fed }));
+      }
       const down = t.monster !== null && tools.outOfFight(t);
       if (down && !x.drains) continue;
       if (x.save) {
@@ -575,7 +591,7 @@ export function monsterEffects(tools: MonsterTools) {
             rng,
             decide: tools.decide,
             why: label,
-            against: x.conditions,
+            against: threatens(x),
           });
           saves.set(key, save);
           tools.spendLegendaryResistance(t, save);
@@ -685,6 +701,11 @@ export function monsterEffects(tools: MonsterTools) {
         if ((d8 ?? 1) >= 7) tools.lashOut(t, label);
       }
       if (x.corrodes) corrode(t, x.corrodes, label);
+      // Remember (P38): "loses its next Reaction".
+      if (x.spends_reaction && !t.used.reaction) {
+        t.used.reaction = true;
+        notes.push(message("monster.reaction_lost", { name: t.name, label }));
+      }
       if (x.exhausts) {
         tools.tire(t, x.exhausts);
         if (tools.outOfFight(t)) continue;
@@ -915,7 +936,9 @@ export function lineAdvantage(
 }
 
 /** Why an attack can't be made at someone now: its mouth is full, or it holds that very creature. */
-export function lineBusy(e: Encounter, line: AttackLine, c: C, t: C): boolean {
+export function lineBusy(e: Encounter, line: AttackLine, c: C, t: C, bloodied: boolean): boolean {
+  // Dace's Bite (P38).
+  if (line.when_bloodied && !bloodied) return true;
   const mine = e.effects.filter((x) => x.source === c.id && !x.tied_to);
   // "While attached to a target, the darkmantle can attack only the target".
   if (line.brings?.some((x) => x.clings) && attachedTo(e, c.id) && attachedTo(e, c.id) !== t.id)

@@ -122,6 +122,27 @@ function called(scene, options) {
   return option ? { value: 0.004 * option.nearer, option } : null;
 }
 
+/** Drink (P38): its own Hit Points for one of its people's, best from someone who can spare them. */
+function drunk(scene, options) {
+  const { me, friends, profile } = scene;
+  const ways = options.flatMap((option) => {
+    const x = friends.find(({ id }) => id === option.target);
+    // Not while it would waste part of the drink: its own people are worth more than that.
+    if (!x || me.max - me.left < option.drinks) return [];
+    const gained = harm(scene, Math.min(option.drinks, x.left));
+    const lost = harm(scene, Math.min(option.drinks, x.left)) * profile.teamwork * (x.left <= option.drinks ? 1 : 0.4) * Math.max(1, x.power / me.power);
+    return [{ value: gained - lost, option }];
+  });
+  return ways.sort((a, b) => b.value - a.value)[0] ?? null;
+}
+
+/** Mercy (P38): someone of its own side who is dying, or an enemy, who can't rise by itself then. */
+function spared(scene, options) {
+  const kind = (option) => scene.friends.some(({ id }) => id === option.target);
+  const option = options.find(kind) ?? options[0];
+  return { value: kind(option) ? 0.5 * bestBlow(scene) : 1.5 * LITTLE, option };
+}
+
 /** How many of these creatures have a turn before its own. */
 function comingFirst({ view, me }, those) {
   const { order, turn, creatures } = view;
@@ -138,8 +159,8 @@ export function legendaryAnswer(scene, ways) {
   const lines = new Map();
   for (const option of ways) lines.set(option.line, [...(lines.get(option.line) ?? []), option]);
   const all = [...lines.values()].map((options) => {
-    const [{ goes, does, orders }] = options;
-    return goes ? gone(scene, options) : does?.summons ? brought(scene, options) : orders ? called(scene, options) : aimed(scene, options);
+    const [{ goes, does, orders, drinks, spares }] = options;
+    return spares ? spared(scene, options) : drinks ? drunk(scene, options) : goes ? gone(scene, options) : does?.summons ? brought(scene, options) : orders ? called(scene, options) : aimed(scene, options);
   }).filter(Boolean);
   // The next use that attacks or casts would end its Invisibility, so that is for when no such use is to come.
   const later = Math.min(me.legendaryLeft - 1, comingFirst(scene, view.creatures));

@@ -128,7 +128,10 @@ export function effectOf(state, action) {
     const { save_actions: lines, legendary_actions: legendary } = viewOf(state, who);
     const line = (action.legendary && legendary.find(({ name }) => name === action.ability)?.save) || lines.find(({ name }) => name === action.ability);
     if (!line) return null;
-    return abilityEffect(state, me, line, damageOf);
+    // Failing Breath (P38): Hit Points of its own, after the first use. A character in another form has no stat block here.
+    const costs = me.monster !== null && monsterOf(state, me).actions.find(({ name }) => name === action.ability)?.costs_hp;
+    const pays = costs && (me.daily_used[`uses:${action.ability}`] ?? 0) >= costs.free ? { pays: costs.hp } : {};
+    return { ...abilityEffect(state, me, line, damageOf), ...pays };
   }
   return null;
 }
@@ -1104,6 +1107,8 @@ export function ownPart(state, id) {
     // The extra damage of its hits on whoever is near enough (Conjure Minor Elementals).
     boosted: state.encounter.zones.filter(({ by, boosts }) => by === id && boosts).map(({ area, boosts }) => ({ feet: area.size, damage: average(boosts.dice).dice })),
     disengaged: c.disengaged,
+    // Whether its action went to a Dash or a Dodge, and it has attacked nobody this turn.
+    idled: c.used.action && (c.dodging || c.extra_movement > 0) && !c.attacked_ids?.length,
     // Turns that Time Stop still gives it, in which it can do nothing to anyone else.
     ...(c.time_stop ? { stopped: c.time_stop.left } : {}),
     flies: budgets.fly > 0,

@@ -146,6 +146,14 @@ export const EncounterCombatantSchema = z.object({
    */
   /** The turn it last used one of its foretelling rolls on, as "round:turn" (P37). */
   foretold_on: z.string().optional(),
+  /** A monster's own foretelling rolls that are left (Prescience; P38). */
+  foretold: z.array(z.int().min(1).max(20)).optional(),
+  /** Whom it has told to act with this ability this turn ("Earn Your Keep"; P38). */
+  orders: z.object({ ability: z.string(), told: z.array(z.string()) }).optional(),
+  /** Take the Wound left it at 1 Hit Point: not again until a Long Rest (P38). */
+  worn_out: z.boolean().optional(),
+  /** How many Reactions more it has taken this round (P38). */
+  more_reactions: z.int().optional(),
   /** The turn Witch's Brand last hurt it, as "round:turn", and Death Knock's last round (P35). */
   branded_on: z.string().optional(),
   knocked: z.int().optional(),
@@ -252,6 +260,8 @@ export const EncounterCombatantSchema = z.object({
       count: z.int().min(0),
       /** The feature that granted them (Open Hand Technique needs Flurry of Blows). */
       feature: z.string().optional(),
+      /** Only against a creature that it has moved so many feet straight toward (Stoop; P38). */
+      run: z.int().optional(),
     })
     .nullable()
     .default(null),
@@ -291,6 +301,14 @@ export const EncounterCombatantSchema = z.object({
     .optional(),
   // P38.
   /** Who has damaged its side since the start of its turn, and in the round before that. */
+  /** Where it began the fight, for one that guards that place (P38). */
+  post: z.strictObject({ x: z.int(), y: z.int() }).optional(),
+  /** It has broken its word to a creature that let it go (At Their Word; P38). */
+  forsworn: z.boolean().optional(),
+  /** The round of its last use of an ability that it can't use two turns in a row (P38). */
+  rested: z.record(z.string(), z.int()).optional(),
+  /** Whom others of its band have hit since the end of its last turn (Fight as One; P38). */
+  banded: z.array(z.string()).optional(),
   wronged: z.object({ now: z.array(z.string()), before: z.array(z.string()) }).optional(),
   /** It is under the snow, as long as there is any where it is. */
   snowed: z.boolean().optional(),
@@ -481,7 +499,7 @@ export const EncounterEffectSchema = z.object({
   ends_on: z
     .array(
       z.enum([
-        ...(["damage", "source_incapacitated", "acting", "spell"] as const),
+        ...(["damage", "source_damage", "source_incapacitated", "acting", "spell"] as const),
         // Our additions (P31): Hit Points restored by magic, its source down, and at the end of a
         // turn without a line to its source.
         ...(["healing", "source_down", "target_down", "out_of_sight"] as const),
@@ -1276,6 +1294,20 @@ export const EncounterSettingsSchema = z
     humming: z.array(z.string()).optional(),
     /** Whether a company fights in sight of its banner (P38). */
     banner: z.enum(["none", "flying"]).optional(),
+    /** Whether a fight is at an archmage's home (P38). */
+    home: z.enum(["away", "home"]).optional(),
+    /** Whom an old vampire has marked, who has sworn to a dying dragon to leave, and whom a false face doesn't fool (P38). */
+    marked: z.array(z.string()).optional(),
+    sworn: z.array(z.string()).optional(),
+    undeceived: z.array(z.string()).optional(),
+    /** Whether the Undead Champion fights away from home (P38). */
+    champion: z.enum(["home", "away"]).optional(),
+    /** What was done against the Whisperer before the fight (P38). */
+    whisperer: z
+      .strictObject({ resistance: z.int().min(0), fed: z.boolean(), face: z.boolean() })
+      .optional(),
+    /** Whether its enemies know a creature's weak spot (P38). */
+    weak_spot: z.enum(["secret", "known"]).optional(),
     /**
      * What Polymorph goes by for a creature with neither a Challenge Rating nor a level (a Giant
      * Insect): a rating of `zero` (the default), or the level of the spell that called it.
@@ -1445,6 +1477,8 @@ const AttackActionSchema = z.object({
   within_5ft: z.boolean().optional(),
   reaction: z.boolean().optional(),
   opportunity: z.boolean().optional(),
+  /** The stat block's own Reaction that this attack is (No Farther; P38). */
+  by_reaction: z.string().optional(),
   /** As a Bonus Action, with a weapon that allows it (Scimitar of Speed; our addition). */
   bonus: z.boolean().optional(),
   light_extra: z.boolean().optional(),
@@ -2029,6 +2063,8 @@ export const EncounterActionSchema = z
       target: z.string().optional(),
       effect: z.string(),
     }),
+    /** An action against a creature whose secret the actor knows (Weak Spot; P38). */
+    z.object({ type: z.literal("weak_spot"), force, id: z.string(), target: z.string() }),
     /** An attack on what holds a creature (a web, a tentacle): one of its attacks (P31; ours). */
     z.object({
       type: z.literal("sever"),
@@ -2061,6 +2097,8 @@ export const EncounterActionSchema = z
       multiattack: z.boolean().optional(),
       /** The magic item of the target's, by its id (Nestle, Gnaw, Prank; P38). */
       item: z.string().optional(),
+      /** The spell it gets a use of back (A Pinch of Dust; P38). */
+      regains: z.string().optional(),
       /** The form it takes (Shape-Shift; P32). */
       form: z.string().optional(),
       /** Whom it takes along to the Ethereal Plane and back (Ethereal Stride; P32). */

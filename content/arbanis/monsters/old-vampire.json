@@ -1,0 +1,302 @@
+{
+  "id": "old-vampire",
+  "name": "Old Vampire",
+  "source": "arbanis",
+  "description": "A vampire who has had centuries to think about it. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Undead (Vampire)",
+  "alignment": "Lawful Evil",
+  "armor_class": 17,
+  "initiative": 14,
+  "hit_points": 221,
+  "hit_dice": "26d8+104",
+  "speed": {
+    "walk": 40,
+    "climb": 40
+  },
+  "abilities": {
+    "str": 18,
+    "dex": 18,
+    "con": 18,
+    "int": 20,
+    "wis": 15,
+    "cha": 20
+  },
+  "saving_throws": {
+    "str": 4,
+    "dex": 9,
+    "con": 9,
+    "int": 5,
+    "wis": 7,
+    "cha": 10
+  },
+  "skills": {
+    "arcana": 10,
+    "deception": 15,
+    "history": 10,
+    "insight": 7,
+    "perception": 7,
+    "stealth": 9
+  },
+  "resistances": [
+    "necrotic"
+  ],
+  "senses": "Darkvision 120 ft.; Passive Perception 17",
+  "passive_perception": 17,
+  "languages": "Common plus four other languages",
+  "cr": "15",
+  "xp": 13000,
+  "proficiency_bonus": 5,
+  "multiattack": 2,
+  "traits": [
+    {
+      "name": "Legendary Resistance (3/Day, or 4/Day in Lair)",
+      "text": "If the vampire fails a saving throw, it can choose to succeed instead."
+    },
+    {
+      "name": "Misty Escape",
+      "text": "If the vampire drops to 0 Hit Points outside its resting place, the vampire uses Shape-Shift to become mist (no action required). If it can't use Shape-Shift, it is destroyed.\nWhile it has 0 Hit Points in mist form, it can't return to its vampire form, and it must reach its resting place within 2 hours or be destroyed. Once in its resting place, it returns to its vampire form and has the Paralyzed condition until it regains any Hit Points, and it regains 1 Hit Point after spending 1 hour there.",
+      "escapes": true
+    },
+    {
+      "name": "Spider Climb",
+      "text": "The vampire can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "clings": true
+    },
+    {
+      "name": "Running Water",
+      "text": "The vampire takes 20 Acid damage if it ends its turn in running water.",
+      "running_water": 20
+    },
+    {
+      "name": "Sunlight",
+      "text": "The vampire takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks.",
+      "light_weakness": {
+        "light": "sunlight",
+        "rolls": [
+          "attack",
+          "check"
+        ],
+        "damage": 20
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack (Vampire Form Only)",
+      "text": "The vampire makes two Grave Strike attacks and uses Bite."
+    },
+    {
+      "name": "Grave Strike (Vampire Form Only)",
+      "text": "_Melee Attack Roll:_ +9, reach 5 ft. _Hit:_ 8 (1d8 + 4) Bludgeoning damage plus 14 (4d6) Necrotic damage. If the target is a Large or smaller creature, it has the Grappled condition (escape DC 14) from one of two hands.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 9,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 8,
+            "dice": "1d8",
+            "bonus": 4,
+            "type": "bludgeoning"
+          },
+          {
+            "average": 14,
+            "dice": "4d6",
+            "type": "necrotic"
+          }
+        ],
+        "on_hit": [
+          {
+            "max_size": "large",
+            "conditions": [
+              "grappled"
+            ],
+            "escape_dc": 14,
+            "holds": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "Bite (Vampire Form Only)",
+      "text": "_Constitution Saving Throw:_ DC 17, one creature within 5 feet that is willing or that has the Grappled, Incapacitated, or Restrained condition. _Failure:_ 6 (1d4 + 4) Piercing damage plus 13 (3d8) Necrotic damage. The target's Hit Point maximum decreases by an amount equal to the Necrotic damage taken, and the vampire regains Hit Points equal to that amount.",
+      "save": {
+        "ability": "con",
+        "dc": 17,
+        "damage": [
+          {
+            "average": 6,
+            "dice": "1d4",
+            "bonus": 4,
+            "type": "piercing"
+          },
+          {
+            "average": 13,
+            "dice": "3d8",
+            "bonus": 0,
+            "type": "necrotic"
+          }
+        ],
+        "on_success": "none",
+        "range": 5,
+        "targets": {
+          "conditions": [
+            "grappled",
+            "incapacitated",
+            "restrained"
+          ],
+          "or_charmed": "Charm Person"
+        },
+        "effects": [
+          {
+            "drains": "necrotic",
+            "heals": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spellcasting (Vampire Form Only)",
+      "text": "The vampire casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 18): At Will: Detect Magic, Mage Hand. 2/Day Each: Blight, Dimension Door. 1/Day Each: Finger of Death.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 18,
+        "attack_bonus": 10,
+        "spells": [
+          {
+            "spell": "detect-magic"
+          },
+          {
+            "spell": "mage-hand"
+          },
+          {
+            "spell": "blight",
+            "per_day": 2
+          },
+          {
+            "spell": "dimension-door",
+            "per_day": 2
+          },
+          {
+            "spell": "finger-of-death",
+            "per_day": 1
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Charm",
+      "text": "The vampire casts _Charm Person_, requiring no spell components and using Charisma as the spellcasting ability (spell save DC 18), and the duration is 24 hours. The Charmed target is a willing recipient of the vampire's Bite, the damage of which doesn't end the spell. When the spell ends, the target is unaware it was Charmed by the vampire. A creature that was marked for the vampire before the fight has Disadvantage on the saving throw.",
+      "recharge": "5–6",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 18,
+        "spells": [
+          {
+            "spell": "charm-person"
+          }
+        ],
+        "attack_bonus": null
+      },
+      "preys": "marked"
+    },
+    {
+      "name": "Shape-Shift",
+      "text": "If the vampire isn't in sunlight or running water, it shape-shifts into a Tiny bat (Speed 5 ft., Fly Speed 30 ft.) or a Medium cloud of mist (Speed 5 ft., Fly Speed 20 ft. [hover]), or it returns to its vampire form. Anything it is wearing transforms with it.\nWhile in bat form, the vampire can't speak. Its game statistics, other than its size and Speed, are unchanged.\nWhile in mist form, the vampire can't take any actions, speak, or manipulate objects. It is weightless and can enter an enemy's space and stop there. If air can pass through a space, the mist can do so, but it can't pass through liquid. It has Resistance to all damage, except the damage it takes from sunlight.",
+      "deed": {
+        "do": "shift",
+        "forms": [
+          {
+            "is": "vampire",
+            "name": "vampire form"
+          },
+          {
+            "is": "bat",
+            "name": "bat",
+            "size": "Tiny",
+            "speed": {
+              "walk": 5,
+              "fly": 30
+            }
+          },
+          {
+            "is": "mist",
+            "name": "cloud of mist",
+            "size": "Medium",
+            "speed": {
+              "walk": 5,
+              "fly": 20
+            },
+            "hover": true,
+            "mist": true
+          }
+        ],
+        "dry": true
+      }
+    }
+  ],
+  "legendary_text": "Legendary Action Uses: 3 (4 in Lair). Immediately after another creature's turn, the vampire can expend a use to take one of the following actions. The vampire regains all expended uses at the start of each of its turns.",
+  "legendary_uses": {
+    "uses": 3,
+    "in_lair": 4
+  },
+  "legendary_resistance": {
+    "uses": 3,
+    "in_lair": 4
+  },
+  "legendary_actions": [
+    {
+      "name": "Deathless Strike",
+      "text": "The vampire moves up to half its Speed, and it makes one Grave Strike attack.",
+      "attacks": [
+        "Grave Strike (Vampire Form Only)"
+      ],
+      "deed": {
+        "do": "move",
+        "share": 0.5
+      }
+    },
+    {
+      "name": "\"Sit Down\"",
+      "once_per_round": true,
+      "text": "The vampire casts _Command_, requiring no spell components and using Charisma as the spellcasting ability (spell save DC 18). The vampire can't take this action again until the start of its next turn.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 18,
+        "spells": [
+          {
+            "spell": "command"
+          }
+        ],
+        "attack_bonus": null
+      }
+    },
+    {
+      "name": "Payment Due",
+      "once_per_round": true,
+      "preys": "marked",
+      "text": "_Constitution Saving Throw:_ DC 18, one creature within 60 feet. _Failure:_ 14 (4d6) Necrotic damage, and the vampire regains Hit Points equal to half the damage dealt. A creature that was marked for the vampire before the fight has Disadvantage on the saving throw. _Failure or Success:_ The vampire can't take this action again until the start of its next turn.",
+      "save": {
+        "ability": "con",
+        "dc": 18,
+        "range": 60,
+        "damage": [
+          {
+            "average": 14,
+            "dice": "4d6",
+            "type": "necrotic"
+          }
+        ],
+        "effects": [
+          {
+            "feeds": "necrotic",
+            "feeds_share": 0.5
+          }
+        ]
+      }
+    }
+  ]
+}

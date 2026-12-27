@@ -1,0 +1,106 @@
+{
+  "id": "steward-pollens",
+  "name": "Steward Pollens",
+  "source": "arbanis",
+  "description": "A man of power who always has someone else beside him. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid (Human)",
+  "alignment": "Lawful Evil",
+  "armor_class": 18,
+  "initiative": 5,
+  "hit_points": 136,
+  "hit_dice": "16d8+64",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 18,
+    "dex": 14,
+    "con": 18,
+    "int": 14,
+    "wis": 14,
+    "cha": 18
+  },
+  "saving_throws": {
+    "str": 4,
+    "dex": 2,
+    "con": 7,
+    "int": 2,
+    "wis": 5,
+    "cha": 7
+  },
+  "skills": {
+    "deception": 10,
+    "insight": 5,
+    "intimidation": 7,
+    "perception": 5
+  },
+  "gear": "Breastplate, Longsword, Shield",
+  "senses": "Passive Perception 15",
+  "passive_perception": 15,
+  "languages": "Common",
+  "cr": "8",
+  "xp": 3900,
+  "proficiency_bonus": 3,
+  "multiattack": 3,
+  "traits": [
+    {
+      "name": "The Steward's Word",
+      "text": "While they can see or hear Pollens, his allies have Advantage on saving throws to avoid or end the Charmed or Frightened condition.",
+      "save_against": {
+        "conditions": [
+          "charmed",
+          "frightened"
+        ],
+        "shares": 0,
+        "heeded": true,
+        "others": true
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "Pollens makes three Longsword attacks."
+    },
+    {
+      "name": "Longsword",
+      "text": "_Melee Attack Roll:_ +7, reach 5 ft. _Hit:_ 13 (2d8 + 4) Slashing damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 7,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 13,
+            "dice": "2d8",
+            "bonus": 4,
+            "type": "slashing"
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "\"Earn Your Keep\"",
+      "text": "Up to two allies within 60 feet that can hear Pollens can each take a Reaction to move up to half their Speed or make one attack.",
+      "deed": {
+        "do": "command",
+        "feet": 60,
+        "share": 0.5,
+        "count": 2
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "Someone Else's Blood",
+      "text": "_Trigger:_ Pollens is hit by an attack roll. _Response:_ The attack hits an ally within 5 feet of him instead.",
+      "reacts": {
+        "to": "passes_hit",
+        "within": 5
+      }
+    }
+  ]
+}

@@ -840,7 +840,7 @@ export function hasSwimSpeed(ctx: EncounterContext, c: EncounterCombatant, e: En
 
 /** Kinds of weapon in stat blocks that the weapons table doesn't have ("Necrotic Sword", "Harpoon"). */
 const OTHER_WEAPONS =
-  /(?:^| )(?:Axe|Blade|Bow|Chain|Cudgel|Fork|Hammer|Harpoon|Staff|Sword)(?: |$)/;
+  /(?:^| )(?:Axe|Blade|Bow|Chain|Cudgel|Fork|Hammer|Harpoon|Hook|Pick|Staff|Sword)(?: |$)/;
 
 /**
  * Whether an attack's name is that of a weapon (our addition): one in the weapons table, as in
@@ -958,12 +958,43 @@ function hiveImmunities(
   e: Encounter,
   c: EncounterCombatant,
 ): readonly string[] {
-  return (statBlockOf(ctx, c)?.traits ?? []).flatMap(({ hive }) =>
+  const led = (statBlockOf(ctx, c)?.traits ?? []).flatMap(({ hive }) =>
     hive &&
     e.combatants.some((x) => x.monster === hive.monster && x.side === c.side && !outOfFight(ctx, x))
       ? hive.conditions
       : [],
   );
+  return standsGuard(ctx, c) ? [...led, "prone"] : led;
+}
+
+/** Away from home, the Undead Champion's spells deal the other type of damage too (P38). */
+const SPELLS_AWAY = new WeakMap<SpellDef, SpellDef>();
+function asCastBy(ctx: EncounterContext, c: EncounterCombatant, spell: SpellDef): SpellDef {
+  if (ctx.settings?.champion !== "away" || !spell.mechanics) return spell;
+  const estranged = traitWith(defOf(ctx, c), "estranged")?.estranged;
+  if (!estranged) return spell;
+  const { from, to } = estranged;
+  const swap = <T extends { type: DamageType }>(parts: readonly T[]): T[] =>
+    parts.map((part) => (part.type === from ? { ...part, type: to } : part));
+  const { mechanics } = spell;
+  const { upcast } = mechanics;
+  const made = SPELLS_AWAY.get(spell) ?? {
+    ...spell,
+    mechanics: {
+      ...mechanics,
+      damage: swap(mechanics.damage),
+      upcast: upcast && { ...upcast, damage: swap(upcast.damage) },
+    },
+  };
+  SPELLS_AWAY.set(spell, made);
+  return made;
+}
+
+/** Whether it is near the place it guards, where nothing moves it (Waking Elder Dragon; P38). */
+export function standsGuard(ctx: EncounterContext, c: EncounterCombatant): boolean {
+  if (!c.post || !c.position) return false;
+  const feet = traitWith(defOf(ctx, c), "stands_guard")?.stands_guard;
+  return feet !== undefined && gridDistance(c.position, spaceOf(ctx, c), c.post, 1) <= feet;
 }
 
 /** The conditions it has Advantage on saves against: Hold the Nest, Under the Banner (P38). */
@@ -980,14 +1011,28 @@ function steadiedAgainst(
         !outOfFight(ctx, x) &&
         (feetApart(ctx, c, x) ?? Number.POSITIVE_INFINITY) <= feet,
     );
-  return (statBlockOf(ctx, c)?.traits ?? []).flatMap(({ save_against: rule }) =>
+  const own = (statBlockOf(ctx, c)?.traits ?? []).flatMap(({ save_against: rule }) =>
     rule &&
+    !rule.others &&
     // "While the trooper can see its company's banner"
     (!rule.banner || (ctx.settings?.banner === "flying" && !conditionsOf(ctx, c).has("blinded"))) &&
     (rule.ally_within === undefined || near(rule.ally_within))
       ? rule.conditions
       : [],
   );
+  // Those of someone near it (The Crown's Peace), or whom it sees or hears (The Steward's Word).
+  const lent = e.combatants.flatMap((x) => {
+    if (x.id === c.id || x.side !== c.side || x.monster === null) return [];
+    return (statBlockOf(ctx, x)?.traits ?? []).flatMap(({ save_against: rule }) => {
+      if (rule?.shares === undefined || outOfFight(ctx, x)) return [];
+      if (conditionsOf(ctx, x).has("incapacitated")) return [];
+      if (rule.shares && (feetApart(ctx, c, x) ?? Number.POSITIVE_INFINITY) > rule.shares) return [];
+      const has = conditionsOf(ctx, c);
+      const heeds = !has.has("deafened") || canSee(e, ctx, c, x);
+      return rule.heeded && !heeds ? [] : rule.conditions;
+    });
+  });
+  return [...own, ...lent];
 }
 
 /** Condition rolls without one condition's entries (a creature that can't benefit from it). */
@@ -1033,6 +1078,7 @@ const lastingSays = (
     | "move_or_action"
     | "forgotten"
     | "no_legendary"
+    | "no_spells"
     | "one_attack"
     | "spell_fails"
     | "aloft"
@@ -1150,12 +1196,17 @@ function withModifiers(e: Encounter, c: EncounterCombatant, view: Combatant): Co
     on.flatMap(({ modifier: m }) => list(m) ?? []);
   const fists = on.find(({ modifier: m }) => m.unarmed)?.modifier.unarmed;
   const strong = withStrength(view, on);
+  // Sacred Weapon (P38): to hit alone, not to the damage.
+  const hallowed = (name: string) =>
+    Math.max(0, ...on.map(({ modifier: { hallows: h } }) => (h?.attack === name ? h.bonus : 0)));
   const attacks =
     weapons.size || imbued.size
       ? strong.attacks.map((a) =>
           withWeaponBonus(imbuedLine(a, imbued.get(a.name)), weapons.get(a.name) ?? 0),
         )
-      : strong.attacks;
+      : on.some(({ modifier: m }) => m.hallows)
+        ? strong.attacks.map((a) => ({ ...a, attack_bonus: a.attack_bonus + hallowed(a.name) }))
+        : strong.attacks;
   const size = c.resized && view.size ? resizedTo(view.size, c.resized) : view.size;
   return {
     ...strong,
@@ -1262,6 +1313,7 @@ function withDodge(
     ),
   );
   const steady = steadiedAgainst(ctx, encounter, c);
+  if (traitWith(defOf(ctx, c), "lucky")) modified = { ...modified, luck: true };
   if (steady.length)
     modified = { ...modified, save_against: [...(modified.save_against ?? []), ...steady] };
   const minded = hiveImmunities(ctx, encounter, c);
@@ -2174,6 +2226,7 @@ function run(
     sign: number;
     reroll?: HitReroll;
     reroll_advantage?: boolean;
+    reroll_plain?: boolean;
     before?: boolean;
     /** Whom the attack it changes is at (Improved Warding Flare). */
     at?: string | undefined;
@@ -2214,7 +2267,7 @@ function run(
       const reacts = hasReaction(x);
       const fated = fatedBy(x, roller) && !conditionsOf(ctx, x).has("incapacitated");
       // Burst of Ingenuity (P31): a stat block's own way to add to a check or a save.
-      const adds = x.monster === null ? undefined : ingenuity(x, roller, roll.kind);
+      const adds = x.monster === null ? undefined : ingenuity(x, roller, roll.kind, roll.against);
       if (adds && !before && !struck && reacts) {
         out.push({ x, ...adds, ally: true, free: false, fate: null });
       }
@@ -2278,9 +2331,29 @@ function run(
     return out;
   };
   /** What a monster's reaction adds to an ally's check or save, while it has uses of it (P31). */
-  const ingenuity = (x: EncounterCombatant, roller: EncounterCombatant, kind: string) => {
+  const ingenuity = (
+    x: EncounterCombatant,
+    roller: EncounterCombatant,
+    kind: string,
+    against?: readonly string[],
+  ) => {
     if (kind !== "save" && kind !== "check") return undefined;
     if (x.id !== roller.id && !alliesOf(e, x.id, roller)) return undefined;
+    // One Reaction, however many creatures an area makes save.
+    if (reacted.some((r) => r.by === x.id)) return undefined;
+    const forced = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "ally_fails");
+    if (forced?.reacts?.to === "ally_fails") {
+      const { within, against: from } = forced.reacts;
+      if (kind !== "save" || !against?.some((id) => from.includes(id))) return undefined;
+      if (x !== roller && (feetApart(ctx, x, roller) ?? 0) > within) return undefined;
+      if (x !== roller && !canSee(e, ctx, x, roller)) return undefined;
+      return {
+        f: { name: forced.name, key: forced.name } as FeatureActionLine,
+        m: { sign: 1, die: null, bonus: 0, reroll_plain: true } as unknown as NonNullable<
+          FeatureActionLine["modifies_roll"]
+        >,
+      };
+    }
     const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "roll");
     if (found?.reacts?.to !== "roll") return undefined;
     const max = dailyUses(ctx, x, found.name);
@@ -2317,6 +2390,7 @@ function run(
       bonus: m.bonus,
       against: !ally,
       ...(m.reroll_advantage ? { reroll_advantage: true } : {}),
+      ...("reroll_plain" in m ? { reroll_plain: true } : {}),
       used: (amount, reroll) =>
         reacted.push({
           by: x.id,
@@ -2326,6 +2400,7 @@ function run(
           sign: m.sign,
           reroll,
           ...(m.reroll_advantage ? { reroll_advantage: true } : {}),
+          ...("reroll_plain" in m ? { reroll_plain: true } : {}),
           free,
           fate,
         }),
@@ -2449,7 +2524,8 @@ function run(
     if ((e.round === 0 && roll.kind !== "initiative") || !roller) return [];
     const now = `${e.round}:${e.turn}`;
     return inTurnOrder().flatMap((x) => {
-      if (x.character === null || x.foretold_on === now) return [];
+      if (x.foretold_on === now) return [];
+      if (x.character === null) return monsterForetells(x, roller, now);
       const ref = characterRef(ctx, x);
       const left = ref.state.foretold;
       if (!left?.length || ref.state.dead) return [];
@@ -2488,6 +2564,35 @@ function run(
         },
       }));
     });
+  };
+  /** Prescience of a Senior Sister (P38): any attack roll, save or check of someone it can see. */
+  const monsterForetells = (
+    x: EncounterCombatant,
+    roller: EncounterCombatant,
+    now: string,
+  ): BeforeReaction[] => {
+    const trait = traitWith(defOf(ctx, x), "foresees");
+    if (!trait || !x.foretold?.length || outOfFight(ctx, x)) return [];
+    if (x.id !== roller.id) {
+      if (conditionsOf(ctx, x).has("unconscious") || !canSee(e, ctx, x, roller)) return [];
+    }
+    const by = encounterCombatant(e, x.id, ctx);
+    return [...new Set(x.foretold)].map((d20) => ({
+      by,
+      name: `${trait.name} (${d20})`,
+      mode: null,
+      sign: 0 as const,
+      die: null,
+      bonus: 0,
+      d20,
+      wise: x.id === roller.id || alliesOf(e, x.id, roller) ? d20 > 14 : d20 < 7,
+      used: () => {
+        x.foretold_on = now;
+        const at = x.foretold?.indexOf(d20) ?? -1;
+        x.foretold = x.foretold?.filter((_, i) => i !== at);
+        notes.push(message("feature.foretold", { name: x.name, roller: roller.name, d20 }));
+      },
+    }));
   };
   /** Whether a class feature attacks, casts, or takes something in hand, which mist can't do (P24). */
   const needsHands = (c: EncounterCombatant, feature: string): boolean => {
@@ -2542,11 +2647,12 @@ function run(
    * What adds to its AC against an attack that hit it (P31): its own reaction (Whirlwind of Sand),
    * or a Shield Guardian's beside it, whose +5 lasts until the start of the guardian's next turn.
    */
-  const guardOf = (t: EncounterCombatant): ParryReaction | null => {
+  const guardOf = (t: EncounterCombatant, by: EncounterCombatant): ParryReaction | null => {
     if (e.round === 0) return null;
     const own = t.monster !== null && hasReaction(t) ? monsterDef(ctx, t).reactions : [];
     for (const { name, reacts } of own) {
       if (reacts?.to !== "hit" || reacts.melee) continue;
+      if (reacts.sees && !canSee(e, ctx, t, by)) continue;
       const most = dailyUses(ctx, t, name);
       if (most !== null && (t.daily_used[name] ?? 0) >= most) continue;
       return {
@@ -2560,6 +2666,42 @@ function run(
           if (reacts.misses) notes.push(message("reaction.uses", { name: t.name, reaction: name }));
           else
             notes.push(message("reaction.parry", { name: t.name, feature: name, bonus: reacts.ac }));
+        },
+      };
+    }
+    // "Hold" and "Behind You" (P38): someone else's Reaction makes the hit a miss.
+    for (const x of inTurnOrder()) {
+      if (x.monster === null || x.id === t.id || !alliesOf(e, x.id, t) || !hasReaction(x)) continue;
+      const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "guards");
+      if (found?.reacts?.to !== "guards") continue;
+      const { ac, within, monsters, types, lasts } = found.reacts;
+      const most = dailyUses(ctx, x, found.name);
+      const key = dailyKey(ctx, x, found.name);
+      if (most !== null && (x.daily_used[key] ?? 0) >= most) continue;
+      if (lasts && (lastingSays(e, x.id, "no_spells") || !canSee(e, ctx, x, t))) continue;
+      if (within !== undefined && (feetApart(ctx, x, t) ?? 0) > within) continue;
+      if (monsters) {
+        if (t.monster === null || !monsters.includes(t.monster)) continue;
+        if (conditionsOf(ctx, t).has("deafened")) continue;
+      }
+      if (types) {
+        if (!types.includes(creatureTypeOf(ctx, by).toLowerCase())) continue;
+        if (!canSee(e, ctx, x, by)) continue;
+      }
+      return {
+        name: found.name,
+        bonus: ac,
+        ...(lasts ? { lasts: true } : {}),
+        used: () => {
+          x.used.reaction = true;
+          if (most !== null) x.daily_used[key] = (x.daily_used[key] ?? 0) + 1;
+          notes.push(message("reaction.parry", { name: x.name, feature: found.name, bonus: ac }));
+          if (!lasts) return;
+          // It is the Shield spell, so Magic Missile does nothing either (SRD p. 161).
+          const modifier = ModifierSchema.parse({ ac, spared_by: ["magic-missile"] });
+          const ends = { at: "start" as const, of: x.id, count: 1, skip_current: false };
+          addModifiers(t, x.id, found.name, [{ modifier, ends }], false);
+          return true;
         },
       };
     }
@@ -2608,6 +2750,7 @@ function run(
    * What a monster's Reaction casts, while it can: Counterspell or Shield, with what it pays (P32).
    */
   const reactionSpell = (x: EncounterCombatant, does: "counters" | "shields") => {
+    if (lastingSays(e, x.id, "no_spells")) return null;
     const castable = (id: string) => {
       const spell = lookup(ctx.catalog.spells, id);
       return spell?.mechanics?.[does] ? spell : undefined;
@@ -2620,12 +2763,12 @@ function run(
     const each = `${line.action}#${line.spell}`;
     const spent = (key: string, most: number | null) =>
       most !== null && (x.daily_used[key] ?? 0) >= most;
-    if (spent(line.action, line.action_per_day) || spent(each, line.per_day)) return null;
+    if (spent(line.action_key, line.action_per_day) || spent(each, line.per_day)) return null;
     return {
       spell,
       line,
       pay: () => {
-        spendDaily(x, line.action, line.action_per_day, line.action);
+        spendDaily(x, line.action_key, line.action_per_day, line.action);
         spendDaily(x, each, line.per_day, spell.name);
         if (line.recharge) x.expended.push(line.action);
       },
@@ -2945,6 +3088,8 @@ function run(
    */
   const takesHitFor = (c: EncounterCombatant, t: EncounterCombatant): EncounterCombatant | null => {
     if (e.round === 0 || !t.position) return null;
+    const pushed = passesHit(c, t);
+    if (pushed) return pushed;
     for (const x of inTurnOrder()) {
       if (x.monster === null || x.id === t.id || x.id === c.id || !alliesOf(e, x.id, t)) continue;
       const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "ally_hit");
@@ -2973,6 +3118,35 @@ function run(
       if (!outOfFight(ctx, x)) return x;
     }
     return null;
+  };
+  /** Someone Else's Blood (P38): `t` pulls an ally beside it into the way, who is hit instead. */
+  const passesHit = (c: EncounterCombatant, t: EncounterCombatant): EncounterCombatant | null => {
+    if (t.monster === null || !hasReaction(t)) return null;
+    const found = monsterDef(ctx, t).reactions.find((a) => a.reacts?.to === "passes_hit");
+    if (found?.reacts?.to !== "passes_hit") return null;
+    const { within } = found.reacts;
+    const near = e.combatants.filter(
+      (x) =>
+        x.id !== t.id &&
+        x.id !== c.id &&
+        alliesOf(e, t.id, x) &&
+        standing(x) &&
+        inReach(e, ctx, t, x, within),
+    );
+    if (!near.length) return null;
+    const question = message("decision.passes_hit", { name: t.name, reaction: found.name });
+    const about = { moment: "attack_hits", by: c.id, target: t.id, feature: found.name } as const;
+    const options = near.map((x) => ({ id: x.id, label: x.name }));
+    const view = encounterCombatant(e, t.id, ctx);
+    const chosen = pick(decision("redirect", view, question, true, { options, about }));
+    const ally = near.find((x) => x.id === chosen);
+    if (!ally) return null;
+    t.used.reaction = true;
+    notes.push(
+      message("reaction.passes_hit", { name: t.name, reaction: found.name, target: ally.name }),
+    );
+    rng.note?.({ kind: "takes_hit", by: ally.id, for: t.id, dice: [], why: found.name });
+    return ally;
   };
   /** The nearest place within 5 feet of `t` that `x` can walk to for so many feet, or where it is. */
   const placeBeside = (
@@ -3073,6 +3247,41 @@ function run(
     }
     return ids.flatMap((id) => aimed.get(id) ?? []);
   };
+  /** Someone who swore to leave fights those it swore to after all (At Their Word; P38). */
+  const breaksWord = (c: EncounterCombatant, t: EncounterCombatant): void => {
+    if (c.forsworn || !ctx.settings?.sworn?.includes(c.id) || alliesOf(e, c.id, t)) return;
+    const honest = e.combatants.find(
+      (x) => (x === t || alliesOf(e, x.id, t)) && !outOfFight(ctx, x) && traitWith(defOf(ctx, x), "honors"),
+    );
+    if (!honest) return;
+    c.forsworn = true;
+    notes.push(message("monster.forsworn", { name: c.name }));
+  };
+  /** Someone who can still say "Are you sure?" to a success of `roller` (P38). */
+  const again: Decide["again"] = (roller, kind, hits) => {
+    const c = e.combatants.find((x) => x.id === roller.id);
+    if (!c || e.round === 0) return null;
+    for (const x of inTurnOrder()) {
+      if (x.monster === null || x.id === c.id || alliesOf(e, x.id, c)) continue;
+      const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "rerolls");
+      if (found?.reacts?.to !== "rerolls") continue;
+      const { within, hit, hears, save } = found.reacts;
+      if (hit && (kind !== "attack" || hits?.id !== x.id)) continue;
+      if ((feetApart(ctx, x, c) ?? 0) > within) continue;
+      if (hears && conditionsOf(ctx, c).has("deafened")) continue;
+      if (!reactsWith(x, found.name, c)) continue;
+      if (save) {
+        const view = guarded(x, c, encounterCombatant(e, c.id, ctx));
+        const rolled = rollSavingThrow(view, save.ability, save.dc, { rng, decide, why: found.name });
+        spendLegendaryResistance(c, rolled);
+        const told = { name: c.name, label: found.name, save: saveText(rolled) };
+        notes.push(message("monster.save", told));
+        if (rolled.success) return null;
+      }
+      return { by: x.id, feature: found.name };
+    }
+    return null;
+  };
   /** Rally the Corps (P38): someone who sees `roller`, an ally, miss lets it roll again. */
   const rallies = (roller: Combatant): { by: string; feature: string } | null => {
     const c = e.combatants.find((x) => x.id === roller.id);
@@ -3089,6 +3298,7 @@ function run(
   const decide: Decide = Object.assign(answer, {
     reactions: rollReactions,
     rallies,
+    again,
     before: beforeReactions,
     thwarts: witch.thwarts,
     dooms: witch.dooms,
@@ -3244,6 +3454,7 @@ function run(
       if (given.type === "damage" && e.round > 0 && !outOfFight(ctx, c)) {
         // A witch's charms and curses (P35): Straw Double, Witch's Brand, Corn Dolly.
         if (witch.strawDouble(c, toTake(c, given), source)) continue;
+        if (woundTaken(c, given)) continue;
         given = unresisted(c, given);
         if (boiling && boiling === source && encounterCombatant(e, c.id, ctx).soaked) {
           const { amount = 0, damage_type: type } = given;
@@ -3364,7 +3575,8 @@ function run(
         if (!warded && t.hp > 0 && taken.hp === 0) rescued = subclasses.rescues(c, taken.died);
         if (warded || rescued) survives = true;
         else if (c.monster !== null && t.hp > 0 && taken.hp === 0) {
-          survives = fortitude(c, t, instances, dealt, a.critical ?? false);
+          survives =
+            fortitude(c, t, instances, dealt, a.critical ?? false) || lastStand(c, taken.died);
         }
         if (dealt > 0) subclasses.taken(c);
         if (dealt > 0 && damager && damager.id !== c.id) {
@@ -3453,6 +3665,7 @@ function run(
         const to = encounterCombatant(e, c.id, ctx).hp;
         rng.note?.({ kind: "healed", target: c.id, dice: [], from: before.hp, to });
       }
+      if (dealt > 0 && source && source.id !== c.id) feltBy(c, source, dealt);
       if (dealt > 0) {
         shareDamage(c, dealt);
         stirred(c);
@@ -3467,6 +3680,12 @@ function run(
         }
         // Charm Person, Suggestion: "until you or your allies damage it".
         const hurtBy = zoneOwner ?? damager;
+        // False Face (P38): "or until the shadow damages it".
+        for (const effect of e.effects.filter(
+          (x) => x.target === c.id && x.ends_on.includes("source_damage"),
+        ))
+          if (hurtBy?.id === effect.source) endEffect(effect, message("why.took_damage"));
+        if (hurtBy) breaksWord(hurtBy, c);
         for (const m of e.marks.filter((x) => x.on === c.id && x.modifier?.charmed)) {
           if (!hurtBy || !alliesOf(e, m.by, hurtBy)) continue;
           // A vampire's Bite "doesn't end the spell" of its own Charm (P32).
@@ -3507,6 +3726,7 @@ function run(
         const helped =
           c.extended_spell === spell ||
           before.rules.includes("eldritch_mind") ||
+          !!traitWith(defOf(ctx, c), "focused") ||
           changes.includes("advantage");
         const hindered = changes.includes("disadvantage");
         const mode = helped === hindered ? "normal" : helped ? "advantage" : "disadvantage";
@@ -3800,6 +4020,21 @@ function run(
       }),
     );
     return save.success;
+  };
+  /** Last Stand (P38): 1 Hit Point instead of 0, and heart for its knights who see it. */
+  const lastStand = (c: EncounterCombatant, outright: boolean): boolean => {
+    const trait = traitWith(defOf(ctx, c), "last_stand");
+    if (!trait?.last_stand || outright || c.daily_used[trait.name]) return false;
+    c.daily_used[trait.name] = 1;
+    notes.push(message("monster.last_stand", { name: c.name, label: trait.name }));
+    const { monsters, temp_hp: amount } = trait.last_stand;
+    for (const x of e.combatants) {
+      if (x.monster === null || !monsters.includes(x.monster) || !alliesOf(e, x.id, c)) continue;
+      if (x.id === c.id || outOfFight(ctx, x) || !canSee(e, ctx, x, c)) continue;
+      applyTo(x, [{ type: "set_temp_hp", amount, replace: false }]);
+      notes.push(message("feature.temp_hp", { name: x.name, amount }));
+    }
+    return true;
   };
   /**
    * Relentless Rage (SRD): damage that would drop a raging Barbarian to 0 Hit Points without
@@ -4113,8 +4348,9 @@ function run(
     const ward = modifiersOn(e, t.id).find(({ modifier: m }) =>
       m.save_from_types?.some((x) => x.toLowerCase() === type),
     );
-    if (!ward) return view;
-    const { label } = ward;
+    const own = defOf(ctx, t)?.traits.find((x) => x.saves_from?.some((y) => y === type));
+    const label = ward?.label ?? own?.name;
+    if (!label) return view;
     const mode = { label, mode: "advantage" as const, rolls: ["save" as const], abilities: [] };
     return { ...view, roll_modes: [...(view.roll_modes ?? []), { ...mode, against: false }] };
   };
@@ -4136,10 +4372,14 @@ function run(
   };
   /** The creatures that Weird Words reach differently (P38), while such a spell is cast. */
   let wordsCast = false;
+  /** Words that are no magic: a Weird Sister's (P38). */
+  let spokenOnly = false;
   const wordedBy = (t: EncounterCombatant) =>
     wordsCast ? traitWith(defOf(ctx, t), "worded") : undefined;
   const throughWords = (t: EncounterCombatant, view: Combatant): Combatant => {
     const trait = wordedBy(t);
+    if (spokenOnly && view.magic_resistance)
+      return throughWords(t, { ...view, magic_resistance: false });
     if (!trait) return view;
     const mode = { label: trait.name, mode: "disadvantage" as const, rolls: ["save" as const] };
     const modes = [...(view.roll_modes ?? []), { ...mode, abilities: [], against: false }];
@@ -4182,6 +4422,14 @@ function run(
         ? [modeReason(g.mode, message("reason.protected", { label: g.label, target: t.name }))]
         : [],
     ),
+    // At Their Word (P38).
+    ...(t.forsworn && traitWith(defOf(ctx, c), "honors")
+      ? [modeReason("advantage", message("reason.forsworn", { name: t.name }))]
+      : []),
+    // Bloodied Hand (P38).
+    ...(traitWith(defOf(ctx, t), "bloodied_open") && encounterCombatant(e, t.id, ctx).bloodied
+      ? [modeReason("advantage", message("reason.bloodied_open", { name: t.name }))]
+      : []),
     // Holy Aura (p. 141): "other creatures have Disadvantage on attack rolls against them".
     ...modifiersOn(e, t.id).flatMap(({ label, modifier: m }) =>
       typeof m.radiates === "number"
@@ -5435,6 +5683,15 @@ function run(
     nimbus: number | null;
   }[] =>
     e.combatants.flatMap((c) => {
+      // A stat block's own (P38): its saves have the bonus, as a Paladin's sheet has.
+      const lent = c.monster === null ? undefined : traitWith(defOf(ctx, c), "save_aura");
+      if (lent?.save_aura && !outOfFight(ctx, c)) {
+        const { feet: size, bonus } = lent.save_aura;
+        const active = !!c.position && !conditionsOf(ctx, c).has("incapacitated");
+        const aura = { area: { shape: "emanation", size, width: 5 }, point: null, by: c.id };
+        const squares = active ? zoneArea(e, ctx, aura as unknown as Zone) : null;
+        return [{ by: c, bonus, active, squares, modifier: {}, nimbus: null }];
+      }
       if (c.character === null || outOfFight(ctx, c)) return [];
       const ref = characterRef(ctx, c);
       const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
@@ -5992,11 +6249,35 @@ function run(
     );
   };
   /** A monster's trait that saves when it dies (Death Burst, Death Throes), around its space. */
-  const deathBurst = (c: EncounterCombatant): void =>
+  const deathBurst = (c: EncounterCombatant): void => {
     burst(
       c,
       monsterDef(ctx, c).traits.find((t) => t.trigger === "death" && t.save?.area),
     );
+    dim(c);
+  };
+  /** What its death takes from those who are attuned to it, on either side (`dims`; P38). */
+  const dim = (c: EncounterCombatant): void => {
+    const trait = traitWith(defOf(ctx, c), "dims");
+    if (!trait) return;
+    const { feet, ability, rounds } = trait.dims;
+    for (const t of e.combatants) {
+      if (t.id === c.id || outOfFight(ctx, t) || !traitWith(defOf(ctx, t), "attuned")) continue;
+      if ((feetApart(ctx, c, t) ?? 0) > feet) continue;
+      const list = [
+        {
+          modifier: ModifierSchema.parse({ locks: ability }),
+          ends: { at: "start" as const, of: t.id, count: rounds, skip_current: false },
+        },
+        {
+          modifier: ModifierSchema.parse({ rolls: ["attack"], mode: "disadvantage" }),
+          ends: nextTurnOf(t),
+        },
+      ];
+      addModifiers(t, c.id, trait.name, list, false);
+      notes.push(message("trait.dims", { trait: trait.name, name: t.name, ability }));
+    }
+  };
   /** A trait's saving throw for everyone around it. */
   const burst = (c: EncounterCombatant, trait: MonsterAction | undefined): void => {
     const save = trait?.save;
@@ -6205,6 +6486,7 @@ function run(
     c.surged = false;
     c.granted_attacks = null;
     c.hits = [];
+    delete c.banded;
     c.last_hit = null;
     c.features_used = [];
     delete c.monk_hits;
@@ -6453,6 +6735,13 @@ function run(
       delete x.monk_hits;
       delete x.pact_hits;
       if (x.used.reaction && traitWith(defOf(ctx, x), "reactive")) x.used.reaction = false;
+      // "Two Reactions a round, one a turn" (P38).
+      if (x.id === c.id) delete x.more_reactions;
+      const more = traitWith(defOf(ctx, x), "more_reactions")?.more_reactions ?? 0;
+      if (x.used.reaction && (x.more_reactions ?? 0) < more) {
+        x.more_reactions = (x.more_reactions ?? 0) + 1;
+        x.used.reaction = false;
+      }
     }
     delete c.seen_through;
     if (isUnderwater(ctx, c)) douse(c);
@@ -6581,6 +6870,7 @@ function run(
     for (const m of e.marks.filter((x) => x.kind === "phantasm" && x.by === c.id)) {
       if (concentrationOf(c) === m.label) markDamage(m);
     }
+    sparks(c);
     // Ensnaring Strike: damage at the start of each of its turns while it's held.
     for (const effect of e.effects.filter((x) => x.target === c.id && x.turn_damage)) {
       if (!effect.turn_damage || outOfFight(ctx, c)) continue;
@@ -6674,6 +6964,17 @@ function run(
       : 0;
     const left = Math.max(0, max - c.legendary_resistance_used);
     notes.push(message("legendary_resistance.used", { name: c.name, left }));
+    if (def.legendary_resistance?.hp) spendLife(c, "Legendary Resistance", def.legendary_resistance.hp);
+  };
+  /** Hit Points that a use of something costs it, which can kill it (Dying Elder Dragon; P38). */
+  const spendLife = (c: EncounterCombatant, label: string, amount: number): void => {
+    if (outOfFight(ctx, c)) return;
+    notes.push(message("monster.spends_life", { name: c.name, label, amount }));
+    const { hp } = encounterCombatant(e, c.id, ctx);
+    rng.note?.({ kind: "because", by: c.id, dice: [], why: label });
+    if (hp <= amount) applyTo(c, [{ type: "damage", instances: [{ amount, type: null }] }]);
+    else if (c.hp !== null) c.hp -= amount;
+    else c.hp = hp - amount;
   };
   /** Put `c` on a square; another creature's space can't be the end of a move. */
   const occupy = (c: EncounterCombatant, to: AirPoint): void => {
@@ -6776,6 +7077,7 @@ function run(
     if (!t.position || !from.position) return null;
     // Not to Be Moved (P38): against her will nothing moves her.
     if (t.side !== from.side && traitWith(defOf(ctx, t), "immovable")) return 0;
+    if (t !== from && standsGuard(ctx, t)) return 0;
     const size = spaceOf(ctx, t);
     const start = { ...t.position };
     const middle = (c: EncounterCombatant) => {
@@ -7351,6 +7653,16 @@ function run(
    * Whoever an effect forces to make a save is its target (p. 190), so an area counts too.
    */
   const spareCharmer = (c: EncounterCombatant, ids: readonly string[]): void => {
+    // False Face (P38), which isn't the Charmed condition.
+    const face = e.effects.find(
+      (x) =>
+        x.target === c.id &&
+        x.source &&
+        ids.includes(x.source) &&
+        lookup(ctx.catalog.conditions, x.condition)?.spares_source,
+    );
+    if (face?.source)
+      refuse(message("refusal.fooled_by", { name: c.name, target: find(face.source).name }));
     // Aura of Devotion (p. 56): "that condition has no effect on that ally while there."
     if (shrugsOff(e, c.id, "charmed")) return;
     // Charm Person: "The Charmed creature is Friendly to you", so it spares your allies too.
@@ -7382,6 +7694,10 @@ function run(
       spareCharmer(c, ids);
       return ids;
     }
+    const most = line.targets?.count;
+    if (most && new Set(given).size !== (given?.length ?? 0)) fail(message("refusal.same_target_twice"));
+    if (most && (given?.length ?? 0) > most)
+      fail(message("refusal.too_many_targets", { attack: line.name, most }));
     for (const id of given ?? []) {
       const why = special.misfit(c, find(id), line.targets, line.name);
       if (why) fail(why);
@@ -7794,6 +8110,8 @@ function run(
       damage_type?: "necrotic" | "psychic" | "radiant" | (typeof ELEMENTS)[number];
       /** One that a feature gave (Flurry of Blows). */
       granted?: boolean;
+      /** The stat block's Reaction that it is (P38). */
+      by_reaction?: string;
       /** More damage on a hit, from what the attack is part of (P50 to P53). */
       more?: readonly DamagePart[];
       /** What a spell makes of the attack (True Strike). */
@@ -7801,6 +8119,17 @@ function run(
     },
   ): AttackResult => {
     let t = announced;
+    // What Were You Saying? (P38).
+    if (conditionSays(ctx, c, "no_harm")) fail(message("refusal.no_harm", { name: c.name }));
+    // At Their Word (P38).
+    if (
+      traitWith(defOf(ctx, c), "honors") &&
+      ctx.settings?.sworn?.includes(t.id) &&
+      !t.forsworn &&
+      !alliesOf(e, c.id, t)
+    )
+      refuse(message("refusal.sworn", { name: c.name, target: t.name }));
+    breaksWord(c, t);
     startsBoiling(c, attackName);
     let attacker = encounterCombatant(e, c.id, ctx);
     const { changed } = options;
@@ -7967,7 +8296,7 @@ function run(
       modes.push(modeReason("advantage", why));
     }
     // What a stat block's attack looks at (P31): Advantage against whom it holds, a charge, blood.
-    if (line && lineBusy(e, line, c, t))
+    if (line && lineBusy(e, line, c, t, attacker.bloodied))
       fail(message("refusal.attack_busy", { name: c.name, attack: attackName, target: t.name }));
     if (line?.advantage && lineAdvantage(e, line, c, t, target)) {
       const why = message("reason.its_attack", {
@@ -7997,6 +8326,7 @@ function run(
     const most = line?.brings?.find((x) => x.charge && x.max_size)?.max_size;
     const runs = !!line?.charge && charged >= line.charge;
     holds.add(runs && (!most || special.smallEnough(t, most)) ? "charge" : "unless_charge");
+    if (creatureTypeOf(ctx, t).toLowerCase() === "undead") holds.add("undead");
     holds.add(attacker.bloodied ? "bloodied" : "unless_bloodied");
     holds.add(target.bloodied ? "target_bloodied" : "unless_target_bloodied");
     // Faerie Fire: Advantage on every attack roll against t, "if the attacker can see it".
@@ -8021,6 +8351,11 @@ function run(
       !c.shattered && !c.riders_used.includes("charged")
         ? traitWith(defOf(ctx, c), "charged")
         : undefined;
+    // Fight as One (P38), for a creature that another of the band has hit.
+    const band =
+      c.banded?.includes(t.id) && !c.riders_used.includes("together")
+        ? traitWith(defOf(ctx, c), "together")
+        : undefined;
     // Radiant Strikes (p. 56): "a Melee weapon or an Unarmed Strike"; Divine Favor: "Your attacks
     // with weapons deal an extra 1d4 Radiant damage on a hit."
     const more = [
@@ -8042,7 +8377,9 @@ function run(
               : [],
           )
         : []),
+      ...modifiersOn(e, c.id).flatMap(({ modifier: m }) => (m.next_hit ? [m.next_hit] : [])),
       ...(force?.charged ? [force.charged] : []),
+      ...(band?.together ? [band.together] : []),
       ...suffered(c, t),
       ...boosted(c, t, options.element),
     ];
@@ -8136,7 +8473,7 @@ function run(
         bonus: (sundered ? 5 : 0) + versus,
         foe,
         parry: [
-          (melee ? parryOf(t) : null) ?? guardOf(t) ?? shieldOf(t) ?? [],
+          (melee ? parryOf(t) : null) ?? guardOf(t, c) ?? shieldOf(t) ?? [],
           subclasses.guard(t),
         ].flat(),
         boost: own.boost,
@@ -8182,6 +8519,7 @@ function run(
       c.horde = [...(c.horde ?? []), from];
     }
     if (hit.hit) t.hit_by = [...(t.hit_by ?? []), c.id];
+    if (hit.hit) e.marks = e.marks.filter((m) => !(m.on === c.id && m.modifier?.next_hit));
     // Absorb Elements (P38): "the first time you hit".
     if (hit.hit && melee && current()?.id === c.id)
       e.marks = e.marks.filter(
@@ -8200,6 +8538,13 @@ function run(
     e.marks = e.marks.filter((m) => m !== mark && m !== sundered && !once.includes(m));
     if (hit.hit && savage) c.riders_used.push("savage-attacker");
     if (hit.hit && force) c.riders_used.push("charged");
+    if (hit.hit && band) c.riders_used.push("together");
+    if (hit.hit && traitWith(defOf(ctx, c), "together")) {
+      for (const x of e.combatants) {
+        if (x !== c && x.monster === c.monster && alliesOf(e, x.id, c))
+          x.banded = [...new Set([...(x.banded ?? []), t.id])];
+      }
+    }
     const rollMsg = message("attack.roll", {
       total: hit.total,
       ac: hit.target_ac,
@@ -8238,6 +8583,17 @@ function run(
         }),
       );
       let instances = [...hit.instances];
+      // Sacred Weapon (P38): it "can deal Radiant damage", so it does when that hurts more.
+      const holy = modifiersOn(e, c.id).find(
+        ({ modifier: m }) => m.hallows?.attack === attackName,
+      )?.modifier.hallows;
+      if (holy) {
+        const gets = (d: DamageInstance) =>
+          adjustDamage(d, encounterCombatant(e, t.id, ctx).defenses).amount;
+        const [first, ...rest] = instances;
+        const other = first && { ...first, type: holy.type };
+        if (first && other && gets(other) > gets(first)) instances = [other, ...rest];
+      }
       // Smother: it can hold its target "instead of dealing damage" (P31).
       const other = line?.brings?.find((x) => x.instead);
       const smothers =
@@ -8358,6 +8714,7 @@ function run(
         );
       if (line) afterTouching(c, t, line, melee, hurt);
       if (melee) strikesBack(t, c);
+      if (options.by_reaction) stopsShort(c, t, options.by_reaction);
       if (line?.on_hit) itemHits(c, t, line, hit, target.hp, thrown);
       // Superior Hunter's Prey: "when you deal damage to a creature marked by your Hunter's Mark".
       if (isPrey(c, t) && Object.keys(taken).length) c.prey = t.id;
@@ -8472,6 +8829,13 @@ function run(
       if (at) monsterSave(t, found.name, save, at);
     }
     return left;
+  };
+  /** No Farther (P38): "On a hit, that creature's Speed is 0 until the end of the turn." */
+  const stopsShort = (c: EncounterCombatant, t: EncounterCombatant, name: string): void => {
+    const found = monsterDef(ctx, c).reactions.find((x) => x.name === name);
+    if (found?.reacts?.to !== "enters" || outOfFight(ctx, t)) return;
+    const modifiers = [ModifierSchema.parse({ speed_zero: true })];
+    special.apply(c, t, [{ ...EMPTY, until: "end_of_turn", modifiers }], { label: name });
   };
   /** Someone hit it: a reaction that uses another of its abilities (Reflexive Antennae; P31). */
   const struck = (t: EncounterCombatant, by: EncounterCombatant): void => {
@@ -8762,6 +9126,12 @@ function run(
       }
       return;
     }
+    // "If you hit a creature" (SRD p. 90): Cleave is against a second one, so it also comes after a
+    // hit that dropped the first (our change).
+    if (mastery === "cleave" && line.kind === "melee" && !cleaving && !c.cleave_used) {
+      c.cleave = { attack: line.name, target: t.id };
+      notes.push(message("mastery.cleave", { name: c.name, target: t.name, attack: line.name }));
+    }
     if (outOfFight(ctx, t) || t.defeated) return;
     if (mastery === "vex" && dealt) {
       e.masteries.push({ mastery: "vex", by: c.id, on: t.id, ends: until("end") });
@@ -8790,9 +9160,6 @@ function run(
         notes.push(message("mastery.push", { name: c.name, target: t.name }));
         displace(t, c, 10);
       }
-    } else if (mastery === "cleave" && line.kind === "melee" && !cleaving && !c.cleave_used) {
-      c.cleave = { attack: line.name, target: t.id };
-      notes.push(message("mastery.cleave", { name: c.name, target: t.name, attack: line.name }));
     }
   };
   /** Leading Evasion covers whoever makes the same save beside a Bard (P53; our addition). */
@@ -10246,7 +10613,7 @@ function run(
           const t = targets[index] as EncounterCombatant;
           const melee = spell.mechanics?.attack === "melee";
           return [
-            (melee ? parryOf(t) : null) ?? guardOf(t) ?? shieldOf(t) ?? [],
+            (melee ? parryOf(t) : null) ?? guardOf(t, c) ?? shieldOf(t) ?? [],
             subclasses.guard(t),
           ].flat();
         },
@@ -13087,6 +13454,126 @@ function run(
     );
     return worst;
   };
+  /**
+   * Can't Stop (P38): while it is upset, "DC 13 Wisdom save each time this could trigger, or it must
+   * use it". Whether it has to.
+   */
+  const cantStop = (x: EncounterCombatant): boolean => {
+    const trait = traitWith(defOf(ctx, x), "upsets");
+    if (!trait?.upsets || !conditionsOf(ctx, x).has("upset")) return false;
+    const view = encounterCombatant(e, x.id, ctx);
+    const save = rollSavingThrow(view, "wis", trait.upsets.dc, { rng, decide, why: trait.name });
+    notes.push(
+      message("effect.repeat_save", { name: x.name, label: trait.name, save: saveText(save) }),
+    );
+    return !save.success;
+  };
+  /** It is Bloodied, or saw the other one hurt: upset, until someone calms it (P38). */
+  const upsetBy = (c: EncounterCombatant): void => {
+    if (!traitWith(defOf(ctx, c), "upsets")) return;
+    const { bloodied } = encounterCombatant(e, c.id, ctx);
+    for (const x of e.combatants) {
+      const trait = traitWith(defOf(ctx, x), "upsets");
+      if (!trait?.upsets || outOfFight(ctx, x) || conditionsOf(ctx, x).has("upset")) continue;
+      if (x.id === c.id ? !bloodied : !canSee(e, ctx, x, c)) continue;
+      const undo = { by: "others" as const, skill: "persuasion" as const, dc: trait.upsets.calm };
+      special.apply(x, x, [{ ...EMPTY, conditions: ["upset"], undo }], { label: trait.name });
+    }
+  };
+  let carrying = false;
+  /** Take the Wound (P38): someone near `c` takes all of this damage instead. */
+  const woundTaken = (
+    c: EncounterCombatant,
+    given: Extract<PlayAction, { type: "damage" }>,
+  ): boolean => {
+    if (carrying || toTake(c, given) <= 0) return false;
+    for (const x of inTurnOrder()) {
+      if (x.monster === null || x.id === c.id || x.worn_out || !hasReaction(x)) continue;
+      const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "wound");
+      if (found?.reacts?.to !== "wound" || !canSee(e, ctx, x, c)) continue;
+      if ((feetApart(ctx, x, c) ?? Number.POSITIVE_INFINITY) > found.reacts.within) continue;
+      const has = { name: x.name, reaction: found.name, target: c.name };
+      if (!cantStop(x)) {
+        if (!alliesOf(e, x.id, c)) continue;
+        const by = damager?.id ?? null;
+        const about = { moment: "attack_hits", by, target: c.id, feature: found.name } as const;
+        const question = message("decision.takes_wound", has);
+        const view = encounterCombatant(e, x.id, ctx);
+        if (!decide(decision("monster_reaction", view, question, true, { about }))) continue;
+      }
+      x.used.reaction = true;
+      notes.push(message("reaction.takes_wound", has));
+      rng.note?.({ kind: "takes_hit", by: x.id, for: c.id, dice: [], why: found.name });
+      const { hp, temp_hp } = encounterCombatant(e, x.id, ctx);
+      const room = hp + temp_hp - 1;
+      const most = toTake(x, given);
+      if (most >= room) x.worn_out = true;
+      carrying = true;
+      if (room > 0) applyTo(x, [most < room ? given : { type: "damage", amount: room }]);
+      carrying = false;
+      return true;
+    }
+    return false;
+  };
+  /** Feel It (P38): whoever hurt `c` feels as much of it, up to 20. */
+  const feltBy = (c: EncounterCombatant, by: EncounterCombatant, dealt: number): void => {
+    if (e.round === 0 || outOfFight(ctx, by)) return;
+    for (const x of inTurnOrder()) {
+      if (x.monster === null || x.id === c.id || x.id === by.id || !hasReaction(x)) continue;
+      const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "wounds");
+      if (found?.reacts?.to !== "wounds" || !found.save || !canSee(e, ctx, x, by)) continue;
+      const { within, most } = found.reacts;
+      if ((feetApart(ctx, x, by) ?? Number.POSITIVE_INFINITY) > within) continue;
+      if (cantStop(x)) {
+        x.used.reaction = true;
+        notes.push(message("reaction.uses", { name: x.name, reaction: found.name }));
+      } else if (alliesOf(e, x.id, by) || !reactsWith(x, found.name, by)) continue;
+      const average = Math.min(most, dealt);
+      const damage = [{ average, dice: null, bonus: 0, type: "psychic" as const }];
+      const was = damager;
+      damager = x;
+      monsterSave(x, found.name, { ...found.save, damage }, by);
+      damager = was;
+    }
+  };
+  /** A forced spark (P38): what the raw magic in `c` does as its turn starts. */
+  const sparks = (c: EncounterCombatant): void => {
+    for (const x of e.effects.filter((y) => y.target === c.id && y.condition === "sparked")) {
+      const from = e.combatants.find((y) => y.id === x.source);
+      if (!from || outOfFight(ctx, c)) return;
+      const d6 = rng.int(1, 6);
+      rng.note?.({ kind: "bonus_die", by: c.id, dice: [d6], total: d6, why: x.label });
+      const was = damager;
+      damager = from;
+      if (d6 <= 2) {
+        const far = (y: EncounterCombatant) => feetApart(ctx, c, y) ?? Number.POSITIVE_INFINITY;
+        const [next] = e.combatants
+          .filter((y) => y.id !== c.id && y.position && !outOfFight(ctx, y))
+          .filter((y) => inReach(e, ctx, c, y))
+          .sort((a, b) => far(a) - far(b));
+        if (next) {
+          rng.note?.({ kind: "because", by: c.id, dice: [], why: x.label });
+          const { parts } = rollDamage([{ dice: "3d6", bonus: 0, type: "lightning" }], { rng });
+          const instances = parts.map((p) => ({ amount: p.total, type: p.type }));
+          const told = { label: x.label, name: next.name, dealt: dealtMsg(instances) };
+          notes.push(message("effect.turn_damage", told));
+          applyTo(next, [{ type: "damage", instances }]);
+        }
+      } else if (d6 <= 4) {
+        const ways = [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => ({ x: i, y: j })));
+        const around = ways.filter((way) => way.x || way.y);
+        const at = rng.int(1, 8);
+        rng.note?.({ kind: "bonus_die", by: c.id, dice: [at], total: at, why: x.label });
+        displace(c, from, 15, "push", around[at - 1]);
+        applyTo(c, [{ type: "add_condition", condition: "prone" }]);
+      } else if (d6 === 6) {
+        const modifier = ModifierSchema.parse({ next_hit: { dice: "4d6", type: "lightning" } });
+        const ends = { at: "end" as const, of: c.id, count: 1, skip_current: false };
+        addModifiers(c, from.id, x.label, [{ modifier, ends }], false);
+      }
+      damager = was;
+    }
+  };
   /** Damage it takes, kept for what a whole turn's damage leads to (P31). */
   const hurt = (
     c: EncounterCombatant,
@@ -13131,6 +13618,7 @@ function run(
   ): void => {
     const now = encounterCombatant(e, c.id, ctx);
     if (before.hp > 0 && now.hp === 0) turnInto(c);
+    if (now.hp < before.hp) upsetBy(c);
     // Misty Escape: it "uses Shape-Shift to become mist", or is destroyed when it can't. Either way
     // it doesn't fight on (P32).
     const own = c.monster === null ? null : ownMonsterDef(ctx, c);
@@ -13170,6 +13658,21 @@ function run(
           notes.push(message("monster.dies", { name: c.name }));
         }
       }
+    }
+    // The Heart Answers (P38): "when it becomes Bloodied".
+    const answers = def.reactions.find((x) => x.reacts?.to === "bloodied");
+    if (answers?.save?.area && now.bloodied && !before.bloodied && !outOfFight(ctx, c)) {
+      const { save } = answers;
+      const size = save.area?.size ?? 5;
+      const near = e.combatants.filter(
+        (x) =>
+          x.id !== c.id &&
+          !outOfFight(ctx, x) &&
+          inReach(e, ctx, c, x, size) &&
+          !special.misfit(c, x, save.targets, answers.name),
+      );
+      if (near.length && reactsWith(c, answers.name, null))
+        for (const x of near) monsterSave(c, answers.name, save, x);
     }
     const split = def.reactions.find((x) => x.reacts?.to === "split");
     if (split?.reacts?.to === "split" && hasReaction(c)) {
@@ -13296,6 +13799,7 @@ function run(
         const save = trait.save;
         if (trait.trigger !== "turn_start" || !save?.area) continue;
         if (conditionsOf(ctx, x).has("incapacitated")) continue;
+        if (trait.feigns && ctx.settings?.undeceived?.includes(t.id)) continue;
         const d = feetApart(ctx, x, t);
         if (d === null || d > save.area.size || swallowedApart(e, x.id, t.id)) continue;
         monsterSave(x, trait.name, save, t);
@@ -13655,7 +14159,7 @@ function run(
       }
       checkReaction(ctx, e, c, refuse);
       canAct(c);
-      spendDaily(c, action.ability, dailyUses(ctx, c, action.ability), action.ability);
+      spendDaily(c, dailyKey(ctx, c, action.ability), dailyUses(ctx, c, action.ability), action.ability);
       c.used.reaction = true;
       const half = spaceOf(ctx, c) / 2;
       e.zones.push(
@@ -13790,6 +14294,23 @@ function run(
       refuse(message("refusal.hasnt_recharged", { name: c.name, ability: line.name }));
     const mine = e.effects.filter((x) => x.source === c.id && !x.tied_to);
     const grappled = mine.filter((x) => x.condition === "grappled");
+    if (deed.do === "mend") {
+      const t = find(action.target ?? c.id);
+      if (t.defeated || !alliesOf(e, t.id, c) || !inReach(e, ctx, c, t, 5)) {
+        no();
+        return;
+      }
+    }
+    // Drink (P38): "willing", which its own people are.
+    if (deed.do === "drink") {
+      const t = find(action.target ?? "");
+      const own = t.monster !== null && deed.monsters.includes(t.monster);
+      const near = inReach(e, ctx, c, t, deed.feet);
+      if (!own || outOfFight(ctx, t) || !alliesOf(e, t.id, c) || !near) {
+        no();
+        return;
+      }
+    }
     if (deed.do === "move") {
       if (deed.after_bloodied && !c.bloodlust) {
         no();
@@ -13842,8 +14363,9 @@ function run(
       const able =
         x !== c &&
         alliesOf(e, x.id, c) &&
-        x.monster !== null &&
-        deed.monsters.includes(x.monster) &&
+        (!deed.monsters || (x.monster !== null && deed.monsters.includes(x.monster))) &&
+        (deed.feet === undefined ||
+          ((feetApart(ctx, c, x) ?? 0) <= deed.feet && !conditionsOf(ctx, x).has("deafened"))) &&
         !outOfFight(ctx, x) &&
         !conditionsOf(ctx, x).has("incapacitated") &&
         hasReaction(x);
@@ -13882,13 +14404,32 @@ function run(
       special.apply(c, t, [deed.effect], { label: line.name });
       return;
     }
+    // "Up to two allies" (P38): the second comes with the same Bonus Action.
+    const goesOn = c.orders?.ability === line.name ? c.orders : null;
+    if (deed.do === "command" && goesOn) {
+      const x = find(action.ally ?? "");
+      if (goesOn.told.length >= (deed.count ?? 1) || goesOn.told.includes(x.id)) {
+        no();
+        return;
+      }
+      canAct(c);
+      goesOn.told.push(x.id);
+      if (!action.attack) x.used.reaction = true;
+      notes.push(message("reaction.calls", { name: c.name, reaction: line.name, ally: x.name }));
+      return;
+    }
     // Part of its Multiattack, it costs nothing more (the Roper's Reel).
     const part = !!own && action.multiattack === true;
-    if (!(part && c.used.action)) {
+    // Sacred Weapon (P38): "part of an attack", so it costs nothing, but its action is still to come.
+    if (deed.do === "hallow") {
+      onTurn(c, "act");
+      canAct(c);
+      if (c.used.action) refuse(message("refusal.already_used_action_turn", { name: c.name }));
+    } else if (!(part && c.used.action)) {
       takeAction(c, line.name, !own);
       if (part) c.attacks_left = encounterCombatant(e, c.id, ctx).attacks_per_action;
     }
-    spendDaily(c, line.name, dailyUses(ctx, c, line.name), line.name);
+    spendDaily(c, dailyKey(ctx, c, line.name), dailyUses(ctx, c, line.name), line.name);
     if (line.recharge) c.expended.push(line.name);
     notes.push(message("monster.uses", { name: c.name, label: line.name }));
     switch (deed.do) {
@@ -13949,14 +14490,84 @@ function run(
         // The attack uses the Reaction itself, and the caller makes the move right after this.
         const x = find(action.ally ?? "");
         if (!action.attack && !deed.called) x.used.reaction = true;
+        if (deed.count) c.orders = { ability: line.name, told: [x.id] };
         const told = { name: c.name, reaction: line.name, ally: x.name };
         notes.push(message("reaction.calls", told));
+        break;
+      }
+      case "mend": {
+        const t = find(action.target ?? c.id);
+        let amount = deed.hp;
+        let { ends } = deed;
+        if (deed.pool) {
+          // A pool for the day (Lay On Hands of a Paladin): what is missing, as far as it goes.
+          const left = deed.hp - (c.daily_used[line.name] ?? 0);
+          const { hp, max_hp: most, conditions } = encounterCombatant(e, t.id, ctx);
+          // Ending Poisoned is a choice: not when it can't be paid for, and Hit Points come first for
+          // someone who is down.
+          const cures = left >= deed.pool.ends + (hp > 0 ? 0 : 1);
+          ends = cures ? deed.ends.filter((x) => conditions.includes(x)) : [];
+          const cost = ends.length ? deed.pool.ends : 0;
+          amount = Math.min(left - cost, most - hp);
+          if (amount < 0 || amount + cost <= 0) {
+            no();
+            return;
+          }
+          c.daily_used[line.name] = (c.daily_used[line.name] ?? 0) + cost + amount;
+        }
+        const told = { name: c.name, label: line.name, target: t.name, amount };
+        notes.push(message("monster.mends", told));
+        if (amount) mends(t, amount);
+        for (const condition of ends)
+          cure(t, condition, message("why.cured", { label: line.name }));
+        break;
+      }
+      case "hallow": {
+        const { attack, bonus, type } = deed;
+        const modifier = ModifierSchema.parse({ hallows: { attack, bonus, type } });
+        const ends = special.endOf(c, c, "ten_minutes");
+        addModifiers(c, c.id, line.name, [{ modifier, ends }], false);
+        notes.push(message("monster.hallows", { name: c.name, label: line.name, bonus, attack }));
+        break;
+      }
+      case "drink": {
+        const t = find(action.target ?? "");
+        const { total: amount, rolls } = roll(deed.dice, rng);
+        rng.note?.({ kind: "item", by: c.id, dice: rolls, total: amount, why: line.name });
+        notes.push(message("monster.drinks", { name: c.name, target: t.name }));
+        const was = damager;
+        damager = c;
+        const { taken } = measured(t, () =>
+          applyTo(t, [{ type: "damage", instances: [{ amount, type: deed.type }] }]),
+        );
+        damager = was;
+        const got = Object.values(taken).reduce((a, b) => a + b, 0);
+        if (got) {
+          mends(c, got);
+          notes.push(message("monster.feeds", { name: c.name, amount: got }));
+        }
+        break;
+      }
+      case "refresh": {
+        applyTo(c, [{ type: "set_temp_hp", amount: deed.temp_hp, replace: false }]);
+        const told = { name: c.name, label: line.name, target: c.name, amount: deed.temp_hp };
+        notes.push(message("monster.bolsters", told));
+        if (action.regains !== undefined) {
+          const spent = c.daily_used[action.regains] ?? 0;
+          const spell = lookup(ctx.catalog.spells, action.regains.split("#").at(-1) ?? "");
+          if (!spent || !spell) {
+            no();
+            return;
+          }
+          c.daily_used[action.regains] = spent - 1;
+          notes.push(message("monster.refreshes", { name: c.name, spell: spell.name }));
+        }
         break;
       }
       case "nestle": {
         const t = find(action.target ?? "");
         const item = magicOn(t).find((x) => x.id === action.item);
-        if (!item || nestledIn(e, c.id) || t === c || (feetApart(ctx, c, t) ?? 0) > 5) {
+        if (!item || nestledIn(e, c.id) || t === c || !inReach(e, ctx, c, t, 5)) {
           no();
           return;
         }
@@ -13979,7 +14590,7 @@ function run(
         const item = magicOn(t).find((x) => x.id === action.item);
         const near = nest
           ? nest.target === t.id && nest.item === action.item
-          : deed.do === "gnaw" && t !== c && (feetApart(ctx, c, t) ?? 0) <= 5;
+          : deed.do === "gnaw" && t !== c && inReach(e, ctx, c, t, 5);
         if (!item || !near) {
           no();
           return;
@@ -14085,7 +14696,19 @@ function run(
           mine.length < deed.most;
         if (!fits || !t.position) fail(message("refusal.no_corpse", { target: t.name, label }));
         t.risen = true;
-        bringOne(c, deed.monster, t.position, label);
+        bringOne(c, deed.monster, t.position, label, deed.follows ? { turn: "after_caster" } : {});
+        break;
+      }
+      case "stabilize": {
+        const t = find(action.target ?? "");
+        const { hp } = encounterCombatant(e, t.id, ctx);
+        const near = inReach(e, ctx, c, t, deed.feet);
+        if (t.monster !== null || hp > 0 || !near || outOfFight(ctx, t)) {
+          no();
+          return;
+        }
+        notes.push(message("reaction.uses", { name: c.name, reaction: line.name }));
+        applyTo(t, [{ type: "stabilize" }]);
         break;
       }
       case "animate": {
@@ -14118,16 +14741,15 @@ function run(
           (!canSee(e, ctx, c, t) || (feetApart(ctx, c, t) ?? 0) > deed.feet);
         const unaware =
           deed.feet === undefined && !canSee(e, ctx, t, c) && conditionsOf(ctx, t).has("deafened");
-        if (outOfFight(ctx, t) || (t !== c && (far || unaware))) {
+        if (outOfFight(ctx, t) || (t !== c && (deed.feet === 0 || far || unaware))) {
           no();
           return;
         }
-        const rolled = roll(
-          `${deed.temp_hp.dice}${deed.temp_hp.bonus ? `+${deed.temp_hp.bonus}` : ""}`,
-          rng,
-        );
-        const amount = rolled.total;
-        rng.note?.({ kind: "item", by: c.id, dice: rolled.rolls, total: amount, why: line.name });
+        const { dice, bonus } = deed.temp_hp;
+        const rolled = dice ? roll(`${dice}${bonus ? `+${bonus}` : ""}`, rng) : null;
+        const amount = rolled?.total ?? bonus;
+        if (rolled)
+          rng.note?.({ kind: "item", by: c.id, dice: rolled.rolls, total: amount, why: line.name });
         applyTo(t, [{ type: "set_temp_hp", amount, replace: false }]);
         const ends = special.endOf(c, t, deed.until ?? "start_of_mine");
         addModifiers(
@@ -14603,14 +15225,28 @@ function run(
       ? 1
       : encounterCombatant(e, c.id, ctx).attacks_per_action;
   };
+  /** Stoop (P38): one attack comes with its Dash or Disengage, after a run. */
+  const stoops = (c: EncounterCombatant): void => {
+    if (c.monster === null) return;
+    const rule = monsterDef(ctx, c).bonus_actions.find((a) => a.stoops)?.stoops;
+    if (!rule) return;
+    c.granted_attacks = { attack: rule.attack, count: 1, run: rule.feet };
+    // "Her jump distance is doubled until the end of the turn."
+    c.long_jumps = true;
+  };
   /** One attack a feature granted this turn (Flurry of Blows, War Priest). */
-  const spendGranted = (c: EncounterCombatant, attack: string): void => {
+  const spendGranted = (c: EncounterCombatant, attack: string, t: EncounterCombatant): void => {
     onTurn(c, "attack");
     const granted = c.granted_attacks;
     if (!granted || granted.count === 0)
       refuse(message("refusal.no_granted_attacks_left", { name: c.name }));
     if (granted && !isGranted(granted.attack, attack))
       fail(message("refusal.granted_attacks_are", { attack: granted.attack }));
+    if (granted?.run && t.position) {
+      const run = chargedFeet([...(c.run ?? [])], spaceOf(ctx, c), t.position, spaceOf(ctx, t));
+      if (run < granted.run)
+        fail(message("refusal.needs_run", { name: c.name, feet: granted.run, target: t.name }));
+    }
     if (granted && granted.count > 0) granted.count -= 1;
   };
   /** What an attack roll, or a saving throw it forces, does for `c`'s Rage: only against an enemy. */
@@ -15176,6 +15812,15 @@ function run(
       e.order = [];
       reorder(e, ctx);
       for (const c of e.combatants) resetTurn(c);
+      for (const c of e.combatants)
+        if (c.position && traitWith(defOf(ctx, c), "stands_guard")) c.post = { ...c.position };
+      // "two d20s rolled in advance" (Prescience; P38).
+      for (const c of e.combatants) {
+        const trait = traitWith(defOf(ctx, c), "foresees");
+        if (!trait?.foresees) continue;
+        c.foretold = Array.from({ length: trait.foresees }, () => rng.int(1, 20));
+        rng.note?.({ kind: "foretold", by: c.id, dice: [...c.foretold], why: trait.name });
+      }
       e.turn = 0;
       const first = skipToActive(e, ctx, notes, false);
       notes.push(message("turn.starts", { round: 1, name: first.name }));
@@ -15526,6 +16171,7 @@ function run(
         const more = (c.extra_special?.[kind] ?? 0) + speed - plain;
         c.extra_special = { ...c.extra_special, [kind]: more };
       } else c.extra_movement += speed;
+      if (action.bonus_action) stoops(c);
       notes.push(
         message("action.dash", {
           name: c.name,
@@ -15706,6 +16352,7 @@ function run(
       const c = find(action.id);
       takeAction(c, "Disengage", action.bonus_action);
       c.disengaged = true;
+      if (action.bonus_action) stoops(c);
       notes.push(message("action.disengage", { name: c.name }));
       break;
     }
@@ -15781,7 +16428,7 @@ function run(
       if (d !== null && d > 5)
         refuse(message("refusal.feet_away_unarmed_strike", { target: t.name, d }));
       reachThrough(c, t);
-      if (action.granted) spendGranted(c, "Unarmed Strike");
+      if (action.granted) spendGranted(c, "Unarmed Strike", t);
       else spendAttack(c, action.reaction);
       extendRage(c, t); // "Force an enemy to make a saving throw"
       // Dexterous Attacks: "you can use your Dexterity modifier instead of your Strength modifier
@@ -15793,7 +16440,7 @@ function run(
       const ability =
         action.save ?? likelierSave(target, "str", "dex");
       const avoids = action.option === "grapple" ? "grappled" : "prone";
-      const against = action.shove === "push" ? [] : [avoids];
+      const against = action.shove === "push" ? ["moved"] : [avoids];
       const save = rollSavingThrow(target, ability, dc, { rng, decide, against });
       result = save;
       notes.push(
@@ -15971,6 +16618,33 @@ function run(
       if (prone) applyTo(t, [{ type: "add_condition", condition: "prone" }]);
       notes.push(message("monster.undoes", { name: c.name, target: t.name, label: x.label }));
       endEffect(x, message("why.undone"));
+      break;
+    }
+    case "weak_spot": {
+      const c = find(action.id);
+      const t = find(action.target);
+      const trait = traitWith(defOf(ctx, t), "weak_spot");
+      const rule = trait?.weak_spot;
+      const key = trait?.name ?? "";
+      const able =
+        rule &&
+        ctx.settings?.weak_spot === "known" &&
+        !alliesOf(e, c.id, t) &&
+        !outOfFight(ctx, t) &&
+        !conditionsOf(ctx, t).has("deafened") &&
+        (feetApart(ctx, c, t) ?? 0) <= rule.feet &&
+        (t.daily_used[key] ?? 0) < rule.times;
+      if (!rule || !able) return fail(message("refusal.no_weak_spot", { name: t.name }));
+      takeAction(c, "weak spot");
+      t.daily_used[key] = (t.daily_used[key] ?? 0) + 1;
+      const view = { ...encounterCombatant(e, t.id, ctx), legendary_resistance: 0 };
+      const save = rollSavingThrow(view, rule.ability, rule.dc, { rng, decide, why: key });
+      notes.push(message("monster.weak_spot", { by: c.name, name: t.name, save: saveText(save) }));
+      if (!save.success) {
+        const modifier = ModifierSchema.parse({ no_spells: true, no_legendary: true });
+        const ends = special.endOf(t, t, "end_of_mine");
+        addModifiers(t, c.id, key, [{ modifier, ends }], false);
+      }
       break;
     }
     case "sever": {
@@ -16848,7 +17522,7 @@ function run(
                 (then.via === undefined || x.action === then.via),
             ) ?? fail(message("refusal.cant_cast_action", { name: c.name, spell: spell.name }));
           c.cast_this_turn = afterCast(c.cast_this_turn, thisCast);
-          spendDaily(c, line.action, line.action_per_day, line.action);
+          spendDaily(c, line.action_key, line.action_per_day, line.action);
           spendDaily(c, `${line.action}#${line.spell}`, line.per_day, spell.name);
           if (line.recharge) c.expended.push(line.action);
           const components = lineComponents(c, line, spell);
@@ -17196,7 +17870,7 @@ function run(
         fail(message("refusal.no_granted_attacks_left", { name: c.name }));
       if (action.granted) {
         // An attack a feature granted this turn (Flurry of Blows), without spending an action.
-        spendGranted(c, action.attack);
+        spendGranted(c, action.attack, t);
       } else if (action.cleave) {
         // SRD "Cleave": after a melee hit with this weapon, an attack against a second creature
         // within 5 feet of the first, once per turn; it isn't one of the Attack action's attacks.
@@ -17209,7 +17883,7 @@ function run(
         if (from.target === t.id) fail(message("refusal.cleave_attack_against_second"));
         // "a second creature within 5 feet of the first" (SRD p. 90; our addition).
         const first = e.combatants.find((x) => x.id === from.target);
-        if (!first || (feetApart(ctx, first, t) ?? 0) > 5)
+        if (!first || !isBeside(ctx, first, t))
           fail(message("refusal.cleave_attack_beside_first"));
         c.cleave = null;
         c.cleave_used = true;
@@ -17229,7 +17903,7 @@ function run(
           fail(message("refusal.no_horde", told));
         const near = same.some((x) => {
           const first = e.combatants.find((y) => y.id === x.target);
-          return first && first.id !== t.id && (feetApart(ctx, first, t) ?? 0) <= 5;
+          return first && first.id !== t.id && isBeside(ctx, first, t);
         });
         if (!near || c.attacked_ids?.includes(t.id)) fail(message("refusal.horde_target"));
         c.features_used.push("horde-breaker");
@@ -17288,6 +17962,15 @@ function run(
         if (action.opportunity && spareHeads(ctx, c) > 0)
           c.head_reactions = (c.head_reactions ?? 0) + 1;
         else spendAttack(c, reaction, line?.pact_weapon === true);
+        if (action.by_reaction) {
+          const own = c.monster === null ? undefined : monsterDef(ctx, c).reactions;
+          const found = own?.find((x) => x.name === action.by_reaction);
+          const does = found?.reacts;
+          const uses = does?.to === "enters" || does?.to === "ally_drops" ? does.uses : null;
+          if (!action.reaction || uses !== action.attack)
+            fail(message("refusal.no_deed", { name: c.name, ability: action.by_reaction }));
+          notes.push(message("reaction.uses", { name: c.name, reaction: action.by_reaction }));
+        }
         if (light && !reaction) c.light_attacks.push(action.attack);
       }
       // Open Hand Technique: "Whenever you hit a creature with an attack granted by your Flurry
@@ -17301,7 +17984,7 @@ function run(
         if (!rules.includes("open_hand_technique"))
           fail(message("refusal.no_open_hand_technique", { name: c.name }));
       }
-      spendDaily(c, action.attack, dailyUses(ctx, c, action.attack), action.attack);
+      spendDaily(c, dailyKey(ctx, c, action.attack), dailyUses(ctx, c, action.attack), action.attack);
       const thrown = action.thrown ? plainWeapon(c, action.attack) : null;
       result = attackOn(c, t, action.attack, action);
       // A thrown weapon leaves the hand: one less to throw (our addition).
@@ -17345,7 +18028,14 @@ function run(
             : message("refusal.economy_used_turn", { name: c.name, what: cost }),
         );
       const attacksGiven = !part && action.multiattack && cost === "action" && !readied;
-      spendDaily(c, action.ability, dailyUses(ctx, c, action.ability), action.ability);
+      spendDaily(c, dailyKey(ctx, c, action.ability), dailyUses(ctx, c, action.ability), action.ability);
+      // Failing Breath (P38): "Never two turns in a row."
+      const dear = defOf(ctx, c)?.actions.find((a) => a.name === action.ability);
+      if (dear?.rests) {
+        if (c.rested?.[dear.name] === e.round - 1)
+          refuse(message("refusal.hasnt_recharged", { name: c.name, ability: dear.name }));
+        c.rested = { ...c.rested, [dear.name]: e.round };
+      }
       if (line?.sweeps) result = sweepThrough(c, user, line, action.path);
       else {
         const targets = line
@@ -17373,6 +18063,11 @@ function run(
         }
         startsBoiling(c, action.ability);
         result = saveEffectOn(c, user, action.ability, targets, action.cover, !!action.area);
+      }
+      if (dear?.costs_hp) {
+        const key = `uses:${dear.name}`;
+        c.daily_used[key] = (c.daily_used[key] ?? 0) + 1;
+        if (c.daily_used[key] > dear.costs_hp.free) spendLife(c, dear.name, dear.costs_hp.hp);
       }
       if (!readied) c.used[cost] = true;
       // It takes the place of so many attacks, or none, of the Multiattack it belongs to.
@@ -18306,11 +19001,19 @@ function run(
     case "cast": {
       const c = find(action.id);
       canAct(c);
-      const spell =
+      const spell = asCastBy(
+        ctx,
+        c,
         lookup(ctx.catalog.spells, action.spell) ??
-        fail(message("refusal.unknown_spell", { spell: action.spell }));
+          fail(message("refusal.unknown_spell", { spell: action.spell })),
+      );
       if (lastingSays(e, c.id, "befuddled")) fail(message("refusal.befuddled", { name: c.name }));
       if (highest.deadened(c)) fail(message("refusal.antimagic", { name: c.name }));
+      // Weak Spot (P38).
+      if (lastingSays(e, c.id, "no_spells"))
+        refuse(message("refusal.no_spells_now", { name: c.name }));
+      if (conditionSays(ctx, c, "no_harm") && hurts(spell))
+        refuse(message("refusal.no_harm", { name: c.name }));
       if (subclasses.stolenFrom(c, action.spell))
         fail(message("refusal.stolen", { name: c.name, spell: spell.name }));
       if (action.from_double) comesHome = subclasses.standsIn(c, spell, action.targets ?? []);
@@ -18480,7 +19183,11 @@ function run(
       const plainCast = minds ? psychicSpell(changed) : changed;
       // Divine Intervention and the like cast it with a use of their own, not with a slot (P22).
       const free = action.free ? freeCast(c, spell, action.free, slot_level) : null;
-      wordsCast = free?.key.endsWith(":focus-points") === true;
+      spokenOnly =
+        !!line &&
+        !!monsterDef(ctx, c)[line.section].find((x) => x.name === line?.action)?.casts?.spoken;
+      wordsCast = spokenOnly || free?.key.endsWith(":focus-points") === true;
+      preys = preysWith(c, line?.action);
       if (free?.magic_action) what = "action";
       if (free?.bonus_action) what = "bonus_action";
       if (free?.key.endsWith(":mantle-command")) subclasses.majesty(c);
@@ -18488,7 +19195,7 @@ function run(
         refuse(message("refusal.not_in_shadow", { name: c.name, feature: free.name }));
       }
       // "provided that you can speak, and the target can hear you" (P37)
-      if (free?.heard) {
+      if (free?.heard || spokenOnly) {
         const deaf = (action.targets ?? []).map(find).find((t) => !hears(t));
         if (deaf) fail(message("refusal.cant_hear", { name: deaf.name, caster: c.name }));
       }
@@ -18524,7 +19231,9 @@ function run(
         (action.unbound || free?.blessed ? { duration: "1 minute", concentration: false } : null);
       const lasting: SpellDef = lasts
         ? { ...plainCast, duration: lasts.duration, concentration: lasts.concentration }
-        : plainCast;
+        : spokenOnly
+          ? { ...plainCast, components: "" }
+          : plainCast;
       // Psionic Sorcery (Aberrant Sorcery; P53): no Verbal or Somatic components, and Material ones
       // only when the spell uses them up or they have a price.
       const costly = /\bM\b.*(\bGP\b|consume)/i.exec(lasting.components)?.[0] ?? "";
@@ -18735,7 +19444,7 @@ function run(
         // A refused action throws, and the working copy of the encounter is dropped.
         if (sequel) return;
         if (!line || (released && releasing?.held)) return;
-        spendDaily(c, line.action, line.action_per_day, line.action);
+        spendDaily(c, line.action_key, line.action_per_day, line.action);
         spendDaily(c, `${line.action}#${line.spell}`, line.per_day, spell.name);
         if (line.recharge) c.expended.push(line.action);
       };
@@ -19041,7 +19750,9 @@ function run(
   // A charge is a move "immediately before the hit": anything else in between ends it (P31).
   if ("id" in action && action.type !== "move") {
     const c = e.combatants.find((x) => x.id === action.id);
-    if (c?.run && !(action.type === "deed" && !c.run.length)) delete c.run;
+    // Stoop (P38) asks how far it moved "this turn", so for its creature the run lasts until the turn ends.
+    const stooping = c?.monster && monsterDef(ctx, c).bonus_actions.some((a) => a.stoops);
+    if (c?.run && !stooping && !(action.type === "deed" && !c.run.length)) delete c.run;
   }
   // A High Jump lasts until its jumper does something else, and only a move counts as a run-up.
   for (const c of e.combatants) {
@@ -19138,7 +19849,9 @@ function run(
     if (x.monster !== null) x.daily_used[r.key] = (x.daily_used[r.key] ?? 0) + 1;
     else play(x, { type: "use_feature", key: r.key });
     notes.push(
-      r.reroll_advantage
+      r.reroll_plain
+        ? message("reaction.reroll_plain", { name: x.name, feature: r.name })
+        : r.reroll_advantage
         ? message("reaction.reroll_advantage", { name: x.name, feature: r.name })
         : r.reroll
           ? message("reaction.reroll", {
@@ -19340,6 +20053,7 @@ function ownMonsterDef(ctx: EncounterContext, c: EncounterCombatant): MonsterDef
           fail(message("refusal.unknown_monster", { monster: c.monster ?? "" })),
         ctx.settings?.origin,
         ctx.settings?.insects,
+        ctx.settings,
       );
   const more = extraHitPoints(def, c, ctx.catalog);
   if (s?.lacks || s?.abilities) return animated(def, s);
@@ -19400,6 +20114,10 @@ export function characterRef(ctx: EncounterContext, c: EncounterCombatant): Char
   );
 }
 
+/** Whether a spell makes an attack roll or deals damage. */
+const hurts = ({ id, mechanics: m }: SpellDef): boolean =>
+  !!m?.attack || !!m?.damage.length || id === "power-word-kill";
+
 /** Whether any of its conditions has this rule (Heavy Limbs: `no_reactions`). */
 export const conditionSays = (
   ctx: EncounterContext,
@@ -19411,6 +20129,7 @@ export const conditionSays = (
     | "no_actions"
     | "no_verbal"
     | "no_teleport"
+    | "no_harm"
     | "curse",
 ): boolean =>
   [...conditionsOf(ctx, c)].some((id) => lookup(ctx.catalog.conditions, id)?.[rule] === true);
@@ -19634,7 +20353,7 @@ const SOLID: ReadonlySet<string> = new Set([
 /** What mist from Shape-Shift can't do either: "the vampire can't take any actions" (P32). */
 const ACTIONS: ReadonlySet<string> = new Set([
   ...["dash", "disengage", "dodge", "hide", "help", "search", "study", "influence", "ready"],
-  ...["escape", "undo", "sever", "wake", "take_shape", "move_zone", "lift", "recover"],
+  ...["escape", "undo", "sever", "wake", "weak_spot", "take_shape", "move_zone", "lift", "recover"],
 ]);
 
 const TOO_LATE: ReadonlySet<string> = new Set([
@@ -19665,6 +20384,7 @@ function resetTurn(c: EncounterCombatant): void {
   delete c.bounded;
   delete c.first_action;
   delete c.hastened;
+  delete c.orders;
   delete c.leaps;
   delete c.run;
   delete c.owed;
@@ -20087,6 +20807,29 @@ export function feetApart(
   return gridDistance(a.position, spaceOf(ctx, a), b.position, spaceOf(ctx, b));
 }
 
+/** Whether one is within 5 feet of the other. Someone who has left the map is beside nobody on it. */
+export function isBeside(
+  ctx: EncounterContext,
+  a: EncounterCombatant,
+  b: EncounterCombatant,
+): boolean {
+  if (!a.position !== !b.position) return false;
+  return (feetApart(ctx, a, b) ?? 0) <= 5;
+}
+
+/** Whether `a` can touch or reach `b`: near enough, and not behind Total Cover (SRD p. 179; P38). */
+const inReach = (
+  e: Encounter,
+  ctx: EncounterContext,
+  a: EncounterCombatant,
+  b: EncounterCombatant,
+  feet = Number.POSITIVE_INFINITY,
+): boolean => {
+  if (a.id === b.id) return true;
+  const d = feetApart(ctx, a, b);
+  return d !== null && d <= feet && coverBetween(e, ctx, a, b).degree !== "total";
+};
+
 /** The space of a combatant that has a position. */
 function gridSpace(ctx: EncounterContext, c: EncounterCombatant): GridSpace {
   const space = { position: c.position as GridPoint, size: spaceOf(ctx, c) };
@@ -20101,6 +20844,9 @@ function sensesOf(e: Encounter, ctx: EncounterContext, c: EncounterCombatant): S
   const through = e.zones
     .filter((z) => z.by === c.id && (z.clear_to_caster || (shaded && z.spell === "darkness")))
     .map((z) => z.id);
+  // Knows the Fog (P38).
+  const fog_sight = traitWith(defOf(ctx, c), "fog_sight")?.fog_sight;
+  if (fog_sight) return { ...lentSenses(e, ctx, c, own), sees_through: through, fog_sight };
   if (through.length) return { ...lentSenses(e, ctx, c, own), sees_through: through };
   return lentSenses(e, ctx, c, own);
 }
@@ -20434,8 +21180,21 @@ export function dailyUses(
 ): number | null {
   const def = statBlockOf(ctx, c);
   if (!def) return null;
-  const all = [...def.actions, ...def.bonus_actions, ...def.reactions, ...def.legendary_actions];
+  const all = [
+    ...def.actions,
+    ...def.bonus_actions,
+    ...def.reactions,
+    ...def.legendary_actions,
+    ...def.traits,
+  ];
   return all.find((a) => a.name === name)?.per_day ?? null;
+}
+
+/** What those uses are counted by: its own name, or the pool that it shares with others (P38). */
+export function dailyKey(ctx: EncounterContext, c: EncounterCombatant, name: string): string {
+  const def = statBlockOf(ctx, c);
+  const all = def ? [...def.actions, ...def.bonus_actions, ...def.reactions] : [];
+  return all.find((a) => a.name === name)?.pool ?? name;
 }
 
 export type Cover = "half" | "three_quarters" | "total";
@@ -20823,7 +21582,9 @@ export function moverOf(
     return known;
   };
   const fears =
-    conditionsOf(ctx, c).has("frightened") && !shrugsOff(e, c.id, "frightened")
+    conditionsOf(ctx, c).has("frightened") &&
+    !shrugsOff(e, c.id, "frightened") &&
+    !traitWith(defOf(ctx, c), "undaunted")
       ? e.effects.flatMap((x) => {
           const source =
             x.target === c.id && x.condition === "frightened" && x.source

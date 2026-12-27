@@ -1,0 +1,148 @@
+{
+  "id": "lightning-scholar",
+  "name": "Lightning Scholar",
+  "source": "arbanis",
+  "description": "A wizard who wakes raw magic in people, whether they want it or not. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid (Human, Wizard)",
+  "alignment": "Neutral Evil",
+  "armor_class": 15,
+  "initiative": 2,
+  "hit_points": 82,
+  "hit_dice": "15d8+15",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 9,
+    "dex": 14,
+    "con": 12,
+    "int": 18,
+    "wis": 10,
+    "cha": 12
+  },
+  "saving_throws": {
+    "str": -1,
+    "dex": 2,
+    "con": 1,
+    "int": 7,
+    "wis": 3,
+    "cha": 1
+  },
+  "skills": {
+    "arcana": 10,
+    "medicine": 3
+  },
+  "senses": "Passive Perception 10",
+  "passive_perception": 10,
+  "languages": "Common, Elvish",
+  "cr": "6",
+  "xp": 2300,
+  "proficiency_bonus": 3,
+  "multiattack": 3,
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The scholar makes three Raw Current attacks."
+    },
+    {
+      "name": "Raw Current",
+      "text": "_Melee or Ranged Attack Roll:_ +7, reach 5 ft. or range 120 ft. _Hit:_ 14 (3d6 + 4) Lightning damage.",
+      "attack": {
+        "kind": "melee_or_ranged",
+        "bonus": 7,
+        "reach": 5,
+        "range": "120",
+        "damage": [
+          {
+            "average": 14,
+            "dice": "3d6",
+            "bonus": 4,
+            "type": "lightning"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Force the Spark",
+      "recharge": "5–6",
+      "text": "_Constitution Saving Throw:_ DC 15, one creature within 60 feet. _Failure:_ 27 (6d8) Lightning damage, and raw magic wakes in the target for 1 minute. At the start of each of its turns, the target rolls 1d6. On a 1–2, the nearest other creature takes 10 (3d6) Lightning damage. On a 3–4, the target is thrown 15 feet in a random direction and has the Prone condition. On a 5, loose things float. On a 6, its next hit this turn deals an extra 14 (4d6) Lightning damage. The target repeats the save at the end of each of its turns, ending the effect on itself on a success. _Success:_ Half damage only.",
+      "save": {
+        "ability": "con",
+        "dc": 15,
+        "on_success": "half",
+        "range": 60,
+        "damage": [
+          {
+            "average": 27,
+            "dice": "6d8",
+            "type": "lightning"
+          }
+        ],
+        "effects": [
+          {
+            "conditions": [
+              "sparked"
+            ],
+            "until": "minute",
+            "repeats": "turn"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spellcasting",
+      "text": "The scholar casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 15): At Will: Detect Magic, Mage Hand. 2/Day Each: Lightning Bolt, Mage Armor (included in AC). 1/Day Each: Dimension Door, Telekinesis.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 15,
+        "attack_bonus": 7,
+        "spells": [
+          {
+            "spell": "detect-magic"
+          },
+          {
+            "spell": "mage-hand"
+          },
+          {
+            "spell": "lightning-bolt",
+            "per_day": 2
+          },
+          {
+            "spell": "mage-armor",
+            "per_day": 2,
+            "note": "included in AC"
+          },
+          {
+            "spell": "dimension-door",
+            "per_day": 1
+          },
+          {
+            "spell": "telekinesis",
+            "per_day": 1
+          }
+        ]
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "Protective Magic (2/Day)",
+      "per_day": 2,
+      "text": "The scholar casts Counterspell or Shield in response to that spell's trigger, using Intelligence as the spellcasting ability.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 15,
+        "attack_bonus": null,
+        "spells": [
+          {
+            "spell": "counterspell"
+          },
+          {
+            "spell": "shield"
+          }
+        ]
+      }
+    }
+  ]
+}

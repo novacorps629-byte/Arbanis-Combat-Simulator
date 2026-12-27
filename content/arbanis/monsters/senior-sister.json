@@ -1,0 +1,129 @@
+{
+  "id": "senior-sister",
+  "name": "Senior Sister",
+  "source": "arbanis",
+  "description": "A Weird Sister who knows some things before they happen. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid",
+  "alignment": "Neutral",
+  "armor_class": 17,
+  "initiative": 3,
+  "hit_points": 115,
+  "hit_dice": "21d8+21",
+  "speed": {
+    "walk": 40
+  },
+  "abilities": {
+    "str": 10,
+    "dex": 16,
+    "con": 12,
+    "int": 13,
+    "wis": 18,
+    "cha": 12
+  },
+  "saving_throws": {
+    "str": 0,
+    "dex": 6,
+    "con": 1,
+    "int": 1,
+    "wis": 7,
+    "cha": 1
+  },
+  "skills": {
+    "insight": 10,
+    "perception": 7,
+    "persuasion": 4
+  },
+  "senses": "Passive Perception 20",
+  "passive_perception": 20,
+  "languages": "Common plus one other language",
+  "cr": "5",
+  "xp": 1800,
+  "proficiency_bonus": 3,
+  "multiattack": 3,
+  "traits": [
+    {
+      "name": "Truth Sense",
+      "text": "The Sister has Advantage on Wisdom (Insight) checks to determine whether a creature is lying or to discern its motives."
+    },
+    {
+      "name": "Uncanny Observation",
+      "text": "The Sister has a bonus to her Passive Perception equal to her Proficiency Bonus, which is included."
+    },
+    {
+      "name": "Prescience",
+      "text": "The Sister has two d20s rolled in advance. Before a roll, she can replace any attack roll, saving throw, or ability check made by herself or a creature she can see with one of them. Each is used once, and only one per turn.",
+      "foresees": 2
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The Sister makes three Open Hand attacks. She can replace one attack with a use of Weird Words."
+    },
+    {
+      "name": "Open Hand",
+      "text": "_Melee Attack Roll:_ +6, reach 5 ft. _Hit:_ 12 (2d8 + 3) Bludgeoning damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 6,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 12,
+            "dice": "2d8",
+            "bonus": 3,
+            "type": "bludgeoning"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Weird Words",
+      "text": "The Sister casts one of the following spells, using Wisdom as the spellcasting ability (spell save DC 15). The spells are only words and no magic: they can't be stopped with Counterspell, and a creature that can't hear the Sister is immune to them: 2/Day Each: Command, Charm Person, Zone of Truth. 1/Day Each: Dissonant Whispers, Hold Person, Suggestion.",
+      "casts": {
+        "ability": "wis",
+        "save_dc": 15,
+        "attack_bonus": 7,
+        "spoken": true,
+        "spells": [
+          {
+            "spell": "command",
+            "per_day": 2
+          },
+          {
+            "spell": "charm-person",
+            "per_day": 2
+          },
+          {
+            "spell": "zone-of-truth",
+            "per_day": 2
+          },
+          {
+            "spell": "dissonant-whispers",
+            "per_day": 1
+          },
+          {
+            "spell": "hold-person",
+            "per_day": 1
+          },
+          {
+            "spell": "suggestion",
+            "per_day": 1
+          }
+        ]
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "Read the Blow",
+      "text": "_Trigger:_ A creature the Sister can see hits her with an attack roll. _Response:_ The Sister adds 3 to her AC against that attack, possibly causing it to miss.",
+      "reacts": {
+        "to": "hit",
+        "ac": 3,
+        "sees": true
+      }
+    }
+  ]
+}

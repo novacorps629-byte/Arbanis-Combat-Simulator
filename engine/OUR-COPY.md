@@ -997,6 +997,61 @@ What the monsters of the second batch (D178) do that nothing before them did. Th
 
 The tests are in `test/rules/arbanis-creatures.rules.js` and `test/rules/templates.rules.js`, outside the engine.
 
+### The creatures of Arbanis, batch 3 (P38, 2026-12-26)
+
+What the 19 people of the third batch (D178) and the six that Allen approved on 26 December 2026 do that nothing before them did. Their stat blocks are in `content/arbanis/monsters`.
+
+- **Traits:** `saves_from`, `sleepless`, `more_reactions`, `foresees` (dice rolled before the fight), `attuned`, `last_stand`, `fog_sight`, `save_aura`, `weak_spot`, `lucky`, `focused` and `together` (Fight as One).
+- **Deeds:** `mend` (with a pool for the day), `hallow`, `drink` and `refresh`. `command` can tell only some monsters, more than one of them, or let them move only part of their Speed.
+- **Reactions:** `ally_hit`, `guards` (also as a Shield that lasts), `passes_hit`, `ally_drops`, `wound`, `wounds`, `enters`, `bloodied` and `ally_fails`.
+- **On a hit or a failed save:** `feeds`, `once_a_turn`, `spends_reaction`, `lacks`, `next_hit`, `no_spells`, and the condition flag `no_harm`.
+- **Casting:** `spoken` words are no magic, `when_bloodied`, `pool` for uses that several abilities share, and `at_home`.
+- **Settings:** `weak_spot` and `home`, set outside the engine with `weakSpot.known` and `archmage.home`.
+- **Simplified:**
+  - Fight as One counts the hits of other guards since the end of the attacking guard's own last turn.
+  - Prescience is rolled at the start of the fight. Weak Spot does nothing unless it is known, and Dispel Magic at will nothing away from home.
+  - Take the Wound and the like: that someone "never dies" is only told. Modify Memory does nothing in a fight.
+  - What touches or reaches one creature needs a way there (`inReach`): not past Total Cover, such as a wall. That goes for Lay On Hands, Drink, Someone Else's Blood, the arc of Force the Spark, The Heart Answers, and a wickmite's Nestle and Gnaw.
+  - A spell with a casting time of a Bonus Action costs one in these stat blocks too, so it stands among the Bonus Actions.
+  - `sees` on a Reaction to a hit: only against an attacker whom the creature sees (Read the Blow).
+  - A creature may also let go of a spell that shuts in its last enemies, the box of a Forcecage or a Resilient Sphere, as it may for Banishment (D233).
+  - Fog sight treats every heavily obscured square as fog, but not magical Darkness.
+  - An attack that knocks out does so to characters. A monster at 0 Hit Points is out of the fight either way.
+  - Drink is only from Raiders and Leaders, who are always willing.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/traits.ts`, `src/services/encounter.ts`, `src/services/monster-effects.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules/arbanis-people.rules.js` and `test/rules/arbanis-creatures.rules.js`, outside the engine.
+
+### The creatures of Arbanis, batch 4 (P38, 2026-12-26)
+
+What the great foes of the fourth batch (D178) do that nothing before them did. Their stat blocks are in `content/arbanis/monsters`.
+
+- **Traits:** `honors` (At Their Word), `stands_guard`, `undaunted`, `feigns` (False Face), `estranged` (Radiant damage that is Necrotic away from home) and `weakening`.
+- **Actions:** `costs_hp`, `rests` (never two turns in a row) and `preys` (Disadvantage for those who were marked). `legendary_resistance.hp` is what each use costs.
+- **When it dies:** `dims`, what the Desert Raider Leader's death takes from those who are attuned within 60 feet. Allen added it on 27 December 2026. It has no save and needs no line to the leader.
+- **Deeds:** `stabilize`, and `raise` with `follows`, for whoever acts right after its turn.
+- **Reactions:** `rerolls`, for a hit or for any success on a D20 Test. With Advantage or Disadvantage only the die that counted is rolled again (SRD p. 8).
+- **On a failed save:** `feeds_share`, `ends_on: source_damage`, `count` for several targets, and the condition flag `spares_source`.
+- **Settings:** `marked`, `sworn`, `undeceived`, `champion` and `whisperer`, set outside the engine with `vampire.marked`, `dragon.sworn`, `falseFace.immune`, `champion.home`, and `whisperer.fewer`, `whisperer.fed` and `whisperer.face`.
+- **Simplified:**
+  - The Old Vampire is out of the fight at 0 Hit Points, as the sheet says.
+  - Everyone refuses The Offer, and everyone makes the save against "Why Did You Come?".
+  - The Dying Elder Dragon doesn't spend its last 20 Hit Points on Legendary Resistance.
+  - The Undead Champion always leaves whom he drops alive.
+  - "Are You Sure?" and the brass dragon's Reaction come at the first success they fit.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/traits.ts`, `src/services/encounter.ts`, `src/services/monster-effects.ts`, `src/services/options.ts`: the rules.
+- `src/index.ts`: `standsGuard`, for Opportunity Attacks.
+- `src/messages/en.ts`: the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules/arbanis-great-foes.rules.js` and `test/rules/arbanis-creatures.rules.js`, outside the engine.
+
 ## Canon changes to the Weird Sisterhood (26 December 2026)
 
 Allen's canon changed, and Allen chose to bring it in.
@@ -1020,3 +1075,8 @@ The options already listed only creatures within 5 feet of the first one (page 9
 - `src/messages/en.ts`: the line that says why.
 
 The test is in `test/rules/stress-corrections.rules.js`.
+
+It also comes after a hit that dropped the first creature, because the rule only asks for a hit. Once the first creature has left the map, nobody counts as beside it, for Cleave and for Horde Breaker.
+
+- `src/services/encounter.ts`: `isBeside`, and Cleave before the check for a defeated target.
+- `src/services/options.ts`: the same in the list of targets.

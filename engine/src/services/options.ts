@@ -357,7 +357,8 @@ export function combatantOptions(
       .filter((x) => (self || x.id !== c.id) && !x.defeated && !outOfFight(ctx, x))
       .filter((x) => x.id === c.id || !behindTotalCover(x))
       .map((x, i) => ({ x, i, d: x.id === c.id ? 0 : feetApart(ctx, from, x) }))
-      .filter(({ d }) => range === null || d === null || d <= range);
+      .filter(({ d }) => range === null || d === null || d <= range)
+      .filter(({ x }) => !near || !near.position === !x.position);
     const rank = (x: EncounterCombatant) => (x.id === c.id ? 2 : alliesOf(e, x.id, c) ? 1 : 0);
     rows.sort(
       (a, b) =>
@@ -735,7 +736,7 @@ export function combatantOptions(
         line.action_per_day === null
           ? null
           : {
-              left: line.action_per_day - (c.daily_used[line.action] ?? 0),
+              left: line.action_per_day - (c.daily_used[line.action_key] ?? 0),
               max: line.action_per_day,
             },
       ].filter((x) => x !== null);
@@ -854,15 +855,16 @@ export function combatantOptions(
   const def = statBlockOf(ctx, c);
   if (def) {
     const daily = (name: string) => {
-      const max = [...def.actions, ...def.bonus_actions, ...def.reactions].find(
+      const own = [...def.actions, ...def.bonus_actions, ...def.reactions].find(
         (a) => a.name === name,
-      )?.per_day;
-      return max ? { left: max - (c.daily_used[name] ?? 0), max } : null;
+      );
+      const max = own?.per_day;
+      return max ? { left: max - (c.daily_used[own.pool ?? name] ?? 0), max } : null;
     };
     for (const line of view.save_actions) {
       const targets: TargetSpec = line.area
         ? { kind: "area", count: null, range: line.range ?? null, ids: [], area: line.area }
-        : creature(line.range ?? null, candidates(line.range ?? null), null);
+        : creature(line.range ?? null, candidates(line.range ?? null), line.targets?.count ?? null);
       save_actions.push(
         entry(
           {

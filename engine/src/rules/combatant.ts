@@ -153,6 +153,8 @@ export interface Combatant {
   readonly roll_modes?: readonly RollModeEffect[];
   /** Advantage on saves against these conditions for a while (Protection from Poison; P22). */
   readonly save_against?: readonly string[];
+  /** A 1 on its d20 is rolled again (Lucky; P38). */
+  readonly luck?: boolean;
   /** Dice that heal it count as their highest number (Beacon of Hope; P22). */
   readonly heals_most?: boolean;
   /** It has Heroic Inspiration to spend (a character's; the caller takes it away). */
@@ -440,6 +442,8 @@ export interface RollReaction {
   readonly against: boolean;
   /** Countercharm (SRD p. 33; P26): reroll the failed save with Advantage. */
   readonly reroll_advantage?: boolean;
+  /** Nobody Is Forced (P38): reroll the failed save as it was rolled. */
+  readonly reroll_plain?: boolean;
   readonly used?: (amount: number, reroll?: HitReroll) => void;
 }
 
@@ -470,6 +474,12 @@ export type Decide = ((decision: Decision) => boolean) & {
   readonly dooms?: (attacker: Combatant, target: Combatant) => boolean;
   /** An attack roll that misses is made again: who allows it, and with what (Rally the Corps; P38). */
   readonly rallies?: (attacker: Combatant) => { by: string; feature: string } | null;
+  /** A success on a D20 Test is rolled again: who has it so (Are You Sure?; P38). */
+  readonly again?: (
+    roller: Combatant,
+    kind: ReactableRoll["kind"],
+    hits?: Combatant,
+  ) => { by: string; feature: string } | null;
   /** How an attack roll came out. */
   readonly attacked?: (
     attacker: Combatant,
@@ -595,8 +605,19 @@ function balance<T extends { mode: RollMode; reasons: string[]; reason_messages:
   };
 }
 
+/** Lucky (P38): "When you roll a 1 on the d20 of a D20 Test, reroll it and use the new roll." */
+function luckier(roll: D20Roll, rng: Rng): D20Roll {
+  if (roll.d20 !== 1 || !roll.rolls.length) return roll;
+  const again = rng.int(1, 20);
+  const others = [...roll.rolls];
+  others.splice(others.indexOf(1), 1);
+  const pick = roll.mode === "advantage" ? Math.max : Math.min;
+  return { ...roll, rolls: [...roll.rolls, again], d20: pick(again, ...others) };
+}
+
 /** Trance of Order (Clockwork Sorcery; P53): "you can treat a roll of 9 or lower on the d20 as a 10". */
-export function orderly(c: Combatant, roll: D20Roll): D20Roll {
+export function orderly(c: Combatant, first: D20Roll, rng?: Rng): D20Roll {
+  const roll = rng && c.luck ? luckier(first, rng) : first;
   return c.rules.includes("trance_of_order") && roll.d20 < 10 ? { ...roll, d20: 10 } : roll;
 }
 
@@ -733,7 +754,7 @@ export function lastingDice(
 export function othersReact(roll: ReactableRoll, what: Message, decide: Decide, rng: Rng): number {
   let total = roll.total;
   for (const r of decide.reactions?.(roll) ?? []) {
-    if (r.reroll_advantage) continue;
+    if (r.reroll_advantage || r.reroll_plain) continue;
     const succeeds = total >= roll.target;
     // Only on the outcome it changes: a subtraction on a success, an addition on a failure.
     if (r.sign < 0 !== succeeds) continue;
@@ -1336,6 +1357,24 @@ function lowDie(roll: D20Roll) {
   return { low, counts };
 }
 
+/** Rolls the die that counts again, and only that one of the two (SRD p. 8). */
+export function rollAgain(
+  roll: D20Roll,
+  total: number,
+  rng: Rng,
+): { roll: D20Roll; total: number; again: number; from: number } {
+  const kept = roll.rolls.indexOf(roll.d20);
+  const again = rng.int(1, 20);
+  const rolls = roll.rolls.map((d, i) => (i === kept ? again : d));
+  const d20 =
+    kept < 0 || roll.mode === "normal"
+      ? again
+      : roll.mode === "advantage"
+        ? Math.max(...rolls)
+        : Math.min(...rolls);
+  return { roll: { ...roll, rolls, d20 }, total: total - roll.d20 + d20, again, from: roll.d20 };
+}
+
 /** Rolls the lower die again: with Advantage "you can reroll only one" of the two (SRD p. 8). */
 export function rollLowAgain(
   roll: D20Roll,
@@ -1566,7 +1605,7 @@ export function makeAttack(
     modes: [...(options.modes ?? []), ...before.modes],
     balanced: before.balanced,
   });
-  let roll = orderly(attacker, d20Or(before.d20, effective.mode, rng));
+  let roll = orderly(attacker, d20Or(before.d20, effective.mode, rng), rng);
   let total = roll.d20 + line.attack_bonus + bonus;
   total += lastingDice(attacker, "attack", line.ability, before.dice, rng);
   let critical_miss = roll.d20 === 1;
@@ -1649,9 +1688,14 @@ export function makeAttack(
   };
   tryRally();
   let critical_on_hit = effective.critical_on_hit;
-  const reroll = hit
+  let reroll = hit
     ? rerollHit(attacker, target, { d20: roll.d20, total }, what, decide, rng)
     : null;
+  const doubted = hit && !reroll ? (decide.again?.(attacker, "attack", target) ?? null) : null;
+  if (doubted) {
+    const { again, from, ...now } = rollAgain(roll, total, rng);
+    reroll = { ...doubted, from, again, d20: now.roll.d20 };
+  }
   if (reroll) {
     total += reroll.d20 - roll.d20;
     roll = { ...roll, d20: reroll.d20 };
@@ -1993,7 +2037,7 @@ export function rollSavingThrow(
     decide,
   );
   const resolved = balance(resolveMode(mode, [...reasons, ...before.modes]), before.balanced);
-  let roll = orderly(combatant, d20Or(before.d20, resolved.mode, rng));
+  let roll = orderly(combatant, d20Or(before.d20, resolved.mode, rng), rng);
   const dice = [...roll.rolls];
   // The Dragon of a Starry Form (Circle of the Stars; our addition).
   if (
@@ -2034,7 +2078,7 @@ export function rollSavingThrow(
     const kind = focus === null ? "indomitable" : "feature_choice";
     if (decide(decision(kind, combatant, question, dc - bonus - reroll - lasting <= 20))) {
       indomitable = true;
-      roll = orderly(combatant, rollD20({ mode: resolved.mode, rng }));
+      roll = orderly(combatant, rollD20({ mode: resolved.mode, rng }), rng);
       dice.push(...roll.rolls);
       total = roll.d20 + bonus + reroll + lasting;
     }
@@ -2051,7 +2095,7 @@ export function rollSavingThrow(
     const can = dc - bonus - lasting <= 20;
     if (decide(decision("disciplined_survivor", combatant, question, can))) {
       const more = indomitable ? (reroll ?? 0) : 0;
-      roll = orderly(combatant, rollD20({ mode: resolved.mode, rng }));
+      roll = orderly(combatant, rollD20({ mode: resolved.mode, rng }), rng);
       dice.push(...roll.rolls);
       total = roll.d20 + bonus + more + lasting;
     }
@@ -2068,7 +2112,7 @@ export function rollSavingThrow(
       against,
     };
     for (const r of decide.reactions?.(reactable) ?? []) {
-      if (!r.reroll_advantage) continue;
+      if (!r.reroll_advantage && !r.reroll_plain) continue;
       const question = message("decision.roll_reaction", {
         name: r.by.name,
         feature: r.name,
@@ -2085,8 +2129,9 @@ export function rollSavingThrow(
         total,
       } as const;
       if (!decide(decision("roll_reaction", r.by, question, !r.against, { about }))) continue;
-      countercharmed = true;
-      roll = orderly(combatant, rollD20({ mode: "advantage", rng }));
+      countercharmed = !r.reroll_plain;
+      const again = r.reroll_plain ? resolved.mode : "advantage";
+      roll = orderly(combatant, rollD20({ mode: again, rng }), rng);
       dice.push(...roll.rolls);
       const more = indomitable ? (reroll ?? 0) : 0;
       total = roll.d20 + bonus + more + lasting;
@@ -2130,6 +2175,11 @@ export function rollSavingThrow(
     total = roll.d20 + change;
   }
   const undone = undoing === "fail";
+  if (total >= dc && !undone && decide.again?.(combatant, "save")) {
+    const now = rollAgain(roll, total, rng);
+    ({ roll, total } = now);
+    dice.push(now.again);
+  }
   const fails = total < dc || undone;
   const legendary = fails && resist(total);
   // Ring of Evasion (our addition): "When you fail a Dexterity saving throw while wearing the ring,
@@ -2221,7 +2271,7 @@ export function rollDeathSave(
   const before = reactBefore({ kind: "save", roller: c, dc, mode: () => mode }, what, decide);
   const resolved = balance(resolveMode(mode, [...before.modes]), before.balanced).mode;
   let bonus = lent + lastingDice(c, "save", null, before.dice, rng);
-  let roll = orderly(c, d20Or(before.d20, resolved, rng));
+  let roll = orderly(c, d20Or(before.d20, resolved, rng), rng);
   const dice = [...roll.rolls];
   const total = () => roll.d20 + bonus + modifiers.trained + modifiers.tired;
   // A 1 fails and a 20 succeeds whatever the total; Defy Death's 18 or 19 counts as a 20, and a
@@ -2564,7 +2614,7 @@ export function rollAbilityCheck(
     decide,
   );
   const resolved = balance(resolveMode(mode, [...reasons, ...before.modes]), before.balanced);
-  let roll = orderly(combatant, d20Or(before.d20, resolved.mode, rng));
+  let roll = orderly(combatant, d20Or(before.d20, resolved.mode, rng), rng);
   const dice = [...roll.rolls];
   // Reliable Talent: "treat a d20 roll of 9 or lower as a 10" with a proficient skill.
   const reliable =
@@ -2643,6 +2693,11 @@ export function rollAbilityCheck(
       decide,
       rng,
     );
+  }
+  if (dc !== null && total >= dc && decide.again?.(combatant, "check")) {
+    const now = rollAgain(roll, total, rng);
+    ({ roll, total } = now);
+    dice.push(now.again);
   }
   const luck =
     dc !== null && total < dc
@@ -2737,6 +2792,8 @@ export interface MonsterSpellLine {
   readonly per_day: number | null;
   /** Uses per day of the action, shared by its spells ("Divine Aid (2/Day)"). */
   readonly action_per_day: number | null;
+  /** What those are counted by: the action's name, or the pool that it shares (P38). */
+  readonly action_key: string;
   /** The action's Recharge (`5–6`), if any. */
   readonly recharge: string | null;
   /** A restriction from the stat block ("self only"), not enforced. */
@@ -2766,6 +2823,8 @@ export function monsterSpells(monster: MonsterDef): MonsterSpellLine[] {
         level: s.level,
         per_day: s.per_day,
         action_per_day: action.per_day,
+        /** What its uses are counted by: its own name, or the pool that it shares (P38). */
+        action_key: action.pool ?? action.name,
         recharge: action.recharge,
         note: s.note,
       })),
@@ -2875,6 +2934,7 @@ export function combatantFromMonster(
         ...(a.advantage ? { advantage: a.advantage } : {}),
         ...(a.spares_held ? { spares_held: true } : {}),
         ...(a.busy ? { busy: a.busy } : {}),
+        ...(a.when_bloodied ? { when_bloodied: true } : {}),
         ...(a.on_hit ? { brings: a.on_hit } : {}),
         ...(a.spell_attack ? { spell_attack: true } : {}),
       },
@@ -2941,6 +3001,8 @@ export function combatantFromMonster(
       : Math.max(0, resistanceUses - (state.legendary_resistance_used ?? 0));
   const max = Math.max(0, (state.max_hp ?? monster.hit_points) - (state.max_hp_lost ?? 0));
   const hp = Math.min(state.hp ?? max, max);
+  // It doesn't spend its last Hit Points on it (Dying Elder Dragon; P38).
+  const affordable = !resistance?.hp || hp > resistance.hp ? resistanceLeft : 0;
   const petrified = !!state.conditions?.includes("petrified");
   return {
     name: monster.name,
@@ -2981,11 +3043,14 @@ export function combatantFromMonster(
     save_actions: saveActions,
     condition_rolls: table ? conditionRolls(state.conditions ?? [], table) : NO_CONDITION_ROLLS,
     legendary_actions: legendaryActions,
-    legendary_resistance: resistanceLeft,
+    legendary_resistance: affordable,
     size: monster.size.split(" ")[0]?.toLowerCase() || null,
     space: spaceForSize(monster.size.split(" ")[0]),
     // The Assassin's Evasion trait works like the Rogue's feature.
-    rules: monster.traits.some((t) => t.name === "Evasion") ? ["evasion"] : [],
+    rules: [
+      ...(monster.traits.some((t) => t.name === "Evasion") ? (["evasion"] as const) : []),
+      ...(monster.traits.some((t) => t.sleepless) ? (["sleepless"] as const) : []),
+    ],
     proficient_skills: Object.keys(monster.skills),
     spell_damage: [],
     inspiration_die: null,

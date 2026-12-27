@@ -1,0 +1,195 @@
+{
+  "id": "waking-elder-dragon-silver",
+  "name": "Waking Elder Dragon (Silver)",
+  "source": "arbanis",
+  "description": "An elder dragon who has slept long enough. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Gargantuan",
+  "creature_type": "Dragon",
+  "alignment": "Neutral",
+  "armor_class": 19,
+  "initiative": 6,
+  "hit_points": 263,
+  "hit_dice": "17d20+85",
+  "speed": {
+    "walk": 30,
+    "fly": 60,
+    "swim": 30
+  },
+  "abilities": {
+    "str": 25,
+    "dex": 10,
+    "con": 20,
+    "int": 18,
+    "wis": 18,
+    "cha": 20
+  },
+  "saving_throws": {
+    "str": 7,
+    "dex": 6,
+    "con": 5,
+    "int": 4,
+    "wis": 10,
+    "cha": 5
+  },
+  "skills": {
+    "history": 10,
+    "insight": 16,
+    "perception": 10
+  },
+  "immunities": [
+    "cold"
+  ],
+  "senses": "Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 20",
+  "passive_perception": 20,
+  "languages": "Common, Draconic",
+  "cr": "17",
+  "xp": 18000,
+  "proficiency_bonus": 6,
+  "multiattack": 3,
+  "traits": [
+    {
+      "name": "Legendary Resistance (3/Day)",
+      "text": "If the dragon fails a saving throw, it can choose to succeed instead."
+    },
+    {
+      "name": "Guardian",
+      "text": "While the dragon is within 30 feet of the spot it guards, it can't be moved or have the Prone condition, and a creature within its reach that moves closer to that spot provokes an Opportunity Attack from it.",
+      "stands_guard": 30
+    },
+    {
+      "name": "When It Dies",
+      "trigger": "death",
+      "text": "_Constitution Saving Throw:_ DC 19, each creature in a 120-foot Emanation originating from the dragon. _Failure:_ 45 (10d8) Force damage. _Success:_ Half damage.",
+      "save": {
+        "ability": "con",
+        "dc": 19,
+        "on_success": "half",
+        "damage": [
+          {
+            "average": 45,
+            "dice": "10d8",
+            "type": "force"
+          }
+        ],
+        "area": {
+          "shape": "emanation",
+          "size": 120,
+          "width": 5
+        }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The dragon makes three Rend attacks."
+    },
+    {
+      "name": "Rend",
+      "text": "_Melee Attack Roll:_ +13, reach 15 ft. _Hit:_ 16 (2d8 + 7) Slashing damage plus 7 (2d6) Cold damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 13,
+        "reach": 15,
+        "damage": [
+          {
+            "average": 16,
+            "dice": "2d8",
+            "bonus": 7,
+            "type": "slashing"
+          },
+          {
+            "average": 7,
+            "dice": "2d6",
+            "type": "cold"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Breath",
+      "recharge": "5–6",
+      "text": "_Dexterity Saving Throw:_ DC 19, each creature in a 90-foot Cone. _Failure:_ 63 (14d8) Cold damage. _Success:_ Half damage.",
+      "save": {
+        "ability": "dex",
+        "dc": 19,
+        "on_success": "half",
+        "damage": [
+          {
+            "average": 63,
+            "dice": "14d8",
+            "type": "cold"
+          }
+        ],
+        "area": {
+          "shape": "cone",
+          "size": 90,
+          "width": 5
+        }
+      }
+    }
+  ],
+  "legendary_text": "Legendary Action Uses: 2. Immediately after another creature's turn, the dragon can expend a use to take one of the following actions. The dragon regains all expended uses at the start of each of its turns.",
+  "legendary_uses": {
+    "uses": 2
+  },
+  "legendary_resistance": {
+    "uses": 3
+  },
+  "legendary_actions": [
+    {
+      "name": "\"Go Back\"",
+      "once_per_round": true,
+      "text": "_Strength Saving Throw:_ DC 21, each creature of the dragon's choice in a 15-foot Emanation originating from it. _Failure:_ 14 (2d6 + 7) Bludgeoning damage, and the target is pushed up to 30 feet straight away from the dragon. _Failure or Success:_ The dragon can't take this action again until the start of its next turn.",
+      "save": {
+        "ability": "str",
+        "dc": 21,
+        "damage": [
+          {
+            "average": 14,
+            "dice": "2d6",
+            "bonus": 7,
+            "type": "bludgeoning"
+          }
+        ],
+        "area": {
+          "shape": "emanation",
+          "size": 15,
+          "width": 5
+        },
+        "targets": {
+          "enemies": true
+        },
+        "effects": [
+          {
+            "push": 30
+          }
+        ]
+      }
+    },
+    {
+      "name": "Rend",
+      "text": "The dragon makes one Rend attack.",
+      "attacks": [
+        "Rend"
+      ]
+    },
+    {
+      "name": "\"Why Did You Come?\"",
+      "once_per_round": true,
+      "text": "_Wisdom Saving Throw:_ DC 19, one creature within 60 feet. _Failure:_ 18 (4d8) Psychic damage. _Failure or Success:_ The dragon can't take this action again until the start of its next turn.",
+      "save": {
+        "ability": "wis",
+        "dc": 19,
+        "range": 60,
+        "damage": [
+          {
+            "average": 18,
+            "dice": "4d8",
+            "type": "psychic"
+          }
+        ]
+      }
+    }
+  ]
+}

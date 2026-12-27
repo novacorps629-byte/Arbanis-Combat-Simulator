@@ -103,6 +103,13 @@ export function ridersFor(state, who, attack, allowed) {
   }, []);
 }
 
+/** Whether a step in its reach brings someone nearer to the spot that a creature guards (P38). */
+export function nearsPost(state, me, reach, before, after) {
+  if (!me.post || !engine.standsGuard(context(state), me)) return false;
+  const post = { position: me.post, size: 1, altitude: 0 };
+  return isWithin(state, spaceOf(state, me.id), before, reach) && feetBetween(state, post, after) < feetBetween(state, post, before);
+}
+
 /** What a creature can do as an Opportunity Attack, as the engine's actions by name. */
 function opportunities(state, who, moment) {
   const { mover, from } = moment;
@@ -111,7 +118,9 @@ function opportunities(state, who, moment) {
   // summoned creature is gone altogether then.
   if (!memberOf(state, mover)) return [];
   if (me.side === memberOf(state, mover).side || [me, memberOf(state, mover)].some((c) => isDown(state, c)) || !canReact(state, who) || isCharmedBy(state, who, mover)) return [];
-  if (!provokes(state, mover, moment.flies) || !reachesOf(state, who).some((reach) => crosses(state, who, moment, reach) === 'out')) return [];
+  if (!provokes(state, mover, moment.flies)) return [];
+  if (!reachesOf(state, who).some((reach) => crosses(state, who, moment, reach) === 'out')
+    && !nearsPost(state, me, reachOf(state, who), spaceOf(state, mover, from), spaceOf(state, mover, moment.to))) return [];
   // "Right before it leaves your reach": everything is measured from the square it is leaving.
   const there = withPlace(state, mover, from);
   if (!canSee(there, who, mover)) return [];
@@ -341,6 +350,7 @@ export function moveOptions(state, me, extra = null, { apart = false, drags, bou
         reaches: memory((at) => reaches.filter((reach) => isWithin(state, own, spaceAt(at), reach)).length),
         // The whole test, once for each square it could be left from.
         reacts: memory((at) => canSee(withPlace(state, me.id, at), x.id, me.id)),
+        guards: x.post ? (a, b) => nearsPost(state, x, Math.max(...reaches), spaceAt(a), spaceAt(b)) : () => false,
       };
     });
   const zones = state.encounter.zones
@@ -360,7 +370,7 @@ export function moveOptions(state, me, extra = null, { apart = false, drags, bou
   const dangers = (a, b, { kind }) => [
     ...(inWater(b) ? [{ id: 'water' }] : []),
     ...burnt.filter((x) => x.holds(b) && !x.holds(a)),
-    ...((kind === 'fly' ? air : ground) ? threats.filter((x) => x.reaches(a) > x.reaches(b) && x.reacts(a)) : []),
+    ...((kind === 'fly' ? air : ground) ? threats.filter((x) => (x.reaches(a) > x.reaches(b) || x.guards(a, b)) && x.reacts(a)) : []),
     ...zones.filter((z) => z.holds(b) && (z.always || !z.holds(a))),
   ].map(({ id }) => id);
   // Whoever flows through a gap can't stop halfway.
@@ -526,7 +536,7 @@ export function quickActions(state, id) {
   const plain = monster !== null ? [] : traitsOf(state.characters[character], catalog)
     .flatMap(({ text }) => [...text.matchAll(/You can take the (\w+) action as a\s+Bonus Action\./g)].map((found) => found[1]));
   const texts = monster !== null
-    ? monsterOf(state, c).bonus_actions.map(({ text }) => /^The [\w -]+ takes the ([\w, ]+ or [\w]+|\w+) action\.$/.exec(text)?.[1])
+    ? monsterOf(state, c).bonus_actions.map(({ text, stoops }) => (stoops ? /^The [\w -]+ takes the ([\w, ]+ or [\w]+|\w+) action\./ : /^The [\w -]+ takes the ([\w, ]+ or [\w]+|\w+) action\.$/).exec(text)?.[1])
     : traitsOf(state.characters[character], catalog)
       .map(({ text }) => /one of the following actions as a Bonus Action: ([\w, ]+)\./.exec(text)?.[1]);
   const named = [...texts, ...plain].filter(Boolean).join(' ').toLowerCase();

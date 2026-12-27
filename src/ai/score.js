@@ -250,6 +250,10 @@ const HOLDS = {
   // fire or poison does later is counted as damage.
   swallowed: 0.8, possessed: 1.2, engulfed: 0.4, babbling: 0.8, cursed: 0.2, attached: 0.15, voiceless: 0.1, 'held-fast': 0.1,
   burning: 0, 'infernal-wound': 0, weakened: 0,
+  // Raw magic hurts whoever is nearest, throws it down, or helps it once (Force the Spark, P38).
+  sparked: 0.25, upset: 0,
+  // It attacks nobody and does no harm with spells, until it is hurt (What Were You Saying?, P38).
+  distracted: 0.8,
 };
 
 function conditionWorth(target, conditions, chance, others = 1) {
@@ -534,7 +538,7 @@ export function easeOf({ friends, standing }) {
 const PACT_SLOT = 1.5;
 
 /** What a use of something with a limit costs. A profile that spends freely hardly minds. */
-export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share, backfires = 0, withers = 0, points = false, pactSlot = false, charge }) {
+export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share, backfires = 0, withers = 0, points = false, pactSlot = false, charge, pays = 0 }) {
   const { spending } = scene.profile;
   const each = 5 * (1.1 - spending);
   // A higher slot than a spell needs could have been a better spell. One Focus Point of many is
@@ -547,7 +551,7 @@ export function price(scene, { level = 0, above = 0, limited = false, concentrat
   // The last ones are dearer, and most of all the very last when the item may break. A scroll is gone
   // for good. An animal's running charge is only a number of feet, and costs nothing.
   const charges = charge?.level ? charge.level * each * (charge.gone ? 1.5 : charge.last ? 1.1 : 0.5 * Math.min(1.5, 0.5 + charge.share)) : 0;
-  return charges + (points ? 0 : slot + (pactSlot ? 0 : above)) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0) + (withers ? (3 + 2 * withers) * each * easeOf(scene) : 0);
+  return charges + (points ? 0 : slot + (pactSlot ? 0 : above)) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0) + (pays ? harm(scene, pays) * (pays >= scene.me.left ? 3 : 1) : 0) + (withers ? (3 + 2 * withers) * each * easeOf(scene) : 0);
 }
 
 /** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */

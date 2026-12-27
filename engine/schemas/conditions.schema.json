@@ -156,6 +156,12 @@
         "no_teleport": {
           "type": "boolean"
         },
+        "spares_source": {
+          "type": "boolean"
+        },
+        "no_harm": {
+          "type": "boolean"
+        },
         "curse": {
           "type": "boolean"
         },

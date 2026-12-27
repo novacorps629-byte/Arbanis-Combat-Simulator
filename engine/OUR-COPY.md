@@ -997,6 +997,35 @@ What the monsters of the second batch (D178) do that nothing before them did. Th
 
 The tests are in `test/rules/arbanis-creatures.rules.js` and `test/rules/templates.rules.js`, outside the engine.
 
+### The creatures of Arbanis, batch 3 (P38, 2026-12-26)
+
+What the 19 people of the third batch (D178) and the six that Allen approved on 26 December 2026 do that nothing before them did. Their stat blocks are in `content/arbanis/monsters`.
+
+- **Traits:** `saves_from`, `sleepless`, `more_reactions`, `foresees` (dice rolled before the fight), `attuned`, `last_stand`, `fog_sight`, `save_aura`, `weak_spot`, `lucky`, `focused` and `together` (Fight as One).
+- **Deeds:** `mend` (with a pool for the day), `hallow`, `drink` and `refresh`. `command` can tell only some monsters, more than one of them, or let them move only part of their Speed.
+- **Reactions:** `ally_hit`, `guards` (also as a Shield that lasts), `passes_hit`, `ally_drops`, `wound`, `wounds`, `enters`, `bloodied` and `ally_fails`.
+- **On a hit or a failed save:** `feeds`, `once_a_turn`, `spends_reaction`, `lacks`, `next_hit`, `no_spells`, and the condition flag `no_harm`.
+- **Casting:** `spoken` words are no magic, `when_bloodied`, `pool` for uses that several abilities share, and `at_home`.
+- **Settings:** `weak_spot` and `home`, set outside the engine with `weakSpot.known` and `archmage.home`.
+- **Simplified:**
+  - Fight as One counts the hits of other guards since the end of the attacking guard's own last turn.
+  - Prescience is rolled at the start of the fight. Weak Spot does nothing unless it is known, and Dispel Magic at will nothing away from home.
+  - Take the Wound and the like: that someone "never dies" is only told. Modify Memory does nothing in a fight.
+  - What touches or reaches one creature needs a way there (`inReach`): not past Total Cover, such as a wall. That goes for Lay On Hands, Drink, Someone Else's Blood, the arc of Force the Spark, The Heart Answers, and a wickmite's Nestle and Gnaw.
+  - A spell with a casting time of a Bonus Action costs one in these stat blocks too, so it stands among the Bonus Actions.
+  - `sees` on a Reaction to a hit: only against an attacker whom the creature sees (Read the Blow).
+  - A creature may also let go of a spell that shuts in its last enemies, the box of a Forcecage or a Resilient Sphere, as it may for Banishment (D233).
+  - Fog sight treats every heavily obscured square as fog, but not magical Darkness.
+  - An attack that knocks out does so to characters. A monster at 0 Hit Points is out of the fight either way.
+  - Drink is only from Raiders and Leaders, who are always willing.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/traits.ts`, `src/services/encounter.ts`, `src/services/monster-effects.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules/arbanis-people.rules.js` and `test/rules/arbanis-creatures.rules.js`, outside the engine.
+
 ## Canon changes to the Weird Sisterhood (26 December 2026)
 
 Allen's canon changed, and Allen chose to bring it in.

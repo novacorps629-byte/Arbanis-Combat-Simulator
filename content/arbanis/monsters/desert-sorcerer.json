@@ -1,0 +1,207 @@
+{
+  "id": "desert-sorcerer",
+  "name": "Desert Sorcerer",
+  "source": "arbanis",
+  "description": "A gracious host in the desert, whom his people follow to the last drop. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid (Human)",
+  "alignment": "Neutral Evil",
+  "armor_class": 17,
+  "initiative": 8,
+  "hit_points": 187,
+  "hit_dice": "25d8+75",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 10,
+    "dex": 16,
+    "con": 16,
+    "int": 20,
+    "wis": 14,
+    "cha": 18
+  },
+  "saving_throws": {
+    "str": 0,
+    "dex": 3,
+    "con": 8,
+    "int": 10,
+    "wis": 7,
+    "cha": 4
+  },
+  "skills": {
+    "arcana": 10,
+    "history": 10,
+    "perception": 7,
+    "persuasion": 9
+  },
+  "resistances": [
+    "fire",
+    "necrotic"
+  ],
+  "senses": "Darkvision 60 ft.; Passive Perception 17",
+  "passive_perception": 17,
+  "languages": "Common, Elvish",
+  "cr": "13",
+  "xp": 10000,
+  "proficiency_bonus": 5,
+  "multiattack": 3,
+  "traits": [
+    {
+      "name": "Legendary Resistance (3/Day)",
+      "text": "If the sorcerer fails a saving throw, he can choose to succeed instead."
+    },
+    {
+      "name": "Weak Spot",
+      "text": "A creature that knows the sorcerer's secret can take an action within 60 feet to speak of it, up to three times in a fight. The sorcerer makes a DC 17 Wisdom saving throw, without Legendary Resistance. On a failed save, he can't cast spells or take Legendary Actions until the end of his next turn.",
+      "weak_spot": {
+        "ability": "wis",
+        "dc": 17,
+        "feet": 60,
+        "times": 3
+      }
+    },
+    {
+      "name": "Attuned",
+      "text": "The Heart Answers has no effect on the sorcerer.",
+      "attuned": true
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The sorcerer makes three Royal Dust attacks. He can replace one attack with a use of Spellcasting."
+    },
+    {
+      "name": "Royal Dust",
+      "text": "_Melee or Ranged Attack Roll:_ +10, reach 5 ft. or range 60 ft. _Hit:_ 18 (3d8 + 5) Necrotic damage.",
+      "attack": {
+        "kind": "melee_or_ranged",
+        "bonus": 10,
+        "reach": 5,
+        "range": "60",
+        "damage": [
+          {
+            "average": 18,
+            "dice": "3d8",
+            "bonus": 5,
+            "type": "necrotic"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spellcasting",
+      "text": "The sorcerer casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 18): At Will: Detect Magic, Mage Hand. 2/Day Each: Dispel Magic. 1/Day Each: Cone of Cold, Wall of Fire.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 18,
+        "attack_bonus": 10,
+        "spells": [
+          {
+            "spell": "detect-magic"
+          },
+          {
+            "spell": "mage-hand"
+          },
+          {
+            "spell": "dispel-magic",
+            "per_day": 2
+          },
+          {
+            "spell": "cone-of-cold",
+            "per_day": 1
+          },
+          {
+            "spell": "wall-of-fire",
+            "per_day": 1
+          }
+        ]
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "Not Touched",
+      "text": "_Trigger:_ The sorcerer is hit by an attack roll. _Response:_ The sorcerer adds 5 to his AC against that attack, possibly causing it to miss.",
+      "reacts": {
+        "to": "hit",
+        "ac": 5
+      }
+    }
+  ],
+  "legendary_text": "_Legendary Action Uses: 3._ Immediately after another creature's turn, the sorcerer can expend a use to take one of the following actions. The sorcerer regains all expended uses at the start of each of his turns.",
+  "legendary_uses": {
+    "uses": 3
+  },
+  "legendary_resistance": {
+    "uses": 3
+  },
+  "legendary_actions": [
+    {
+      "name": "Dust",
+      "text": "The sorcerer makes one Royal Dust attack.",
+      "attacks": [
+        "Royal Dust"
+      ]
+    },
+    {
+      "name": "Drink",
+      "once_per_round": true,
+      "text": "One willing or Incapacitated Desert Raider within 30 feet takes 22 (4d10) Necrotic damage, and the sorcerer regains the same number of Hit Points. The sorcerer can't take this action again until the start of his next turn.",
+      "deed": {
+        "do": "drink",
+        "monsters": [
+          "desert-raider",
+          "desert-raider-leader"
+        ],
+        "feet": 30,
+        "dice": "4d10",
+        "type": "necrotic"
+      }
+    },
+    {
+      "name": "Remember",
+      "once_per_round": true,
+      "text": "_Wisdom Saving Throw:_ DC 18, one creature the sorcerer can see within 60 feet. _Failure:_ 14 (4d6) Psychic damage, and the target loses its next Reaction. _Failure or Success:_ The sorcerer can't take this action again until the start of his next turn.",
+      "save": {
+        "ability": "wis",
+        "dc": 18,
+        "on_success": "none",
+        "range": 60,
+        "targets": {
+          "seen": true
+        },
+        "damage": [
+          {
+            "average": 14,
+            "dice": "4d6",
+            "type": "psychic"
+          }
+        ],
+        "effects": [
+          {
+            "spends_reaction": true
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Misty Step (2/Day)",
+      "per_day": 2,
+      "text": "The sorcerer casts _Misty Step_, using the same spellcasting ability as Spellcasting.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 18,
+        "attack_bonus": 10,
+        "spells": [
+          {
+            "spell": "misty-step"
+          }
+        ]
+      }
+    }
+  ]
+}

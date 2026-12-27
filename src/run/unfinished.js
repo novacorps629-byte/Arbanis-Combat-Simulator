@@ -23,9 +23,9 @@ const WORKING = ['attack', 'save', 'casts', 'aura', 'save_advantage', 'attack_ad
   // The end of a Legendary Action.
   'wave', 'regains',
   // The creatures of Arbanis (P38).
-  'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'senses_moving'];
+  'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'senses_moving', 'saves_from', 'sleepless', 'more_reactions', 'foresees', 'attuned', 'bloodied_open', 'upsets', 'last_stand', 'fog_sight', 'save_aura', 'weak_spot', 'stoops', 'lucky', 'focused', 'together'];
 /** Text that changes nothing in a fight on these maps, or that is handled without data. */
-const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Vampiric Connection|Forbiddance|Bonded Weapon|Grey Wounds|Hive Node|Nothing Else to Eat|Stone Eater|Trained Nose|Ricochet|Borrowed Voice|Shared Dream|Secrets|Heart Sight|Inscrutable|.* Restoration)(?: \(.*)?$/;
+const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Vampiric Connection|Forbiddance|Bonded Weapon|Grey Wounds|Hive Node|Nothing Else to Eat|Stone Eater|Trained Nose|Ricochet|Borrowed Voice|Shared Dream|Secrets|Heart Sight|Truth Sense|Uncanny Observation|Inscrutable|.* Restoration)(?: \(.*)?$/;
 /** What was left out of a creature that Allen approved (P38, D236), and is told instead of missed. */
 const LEFT_OUT = {
   'loose-shadow:Shies from Light': 'Nobody carries a light in the simulator, so nobody can drive it away with one.',
@@ -33,6 +33,8 @@ const LEFT_OUT = {
   'fog-wight:Shies from Flame': 'Open flames are left out, so its attacks have no Disadvantage near one.',
   'ember-drake:Brand': 'The ground that it sets alight is left out.',
   'deep-chewer:Hive Mind': 'It decides by itself when to retreat.',
+  'pain-giver:Never Dies': 'At 0 Hit Points they are out of the fight like any monster, so healing does not bring them back.',
+  'pain-taker:Never Dies': 'At 0 Hit Points they are out of the fight like any monster, so healing does not bring them back.',
 };
 /** "The goblin takes the Disengage or Hide action.", which movement.js reads. */
 const QUICK_ACTION = /^The [\w -]+ takes the [\w, ]+ action\.$/;

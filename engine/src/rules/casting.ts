@@ -600,7 +600,7 @@ export function castSpell(
         modes: [...how.modes, ...before.modes],
         balanced: before.balanced,
       });
-      let roll = orderly(caster, d20Or(before.d20, effective.mode, rng));
+      let roll = orderly(caster, d20Or(before.d20, effective.mode, rng), rng);
       let critical_miss = roll.d20 === 1;
       let total = roll.d20 + bonus;
       total += lastingDice(caster, "attack", null, before.dice, rng);
@@ -813,6 +813,7 @@ export function castSpell(
       ...m.save,
       dc: line?.save_dc ?? 0,
       conditions: conditionsOn("failed_save"),
+      ...(m.pushes || m.carries ? { against: [...conditionsOn("failed_save"), "moved"] } : {}),
     };
     const resolved = resolveSave(effect, partsFor(true), targets, rng, decide, potent, {
       careful,
@@ -1190,6 +1191,13 @@ export interface SaveActionResult {
   readonly targets: readonly SpellTargetResult[];
 }
 
+/** What a failed save against an effect brings: its conditions, and whether it moves its target. */
+export const threatens = (x: {
+  readonly conditions: readonly string[];
+  readonly push?: number | undefined;
+  readonly pull?: number | undefined;
+}): string[] => [...x.conditions, ...(x.push || x.pull ? ["moved"] : [])];
+
 /**
  * Use one of the combatant's saving throw effects (a monster's breath weapon) against targets.
  * Like `castSpell`, it changes nothing: each target's `actions` apply the result. Recharge is
@@ -1209,7 +1217,7 @@ export function useSaveAction(
     );
   }
   // What a failure brings is in its effects when it has any.
-  const against = action.effects?.flatMap((x) => x.conditions) ?? action.conditions;
+  const against = action.effects?.flatMap(threatens) ?? action.conditions;
   const resolved = resolveSave({ ...action, against }, action.damage_parts, targets, rng, decide);
   return {
     action: action.name,

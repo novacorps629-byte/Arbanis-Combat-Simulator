@@ -215,6 +215,11 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         },
+        "as_level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
         "multiattack": {
           "default": null,
           "anyOf": [
@@ -448,6 +453,9 @@
             }
           ]
         },
+        "pool": {
+          "type": "string"
+        },
         "casts": {
           "default": null,
           "anyOf": [
@@ -541,6 +549,9 @@
                 },
                 "twice": {
                   "type": "string"
+                },
+                "spoken": {
+                  "type": "boolean"
                 },
                 "shuns_light": {
                   "type": "boolean"
@@ -639,6 +650,9 @@
                     "label"
                   ],
                   "additionalProperties": false
+                },
+                "when_bloodied": {
+                  "type": "boolean"
                 },
                 "on_hit": {
                   "minItems": 1,
@@ -814,6 +828,12 @@
                     "enemies": {
                       "type": "boolean"
                     },
+                    "lacks": {
+                      "type": "string",
+                      "enum": [
+                        "attuned"
+                      ]
+                    },
                     "hears": {
                       "type": "boolean"
                     },
@@ -959,6 +979,9 @@
               "type": "null"
             }
           ]
+        },
+        "at_home": {
+          "type": "boolean"
         },
         "underwater": {
           "type": "boolean"
@@ -1312,7 +1335,14 @@
                   "type": "object",
                   "properties": {
                     "dice": {
-                      "$ref": "#/$defs/__schema4"
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/__schema4"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "bonus": {
                       "type": "integer",
@@ -1427,13 +1457,26 @@
                     "$ref": "#/$defs/__schema14"
                   }
                 },
+                "feet": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 9007199254740991
+                },
+                "share": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 9007199254740991
+                },
                 "called": {
                   "type": "boolean"
                 }
               },
               "required": [
-                "do",
-                "monsters"
+                "do"
               ],
               "additionalProperties": false
             },
@@ -1541,6 +1584,157 @@
                 "do",
                 "from",
                 "effect"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "do": {
+                  "type": "string",
+                  "const": "mend"
+                },
+                "hp": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "ends": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "pool": {
+                  "type": "object",
+                  "properties": {
+                    "ends": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "ends"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "do",
+                "hp"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "do": {
+                  "type": "string",
+                  "const": "hallow"
+                },
+                "attack": {
+                  "type": "string"
+                },
+                "bonus": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "acid",
+                    "bludgeoning",
+                    "cold",
+                    "fire",
+                    "force",
+                    "lightning",
+                    "necrotic",
+                    "piercing",
+                    "poison",
+                    "psychic",
+                    "radiant",
+                    "slashing",
+                    "thunder"
+                  ]
+                }
+              },
+              "required": [
+                "do",
+                "attack",
+                "bonus",
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "do": {
+                  "type": "string",
+                  "const": "drink"
+                },
+                "monsters": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/__schema15"
+                  }
+                },
+                "feet": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 9007199254740991
+                },
+                "dice": {
+                  "$ref": "#/$defs/__schema4"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "acid",
+                    "bludgeoning",
+                    "cold",
+                    "fire",
+                    "force",
+                    "lightning",
+                    "necrotic",
+                    "piercing",
+                    "poison",
+                    "psychic",
+                    "radiant",
+                    "slashing",
+                    "thunder"
+                  ]
+                }
+              },
+              "required": [
+                "do",
+                "monsters",
+                "feet",
+                "dice",
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "do": {
+                  "type": "string",
+                  "const": "refresh"
+                },
+                "temp_hp": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "do",
+                "temp_hp"
               ],
               "additionalProperties": false
             },
@@ -1681,6 +1875,9 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 },
+                "sees": {
+                  "type": "boolean"
+                },
                 "misses": {
                   "type": "boolean"
                 },
@@ -1795,7 +1992,7 @@
                 },
                 "share": {
                   "type": "number",
-                  "exclusiveMinimum": 0
+                  "minimum": 0
                 }
               },
               "required": [
@@ -1810,13 +2007,167 @@
               "properties": {
                 "to": {
                   "type": "string",
+                  "const": "guards"
+                },
+                "ac": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "within": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "monsters": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/__schema16"
+                  }
+                },
+                "types": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/__schema17"
+                  }
+                },
+                "lasts": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "to",
+                "ac"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "const": "ally_fails"
+                },
+                "within": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "against": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/__schema18"
+                  }
+                }
+              },
+              "required": [
+                "to",
+                "within",
+                "against"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "const": "passes_hit"
+                },
+                "within": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "to",
+                "within"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "const": "ally_drops"
+                },
+                "within": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "uses": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "to",
+                "within",
+                "uses"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "const": "wound"
+                },
+                "within": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "to",
+                "within"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "const": "wounds"
+                },
+                "within": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "most": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "to",
+                "within",
+                "most"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
                   "const": "element"
                 },
                 "types": {
                   "minItems": 1,
                   "type": "array",
                   "items": {
-                    "$ref": "#/$defs/__schema15"
+                    "$ref": "#/$defs/__schema19"
                   }
                 },
                 "dice": {
@@ -1850,6 +2201,42 @@
                 "to",
                 "within",
                 "uses"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "const": "enters"
+                },
+                "within": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "uses": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "to",
+                "within",
+                "uses"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "const": "bloodied"
+                }
+              },
+              "required": [
+                "to"
               ],
               "additionalProperties": false
             },
@@ -2328,7 +2715,7 @@
               "minItems": 1,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema16"
+                "$ref": "#/$defs/__schema20"
               }
             },
             "damage": {
@@ -2687,7 +3074,7 @@
               "minItems": 1,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema17"
+                "$ref": "#/$defs/__schema21"
               }
             },
             "attack": {
@@ -2789,7 +3176,7 @@
           "minItems": 1,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema18"
+            "$ref": "#/$defs/__schema22"
           }
         },
         "startles": {
@@ -2802,6 +3189,192 @@
         },
         "one_mind": {
           "type": "boolean"
+        },
+        "saves_from": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema23"
+          }
+        },
+        "sleepless": {
+          "type": "boolean"
+        },
+        "more_reactions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "foresees": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "attuned": {
+          "type": "boolean"
+        },
+        "last_stand": {
+          "type": "object",
+          "properties": {
+            "monsters": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema24"
+              }
+            },
+            "temp_hp": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "monsters",
+            "temp_hp"
+          ],
+          "additionalProperties": false
+        },
+        "lucky": {
+          "type": "boolean"
+        },
+        "focused": {
+          "type": "boolean"
+        },
+        "together": {
+          "type": "object",
+          "properties": {
+            "dice": {
+              "$ref": "#/$defs/__schema4"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "acid",
+                "bludgeoning",
+                "cold",
+                "fire",
+                "force",
+                "lightning",
+                "necrotic",
+                "piercing",
+                "poison",
+                "psychic",
+                "radiant",
+                "slashing",
+                "thunder"
+              ]
+            }
+          },
+          "required": [
+            "dice",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        "fog_sight": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 9007199254740991
+        },
+        "save_aura": {
+          "type": "object",
+          "properties": {
+            "feet": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 9007199254740991
+            },
+            "bonus": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "feet",
+            "bonus"
+          ],
+          "additionalProperties": false
+        },
+        "weak_spot": {
+          "type": "object",
+          "properties": {
+            "ability": {
+              "type": "string",
+              "enum": [
+                "str",
+                "dex",
+                "con",
+                "int",
+                "wis",
+                "cha"
+              ]
+            },
+            "dc": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "feet": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "times": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "ability",
+            "dc",
+            "feet",
+            "times"
+          ],
+          "additionalProperties": false
+        },
+        "stoops": {
+          "type": "object",
+          "properties": {
+            "attack": {
+              "type": "string"
+            },
+            "feet": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "attack",
+            "feet"
+          ],
+          "additionalProperties": false
+        },
+        "bloodied_open": {
+          "type": "boolean"
+        },
+        "upsets": {
+          "type": "object",
+          "properties": {
+            "dc": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "calm": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "dc",
+            "calm"
+          ],
+          "additionalProperties": false
         },
         "immovable": {
           "type": "boolean"
@@ -2819,7 +3392,7 @@
               "minItems": 1,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema19"
+                "$ref": "#/$defs/__schema25"
               }
             }
           },
@@ -2855,7 +3428,7 @@
               "minItems": 1,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema20"
+                "$ref": "#/$defs/__schema26"
               }
             },
             "ally_within": {
@@ -2864,6 +3437,17 @@
               "maximum": 9007199254740991
             },
             "banner": {
+              "type": "boolean"
+            },
+            "shares": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "heeded": {
+              "type": "boolean"
+            },
+            "others": {
               "type": "boolean"
             }
           },
@@ -3033,7 +3617,8 @@
             "bloodied",
             "unless_bloodied",
             "target_bloodied",
-            "unless_target_bloodied"
+            "unless_target_bloodied",
+            "undead"
           ]
         }
       },
@@ -3245,7 +3830,8 @@
               "enum": [
                 "athletics",
                 "medicine",
-                "sleight-of-hand"
+                "sleight-of-hand",
+                "persuasion"
               ]
             },
             "dc": {
@@ -3478,6 +4064,30 @@
               ]
             }
           ]
+        },
+        "feeds": {
+          "type": "string",
+          "enum": [
+            "acid",
+            "bludgeoning",
+            "cold",
+            "fire",
+            "force",
+            "lightning",
+            "necrotic",
+            "piercing",
+            "poison",
+            "psychic",
+            "radiant",
+            "slashing",
+            "thunder"
+          ]
+        },
+        "once_a_turn": {
+          "type": "boolean"
+        },
+        "spends_reaction": {
+          "type": "boolean"
         },
         "heals": {
           "type": "boolean"
@@ -3822,6 +4432,46 @@
         "move_or_action": {
           "type": "boolean"
         },
+        "hallows": {
+          "type": "object",
+          "properties": {
+            "attack": {
+              "type": "string"
+            },
+            "bonus": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "acid",
+                "bludgeoning",
+                "cold",
+                "fire",
+                "force",
+                "lightning",
+                "necrotic",
+                "piercing",
+                "poison",
+                "psychic",
+                "radiant",
+                "slashing",
+                "thunder"
+              ]
+            }
+          },
+          "required": [
+            "attack",
+            "bonus",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        "no_spells": {
+          "type": "boolean"
+        },
         "one_attack": {
           "type": "boolean"
         },
@@ -3940,6 +4590,22 @@
             },
             "unarmed": {
               "type": "boolean"
+            }
+          },
+          "required": [
+            "dice",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        "next_hit": {
+          "type": "object",
+          "properties": {
+            "dice": {
+              "$ref": "#/$defs/__schema4"
+            },
+            "type": {
+              "type": "string"
             }
           },
           "required": [
@@ -4456,6 +5122,18 @@
       "type": "string"
     },
     "__schema15": {
+      "type": "string"
+    },
+    "__schema16": {
+      "type": "string"
+    },
+    "__schema17": {
+      "type": "string"
+    },
+    "__schema18": {
+      "type": "string"
+    },
+    "__schema19": {
       "type": "string",
       "enum": [
         "acid",
@@ -4473,7 +5151,7 @@
         "thunder"
       ]
     },
-    "__schema16": {
+    "__schema20": {
       "type": "string",
       "enum": [
         "attack",
@@ -4481,7 +5159,7 @@
         "check"
       ]
     },
-    "__schema17": {
+    "__schema21": {
       "type": "string",
       "enum": [
         "acid",
@@ -4499,7 +5177,7 @@
         "thunder"
       ]
     },
-    "__schema18": {
+    "__schema22": {
       "type": "string",
       "enum": [
         "acid",
@@ -4517,10 +5195,16 @@
         "thunder"
       ]
     },
-    "__schema19": {
+    "__schema23": {
       "type": "string"
     },
-    "__schema20": {
+    "__schema24": {
+      "type": "string"
+    },
+    "__schema25": {
+      "type": "string"
+    },
+    "__schema26": {
       "type": "string"
     }
   },

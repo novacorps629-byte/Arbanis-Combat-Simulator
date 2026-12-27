@@ -1,0 +1,343 @@
+{
+  "id": "iarnman-silverclaw",
+  "name": "Iarnman Silverclaw",
+  "source": "arbanis",
+  "description": "A paladin who does not lie. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid (Shadoori, Paladin)",
+  "alignment": "Lawful Good",
+  "armor_class": 21,
+  "initiative": -1,
+  "hit_points": 52,
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 18,
+    "dex": 8,
+    "con": 14,
+    "int": 10,
+    "wis": 12,
+    "cha": 16
+  },
+  "saving_throws": {
+    "str": 7,
+    "dex": 2,
+    "con": 5,
+    "int": 3,
+    "wis": 7,
+    "cha": 9
+  },
+  "skills": {
+    "athletics": 7,
+    "insight": 4,
+    "intimidation": 6,
+    "persuasion": 6
+  },
+  "gear": "Javelins (6), Longsword, Plate Armor, Shield",
+  "resistances": [
+    "cold"
+  ],
+  "senses": "Darkvision 60 ft.; Passive Perception 11",
+  "passive_perception": 11,
+  "languages": "Common, Draconic, Elvish",
+  "cr": "4",
+  "xp": 1100,
+  "proficiency_bonus": 3,
+  "as_level": 6,
+  "multiattack": 2,
+  "traits": [
+    {
+      "name": "Aura of Protection",
+      "text": "While Iarnman doesn't have the Incapacitated condition, his allies within 10 feet add 3 to their saving throws. His own saving throws include it.",
+      "save_aura": {
+        "feet": 10,
+        "bonus": 3
+      }
+    },
+    {
+      "name": "Sacred Weapon (2/Day)",
+      "per_day": 2,
+      "text": "As part of an attack, Iarnman blesses his longsword for 10 minutes. It has +3 to attack rolls, and can deal Radiant damage instead.",
+      "deed": {
+        "do": "hallow",
+        "attack": "Longsword",
+        "bonus": 3,
+        "type": "radiant"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "Iarnman makes two attacks, using Longsword or Javelin in any combination. He can replace one attack with a use of Breath Weapon."
+    },
+    {
+      "name": "Longsword",
+      "text": "_Melee Attack Roll:_ +7, reach 5 ft. _Hit:_ 8 (1d8 + 4) Slashing damage, and the target has Disadvantage on its next attack roll before the start of Iarnman's next turn.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 7,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 8,
+            "dice": "1d8",
+            "bonus": 4,
+            "type": "slashing"
+          }
+        ],
+        "on_hit": [
+          {
+            "until": "start_of_mine",
+            "modifiers": [
+              {
+                "rolls": [
+                  "attack"
+                ],
+                "mode": "disadvantage",
+                "once": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Javelin",
+      "text": "_Melee or Ranged Attack Roll:_ +7, reach 5 ft. or range 30/120 ft. _Hit:_ 7 (1d6 + 4) Piercing damage, and the target's Speed decreases by 10 feet until the start of Iarnman's next turn.",
+      "attack": {
+        "kind": "melee_or_ranged",
+        "bonus": 7,
+        "reach": 5,
+        "range": "30/120",
+        "damage": [
+          {
+            "average": 7,
+            "dice": "1d6",
+            "bonus": 4,
+            "type": "piercing"
+          }
+        ],
+        "on_hit": [
+          {
+            "until": "start_of_mine",
+            "modifiers": [
+              {
+                "speed": -10
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Breath Weapon, Cone (3/Day)",
+      "per_day": 3,
+      "pool": "Breath Weapon",
+      "text": "_Dexterity Saving Throw:_ DC 13, each creature in a 15-foot Cone. _Failure:_ 11 (2d10) Cold damage. _Success:_ Half damage.",
+      "save": {
+        "ability": "dex",
+        "dc": 13,
+        "on_success": "half",
+        "damage": [
+          {
+            "average": 11,
+            "dice": "2d10",
+            "type": "cold"
+          }
+        ],
+        "area": {
+          "shape": "cone",
+          "size": 15,
+          "width": 5
+        }
+      }
+    },
+    {
+      "name": "Breath Weapon, Line (3/Day)",
+      "per_day": 3,
+      "pool": "Breath Weapon",
+      "text": "_Dexterity Saving Throw:_ DC 13, each creature in a 30-foot-long, 5-foot-wide Line. _Failure:_ 11 (2d10) Cold damage. _Success:_ Half damage.",
+      "save": {
+        "ability": "dex",
+        "dc": 13,
+        "on_success": "half",
+        "damage": [
+          {
+            "average": 11,
+            "dice": "2d10",
+            "type": "cold"
+          }
+        ],
+        "area": {
+          "shape": "line",
+          "size": 30,
+          "width": 5
+        }
+      }
+    },
+    {
+      "name": "Spellcasting, Level 1 (4/Day)",
+      "text": "The paladin casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 14): At Will: Bless, Command, Cure Wounds, Protection from Evil and Good.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 14,
+        "attack_bonus": 6,
+        "spells": [
+          {
+            "spell": "bless"
+          },
+          {
+            "spell": "command"
+          },
+          {
+            "spell": "cure-wounds"
+          },
+          {
+            "spell": "protection-from-evil-and-good"
+          }
+        ]
+      },
+      "per_day": 4,
+      "pool": "Level 1 Slots"
+    },
+    {
+      "name": "Spellcasting, Level 2 (2/Day)",
+      "text": "The paladin casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 14): At Will: Aid, Warding Bond, Zone of Truth.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 14,
+        "attack_bonus": 6,
+        "spells": [
+          {
+            "spell": "aid"
+          },
+          {
+            "spell": "warding-bond"
+          },
+          {
+            "spell": "zone-of-truth"
+          }
+        ]
+      },
+      "per_day": 2,
+      "pool": "Level 2 Slots"
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Lesser Restoration (2/Day)",
+      "per_day": 2,
+      "text": "The paladin casts _Lesser Restoration_, using the same spellcasting ability as Spellcasting.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 14,
+        "attack_bonus": 6,
+        "spells": [
+          {
+            "spell": "lesser-restoration"
+          }
+        ]
+      },
+      "pool": "Level 2 Slots"
+    },
+    {
+      "name": "Draconic Hide (1/Day)",
+      "per_day": 1,
+      "text": "For 10 minutes, Iarnman has +2 AC, and he gains 6 Temporary Hit Points.",
+      "deed": {
+        "do": "bolster",
+        "temp_hp": {
+          "dice": null,
+          "bonus": 6
+        },
+        "modifiers": [
+          {
+            "ac": 2
+          }
+        ],
+        "feet": 0,
+        "until": "ten_minutes"
+      }
+    },
+    {
+      "name": "Lay On Hands",
+      "text": "Iarnman touches a creature and restores Hit Points to it from a pool of 30 that refills when he finishes a Long Rest. He can spend 5 from the pool to end the Poisoned condition on it.",
+      "deed": {
+        "do": "mend",
+        "hp": 30,
+        "ends": [
+          "poisoned"
+        ],
+        "pool": {
+          "ends": 5
+        }
+      }
+    },
+    {
+      "name": "Shield of Faith (4/Day)",
+      "text": "The paladin casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 14): At Will: Shield of Faith.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 14,
+        "attack_bonus": 6,
+        "spells": [
+          {
+            "spell": "shield-of-faith"
+          }
+        ]
+      },
+      "per_day": 4,
+      "pool": "Level 1 Slots"
+    },
+    {
+      "name": "Divine Smite (1/Day)",
+      "per_day": 1,
+      "text": "Iarnman casts Divine Smite right after he hits with a melee weapon, using Charisma as the spellcasting ability.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 14,
+        "attack_bonus": 6,
+        "spells": [
+          {
+            "spell": "divine-smite"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Divine Smite (Level 1 Slot)",
+      "per_day": 4,
+      "pool": "Level 1 Slots",
+      "text": "Iarnman casts Divine Smite right after he hits with a melee weapon, using Charisma as the spellcasting ability.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 14,
+        "attack_bonus": 6,
+        "spells": [
+          {
+            "spell": "divine-smite"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Divine Smite (Level 2 Slot)",
+      "per_day": 2,
+      "pool": "Level 2 Slots",
+      "text": "Iarnman casts Divine Smite at level 2 right after he hits with a melee weapon, using Charisma as the spellcasting ability.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 14,
+        "attack_bonus": 6,
+        "spells": [
+          {
+            "spell": "divine-smite",
+            "level": 2
+          }
+        ]
+      }
+    }
+  ]
+}

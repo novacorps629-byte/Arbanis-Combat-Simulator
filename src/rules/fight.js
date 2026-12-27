@@ -55,6 +55,8 @@ import '../handlers/retaliation.js';
 import '../handlers/hellish-rebuke.js';
 import '../handlers/on-hit.js';
 import '../handlers/legendary.js';
+import '../handlers/no-farther.js';
+import '../handlers/answer-for-it.js';
 import '../handlers/take-them.js';
 import '../handlers/dissonant-whispers.js';
 import { atInitiative } from '../handlers/initiative.js';
@@ -510,6 +512,8 @@ export const context = (state, rng) => ({
     unrated: state.settings['polymorph.unrated'],
     suffocating: state.settings['suffocating.starts'],
     banner: state.settings['company.banner'],
+    weak_spot: state.settings['weakSpot.known'],
+    home: state.settings['archmage.home'],
     dreaming: ['hum.dreaming', 'hum.humming', 'hum.answering'].flatMap((name) => listed(state.settings[name])),
     humming: ['hum.humming', 'hum.answering'].flatMap((name) => listed(state.settings[name])),
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
@@ -754,8 +758,9 @@ const ALLOWED = {
   pull_up: ['zone'],
   feature: null,
   save_action: ['ability', 'targets', 'area', 'multiattack', 'replaces', 'path'],
-  deed: ['ability', 'to', 'target', 'multiattack', 'form', 'targets', 'trees', 'ally', 'attack', 'item'],
+  deed: ['regains', 'ability', 'to', 'target', 'multiattack', 'form', 'targets', 'trees', 'ally', 'attack', 'item'],
   undo: ['target', 'effect'],
+  weak_spot: ['target'],
   sever: ['effect', 'attack'],
   let_go: ['effect'],
   move: ['path', 'drags'],
@@ -922,7 +927,8 @@ function lyingRefusal(state, me) {
 /**
  * "You can end Concentration at any time (no action required)" (page 179). It is only an option when
  * every enemy that is left is away by a spell that this side concentrates on, as with Banishment,
- * this one's among them, and comes back when it ends. One from another plane stays away once the
+ * this one's among them, and comes back when it ends. So is one that is shut in, as in the box of a
+ * Forcecage or a Resilient Sphere, because nothing gets through to it. One from another plane stays away once the
  * minute is over, so then it is better to wait. When two casters each hold one, the first to act
  * lets go, and the other holds on.
  */
@@ -931,13 +937,26 @@ function bringsBack(state, me) {
   if (!spellOf(me)) return false;
   const left = state.encounter.combatants.filter((c) => c.side !== me.side && !c.defeated && !c.departed && !isDead(state, c) && !(isDown(state, c) && !comesBack(c)));
   const { catalog } = around(state);
-  const holds = ({ away }) => {
-    const by = away?.by ? memberOf(state, away.by) : null;
-    return by?.side === me.side && spellOf(by) === away.spell;
+  // The boxes of force with none of its own side inside, and who is in each.
+  const boxes = state.encounter.zones.filter((z) => z.unique === 'forcecage' && z.choice === 'box' && !z.breached).map((z) => {
+    const squares = new Set((engine.zoneSquares(state.encounter, z.id, context(state)) ?? []).map(({ x, y }) => `${x},${y}`));
+    const inside = state.encounter.combatants.filter(({ position }) => position && squares.has(`${position.x},${position.y}`));
+    return { by: z.by, label: z.label, holds: new Set(inside.some(({ side }) => side === me.side) ? [] : inside.map(({ id }) => id)) };
+  });
+  // Who keeps it away, and with which spell.
+  const keeper = ({ id, away }) => {
+    if (away?.by) return away;
+    const shut = state.encounter.marks.find(({ on, modifier }) => on === id && modifier?.enclosed) ?? boxes.find(({ holds: inside }) => inside.has(id));
+    return shut ? { by: shut.by, spell: shut.label } : null;
   };
-  const stays = (c) => (Object.values(catalog.spells).find(({ name }) => name === c.away.spell)?.mechanics?.banishes?.forever_types ?? [])
+  const holds = (c) => {
+    const kept = keeper(c);
+    const by = kept && memberOf(state, kept.by);
+    return by?.side === me.side && spellOf(by) === kept.spell;
+  };
+  const stays = (c) => (Object.values(catalog.spells).find(({ name }) => name === keeper(c).spell)?.mechanics?.banishes?.forever_types ?? [])
     .some((type) => type.toLowerCase() === engine.creatureTypeOf(context(state), c).toLowerCase());
-  return left.some(({ away }) => away?.by === me.id) && left.every((c) => holds(c) && !stays(c));
+  return left.some((c) => keeper(c)?.by === me.id) && left.every((c) => holds(c) && !stays(c));
 }
 
 /**
@@ -1125,7 +1144,8 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
       const how = `${action.attack}${action.thrown ? ' (thrown)' : ''}${action.bonus ? ' (Bonus Action)' : ''}`;
       for (const target of prey ? (targets?.ids ?? []).filter((id) => prey.includes(id)) : enemies(targets?.ids ?? [])) {
         const { choose, usual } = attackChoices(state, me, action);
-        add({ kind: 'attack', cost, label: `${how} at ${name(target)}`, target, ...choose, action: { ...action, ...usual, target } });
+        const stooped = action.granted && me.granted_attacks?.run ? { stooped: true } : {};
+        add({ kind: 'attack', cost, label: `${how} at ${name(target)}`, target, ...choose, ...stooped, action: { ...action, ...usual, target } });
         // A Versatile weapon does more damage in two hands, which leaves none for a Shield (page 90).
         if (twoHanded.has(action.attack) && !action.thrown && !action.light_extra) {
           add({ kind: 'attack', cost, label: `${how} (two hands) at ${name(target)}`, target, ...choose, action: { ...action, ...usual, target, two_handed: true } });
@@ -1161,7 +1181,9 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
           }
           continue;
         }
-        add({ kind: 'action', cost: 'bonus_action', label, action: { type, id: who, bonus_action: true } });
+        // Stoop (P38): an attack comes with it, after a run.
+        const stoops = blockOf(state, me)?.bonus_actions.find((line) => line.stoops)?.stoops;
+        add({ kind: 'action', cost: 'bonus_action', label, ...(stoops && canPay.bonus_action ? { stoops } : {}), action: { type, id: who, bonus_action: true } });
         if (type === 'dash') addDashes({ bonus_action: true }, 'bonus_action', ' as a Bonus Action');
       }
     }
@@ -1753,7 +1775,7 @@ export function observe(state, side) {
       ...(c.position ? {} : { away: true }),
       curses: cursesOn(state, c.id).length,
       // Calm Emotions: it is Indifferent about everyone, as they can see (page 114).
-      ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.indifferent) ? { calm: true } : {}),
+      ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.indifferent) || view.conditions.includes('distracted') ? { calm: true } : {}),
       // Inside a Resilient Sphere, where nothing gets at it (page 158).
       ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.enclosed) ? { enclosed: true } : {}),
       ...(c.side !== side && isInBody(state, c.id) ? { enclosed: true } : {}),

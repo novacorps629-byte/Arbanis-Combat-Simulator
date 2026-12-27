@@ -1,0 +1,168 @@
+{
+  "id": "grand-marshal-blackthorn",
+  "name": "Grand Marshal Blackthorn",
+  "source": "arbanis",
+  "description": "A knight who keeps his word, and steps into the way of the blow. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid (Human, Paladin)",
+  "alignment": "Lawful Good",
+  "armor_class": 20,
+  "initiative": 4,
+  "hit_points": 142,
+  "hit_dice": "19d8+57",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 18,
+    "dex": 10,
+    "con": 16,
+    "int": 14,
+    "wis": 16,
+    "cha": 20
+  },
+  "saving_throws": {
+    "str": 4,
+    "dex": 0,
+    "con": 7,
+    "int": 2,
+    "wis": 7,
+    "cha": 9
+  },
+  "skills": {
+    "athletics": 8,
+    "history": 6,
+    "insight": 7,
+    "perception": 7,
+    "persuasion": 9
+  },
+  "gear": "Longsword, Plate Armor, Shield",
+  "senses": "Passive Perception 17",
+  "passive_perception": 17,
+  "languages": "Common plus one other language",
+  "cr": "9",
+  "xp": 5000,
+  "proficiency_bonus": 4,
+  "multiattack": 3,
+  "traits": [
+    {
+      "name": "The Crown's Peace",
+      "text": "The marshal has Advantage on saving throws to avoid or end the Charmed or Frightened condition. While the marshal doesn't have the Incapacitated condition, its allies within 10 feet have the same Advantage.",
+      "save_against": {
+        "conditions": [
+          "charmed",
+          "frightened"
+        ],
+        "shares": 10
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The marshal makes three Longsword attacks."
+    },
+    {
+      "name": "Longsword",
+      "text": "_Melee Attack Roll:_ +8, reach 5 ft. _Hit:_ 8 (1d8 + 4) Slashing damage plus 9 (2d8) Radiant damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 8,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 8,
+            "dice": "1d8",
+            "bonus": 4,
+            "type": "slashing"
+          },
+          {
+            "average": 9,
+            "dice": "2d8",
+            "type": "radiant"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spellcasting",
+      "text": "The marshal casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 17): 2/Day Each: Command, Dispel Magic. 1/Day Each: Banishment, Zone of Truth.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 17,
+        "attack_bonus": 9,
+        "spells": [
+          {
+            "spell": "command",
+            "per_day": 2
+          },
+          {
+            "spell": "dispel-magic",
+            "per_day": 2
+          },
+          {
+            "spell": "banishment",
+            "per_day": 1
+          },
+          {
+            "spell": "zone-of-truth",
+            "per_day": 1
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "\"You Will Answer to Me\"",
+      "text": "_Wisdom Saving Throw:_ DC 17, one creature within 30 feet that can hear the marshal. _Failure:_ Until the start of the marshal's next turn, the target has Disadvantage on attack rolls against anyone else.",
+      "save": {
+        "ability": "wis",
+        "dc": 17,
+        "on_success": "none",
+        "range": 30,
+        "targets": {
+          "hears": true,
+          "enemies": true
+        },
+        "effects": [
+          {
+            "until": "start_of_mine",
+            "modifiers": [
+              {
+                "rolls": [
+                  "attack"
+                ],
+                "mode": "disadvantage",
+                "spares_source": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Lay On Hands (1/Day)",
+      "per_day": 1,
+      "text": "The marshal touches itself or a creature within 5 feet. The target regains 50 Hit Points, and the Poisoned condition ends on it.",
+      "deed": {
+        "do": "mend",
+        "hp": 50,
+        "ends": [
+          "poisoned"
+        ]
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "\"In My Place\"",
+      "text": "_Trigger:_ An ally within 5 feet of the marshal is hit by an attack roll. _Response:_ The marshal takes the hit instead.",
+      "reacts": {
+        "to": "ally_hit",
+        "within": 5,
+        "share": 0
+      }
+    }
+  ]
+}

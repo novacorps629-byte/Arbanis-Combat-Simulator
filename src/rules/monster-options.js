@@ -203,19 +203,61 @@ export function addMonster(state, me, { add, canPay }) {
     for (const [cost, lines] of [['action', def.actions], ['bonus_action', def.bonus_actions]]) {
       for (const { name, deed, save } of lines) {
         const entry = withMultiattack(state, me, { cost, action: { type: 'deed', id: me.id, ability: name } });
-        if (deed && canPay[entry.cost]) addDeed(state, me, deed, entry, add);
+        // The second one that "Earn Your Keep" tells to act comes with the same Bonus Action (P38).
+        const goesOn = deed?.count && me.orders?.ability === name;
+        if (deed && (goesOn || canPay[entry.cost])) addDeed(state, me, deed, goesOn ? { ...entry, cost: 'free' } : entry, add);
         if (save?.sweeps && canPay[cost]) addSweeps(state, me, { cost, name, sweeps: save.sweeps }, add);
       }
     }
     // Prowl: "At the end of this movement, the weretiger can take the Hide action."
     // Drop from Above (P38): a trait that is something to do, once it is up a wall.
-    for (const { name, deed } of def.traits) if (deed) addDeed(state, me, deed, { cost: 'free', action: { type: 'deed', id: me.id, ability: name } }, add);
+    for (const { name, deed, per_day: most } of def.traits) if (deed && !(most && me.daily_used[name] >= most)) addDeed(state, me, deed, { cost: 'free', action: { type: 'deed', id: me.id, ability: name } }, add, canPay);
     if (me.owed === 'Hide') add({ kind: 'action', named: 'hide-after', cost: 'free', label: 'Hide', action: { type: 'hide', id: me.id } });
   }
   addEndings(state, me, { add, canPay });
+  addRuns(state, me, add);
+  // Weak Spot (P38): whoever knows the secret speaks of it.
+  if (canPay.action && state.settings['weakSpot.known'] === 'known') {
+    for (const x of enemiesOf(state, me)) {
+      const trait = blockOf(state, x)?.traits.find(({ weak_spot: rule }) => rule);
+      const action = { type: 'weak_spot', id: me.id, target: x.id };
+      if (!trait || engineCheck(state, action).length) continue;
+      const { ability, dc } = trait.weak_spot;
+      const chance = Math.min(1, Math.max(0, (dc - 1 - viewOf(state, x.id).saving_throws[ability]) / 20));
+      add({ kind: 'action', cost: 'action', label: `Speak of ${x.name}'s ${trait.name}`, target: x.id, chance, silences: true, action });
+    }
+  }
 }
 
-function addDeed(state, me, deed, { cost, action }, add) {
+/** Stoop (P38): the way straight to each enemy, because the attack that comes with it asks for one. */
+function addRuns(state, me, add) {
+  const { count = 0, run } = me.granted_attacks ?? {};
+  if (!run || !count) return;
+  for (const x of enemiesOf(state, me)) {
+    const path = straightTo(state, me, x);
+    const action = { type: 'move', id: me.id, path };
+    if (path.length * 5 < run || engineCheck(state, action).length) continue;
+    const to = squareName(path.at(-1));
+    add({ id: `move:straight:${x.id}`, kind: 'move', cost: 'movement', label: `Move straight at ${x.name} to ${to} (${path.length * 5} feet)`, to, feet: path.length * 5, straight: x.id, action });
+  }
+}
+
+/** The squares on the line from one creature to another, up to the first beside it. */
+function straightTo(state, me, x) {
+  const [own, them] = [spaceOf(state, me.id), spaceOf(state, x.id)];
+  const middle = ({ position, size }) => ({ x: position.x + size / 2, y: position.y + size / 2 });
+  const [a, b] = [middle(own), middle(them)];
+  const steps = Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)));
+  const path = [];
+  for (let i = 1; i <= steps; i++) {
+    const at = { x: Math.round(own.position.x + ((b.x - a.x) * i) / steps), y: Math.round(own.position.y + ((b.y - a.y) * i) / steps) };
+    path.push(at);
+    if (feetBetween(state, { ...own, position: at }, them) <= 5) break;
+  }
+  return path;
+}
+
+function addDeed(state, me, deed, { cost, action }, add, canPay = {}) {
   const def = blockOf(state, me);
   const label = plain(action.ability);
   const offer = (more = {}, change = {}) => add({ kind: 'ability', cost, label, ...more, action: { ...action, ...change } });
@@ -258,12 +300,39 @@ function addDeed(state, me, deed, { cost, action }, add) {
     }
     case 'bolster':
       for (const x of state.encounter.combatants) {
-        if (x.side !== me.side || !x.position || isDown(state, x)) continue;
+        if (x.side !== me.side || !x.position || isDown(state, x) || (deed.feet === 0 && x.id !== me.id)) continue;
         const { dice, bonus } = deed.temp_hp;
-        const does = { roll: 'none', damage: { ...NOTHING }, temporary: averageOf(dice) + bonus, modifiers: deed.modifiers, lays: label, range: 1000, limited: true };
-        offer({ label: `${label} for ${x.name}`, target: x.id, does }, { target: x.id });
+        const does = { roll: 'none', damage: { ...NOTHING }, temporary: (dice ? averageOf(dice) : 0) + bonus, modifiers: deed.modifiers, lays: label, range: 1000, limited: true };
+        offer({ label: deed.feet === 0 ? label : `${label} for ${x.name}`, target: x.id, does }, { target: x.id });
       }
       return;
+    // Lay On Hands (P38): itself or an ally beside it, who is hurt or has what it ends.
+    case 'mend':
+      for (const x of state.encounter.combatants) {
+        if (x.side !== me.side || !x.position || isDead(state, x) || feetTo(x) > 5) continue;
+        const { hp, max_hp: most, conditions } = viewOf(state, x.id);
+        const left = deed.pool ? deed.hp - (me.daily_used[action.ability] ?? 0) : deed.hp;
+        const cures = deed.ends.filter((id) => conditions.includes(id) && (!deed.pool || left >= deed.pool.ends + (hp > 0 ? 0 : 1)));
+        if (left <= 0 || (hp >= most && !cures.length)) continue;
+        const does = { roll: 'none', damage: { ...NOTHING }, heal: left - (cures.length ? deed.pool?.ends ?? 0 : 0), ...(cures.length ? { cures } : {}), range: 5, limited: true };
+        offer({ label: `${label} on ${x.id === me.id ? 'itself' : x.name}`, target: x.id, does }, { target: x.id });
+      }
+      return;
+    // Sacred Weapon (P38): "part of an attack", so only when one is coming.
+    case 'hallow':
+      if (!canPay.action || state.encounter.marks.some(({ on, modifier }) => on === me.id && modifier?.hallows)) return;
+      offer({ target: me.id, does: { roll: 'none', damage: { ...NOTHING }, weaponBonus: deed.bonus, attack: deed.attack, lays: label, range: 0, limited: true } });
+      return;
+    // A Pinch of Dust (P38): which spell comes back, if one was cast.
+    case 'refresh': {
+      const { spells } = around(state).catalog;
+      const spent = [...def.actions, ...def.bonus_actions].flatMap(({ name, casts }) => (casts?.spells ?? []).filter(({ spell, per_day: most }) => most && me.daily_used[`${name}#${spell}`])
+        .map(({ spell }) => ({ key: `${name}#${spell}`, spell: spells[spell] })));
+      const does = { roll: 'none', damage: { ...NOTHING }, temporary: deed.temp_hp, range: 0, limited: true };
+      if (!spent.length) offer({ target: me.id, does });
+      for (const { key, spell } of spent) offer({ named: `${action.ability}:${spell.id}`, label: `${label}: ${spell.name} again`, target: me.id, does: { ...does, restores: spell.level } }, { regains: key });
+      return;
+    }
     // Manacles: the check it makes, and what a creature that is bound can do about it.
     case 'bind': {
       const view = viewOf(state, me.id);
@@ -288,13 +357,13 @@ function addDeed(state, me, deed, { cost, action }, add) {
     // Command the Pack: each attack that one of its pack could make now, or its way to the nearest enemy.
     case 'command':
       for (const x of state.encounter.combatants) {
-        if (!deed.monsters.includes(x.monster) || x.side !== me.side || !x.position || isDown(state, x) || !canReact(state, x.id)) continue;
+        if ((deed.monsters ? !deed.monsters.includes(x.monster) : x.id === me.id || feetTo(x) > deed.feet) || x.side !== me.side || !x.position || isDown(state, x) || !canReact(state, x.id)) continue;
         const strikes = [...new Set(viewOf(state, x.id).attacks.map(({ name }) => name))].flatMap((attack) => enemies.map((y) => ({ attack, y })))
           .filter(({ attack, y }) => !engineCheck(state, { type: 'attack', id: x.id, attack, target: y.id, reaction: true }).length);
         for (const { attack, y } of strikes) {
           offer({ named: `${action.ability}:${x.id}:${attack}`, label: `${label}: ${x.name} attacks ${y.name} with ${attack}`, target: y.id, orders: x.id, does: effectOf(state, { type: 'attack', id: x.id, attack }) }, { ally: x.id, attack, target: y.id });
         }
-        const way = strikes.length ? null : wayNearer(state, x, enemies);
+        const way = strikes.length ? null : wayNearer(state, x, enemies, deed.share);
         if (way) offer({ named: `${action.ability}:${x.id}:move`, label: `${label}: ${x.name} moves to ${way.to}`, orders: x.id, nearer: way.nearer, ...(way.provokes ? { provokes: way.provokes } : {}) }, { ally: x.id, to: way.action.path.at(-1) });
       }
       return;
@@ -398,10 +467,11 @@ const plainAt = ({ x, y, altitude }) => ({ x, y, ...(altitude ? { altitude } : {
 
 /** What being swallowed without a save does, for the tactics. */
 /** The way of someone who uses its Reaction to move its Speed that ends nearest to one of these. */
-export function wayNearer(state, x, them) {
+export function wayNearer(state, x, them, share = 1) {
   const near = (at) => Math.min(Infinity, ...them.map((y) => feetBetween(state, spaceOf(state, x.id, at), spaceOf(state, y.id))));
   const now = near();
-  const ways = moveOptions(state, x, null, { apart: true }).map((way) => ({ ...way, left: near(way.action.path.at(-1)) }))
+  const most = Math.floor((share * Math.max(...Object.values(speedsOf(state, x)))) / 5) * 5;
+  const ways = moveOptions(state, x, null, { apart: true }).filter(({ feet }) => feet <= most).map((way) => ({ ...way, left: near(way.action.path.at(-1)) }))
     .sort((a, b) => a.left - b.left || (a.provokes?.length ?? 0) - (b.provokes?.length ?? 0) || a.feet - b.feet);
   return ways[0]?.left < now ? { ...ways[0], nearer: now - ways[0].left } : null;
 }
@@ -503,11 +573,11 @@ function addEndings(state, me, { add, canPay }) {
       of: x.id, conditions: effects.filter(({ id, tied_to: to }) => id === x.id || to === x.id).map(({ condition }) => condition),
       later: (x.harm?.damage ?? []).reduce((sum, { dice, bonus: flat }) => sum + (dice ? averageOf(dice) : 0) + flat, 0),
     };
-    if (x.undo && canPay.action && t.side === me.side && !(mine && x.undo.by === 'others') && !(!mine && x.undo.by === 'target')) {
-      const label = mine ? `Get free of ${x.label}` : `Free ${t.name} from ${x.label}`;
+    if (x.undo && canPay.action && (t.side === me.side || x.condition === 'upset') && !(mine && x.undo.by === 'others') && !(!mine && x.undo.by === 'target')) {
+      const label = mine ? `Get free of ${x.label}` : x.condition === 'upset' ? `Calm ${t.name}` : `Free ${t.name} from ${x.label}`;
       const { skill, dc } = x.undo;
       const view = viewOf(state, me.id);
-      const bonus = skill ? view.skills[skill] ?? view.ability_checks[skill === 'medicine' ? 'wis' : 'str'] : 0;
+      const bonus = skill ? view.skills[skill] ?? view.ability_checks[{ medicine: 'wis', persuasion: 'cha' }[skill] ?? 'str'] : 0;
       add({ kind: 'action', cost: 'action', label, target: x.target, frees: { ...ends, chance: skill ? Math.min(1, Math.max(0, (21 + bonus - dc) / 20)) : 1 }, action: { type: 'undo', id: me.id, target: x.target, effect: x.id } });
     }
     if (x.object && canPay.attack && t.side === me.side) {

@@ -331,14 +331,17 @@ export function look(grid, viewer, senses, target, spellWalls = []) {
 
   const pierces = within('truesight');
   const devils = within('devils_sight');
+  // Knows the Fog (P38): fog and smoke are clear to it, and magical Darkness isn't.
+  const clears = within('fog_sight');
   if (senses.blinded || (senses.invisible && !pierces)) return unseen;
   // Devil's Sight (SRD p. 72): see normally in Dim Light and Darkness (magical and nonmagical) within 120 ft.
   const seesDark = pierces || devils;
   const isOpaque = ({ x, y }) =>
-    grid.opaque.has(key(x, y)) || (!seesDark && grid.magicalDark.has(key(x, y)));
+    (!clears && grid.opaque.has(key(x, y))) || (!seesDark && grid.magicalDark.has(key(x, y)));
   if (spaceSquares(viewer).every(isOpaque)) return unseen;
 
-  const walls = [...grid.sightWalls, ...spellWalls, ...(seesDark ? grid.smokeEdges : grid.murkEdges)];
+  const murk = clears ? (seesDark ? [] : grid.darkEdges) : seesDark ? grid.smokeEdges : grid.murkEdges;
+  const walls = [...grid.sightWalls, ...spellWalls, ...murk];
   const inner = eyes.map(inward);
   let best = unseen;
   for (const square of squares) {

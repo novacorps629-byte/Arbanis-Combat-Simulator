@@ -1,0 +1,119 @@
+{
+  "id": "commander-holm",
+  "name": "Commander Holm",
+  "source": "arbanis",
+  "description": "A soldier who believes every word of it. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid (Human)",
+  "alignment": "Lawful Evil",
+  "armor_class": 17,
+  "initiative": 5,
+  "hit_points": 127,
+  "hit_dice": "17d8+51",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 18,
+    "dex": 14,
+    "con": 16,
+    "int": 12,
+    "wis": 15,
+    "cha": 14
+  },
+  "saving_throws": {
+    "str": 7,
+    "dex": 2,
+    "con": 6,
+    "int": 1,
+    "wis": 5,
+    "cha": 2
+  },
+  "skills": {
+    "athletics": 7,
+    "intimidation": 5,
+    "perception": 5
+  },
+  "gear": "Half Plate Armor, Mace",
+  "senses": "Passive Perception 15",
+  "passive_perception": 15,
+  "languages": "Common",
+  "cr": "7",
+  "xp": 2900,
+  "proficiency_bonus": 3,
+  "multiattack": 3,
+  "traits": [
+    {
+      "name": "True Believer",
+      "text": "Holm has Advantage on saving throws to avoid or end the Charmed or Frightened condition.",
+      "save_against": {
+        "conditions": [
+          "charmed",
+          "frightened"
+        ]
+      }
+    },
+    {
+      "name": "Bloodied Hand",
+      "text": "While Holm is Bloodied, he has Advantage on attack rolls, and attack rolls against him have Advantage.",
+      "attack_advantage": "bloodied",
+      "bloodied_open": true
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "Holm makes three Mace attacks. He can replace one attack with a use of Seize."
+    },
+    {
+      "name": "Mace",
+      "text": "_Melee Attack Roll:_ +7, reach 5 ft. _Hit:_ 14 (3d6 + 4) Bludgeoning damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 7,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 14,
+            "dice": "3d6",
+            "bonus": 4,
+            "type": "bludgeoning"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Seize",
+      "text": "_Strength or Dexterity Saving Throw_ (the target's choice): DC 15, one Medium or smaller creature within 5 feet. _Failure:_ The target has the Grappled condition (escape DC 15).",
+      "save": {
+        "ability": "str",
+        "or": "dex",
+        "dc": 15,
+        "on_success": "none",
+        "range": 5,
+        "targets": {
+          "max_size": "Medium"
+        },
+        "effects": [
+          {
+            "conditions": [
+              "grappled"
+            ],
+            "escape_dc": 15
+          }
+        ]
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "Answer for It",
+      "text": "_Trigger:_ An ally Holm can see within 30 feet drops to 0 Hit Points. _Response:_ Holm moves up to his Speed toward the creature that did it and makes one Mace attack.",
+      "reacts": {
+        "to": "ally_drops",
+        "within": 30,
+        "uses": "Mace"
+      }
+    }
+  ]
+}

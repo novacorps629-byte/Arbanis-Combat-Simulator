@@ -6249,11 +6249,35 @@ function run(
     );
   };
   /** A monster's trait that saves when it dies (Death Burst, Death Throes), around its space. */
-  const deathBurst = (c: EncounterCombatant): void =>
+  const deathBurst = (c: EncounterCombatant): void => {
     burst(
       c,
       monsterDef(ctx, c).traits.find((t) => t.trigger === "death" && t.save?.area),
     );
+    dim(c);
+  };
+  /** What its death takes from those who are attuned to it, on either side (`dims`; P38). */
+  const dim = (c: EncounterCombatant): void => {
+    const trait = traitWith(defOf(ctx, c), "dims");
+    if (!trait) return;
+    const { feet, ability, rounds } = trait.dims;
+    for (const t of e.combatants) {
+      if (t.id === c.id || outOfFight(ctx, t) || !traitWith(defOf(ctx, t), "attuned")) continue;
+      if ((feetApart(ctx, c, t) ?? 0) > feet) continue;
+      const list = [
+        {
+          modifier: ModifierSchema.parse({ locks: ability }),
+          ends: { at: "start" as const, of: t.id, count: rounds, skip_current: false },
+        },
+        {
+          modifier: ModifierSchema.parse({ rolls: ["attack"], mode: "disadvantage" }),
+          ends: nextTurnOf(t),
+        },
+      ];
+      addModifiers(t, c.id, trait.name, list, false);
+      notes.push(message("trait.dims", { trait: trait.name, name: t.name, ability }));
+    }
+  };
   /** A trait's saving throw for everyone around it. */
   const burst = (c: EncounterCombatant, trait: MonsterAction | undefined): void => {
     const save = trait?.save;

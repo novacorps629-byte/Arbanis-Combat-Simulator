@@ -3320,6 +3320,30 @@
         "attuned": {
           "type": "boolean"
         },
+        "dims": {
+          "type": "object",
+          "properties": {
+            "feet": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 9007199254740991
+            },
+            "ability": {
+              "type": "string"
+            },
+            "rounds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "feet",
+            "ability",
+            "rounds"
+          ],
+          "additionalProperties": false
+        },
         "last_stand": {
           "type": "object",
           "properties": {

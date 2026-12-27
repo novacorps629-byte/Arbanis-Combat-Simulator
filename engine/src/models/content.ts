@@ -4403,6 +4403,13 @@ const MonsterActionObject = z.strictObject({
   /** The Heart Answers does nothing to it (P38). */
   attuned: z.boolean().optional(),
   /**
+   * When it dies, whoever is `attuned` within so many feet can't use this ability for so many rounds,
+   * and has Disadvantage on attack rolls until the end of its next turn (When It Dies; P38).
+   */
+  dims: z
+    .strictObject({ feet: z.int().min(5), ability: z.string(), rounds: z.int().min(1) })
+    .optional(),
+  /**
    * It drops to 1 Hit Point instead of 0, once a day, unless it is killed outright, and each of
    * these monsters on its side that sees it gains Temporary Hit Points (Last Stand; P38).
    */

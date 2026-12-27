@@ -766,3 +766,29 @@ test('An archmage lets the last enemy out of its box of force, and the fight com
   assert.ok(opened && isOver(state).over);
   assert.ok(state.encounter.round < 15, `round ${state.encounter.round}`);
 });
+
+test('When the leader of the raiders dies, those who are attuned within 60 feet lose Dust-Fire for a minute and attack with Disadvantage', () => {
+  const killed = (left) => {
+    const start = turnOf(fight(left, ['weak C2', 'tough S2']), 'weak', (_, get) => { get('desert-raider-leader').hp = 1; });
+    return taking(dice(start, [20, 15]), attackWith('weak', 'fire', 'desert-raider-leader')).state;
+  };
+  const names = (state) => viewOf(state, 'desert-raider').attacks.map(({ name }) => name);
+  const marksOn = (state, id) => state.encounter.marks
+    .filter(({ on, label }) => on === id && label === 'When It Dies')
+    .map(({ modifier }) => (modifier.locks ? 'locks' : modifier.mode));
+  const dead = killed(['desert-raider-leader B2', 'desert-raider C3', 'bandit B4']);
+  assert.ok(find(dead, 'desert-raider-leader').defeated);
+  assert.ok(names(dead).includes('Tomb Pick') && !names(dead).includes('Dust-Fire'));
+  assert.deepEqual(marksOn(dead, 'desert-raider'), ['locks', 'disadvantage']);
+  assert.deepEqual(marksOn(dead, 'bandit'), [], 'only those who are attuned');
+  const { events } = taking(standing(dead, 'desert-raider'), attackWith('desert-raider', 'Tomb Pick', 'weak'));
+  assert.equal(roll(events, 'attack', 'desert-raider').dice.length, 2);
+  // The Disadvantage goes at the end of its next turn, and Dust-Fire comes back after ten rounds.
+  let state = dead;
+  for (let turn = 1; turn <= 10; turn += 1) {
+    state = untilTurnOf(state, 'desert-raider').state;
+    assert.deepEqual(marksOn(state, 'desert-raider'), turn === 1 ? ['locks', 'disadvantage'] : turn < 10 ? ['locks'] : [], `turn ${turn}`);
+  }
+  assert.ok(names(state).includes('Dust-Fire'));
+  assert.ok(names(killed(['desert-raider-leader B2', 'desert-raider R2'])).includes('Dust-Fire'), 'more than 60 feet away');
+});

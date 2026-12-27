@@ -2,7 +2,7 @@
   "id": "desert-raider-leader",
   "name": "Desert Raider Leader",
   "source": "arbanis",
-  "description": "The one whom the other raiders guard. From the sheets Allen approved on 25 December 2026 (D178).",
+  "description": "The one whom the other raiders guard. From the sheets Allen approved on 25 December 2026 (D178). When It Dies was added on 27 December.",
   "size": "Medium",
   "creature_type": "Humanoid",
   "alignment": "Neutral Evil",
@@ -57,6 +57,15 @@
       "name": "Attuned",
       "text": "On ground where magic fails, the raider makes a check with a +2 bonus (DC 10 plus the spell's level) or loses the spell. It skips the check within 60 feet of a living leader.",
       "attuned": true
+    },
+    {
+      "name": "When It Dies",
+      "text": "Each creature within 60 feet of the raider that is attuned can't use Dust-Fire for 1 minute, and it has Disadvantage on attack rolls until the end of its next turn.",
+      "dims": {
+        "feet": 60,
+        "ability": "Dust-Fire",
+        "rounds": 10
+      }
     }
   ],
   "actions": [

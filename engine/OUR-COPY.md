@@ -1032,6 +1032,7 @@ What the great foes of the fourth batch (D178) do that nothing before them did. 
 
 - **Traits:** `honors` (At Their Word), `stands_guard`, `undaunted`, `feigns` (False Face), `estranged` (Radiant damage that is Necrotic away from home) and `weakening`.
 - **Actions:** `costs_hp`, `rests` (never two turns in a row) and `preys` (Disadvantage for those who were marked). `legendary_resistance.hp` is what each use costs.
+- **When it dies:** `dims`, what the Desert Raider Leader's death takes from those who are attuned within 60 feet. Allen added it on 27 December 2026. It has no save and needs no line to the leader.
 - **Deeds:** `stabilize`, and `raise` with `follows`, for whoever acts right after its turn.
 - **Reactions:** `rerolls`, for a hit or for any success on a D20 Test. With Advantage or Disadvantage only the die that counted is rolled again (SRD p. 8).
 - **On a failed save:** `feeds_share`, `ends_on: source_damage`, `count` for several targets, and the condition flag `spares_source`.

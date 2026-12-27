@@ -78,6 +78,8 @@ export const MESSAGES_EN = {
   "trait.destroyed": "{name}'s {attack} is destroyed by acid.",
   "trait.sticks": "{name} sticks to {target} ({trait}, escape DC {dc}).",
   "trait.staked": "{name} is destroyed: {attack} goes through its heart ({trait}).",
+  "trait.dims":
+    "{trait}: {name} can't use {ability} for now, and has Disadvantage on attack rolls until the end of its next turn.",
   "trait.bound": "{trait}: {name} takes {amount} of {target}'s damage.",
   "regeneration.dies": "{name} starts its turn at 0 Hit Points and can't regenerate: it dies.",
   "regeneration.blocked": "{name}'s {trait} doesn't work this turn.",

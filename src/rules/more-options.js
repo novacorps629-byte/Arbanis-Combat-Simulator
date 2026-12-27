@@ -8,7 +8,7 @@ import { placeArea } from '../core/area.js';
 import { parseDice } from '../core/dice.js';
 import { key, spaceSquares, squareName } from '../core/grid.js';
 import { fromDouble } from './double.js';
-import { offerCauldron } from './cauldron.js';
+import { laidBy, offerCauldron } from './cauldron.js';
 import { effectOf, itemCasting } from './effects.js';
 import { around, castingFor, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
 import { otherWeapons } from './hands.js';
@@ -868,7 +868,7 @@ export function addMore(state, me, { add, canPay }) {
     for (const item of usable((id) => catalog.magic_items[id]?.brew && !catalog.magic_items[id].throws && !catalog.magic_items[id].heal && !catalog.magic_items[id].temp_hp)) {
       const { removes, all, modifiers } = doseOf(state, me, item);
       const { variant } = items.find((x) => x.item === item);
-      const lays = modifiers.map((x) => ({ ...x, on: 'target', ...(x.resists?.includes('$variant') ? { resists: [variant] } : {}) }));
+      const lays = laidBy(state, me, modifiers, variant);
       const kind = catalog.magic_items[item].variants.find(({ id }) => id === variant)?.name;
       for (const x of [me, ...allies]) {
         const label = `${x === me ? 'Drink' : 'Give'} a ${nameOf(item)}${kind ? ` (${kind})` : ''}${x === me ? '' : ` to ${x.name}`}`;

@@ -64,6 +64,16 @@ function knownOf(state, side, enemy) {
   return { deals: [...new Set([...Object.keys(deals), ...told])], shrugs: [...new Set([...shrugs, ...told])] };
 }
 
+/**
+ * What a brew's modifiers are for whoever drinks it. A Warding Tonic is for one type of damage, and
+ * `known` says whether an enemy here is known to deal it.
+ */
+export function laidBy(state, me, modifiers, variant) {
+  const wards = ({ resists }) => resists?.includes('$variant');
+  const known = modifiers.some(wards) && enemiesOf(state, me).some((x) => knownOf(state, me.side, x).deals.includes(variant));
+  return modifiers.map((x) => ({ ...x, on: 'target', ...(wards(x) ? { resists: [variant], known } : {}) }));
+}
+
 /** The enemies that she can place and that are up, the nearest first. */
 function enemiesOf(state, me) {
   const far = ({ id }) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, id));
@@ -162,7 +172,7 @@ function share(state, me, { feature, brews, offer, doseOf }) {
     && feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= feature.range).map(({ id }) => id);
   for (const { id, item, variant, key, name, magic } of brews.filter((x) => !x.magic.throws)) {
     const { heal, temp_hp: temporary, removes = [], all, modifiers = [] } = doseOf(state, me, item);
-    const lays = modifiers.map((x) => ({ ...x, on: 'target', ...(x.resists?.includes('$variant') ? { resists: [variant] } : {}) }));
+    const lays = laidBy(state, me, modifiers, variant);
     const parts = [me.id, ...allies].flatMap((target) => {
       const has = removes.filter((x) => viewOf(state, target).conditions.includes(x));
       const ends = has.length ? { removes: all ? has : has.slice(0, 1) } : {};

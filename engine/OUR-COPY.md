@@ -1092,3 +1092,12 @@ A summoned creature that disappears when it drops isn't in the fight any more, b
 - `src/services/options.ts`: `besideHit`.
 
 The simulator asks about it on someone else's turn in `src/handlers/cleave.js`. The tests are in `test/rules/stress-corrections.rules.js`.
+
+## Legendary Resistance says what the save is for (P34, 27 December 2026)
+
+The question whether to use Legendary Resistance now carries `about`: what the save is for (empty for a spell's own save, or one a blow brings with it), the uses left, and `against`, the conditions a failed save would bring. The simulator's tactics weigh that. What happens is the same.
+
+- `src/rules/combatant.ts`: `about` in the question, and `against` in `DecisionAbout`.
+- `src/models/encounter.ts`: `against` in `PendingSchema`.
+
+The tests are in `test/ai/monster-tactics.rules.js`.

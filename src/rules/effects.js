@@ -953,7 +953,19 @@ function traitPart(state, c) {
     drops: has('deed')?.do === 'drop' && { from: has('deed').from, does: dropping(has('deed')) },
   };
   const known = Object.fromEntries(Object.entries(minds).filter(([, value]) => value));
-  return { ...(Object.keys(known).length ? { minds: known } : {}), ...burstOf(def), ...shieldCost(def) };
+  return { ...(Object.keys(known).length ? { minds: known } : {}), ...burstOf(def), ...shieldCost(def), ...(def?.legendary_resistance?.hp ? { resistCost: def.legendary_resistance.hp } : {}) };
+}
+
+/** What a failed save against a spell's area does to someone in it, such as Spirit Guardians, by the area's name (P34). */
+export function zoneEffect(state, label) {
+  const zone = state.encounter.zones.find((z) => z.label === label && z.save);
+  if (!zone) return null;
+  const parts = zone.damage.map(({ dice, bonus }) => ({ ...average(dice), bonus }));
+  return {
+    roll: 'save', ability: zone.save.ability, half: zone.save.on_success === 'half',
+    damage: { dice: parts.reduce((sum, x) => sum + x.dice, 0), flat: parts.reduce((sum, x) => sum + x.flat + x.bonus, 0), types: zone.damage.map(({ type }) => type) },
+    ...(zone.conditions.length ? { conditions: zone.conditions.map((condition) => ({ condition, ...(zone.until ? { until: zone.until } : {}) })) } : {}),
+  };
 }
 
 /** What a creature does to whoever is beside it as it dies, on the average, such as a mephit's Death Burst. */

@@ -8,6 +8,7 @@
   "focusFire": 0.9,
   "target": ["karzith", "nearest"],
   "aggression": 1,
+  "preferredRange": [0, 5],
   "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
   "spending": 0.7,
   "teamwork": 0.7,

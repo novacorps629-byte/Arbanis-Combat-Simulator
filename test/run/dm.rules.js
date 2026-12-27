@@ -2,7 +2,7 @@
 
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runCommand } from '../../src/run/commands.js';
@@ -169,4 +169,33 @@ test('every part says how it is written', async () => {
   }
   await assert.rejects(run('dance'), /There is no "sim dm dance"/);
   await assert.rejects(run('list', '--why', 'x'), /has no --why/);
+});
+
+test('a sheet and a drawing become a fight, and what changed goes back to the sheet', async () => {
+  const { folder, file, run, start } = newGame();
+  const example = (name) => readFileSync(new URL(`dm/${name}`, import.meta.url), 'utf8');
+  const drawn = await run('map', file('cellar.txt', example('cellar.txt')));
+  const [map] = readdirSync(join(folder, 'maps')).filter((name) => name === 'flooded-cellar.json');
+  assert.ok(map, 'the map is kept in the game');
+  assert.ok(drawn.lines.length > 3, 'the map is told back');
+
+  const sheet = JSON.parse(example('tamsin.json'));
+  await run('character', file('tamsin.json', sheet));
+  const { sentence } = await start({
+    name: 'Cellar', map: 'flooded-cellar', seed: 'cellar',
+    party: [{ who: 'Tamsin', at: 'A', playedBy: 'simulator' }, { what: 'knight', at: 'A', playedBy: 'simulator' }],
+    enemies: [{ what: 'goblin-warrior', at: 'G' }],
+  });
+  assert.match(sentence, /^Cellar has begun\. /);
+  const saved = JSON.parse(readFileSync(join(folder, 'fights', 'cellar.json'), 'utf8'));
+  assert.equal(saved.characters['tamsin-vale'].state.hp.current, sheet.now.hp, 'the Hit Points on the sheet');
+  await run('picture');
+  assert.ok(readdirSync(join(folder, 'fights')).some((name) => name.endsWith('.png')));
+  if (!(await run('status')).data.over) await run('auto');
+  const { lines } = await run('finish');
+  const said = lines.join('\n');
+  assert.match(said, /What to change on the sheets|Nothing (has )?change/i);
+  assert.doesNotMatch(said, /Knight:/, 'only what has a sheet');
+  const kept = JSON.parse(readFileSync(join(folder, 'characters', 'tamsin-vale.json'), 'utf8'));
+  assert.ok(kept.items.some(({ item }) => item === "Grandmother's brass compass"), 'what the simulator doesn\'t know stays on the sheet');
 });

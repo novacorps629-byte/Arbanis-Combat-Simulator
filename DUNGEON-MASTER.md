@@ -22,7 +22,7 @@ Keep the game in a folder that stays, outside the repository, such as `/mnt/proj
 
 ## Before a fight
 
-**Characters.** Read each character's sheet, and write it down as JSON, as it is now: Hit Points, spell slots, uses and items. The top of `src/run/dm-character.js` has the format, and `test/run/dm/tamsin.json` is an example. Then `sim dm character tamsin.json`. Read what it says: a line with CHECK is a number that doesn't match the sheet, and what isn't in the simulator is left out. Do this again before a fight whenever the sheet has changed, such as after a rest.
+**Characters.** Read each character's sheet, and write it down as JSON, as it is now: Hit Points, spell slots, uses and items. The top of `src/run/dm-character.js` has the format, and `test/run/dm/tamsin.json` is an example. Then `sim dm character tamsin.json`. Read what it says: a line with CHECK is a number that doesn't match the sheet, or something on the sheet that the simulator knows but couldn't fit, with the reason. What isn't in the simulator is left out, and a fight never removes it from the sheet. Do this again before a fight whenever the sheet has changed, such as after a rest.
 
 **The place.** Draw it as text, one sign for each square of 5 feet, and give it to `sim dm map cellar.txt`. The top of `src/run/dm-map.js` has the signs, and `test/run/dm/cellar.txt` is an example. Put a capital letter where people start. It says back what it understood, so check that. Keep a place between about 10 by 8 and 30 by 20 squares, and give it something to use: cover, a door, water, height.
 

@@ -234,12 +234,20 @@ async function start([file], options, { folder, content }) {
     return square;
   };
 
+  /** The character that is meant: by its whole name, or by a part of it that only one has, such as "Tamsin". */
+  const ownCalled = (who) => {
+    const said = slug(who);
+    if (own.includes(said)) return said;
+    const found = said ? own.filter((id) => `-${id}-`.includes(`-${said}-`)) : [];
+    return found.length > 1 ? refuse(`"${who}" could be ${listing(found, 'or')}. Say which.`) : found[0];
+  };
+
   const members = (entries, side) => entries.flatMap((entry) => {
     const unknown = Object.keys(entry).filter((key) => !MEMBER_KEYS.includes(key));
     if (unknown.length) refuse(`"${unknown[0]}" can't be said about someone in a fight. There is ${listing(MEMBER_KEYS)}.`);
     const { who, what, count: many = 1, at, called, tactics, playedBy, inLair, carry, familiar } = entry;
     if (who !== undefined) {
-      const name = own.includes(slug(who)) ? slug(who) : refuse(`There is no character called "${who}" in this game. ${own.length ? `There are ${listing(own)}.` : ''} Make one with "sim dm character".`);
+      const name = ownCalled(who) ?? refuse(`There is no character called "${who}" in this game. ${own.length ? `There are ${listing(own)}.` : ''} Make one with "sim dm character".`);
       if (characters[name]) refuse(`${who} is in this fight twice.`);
       const made = readSheet(read(fileOf(folder, 'characters', name)), content);
       if (made.problems.length) refuse(`${who}'s sheet can't be used:\n  ${made.problems.join('\n  ')}`);
@@ -458,7 +466,12 @@ function finish(words, { fight, why }, { folder, content }) {
     if (conditions.length) lines.push(`  At the end it had ${listing(conditions)}. Whether that lasts is for you to say.`);
     // The next fight starts from here, unless the sheet is read again first.
     const file = fileOf(folder, 'characters', who);
-    if (existsSync(file)) writeJson(file, { ...read(file), now: now.now, items: now.items });
+    if (existsSync(file)) {
+      const sheet = read(file);
+      // What the simulator doesn't know, such as an heirloom, took no part and stays as it was.
+      const unknown = new Set(readSheet(sheet, game.content).missing.filter(({ kind }) => kind === 'item').map(({ name }) => name));
+      writeJson(file, { ...sheet, now: now.now, items: [...now.items, ...(sheet.items ?? []).filter(({ item }) => unknown.has(item))] });
+    }
   }
   const log = join(folder, 'fights', `${id}.md`);
   write(log, readableLog(record.events));

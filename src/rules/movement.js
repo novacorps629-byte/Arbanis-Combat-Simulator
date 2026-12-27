@@ -204,6 +204,8 @@ function stepsOf(state, id, path, { apart, drags }) {
 addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags, turned }) => {
   const { state } = work;
   const c = memberOf(state, id);
+  // Whoever was called and drops on the way, such as a mephit in Spirit Guardians, is gone at once.
+  if (!c) return;
   const own = { ...(apart === undefined ? {} : { apart }), ...(drags ? { drags } : {}) };
   const rest = { kind, id, from, path, ...own, ...(turned ? { turned } : {}), prone: prone ?? viewOf(state, id).conditions.includes('prone') };
   if (came && samePlace(placeOf(c), from) && wouldAsk(state, { kind: 'enters_reach', ...came })) {

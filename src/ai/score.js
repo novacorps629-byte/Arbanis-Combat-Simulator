@@ -581,7 +581,9 @@ export function getsThrough(scene, { damage: { types }, choices }, target) {
   const knows = (type) => target.shrugs?.includes(type) || (noticesKind(scene) && target.kind.startsWith('construct') && CONSTRUCT.damage.includes(type));
   if ((choices ?? types).some((type) => target.weakTo?.includes(type))) return 2;
   // Whoever chooses the damage type takes one that works.
-  if (choices) return choices.every(knows) ? 0.3 : 1;
+  if (choices) return choices.every((type) => target.stops?.includes(type)) ? 0 : choices.every(knows) ? 0.3 : 1;
+  // What did nothing at all to it, or to another of its kind, never will.
+  if (types.length > 0 && types.every((type) => target.stops?.includes(type))) return 0;
   if (types.length > 0 && types.every(knows)) return 0.3;
   const own = (type) => !target.friend && noticesKind(scene) && OWN_ELEMENT.includes(type) && target.deals?.[type] > 0 && !target.takes?.includes(type) && !target.kind.startsWith('humanoid');
   return types.length > 0 && types.every((type) => knows(type) || own(type)) ? 0.5 : 1;
@@ -902,7 +904,10 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   // Crown of Madness: its action goes to a blow against its own side.
   if (does.crowns && scene.standing.some((x) => x !== target && distance(scene.grid, x.space, target.space) <= 10)) sum += control * chance * 1.2 * target.power;
   if (does.pushes && target.near <= 15) sum += control * chance * (does.pushes / 50) * target.power;
-  if (hinders.length) sum += control * chance * modifierWorth(target, hinders, worth(target));
+  // Whoever saves again at the end of each turn, as against Slow, is free of it before long. Against
+  // Fear it only saves out of its caster's sight.
+  const goesOn = (1 + chance + chance * chance) / TURNS;
+  for (const m of hinders) sum += control * chance * (m.repeat_save && !m.flees ? goesOn : 1) * modifierWorth(target, [m], worth(target));
   if (does.marks?.includes('advantage_against')) sum += 0.1 * chance * worth(target);
   // Faerie Fire: every attack on it has Advantage, and not only the next one.
   if (does.marks?.includes('outlined') && !target.opened) sum += 0.25 * chance * worth(target);

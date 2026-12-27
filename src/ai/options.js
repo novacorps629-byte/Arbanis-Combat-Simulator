@@ -218,11 +218,27 @@ export function placesOf(scene, moves) {
 /** How much anyone who can think minds being struck at for nothing, however little it fears for itself. */
 const FREE_HIT = 0.5;
 
+/**
+ * What an area does to it. One that its own side has made, such as Spirit Guardians that came before a
+ * mephit did, is no place to be in for anyone who can think, however fearless.
+ */
+function zoneHarm(scene, zone, usual) {
+  if (!zone?.hurts) return harm(scene, usual);
+  const { me, profile } = scene;
+  const damage = zone.hurts.reduce((sum, { type, amount }) => sum + (me.immunities?.includes(type) ? 0 : me.resistances?.includes(type) ? amount / 2 : amount), 0);
+  return harm(scene, damage, profile.cunning >= 0.1 ? Math.max(caution(scene), FREE_HIT) : undefined);
+}
+const holds = (zone, { x, y }) => zone.squares.includes(key(x, y));
+
 /** The harm of getting somewhere: Opportunity Attacks, and areas on the way. */
 export function wayHarm(scene, move, disengaged = false) {
   if (!move) return 0;
   const burnt = (move.crosses ?? []).filter((id) => id.startsWith('burns:'));
-  const damage = 5 * ((move.crosses?.length ?? 0) - burnt.length);
+  // An area of its own side where it ends up is counted there.
+  const own = scene.view.zones.filter(({ id, hurts }) => hurts && move.crosses?.includes(id));
+  const damage = 5 * ((move.crosses?.length ?? 0) - burnt.length - own.length);
+  const end = move.to && own.length ? parseSquare(move.to) : null;
+  const through = own.filter((zone) => !end || !holds(zone, end)).reduce((sum, zone) => sum + zoneHarm(scene, zone), 0);
   let blows = 0;
   if (!disengaged) for (const id of move.provokes ?? []) blows += scene.foes.find((x) => x.id === id)?.power ?? 5;
   // A friend it would burn on the way counts like one caught in an area of effect.
@@ -238,7 +254,7 @@ export function wayHarm(scene, move, disengaged = false) {
   // An enemy it is after counts for more, so its own wounds do in the same way, as in regret().
   const care = blows && scene.profile.cunning >= 0.1
     ? Math.max(caution(scene), FREE_HIT * (scene.profile.priorities.kill / 3) * Math.max(1, ...scene.standing.map((x) => wanted(scene, x)))) : undefined;
-  return (damage + blows ? harm(scene, damage + blows, care) : 0) + (struck ? 0.25 * heldWorth(scene) : 0) + friends;
+  return (damage + blows ? harm(scene, damage + blows, care) : 0) + (struck ? 0.25 * heldWorth(scene) : 0) + friends + through;
 }
 
 /** The range it likes to fight at: its profile's, or the one its best attack has. */
@@ -293,7 +309,7 @@ export function placeWorth(scene, space, goal, range = likedRange(scene), aid = 
     if (left > aid.reach) sum -= ((left - aid.reach) / 5) * unit * (priorities.heal / 3) * (0.5 + teamwork) * 2.5;
   }
   for (const zone of view.zones) {
-    if (zone.harms && !zone.spares.includes(me.id) && zone.squares.includes(key(space.position.x, space.position.y))) sum -= harm(scene, 7);
+    if (zone.harms && !zone.spares.includes(me.id) && holds(zone, space.position)) sum -= zoneHarm(scene, zone, 7);
   }
   sum += auraWorth(scene, space);
   // Someone sturdy stands between the enemy and those behind them.

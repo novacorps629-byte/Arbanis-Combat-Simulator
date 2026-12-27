@@ -3,8 +3,9 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { runCommand } from '../../src/run/commands.js';
 import { DM_PARTS } from '../../src/run/dm-commands.js';
 import { HOME } from '../../src/run/quick.js';
@@ -12,6 +13,15 @@ import { HOME } from '../../src/run/quick.js';
 const root = mkdtempSync(join(tmpdir(), 'sim-dm-'));
 after(() => rmSync(root, { recursive: true, force: true }));
 let games = 0;
+/** Whether Playwright and a browser for it are on this machine. */
+const hasBrowser = async () => {
+  try {
+    await (await createRequire(import.meta.url)('playwright').chromium.launch()).close();
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /** A new game folder, with the cellar in it, and a way to run commands there. */
 function newGame() {
@@ -189,8 +199,10 @@ test('a sheet and a drawing become a fight, and what changed goes back to the sh
   assert.match(sentence, /^Cellar has begun\. /);
   const saved = JSON.parse(readFileSync(join(folder, 'fights', 'cellar.json'), 'utf8'));
   assert.equal(saved.characters['tamsin-vale'].state.hp.current, sheet.now.hp, 'the Hit Points on the sheet');
-  await run('picture');
-  assert.ok(readdirSync(join(folder, 'fights')).some((name) => name.endsWith('.png')));
+  // A PNG where there is a browser to make it with, and else the drawing itself, as on Allen's PC.
+  const { data } = await run('picture');
+  assert.match(data.file, (await hasBrowser()) ? /\.png$/ : /\.svg$/);
+  assert.deepEqual(readdirSync(join(folder, 'fights')).filter((name) => /\.(png|svg)$/.test(name)), [basename(data.file)]);
   if (!(await run('status')).data.over) await run('auto');
   const { lines } = await run('finish');
   const said = lines.join('\n');

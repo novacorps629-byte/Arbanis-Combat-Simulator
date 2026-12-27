@@ -167,9 +167,14 @@ function assassinPart(state, me) {
 
 /** Whom a Cleave or Horde Breaker attack may be against: whoever is within 5 feet of the first (pages 61 and 90). */
 function besideFirst(state, me, { attack, thrown = false, cleave, horde }) {
-  const firsts = cleave ? [me.cleave?.target] : horde ? (me.horde ?? []).filter((x) => x.attack === attack && x.thrown === thrown).map(({ target }) => target) : null;
-  if (!firsts) return {};
-  const near = firsts.map((id) => memberOf(state, id)).filter((x) => x?.position).map(({ id }) => spaceOf(state, id));
+  const hits = cleave ? [me.cleave].filter(Boolean) : horde ? (me.horde ?? []).filter((x) => x.attack === attack && x.thrown === thrown) : null;
+  if (!hits) return {};
+  const firsts = hits.map(({ target }) => target);
+  // A summoned creature that disappeared when it dropped still counts where it was.
+  const near = hits.flatMap(({ target, at }) => {
+    const first = memberOf(state, target);
+    return first ? (first.position ? [spaceOf(state, target)] : []) : at ? [{ altitude: 0, ...at }] : [];
+  });
   const beside = ({ id, position }) => id !== me.id && !firsts.includes(id) && position && !(horde && me.attacked_ids?.includes(id)) && near.some((space) => feetBetween(state, space, spaceOf(state, id)) <= 5);
   return { only: state.encounter.combatants.filter(beside).map(({ id }) => id) };
 }

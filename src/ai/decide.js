@@ -35,6 +35,8 @@ const LITTLE = 0.05;
 const COMPARED = 8;
 /** More than any score: what one of the profile's "always" rules asks for (score.js). */
 const ALWAYS = 500;
+/** More than several of those rules together. */
+const FIRST = 10000;
 /** The feet that most creatures can't cross in a turn and still strike. */
 const AWAY = 45;
 /** How much of the first impression counts beside what looking ahead says. */
@@ -136,9 +138,10 @@ function takeTurn(state, scene, ahead) {
   // Away from all of it at once, with whoever stands beside it (Teleport, Plane Shift).
   if (fleeing) for (const { value, option, why } of departures(scene, others)) add(value, option, why);
   if (prone) {
-    // Standing first makes everything after it better, unless there is nothing left to do.
+    // Standing first makes everything after it better, unless there is nothing left to do. So it comes
+    // before what an "always" rule asks for as well, but not before running away.
     const stand = others.find(({ action }) => action.type === 'stand');
-    if (stand && scene.standing.length) add(900, stand, 'gets up');
+    if (stand && scene.standing.length) add(runs ? 900 : FIRST, stand, 'gets up');
   }
 
   const canMove = me.moved < me.speed || (me.speed > 0 && me.moved === 0);
@@ -148,7 +151,9 @@ function takeTurn(state, scene, ahead) {
   const [best] = plans;
   // What is free can be spent already, such as Marked Fate, which works once a round.
   const isLeft = (use) => use.slot !== 'free' || use.targets.some((target) => !whyNot(state, { who: me.id, ...optionOf({ use, target, targets: [target.x.id] }) }).length);
-  const compared = ahead && !runs && scene.standing.length ? compare(scene, uses.filter(isLeft), plansFor(scene, uses.filter(isLeft), places, worthOf).plans) : [];
+  // To Disengage first, and do what is left of the turn from somewhere that it would be struck at on the way to.
+  const slips = !runs && !prone && scene.standing.length ? slipsAway(scene, { others, uses: uses.filter(isLeft), places, worthOf }) : [];
+  const compared = ahead && !runs && scene.standing.length ? compare(scene, uses.filter(isLeft), plansFor(scene, uses.filter(isLeft), places, worthOf).plans, slips) : [];
 
   for (const slot of ['free', 'bonus', 'main']) {
     // Every use it has from here, not only the best, so that the next best can be tried.
@@ -254,6 +259,12 @@ function takeTurn(state, scene, ahead) {
       const option = others.find(({ action, cost: c }) => action.type === 'disengage' && (cost === 'main' ? c === 'action' : c === 'bonus_action'));
       if (option) add(gain, option, 'to get away safely');
     };
+    // Before it has struck, the whole turn has to be better for it. Looking ahead has compared that already.
+    const top = Math.max(0, ...steps.map(({ value }) => value));
+    // Without looking ahead, giving up the action for it would look better than it is: the enemy comes after it.
+    // What it can do as well from here it does first, and it slips away afterwards.
+    const better = ({ slips: { cost }, does }) => cost === 'bonus_action' && does.main?.value > mainHere + LITTLE;
+    if (reached && !ahead) for (const slip of slips.filter(better)) if (slip.value > best.value + LITTLE) add(top + slip.value - best.value, slip.slips, 'to get away safely');
     // The options say whether there is a Bonus Action left: the Monk's Fleet Step comes on top of one.
     if (acted || !reached) away('bonus');
     if (mayAct && !reached) away('main');
@@ -363,9 +374,25 @@ function takeTurn(state, scene, ahead) {
 /** The reasons of steps that belong to a whole turn, which looking ahead has compared. */
 const PLANNED = /^(from here|for |despite the danger)/;
 
+/**
+ * Whole turns that begin with Disengage, as a Bonus Action or as the action, and go somewhere that it
+ * would be struck at on the way to. What Disengage takes is left out of the rest of the turn.
+ */
+function slipsAway(scene, { others, uses, places, worthOf }) {
+  const { me, profile } = scene;
+  // To slip away for ever ends nothing, when only a fight close by can end it.
+  if (scene.mustMeet || me.disengaged || profile.cunning < 0.3 || !places.some(({ move }) => move?.provokes?.length)) return [];
+  return [['bonus_action', 'bonus'], ['action', 'main']].flatMap(([cost, slot]) => {
+    const option = others.find((o) => o.action.type === 'disengage' && o.cost === cost);
+    if (!option) return [];
+    const [turn] = plansFor(scene, uses.filter((use) => use.slot !== slot), places, worthOf, { disengaged: true }).plans;
+    return turn.place.move?.provokes?.length ? [{ ...turn, slips: option }] : [];
+  });
+}
+
 /** The best whole turns, played forward and sorted by how they turn out. */
-function compare(scene, uses, plans) {
-  let turns = turnsFor(scene, uses, plans, COMPARED);
+function compare(scene, uses, plans, slips) {
+  let turns = [...turnsFor(scene, uses, plans, COMPARED), ...slips].sort((a, b) => b.value - a.value);
   if (!turns.length) return [];
   // An "always" rule isn't up for discussion, only how to follow it.
   const [{ value: most }] = turns;
@@ -381,7 +408,8 @@ function compare(scene, uses, plans) {
 }
 
 /** The next step of a whole turn: what can be done from here as well as from there, then the move. */
-function stepOf(scene, { place, does }, here, me) {
+function stepOf(scene, { place, does, slips }, here, me) {
+  if (slips) return { who: me.id, ...slips };
   const parts = inOrder(does);
   if (place === here.place) return { who: me.id, ...optionOf(parts[0]) };
   for (const part of parts) {
@@ -392,7 +420,7 @@ function stepOf(scene, { place, does }, here, me) {
   return place.move && { who: me.id, ...place.move };
 }
 
-const turnTitle = ({ does }) => inOrder(does).map((choice) => optionOf(choice).label).join(', then ');
+const turnTitle = ({ does, slips }) => [...(slips ? [slips.label] : []), ...inOrder(does).map((choice) => optionOf(choice).label)].join(', then ');
 /** What looking ahead found, for the log: the scores can only be compared with each other. */
 const comparison = (option, [first, ...rest]) => ({
   chosen: option.label,

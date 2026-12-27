@@ -8,7 +8,7 @@ import { coverFrom, lineClear, look } from '../core/sight.js';
 import { sparing, transmuted, twins } from './arcane.js';
 import { auraWorth } from './holy.js';
 import { formsOf } from './martial.js';
-import { bestBlow, bestWeapon, brokenWorth, burns, burstHarm, burstsBeside, caution, dangerAt, feetLeft, feetTo, getsThrough, groundHarm, harm, heldWorth, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
+import { bestBlow, bestWeapon, brokenWorth, burns, burstHarm, burstsBeside, caution, dangerAt, endsLater, feetLeft, feetTo, getsThrough, groundHarm, harm, heldWorth, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, wasted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
 const CLOSER = 8;
@@ -146,7 +146,7 @@ export function usesOf(scene, extras = []) {
       const chosen = picked ? { ...does.picks, condition: picked.conditions[0].condition } : other ? { ...chosenFor(scene, entry, x), ...other.change } : chosenFor(scene, entry, x);
       const cost = price(scene, does) + (other?.cost ?? 0);
       targets.push({
-        x, by: by.map((value) => value - cost + rule), change: chosen ?? forms?.[1].change, does: fits, attacks, ...(forms ? { forms } : {}), extra: rule - cost, ahead: seenAhead(scene, does),
+        x, by: by.map((value) => value - cost + rule), change: chosen ?? forms?.[1].change, does: fits, attacks, ...(forms ? { forms } : {}), extra: rule - cost, ahead: seenAhead(scene, does) - wasted(scene, does, x) + endsLater(scene, does, x),
         // For looking ahead (ahead.js), which rolls instead of taking the average.
         ...(x.friend ? {} : { dulls: getsThrough(scene, fits, x), immune: looksImmune(scene, fits, x) }),
       });

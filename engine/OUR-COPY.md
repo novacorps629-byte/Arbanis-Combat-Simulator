@@ -1080,3 +1080,15 @@ It also comes after a hit that dropped the first creature, because the rule only
 
 - `src/services/encounter.ts`: `isBeside`, and Cleave before the check for a defeated target.
 - `src/services/options.ts`: the same in the list of targets.
+
+## Cleave on any turn, and after a creature that disappears (P28, 27 December 2026)
+
+"You can make this extra attack only once per turn" (page 90) doesn't ask for one's own turn. So a hit with an Opportunity Attack or a readied attack allows it too, and everyone can use it again as soon as the next turn starts, whoever's it is.
+
+A summoned creature that disappears when it drops isn't in the fight any more, but the hit still counts. Cleave and Horde Breaker remember the space it was in.
+
+- `src/models/encounter.ts`: `StruckAtSchema`, and `at` in `cleave` and `horde`.
+- `src/services/encounter.ts`: `struckAt` and `besideStruck`, which takes the place of `isBeside`. `startTurn` clears Cleave for everyone.
+- `src/services/options.ts`: `besideHit`.
+
+The simulator asks about it on someone else's turn in `src/handlers/cleave.js`. The tests are in `test/rules/stress-corrections.rules.js`.

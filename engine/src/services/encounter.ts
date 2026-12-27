@@ -6481,8 +6481,6 @@ function run(
     c.light_attacks = [];
     c.nick_used = false;
     c.light_extra_used = false;
-    c.cleave = null;
-    c.cleave_used = false;
     c.surged = false;
     c.granted_attacks = null;
     c.hits = [];
@@ -6796,6 +6794,9 @@ function run(
     }
     for (const x of e.combatants) {
       x.riders_used = [];
+      // "You can make this extra attack only once per turn", and that is anyone's turn (Cleave, p. 90).
+      x.cleave = null;
+      x.cleave_used = false;
       // What the Hunter's features remember of one turn.
       delete x.horde;
       delete x.attacked_ids;
@@ -8515,7 +8516,7 @@ function run(
     if (current()?.id === c.id) c.attacked = true;
     c.attacked_ids = [...(c.attacked_ids ?? []), t.id];
     if (attacker.rules.includes("horde_breaker") && line?.weapon && current()?.id === c.id) {
-      const from = { attack: attackName, thrown: !!options.thrown, target: t.id };
+      const from = { attack: attackName, thrown: !!options.thrown, target: t.id, ...struckAt(ctx, t) };
       c.horde = [...(c.horde ?? []), from];
     }
     if (hit.hit) t.hit_by = [...(t.hit_by ?? []), c.id];
@@ -9129,7 +9130,7 @@ function run(
     // "If you hit a creature" (SRD p. 90): Cleave is against a second one, so it also comes after a
     // hit that dropped the first (our change).
     if (mastery === "cleave" && line.kind === "melee" && !cleaving && !c.cleave_used) {
-      c.cleave = { attack: line.name, target: t.id };
+      c.cleave = { attack: line.name, target: t.id, ...struckAt(ctx, t) };
       notes.push(message("mastery.cleave", { name: c.name, target: t.name, attack: line.name }));
     }
     if (outOfFight(ctx, t) || t.defeated) return;
@@ -17873,8 +17874,8 @@ function run(
         spendGranted(c, action.attack, t);
       } else if (action.cleave) {
         // SRD "Cleave": after a melee hit with this weapon, an attack against a second creature
-        // within 5 feet of the first, once per turn; it isn't one of the Attack action's attacks.
-        onTurn(c, "attack");
+        // within 5 feet of the first, once per turn; it isn't one of the Attack action's attacks. A hit
+        // with an Opportunity Attack allows it too, on someone else's turn (our change).
         if (c.cleave_used) refuse(message("refusal.already_made_cleave_attack", { name: c.name }));
         const from =
           c.cleave ?? fail(message("refusal.hasnt_hit_creature_cleave", { name: c.name }));
@@ -17882,8 +17883,7 @@ function run(
           fail(message("refusal.cleave_attack_made", { attack: from.attack }));
         if (from.target === t.id) fail(message("refusal.cleave_attack_against_second"));
         // "a second creature within 5 feet of the first" (SRD p. 90; our addition).
-        const first = e.combatants.find((x) => x.id === from.target);
-        if (!first || !isBeside(ctx, first, t))
+        if (!besideStruck(ctx, e, from, t))
           fail(message("refusal.cleave_attack_beside_first"));
         c.cleave = null;
         c.cleave_used = true;
@@ -17901,10 +17901,7 @@ function run(
         );
         if (!same.length || c.features_used.includes("horde-breaker"))
           fail(message("refusal.no_horde", told));
-        const near = same.some((x) => {
-          const first = e.combatants.find((y) => y.id === x.target);
-          return first && first.id !== t.id && isBeside(ctx, first, t);
-        });
+        const near = same.some((x) => x.target !== t.id && besideStruck(ctx, e, x, t));
         if (!near || c.attacked_ids?.includes(t.id)) fail(message("refusal.horde_target"));
         c.features_used.push("horde-breaker");
       } else if (action.light_extra) {
@@ -20807,14 +20804,29 @@ export function feetApart(
   return gridDistance(a.position, spaceOf(ctx, a), b.position, spaceOf(ctx, b));
 }
 
-/** Whether one is within 5 feet of the other. Someone who has left the map is beside nobody on it. */
-export function isBeside(
+/** Where a creature is as it is hit, to remember with the hit. */
+const struckAt = (ctx: EncounterContext, t: EncounterCombatant): { at?: GridSpace } =>
+  t.position ? { at: { ...gridSpace(ctx, t), position: { ...t.position } } } : {};
+
+/**
+ * Whether a creature is within 5 feet of one that was hit before (Cleave, Horde Breaker). Someone who
+ * has left the map is beside nobody on it. A summoned creature that disappeared when the hit dropped
+ * it still counts where it was.
+ */
+export function besideStruck(
   ctx: EncounterContext,
-  a: EncounterCombatant,
+  e: Encounter,
+  from: { target: string; at?: GridSpace | undefined },
   b: EncounterCombatant,
 ): boolean {
-  if (!a.position !== !b.position) return false;
-  return (feetApart(ctx, a, b) ?? 0) <= 5;
+  const first = e.combatants.find((x) => x.id === from.target);
+  if (first) return !first.position === !b.position && (feetApart(ctx, first, b) ?? 0) <= 5;
+  if (!from.at || !b.position) return false;
+  const { at } = from;
+  const feet = ctx.grid
+    ? ctx.grid.distance(at, gridSpace(ctx, b))
+    : gridDistance(at.position, at.size, b.position, spaceOf(ctx, b));
+  return feet <= 5;
 }
 
 /** Whether `a` can touch or reach `b`: near enough, and not behind Total Cover (SRD p. 179; P38). */

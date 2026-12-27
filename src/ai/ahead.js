@@ -6,13 +6,14 @@
 // the fight is played on a small board of its own, made from what the side can see: everyone's
 // place, and what they have left, how well they hit and how hard, as far as that can be told. On it
 // everybody makes a quick decision, attacks someone they can get to, and rolls. Walls, cover and
-// Opportunity Attacks are left out there. The tactics have weighed those already (options.js).
+// later Opportunity Attacks are left out there. The tactics have weighed walls and cover already
+// (options.js).
 //
 // The rolls are the board's own and are the same for every turn that is compared. They never touch
 // the dice of the fight, and the same situation always gives the same answer.
 
 import { createRng, nextUint32 } from '../core/rng.js';
-import { countsAgainst, saveOf, STRANGERS, TURNS, wanted } from './score.js';
+import { countsAgainst, returns, saveOf, STRANGERS, TURNS, wanted } from './score.js';
 
 /** How often each turn is played forward: every face of a d20 comes up twice for its first roll. */
 export const TRIES = 40;
@@ -55,8 +56,10 @@ function habitsOf(scene, x) {
   return best;
 }
 
+/** A changed roll with nothing else to it. */
+const PLAIN = { by: null, rolls: ['attack'], ac: 0, against: false, once: false, shift: 0, quick: 0, copies: 0, adds: 0, more: 0, renews: 0, dodges: 0, halves: false, mode: 0, turns: 9 };
 /** What a curse is taken to do, whoever laid it: Disadvantage on attack rolls. */
-const CURSED = { curse: true, by: null, rolls: ['attack'], ac: 0, against: false, once: false, shift: 0, quick: 0, mode: -1, turns: 9, halves: false, more: 0, renews: 0, dodges: 0 };
+const CURSED = { ...PLAIN, curse: true, mode: -1 };
 
 /** Everyone as a small set of numbers, and what each of them is worth to the one who chooses. */
 export function boardOf(scene) {
@@ -98,7 +101,7 @@ export function boardOf(scene) {
     told: 0,
     lost: 0,
     marked: me.quarry.some(({ on }) => on === x.id) ? me.quarry[0].damage : 0,
-    cares: !x.friend ? 0.5 + 0.5 * Math.min(4, (liked.get(x.id) ?? 0) / usual) : x === me ? priorities.survive / 3 : ((priorities.heal + priorities.protect) / 6) * (0.5 + teamwork),
+    cares: !x.friend ? 0.5 + 0.5 * Math.min(4, (liked.get(x.id) ?? 0) / usual) : x === me ? priorities.survive / 3 : ((priorities.heal + priorities.protect) / 6) * (0.5 + teamwork) * returns(me, x),
   }));
   for (const [by, { on, modifier }] of keeps) {
     const p = modifier && pieces.find(({ id }) => id === on);
@@ -173,7 +176,7 @@ function hurt(board, dice, p, amount) {
   }
   // Resistance to all damage, or to the kind that this enemy side does.
   p.left -= p.mods.length && p.mods.some(({ halves }) => halves) ? amount / 2 : amount;
-  if (p.holds.length) p.holds = p.holds.filter((h) => !h.fragile && !(h.onDamage && dice.d20() + p.save >= h.dc));
+  if (p.holds.length) p.holds = p.holds.filter((h) => !h.fragile && !(h.onDamage && Math.max(dice.d20(), dice.d20()) + p.save >= h.dc));
   if (p.left <= 0) {
     p.left = 0;
     if (p.concentrates) letGo(board, p.id);
@@ -314,8 +317,6 @@ function call(board, p, { bonus, damage, attacks, hp }) {
   join(board, p, 3);
   Object.assign(board.pieces.at(-1), { left: hp ?? 40, max: hp ?? 40, bonus, damage, attacks, power: damage * attacks * 0.6 });
 }
-/** A changed roll with nothing else to it. */
-const PLAIN = { by: null, rolls: ['attack'], ac: 0, against: false, once: false, shift: 0, quick: 0, copies: 0, adds: 0, more: 0, renews: 0, dodges: 0, halves: false, mode: 0, turns: 9 };
 const unseen = (by) => ({ ...PLAIN, by });
 
 /** One use of the turn that is being compared, as decide() would do it. */
@@ -461,7 +462,7 @@ function quickTurn(board, dice, p) {
       const melee = !shoots && far <= speed + p.reach;
       const reached = melee ? 1 : far <= p.range + speed ? p.afar : 0;
       // Nobody wakes a sleeper while there is someone else to fight.
-      const asleep = q.holds.some(({ fragile }) => fragile) ? 0.3 : 1;
+      const asleep = q.holds.some(({ fragile, onDamage }) => fragile || onDamage) ? 0.3 : 1;
       const share = Math.min(1, (p.damage * p.attacks * 0.6) / q.left);
       const value = reached * asleep * (1 + share + (p.friend ? 0 : 8 / (8 + far)) + (isHeld(q, OPEN) ? 0.4 : 0)) - far / 1000;
       if (!best || value > best.value) best = { q, value, far, melee, reached };
@@ -530,6 +531,12 @@ export function playForward(scene, turns, { tries = TRIES } = {}) {
     if (turn.place.move) {
       me.x = turn.place.space.position.x + me.middle;
       me.y = turn.place.space.position.y + me.middle;
+      // Whoever it walks away from strikes at it, unless it slips away first.
+      if (!turn.slips) for (const id of turn.place.move.provokes ?? []) {
+        const x = board.pieces[board.at.get(id)];
+        if (x) hurt(board, dice, me, dice.about(x.power / x.attacks));
+      }
+      if (me.left <= 0) return;
     }
     for (const part of inOrder(turn.does)) carryOut(board, dice, me, part);
     if (turn.dodges) me.dodging = true;

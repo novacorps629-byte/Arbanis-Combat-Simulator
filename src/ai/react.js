@@ -11,7 +11,7 @@ import { holyAnswer } from './holy.js';
 import { legendaryAnswer, putsBack } from './legendary.js';
 import { martialAnswer } from './martial.js';
 import { wildAnswer } from './wild.js';
-import { dangerAt, failChance, hitChance, price, shareLost, wanted, worth, worthOn } from './score.js';
+import { dangerAt, failChance, hitChance, price, shareLost, wanted, worth, worthOn, returns } from './score.js';
 
 const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated'];
 
@@ -122,7 +122,7 @@ function weighCharge(scene, roller, aimed, ahead) {
   // So even someone who spends freely keeps them for the worse ones.
   const cost = 1.2 + 2.5 * (1.1 - profile.spending);
   // Nobody is quite indifferent: a friend who falls is a loss to a killer too.
-  const care = 0.5 + 0.5 * ((profile.priorities.protect + profile.priorities.heal) / 6) * (0.5 + profile.teamwork);
+  const care = 0.5 + 0.5 * ((profile.priorities.protect + profile.priorities.heal) / 6) * (0.5 + profile.teamwork) * returns(scene.me, aimed);
   const lost = shareLost(damage, Math.max(1, aimed.left), aimed.max) * worth({ power: Math.max(aimed.power, 4) }) * care;
   if (!ahead || !aimed.space) return { gain: misses * lost, cost };
   const letIt = playFrom(scene, ({ hurt, dice }) => hurt(aimed.id, dice.about(damage)));

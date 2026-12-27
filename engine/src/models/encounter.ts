@@ -23,6 +23,13 @@ import { DocumentVersionSchema } from "./version";
 
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "ids are lowercase slugs");
 
+/** The space a creature was in when it was hit, for one that disappears when it drops (our addition). */
+const StruckAtSchema = z.object({
+  position: z.object({ x: z.int(), y: z.int() }),
+  size: z.int(),
+  altitude: z.int().optional(),
+});
+
 const SummonedSchema = z.object({
   by: z.string(),
   /** The spell's id, or the feature's key, that brought it. */
@@ -248,7 +255,10 @@ export const EncounterCombatantSchema = z.object({
   /** Made the Light property's extra attack this turn, with Nick or as a Bonus Action. */
   light_extra_used: z.boolean().default(false),
   /** A hit this turn that allows a Cleave attack (the weapon and the creature hit), until used. */
-  cleave: z.object({ attack: z.string(), target: z.string() }).nullable().default(null),
+  cleave: z
+    .object({ attack: z.string(), target: z.string(), at: StruckAtSchema.optional() })
+    .nullable()
+    .default(null),
   /** Made its Cleave attack this turn. */
   cleave_used: z.boolean().default(false),
   /** Took Action Surge this turn: its additional action can't be the Magic action. */
@@ -395,7 +405,14 @@ export const EncounterCombatantSchema = z.object({
   // the next action); who has hit it this turn (Multiattack Defense); what it resists until the
   // turn ends (Superior Hunter's Defense).
   horde: z
-    .array(z.object({ attack: z.string(), thrown: z.boolean(), target: z.string() }))
+    .array(
+      z.object({
+        attack: z.string(),
+        thrown: z.boolean(),
+        target: z.string(),
+        at: StruckAtSchema.optional(),
+      }),
+    )
     .optional(),
   attacked_ids: z.array(z.string()).optional(),
   prey: z.string().optional(),

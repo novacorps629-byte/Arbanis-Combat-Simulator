@@ -50,6 +50,7 @@ import '../handlers/knotted-cord.js';
 import { afterCritical } from '../handlers/critical-move.js';
 import '../handlers/free-moves.js';
 import '../handlers/hunters-prey.js';
+import '../handlers/cleave.js';
 import '../handlers/monk.js';
 import '../handlers/retaliation.js';
 import '../handlers/hellish-rebuke.js';

@@ -615,13 +615,34 @@ function strikeDamage(scene, does, target, mode, cover) {
 
 /**
  * Whether an enemy will stay up long enough for it to matter that it is held, from 0 to 1. One that
- * is all but dropped by the next attack that costs nothing isn't worth a spell.
+ * is all but dropped by the next attack that costs nothing isn't worth a spell. Nor is one that is hurt
+ * already, when the friends who can get at it would finish it before its turn.
  */
-function outlasts(scene, { left }) {
+function outlasts(scene, target) {
+  const { left } = target;
   scene.usual ??= Math.max(0, ...scene.view.can
     .filter(({ does }) => !does.level && !does.limited && !does.area && does.roll !== 'none')
     .map(({ kind, does }) => (full(does.damage) * (does.times ?? 1) * (kind === 'attack' ? scene.me.attacksPerAction : 1))));
-  return scene.usual ? clamp(0.1, left / scene.usual, 1) : 1;
+  const together = target.damage > 0 && target.space ? 0.75 * othersFor(scene, target).reduce((sum, { power }) => sum + power, 0) : 0;
+  const usual = Math.max(scene.usual, together);
+  return usual ? clamp(0.1, left / usual, 1) : 1;
+}
+
+const careFor = ({ me, profile: { priorities, teamwork } }, x) => ((x === me ? priorities.survive : priorities.heal * (0.5 + teamwork)) / 3) * returns(me, x);
+/** The best that a spell ends for a friend: what the condition takes from its next turns. A curse goes on for longer. */
+function endsWorth(scene, { removes }, target) {
+  const worst = Math.max(0, ...removes.filter((id) => suffers(target, id)).map((id) => (id === 'curse' ? 0.8 : HOLDS[id] ?? 0)));
+  return careFor(scene, target) * worst * 1.5 * Math.max(target.power, 4);
+}
+/** The part of that which comes after the two rounds that looking ahead plays: a curse doesn't wear off. */
+export const endsLater = (scene, does, target) => (target.friend && does.removes?.includes('curse') && suffers(target, 'curse') ? 0.5 * endsWorth(scene, does, target) : 0);
+
+/** What holding an enemy with a spell loses because it will soon drop. Looking ahead sees the hold, and not that friends finish the wounded first. */
+export function wasted(scene, does, target) {
+  if (target.friend || !does.level || !(does.conditions || does.commands) || !(target.damage > 0) || full(does.damage)) return 0;
+  const chance = does.roll === 'save' ? failChance(does.dc, saveOf(target, does.ability)) : 1;
+  const held = does.commands ? 1.1 * chance * target.power : conditionWorth(target, does.conditions, chance, scene.standing.length - 1);
+  return (1 - outlasts(scene, target)) * (scene.profile.priorities.control / 3) * held * wanted(scene, target);
 }
 
 /** What a hit brings with it, such as a Cunning Strike's save against Prone (`also` in martial.js). */
@@ -642,6 +663,9 @@ function alsoWorth(scene, also, target) {
 
 /** What the conditions a spell keeps on a creature are worth to it. */
 const holding = (x, conditions = []) => (x ? Math.max(0, ...conditions.map((id) => HOLDS[id] ?? 0)) * 1.5 * Math.max(x.power, 4) : 0);
+
+/** A witch's familiar comes back after the fight, so its friends spend less on keeping it up (P35). */
+export const returns = (me, x) => (x.friend && x !== me && x.huntsFor ? 0.4 : 1);
 
 /** Whether a creature is under this spell already. */
 const again = ({ lays }, { under }) => lays !== undefined && Boolean(under?.includes(lays));
@@ -695,7 +719,7 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   if (target.friend) {
     // A second Potion of Speed does nothing that the first doesn't already do.
     if (does.name && target.under?.includes(does.name)) return 0;
-    const care = (target === me ? priorities.survive : priorities.heal * (0.5 + teamwork)) / 3;
+    const care = careFor(scene, target);
     let sum = 0;
     if (does.heal && target.left < target.max) {
       const from = target.left / target.max;
@@ -705,13 +729,8 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
       const part = (low, high) => Math.max(0, Math.min(to, high) - Math.max(from, low));
       sum += care * Math.max(target.power, 4) * TURNS * (target.down ? 0.75 + 0.4 * (to - from) : 1.6 * part(0, 0.25) + 1.3 * part(0.25, 0.5) + 0.3 * part(0.5, 1));
     }
-    // A witch's familiar comes back after the fight, so it needs them least (P35).
-    if (does.temporary > target.temporary && !target.down) sum += (target.huntsFor ? 0.4 : 1) * care * Math.max(target.power, 4) * TURNS * 0.3 * (does.temporary - target.temporary) / target.max;
-    if (does.removes) {
-      // The best that ends: what the condition takes from its next turns. A curse goes on for longer.
-      const worst = Math.max(0, ...does.removes.filter((id) => suffers(target, id)).map((id) => (id === 'curse' ? 0.8 : HOLDS[id] ?? 0)));
-      sum += care * worst * 1.5 * Math.max(target.power, 4);
-    }
+    if (does.temporary > target.temporary && !target.down) sum += care * Math.max(target.power, 4) * TURNS * 0.3 * (does.temporary - target.temporary) / target.max;
+    if (does.removes) sum += endsWorth(scene, does, target);
     if (does.cures) sum += care * Math.max(0, ...does.cures.filter((id) => has(target, id)).map((id) => HOLDS[id] ?? 0)) * 1.5 * Math.max(target.power, 4);
     sum += itemWorth(scene, does, target);
     if (does.revives && target.dead) sum += care * 0.9 * Math.max(target.power, 4) * TURNS;
@@ -852,7 +871,7 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
     sum += control * chance * stays * alsoWorth(scene, does.also, target);
   }
   // A Command takes one whole turn.
-  if (does.commands && !has(target, ...IDLE)) sum += control * chance * 1.1 * target.power;
+  if (does.commands && !has(target, ...IDLE)) sum += control * chance * 1.1 * target.power * outlasts(scene, target);
   const hinders = again(does, target) ? [] : (does.modifiers ?? []).filter(({ on = 'target' }) => on !== 'saved' && (on !== 'target' || does.roll !== 'none'));
   // Ray of Enfeeblement does something to whoever saves, too.
   const least = again(does, target) ? [] : (does.modifiers ?? []).filter(({ on }) => on === 'saved');

@@ -35,6 +35,7 @@ import type { AttackLine } from "../rules/sheet";
 import {
   alliesOf,
   applyEncounterAction,
+  besideStruck,
   carrierOf,
   castableWith,
   castingEconomy,
@@ -350,15 +351,13 @@ export function combatantOptions(
    */
   const candidates = (
     range: number | null,
-    { self = false, near }: { self?: boolean; near?: EncounterCombatant } = {},
+    { self = false }: { self?: boolean } = {},
   ): string[] => {
-    const from = near ?? c;
     const rows = e.combatants
       .filter((x) => (self || x.id !== c.id) && !x.defeated && !outOfFight(ctx, x))
       .filter((x) => x.id === c.id || !behindTotalCover(x))
-      .map((x, i) => ({ x, i, d: x.id === c.id ? 0 : feetApart(ctx, from, x) }))
-      .filter(({ d }) => range === null || d === null || d <= range)
-      .filter(({ x }) => !near || !near.position === !x.position);
+      .map((x, i) => ({ x, i, d: x.id === c.id ? 0 : feetApart(ctx, c, x) }))
+      .filter(({ d }) => range === null || d === null || d <= range);
     const rank = (x: EncounterCombatant) => (x.id === c.id ? 2 : alliesOf(e, x.id, c) ? 1 : 0);
     rows.sort(
       (a, b) =>
@@ -368,6 +367,12 @@ export function combatantOptions(
     );
     return rows.map(({ x }) => x.id);
   };
+  /** Whoever is within 5 feet of the one an attack hit, for Cleave and Horde Breaker. */
+  const besideHit = (from: Parameters<typeof besideStruck>[2]): string[] =>
+    candidates(null).filter((id) => {
+      const x = e.combatants.find((y) => y.id === id);
+      return id !== from.target && x !== undefined && besideStruck(ctx, e, from, x);
+    });
   const creature = (range: number | null, ids: string[], count: number | null = 1): TargetSpec => ({
     kind: "creature",
     count,
@@ -442,10 +447,8 @@ export function combatantOptions(
       );
     }
     if (c.cleave?.attack === line.name) {
-      const hit = e.combatants.find((x) => x.id === c.cleave?.target);
-      const near = hit ? candidates(5, { near: hit }).filter((x) => x !== hit.id) : [];
-      const inReach = new Set(ids);
-      const cleaved = near.filter((x) => inReach.has(x));
+      const from = c.cleave;
+      const cleaved = besideHit(from).filter((x) => ids.includes(x));
       attacks.push(
         entry(
           { ...base, target: cleaved[0] ?? "", cleave: true },
@@ -459,12 +462,7 @@ export function combatantOptions(
     if (view.rules.includes("horde_breaker") && !c.features_used.includes("horde-breaker")) {
       for (const thrown of [false, true]) {
         const from = (c.horde ?? []).filter((x) => x.attack === line.name && x.thrown === thrown);
-        const beside = new Set(
-          from.flatMap((x) => {
-            const first = e.combatants.find((y) => y.id === x.target);
-            return first ? candidates(5, { near: first }) : [];
-          }),
-        );
+        const beside = new Set(from.flatMap(besideHit));
         const near = thrown ? candidates(line.range?.long ?? reach) : ids;
         const next = near.filter((x) => beside.has(x) && !c.attacked_ids?.includes(x));
         if (!next.length) continue;
@@ -1084,7 +1082,7 @@ export function combatantOptions(
       movement,
       attacks_left: c.attacks_left,
       granted: c.granted_attacks ? { ...c.granted_attacks } : null,
-      cleave: c.cleave ? { ...c.cleave } : null,
+      cleave: c.cleave ? { attack: c.cleave.attack, target: c.cleave.target } : null,
       legendary:
         legendaryMax > 0
           ? { left: Math.max(0, legendaryMax - c.legendary_used), max: legendaryMax }

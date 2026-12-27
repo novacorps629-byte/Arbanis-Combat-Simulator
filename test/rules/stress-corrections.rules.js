@@ -4,8 +4,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { legalOptions, observe, viewOf } from '../../src/rules/fight.js';
-import { changed } from './arena.js';
+import { applyOption, legalOptions, observe, viewOf } from '../../src/rules/fight.js';
+import { decide } from '../../src/ai/decide.js';
+import { changed, content, withDice } from './arena.js';
 import { duel, get, has, hp, left, only, take } from './duel.js';
 import { hero, mage } from './heroes.js';
 import { later } from './spell-scenes.js';
@@ -224,4 +225,52 @@ test('Cleave also comes after a hit that drops the first target, and not once th
   const gone = changed(stands, (_, find) => { find('guard').position = null; });
   assert.deepEqual(cleaves(gone), []);
   assert.throws(() => take(gone, option));
+});
+
+test('Cleave also comes with the hit of an Opportunity Attack, once in every turn (page 90)', () => {
+  const barbarian = hero('barbarian', 5, { wanted: ['berserker', 'greataxe'], name: 'cleaving-berserker' });
+  // The guard walks away while the bandit still stands beside it. The commoner is behind the Barbarian.
+  const start = duel(['guard D5', 'bandit D4', 'commoner B5'], [`${barbarian} C5`]);
+  const leaves = (state, answers, dice) => take(state, 'move:G5', { answers, dice });
+  const done = leaves(start, { opportunity: 'opportunity:Greataxe', cleave: 'cleave:' }, [[20, 19], [20, 18]]);
+  const question = done.asked.find((text) => text.includes('cleave:'));
+  assert.match(question, /cleave:bandit:Greataxe/);
+  assert.doesNotMatch(question, /commoner/);
+  assert.ok(hp(done.state, 'guard') < 500 && hp(done.state, 'bandit') < 500);
+  assert.equal(get(done.state, barbarian).cleave_used, true);
+  // Its own turn is another one.
+  const mine = changed(done.state, (copy) => { copy.encounter.turn = 2; });
+  const next = take(mine, 'end-turn').state;
+  assert.equal(get(next, barbarian).cleave_used, false);
+  // A miss doesn't bring it, and nobody has to use it.
+  assert.ok(!leaves(start, { opportunity: 'opportunity:Greataxe' }, [[20, 2]]).asked.some((text) => text.includes('cleave:')));
+  assert.equal(hp(leaves(start, { opportunity: 'opportunity:Greataxe' }, [[20, 19]]).state, 'bandit'), 500);
+});
+
+test('the tactics use a Cleave on someone else\'s turn', () => {
+  const barbarian = hero('barbarian', 5, { wanted: ['berserker', 'greataxe'], name: 'cleaving-berserker' });
+  const start = duel(['guard D5', 'bandit D4'], [`${barbarian} C5`]);
+  const asked = applyOption(withDice(start, [20, 19]), legalOptions(start).find(({ id }) => id === 'move:G5')).state;
+  const hit = applyOption(withDice(asked, [20, 19]), legalOptions(asked).find(({ id }) => id === 'opportunity:Greataxe')).state;
+  assert.equal(decide(hit, content.profiles).id, 'cleave:bandit:Greataxe');
+});
+
+test('Cleave comes after a hit on a summoned creature that disappears when it drops (page 90)', () => {
+  const barbarian = hero('barbarian', 5, { wanted: ['berserker', 'greataxe'], name: 'cleaving-berserker' });
+  const druid = hero('druid', 5, { wanted: ['summon-beast'], name: 'calling-druid' });
+  const called = take(duel([`${druid} H5`, 'ogre I5'], [`${barbarian} C5`]), 'spell:summon-beast:land').state;
+  const spirit = called.encounter.combatants.find(({ summon }) => summon).id;
+  const start = changed(called, (copy, find) => {
+    put(find, spirit, 3, 4);
+    put(find, 'ogre', 3, 5);
+    put(find, barbarian, 2, 4);
+    find(spirit).hp = 1;
+    copy.encounter.turn = copy.encounter.order.indexOf(barbarian);
+  });
+  const hit = take(start, `attack:Greataxe:${spirit}`, { dice: [[20, 19]] }).state;
+  assert.equal(get(hit, spirit), undefined, 'the spirit is gone');
+  const cleaves = legalOptions(hit).filter(({ action }) => action.cleave);
+  assert.deepEqual([...new Set(cleaves.map(({ target }) => target))], ['ogre']);
+  assert.deepEqual(observe(hit, 'right').can.find(({ action }) => action.cleave).does.only, ['ogre']);
+  assert.ok(hp(take(hit, cleaves[0], { dice: [[20, 19]] }).state, 'ogre') < 500);
 });

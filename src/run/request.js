@@ -83,7 +83,13 @@ function tidy(said, { catalog }) {
   // "Level-3" is level 3, but "level -3" is nothing, and neither is "2.5 goblins".
   const [impossible] = /(?<![^\s,])[-−–]\d+|\d+\.\d+/.exec(said) ?? [];
   if (impossible) throw new Error(/\b(?:level|lvl)s?\s*$/i.test(String(said).split(impossible)[0]) ? `Characters have a level from 1 to 20, not ${impossible}.` : `"${impossible}" can't be a number of anyone here.`);
-  let text = ` ${String(said).toLowerCase()} `
+  let asked = ` ${String(said).toLowerCase()} `;
+  // "Waking Elder Dragon (Silver)" is one name, and brackets around anything else set it apart.
+  for (const { name } of Object.values(catalog.monsters)) {
+    const [, kind, which] = /^(.+) \((.+)\)$/.exec(name.toLowerCase()) ?? [];
+    if (kind) asked = asked.replaceAll(`${kind} (${which})`, `${kind} ${which}`).replaceAll(`${kind}s (${which})`, `${kind} ${which}`);
+  }
+  let text = asked
     .replace(/['’]/g, '')
     .replace(/\b(vs?)\./g, '$1')
     .replace(/[.!?;:"“”()]+/g, ' , ')

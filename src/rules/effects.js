@@ -957,7 +957,24 @@ function traitPart(state, c) {
     drops: has('deed')?.do === 'drop' && { from: has('deed').from, does: dropping(has('deed')) },
   };
   const known = Object.fromEntries(Object.entries(minds).filter(([, value]) => value));
-  return { ...(Object.keys(known).length ? { minds: known } : {}), ...burstOf(def), ...shieldCost(def) };
+  return { ...(Object.keys(known).length ? { minds: known } : {}), ...burstOf(def), ...shieldCost(def), ...(def?.legendary_resistance?.hp ? { resistCost: def.legendary_resistance.hp } : {}) };
+}
+
+/**
+ * What a save that has just failed would do to someone, for whoever may still turn it into a success
+ * (P34). The engine tells the damage, after their Immunity and Resistance, and the conditions. A spell
+ * or an ability can do more than that, such as a Command, and has no other name for its own save.
+ * Null when it isn't known: then it could be anything.
+ */
+export function failedSave(state, { feature, against = [], deals }, action) {
+  const own = !feature && action.type !== 'attack' ? effectOf(state, action) : null;
+  const damage = deals === undefined ? null : { dice: deals, flat: 0, types: [] };
+  if (own?.roll === 'save') return { ...own, ...(damage ? { damage } : {}) };
+  // A new save at the end of a turn comes again a turn later.
+  const again = action.type === 'next_turn';
+  const conditions = against.filter((x) => x !== 'moved').map((condition) => ({ condition, ...(again ? { rounds: 1 } : {}) }));
+  if (damage ? !damage.dice && !against.length : feature || !against.length) return null;
+  return { roll: 'save', damage: damage ?? { ...NOTHING, types: [] }, conditions };
 }
 
 /** What a creature does to whoever is beside it as it dies, on the average, such as a mephit's Death Burst. */

@@ -107,8 +107,8 @@ function takeTurn(state, scene, ahead) {
 
   const fleeing = flees(scene);
   const out = fleeing ? waysOut(scene) : [];
-  // With nowhere to run to, it fights on.
-  const runs = out.length > 0;
+  // With nowhere to run to, or held where it stands, it fights on.
+  const runs = out.length > 0 && me.speed > 0;
   // Whoever runs keeps its action for running, and not for one more attack.
   // Where to drag someone it has Grappled is not something these tactics can judge.
   const listed = legalOptions(state, { tried: false }).filter(({ drags }) => !drags);
@@ -279,8 +279,12 @@ function takeTurn(state, scene, ahead) {
     }
     // To Dodge up there for ever ends nothing, when it could go and strike instead (P28).
     if (mayAct && !reached && !(scene.mustMeet && best.does.main?.value > 0)) {
-      const option = others.find(({ action }) => action.type === 'dodge');
-      if (option) add(0.4 * threat + 0.06, option, 'nothing better to do');
+      // Whoever runs away and stands among its enemies gets out, instead of Dodging there until it falls.
+      const slip = runs && !me.disengaged && profile.cunning >= 0.3 && moves.some(({ provokes }) => provokes)
+        && Math.min(...places.map(({ space }) => feetOut(scene, out, space))) < feetOut(scene, out, me.space)
+        && others.find(({ action, cost }) => action.type === 'disengage' && cost === 'action');
+      const option = slip || others.find(({ action }) => action.type === 'dodge');
+      if (option) add(0.4 * threat + 0.06, option, slip ? 'to get away safely' : 'nothing better to do');
     }
     if (!bonusAction && acted && profile.cunning >= 0.5) {
       const option = others.find(({ action, cost }) => action.type === 'hide' && cost === 'bonus_action');
@@ -524,7 +528,15 @@ function bestStrike(scene, places, { attack = '*', count = scene.me.attacksPerAc
 function flees(scene) {
   const { me, profile } = scene;
   const { whenHpBelow, whenLeaderFalls } = profile.retreat;
-  return me.sent || me.left < whenHpBelow * me.max || (whenLeaderFalls && leaderless(scene));
+  return me.sent || (me.left < whenHpBelow * me.max && !nearlyWon(scene)) || (whenLeaderFalls && leaderless(scene));
+}
+/** Whether the enemies still standing should fall well before they could drop it (P34). Only a clever one sees that. */
+function nearlyWon({ me, friends, standing, profile }) {
+  if (profile.cunning < 0.5 || !standing.length) return false;
+  const sum = (list, of) => list.reduce((all, x) => all + of(x), 0);
+  const ours = sum([me, ...friends.filter((x) => x !== me && !x.down)], ({ power }) => power);
+  const rounds = sum(standing, ({ left }) => left) / Math.max(ours, 1);
+  return 2 * rounds * sum(standing, ({ power }) => power) <= me.left;
 }
 /** The leader is whoever looks most dangerous on its side, if that is only one. */
 function leaderless({ view, me }) {

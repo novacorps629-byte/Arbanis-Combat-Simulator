@@ -102,7 +102,7 @@ function addAll(setup, sides, content) {
     for (const { hero, use, profile, carry, lair } of members) {
       const member = hero ? newHero(setup, hero, lone[hero.class], content) : {
         use,
-        ...(profile || !content.characters.has(use) ? { profile: profile ?? tacticsOf(content.catalog.monsters[use]) } : { profile: 'careful-party' }),
+        ...(profile || !content.characters.has(use) ? { profile: profile ?? tacticsOf(content.catalog.monsters[use], lair) } : { profile: 'careful-party' }),
         ...(carry ? { carry } : {}),
         ...(lair ? { lair } : {}),
       };
@@ -201,15 +201,26 @@ export function prune(setup) {
 // --- tactics and places ----------------------------------------------------------------------
 
 /** How a creature fights unless told otherwise, from what kind of creature it is. */
-export function tacticsOf(monster) {
-  const { id, name, creature_type: type, abilities } = monster;
+export function tacticsOf(monster, inLair = false) {
+  const { id, name, cr, creature_type: type, abilities, traits, legendary_actions: legendary } = monster;
+  const says = `${id} ${name}`;
   const spells = engine.monsterSpells(monster);
+  const restored = traits.some((trait) => /\bRestoration\b/.test(trait.name));
   if (/undead/i.test(type) && abilities.int <= 7 || /ooze/i.test(type)) return 'mindless-undead';
   if (/construct/i.test(type) && abilities.int <= 7) return 'walking-armor';
-  if (monster.legendary_actions.length || (spells.length && abilities.int >= 12)) return 'cunning-mastermind';
+  if (legendary.length && abilities.int <= 3) return 'rampaging-titan';
+  // Whoever is at home, guards something or has nothing left to save itself for stays to the end.
+  if (legendary.length && (inLair || traits.some((trait) => trait.stands_guard || trait.estranged || trait.name === 'One Fight Left'))) return 'steadfast-guardian';
+  if (/\b(?:young|adult|ancient|elder)\b.*\bdragon\b/i.test(says)) return 'proud-dragon';
+  // It gets a new body at home, so it has little to fear.
+  if (/fiend/i.test(type) && abilities.int >= 8 && (restored || (/demon|devil/i.test(type) && Number(cr) >= 3))) return 'cruel-fiend';
+  if (!legendary.length && /\b(?:guard|knight|veteran|soldier|hobgoblin|gladiator|scout|marshal|commander)\b/i.test(says)) return 'disciplined-soldiers';
+  if (legendary.length || (spells.length && abilities.int >= 12)) {
+    const watches = /celestial/i.test(type) && !traits.some((trait) => trait.feigns);
+    return watches || (restored && /undead/i.test(type)) ? 'steadfast-guardian' : 'cunning-mastermind';
+  }
   if (/\b(?:goblin|kobold|commoner)\b/.test(id) && !/\bboss\b/.test(id)) return 'cowardly-raiders';
-  if (/\b(?:guard|knight|veteran|soldier|hobgoblin|gladiator|scout)\b/i.test(`${id} ${name}`)) return 'disciplined-soldiers';
-  if (/beast|plant/i.test(type) || (monster.traits.some((trait) => trait.pack_tactics) && abilities.int <= 6)) return 'wolf-pack';
+  if (/beast|plant/i.test(type) || (traits.some((trait) => trait.pack_tactics) && abilities.int <= 6)) return 'wolf-pack';
   return 'eager-raiders';
 }
 

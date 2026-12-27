@@ -43,7 +43,7 @@
   ],
   "senses": "Darkvision 120 ft.; Passive Perception 17",
   "passive_perception": 17,
-  "languages": "Common plus four other languages",
+  "languages": "Common, Elvish plus four other languages",
   "cr": "15",
   "xp": 13000,
   "proficiency_bonus": 5,
@@ -119,7 +119,7 @@
       }
     },
     {
-      "name": "Bite (Vampire Form Only)",
+      "name": "Bite (Bat or Vampire Form Only)",
       "text": "_Constitution Saving Throw:_ DC 17, one creature within 5 feet that is willing or that has the Grappled, Incapacitated, or Restrained condition. _Failure:_ 6 (1d4 + 4) Piercing damage plus 13 (3d8) Necrotic damage. The target's Hit Point maximum decreases by an amount equal to the Necrotic damage taken, and the vampire regains Hit Points equal to that amount.",
       "save": {
         "ability": "con",
@@ -158,9 +158,9 @@
     },
     {
       "name": "Spellcasting (Vampire Form Only)",
-      "text": "The vampire casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 18): At Will: Detect Magic, Mage Hand. 2/Day Each: Blight, Dimension Door. 1/Day Each: Finger of Death.",
+      "text": "The vampire casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 18): At Will: Detect Magic, Mage Hand. 2/Day Each: Blight, Dimension Door. 1/Day Each: Finger of Death.",
       "casts": {
-        "ability": "cha",
+        "ability": "int",
         "save_dc": 18,
         "attack_bonus": 10,
         "spells": [
@@ -220,7 +220,8 @@
             "speed": {
               "walk": 5,
               "fly": 30
-            }
+            },
+            "mute": true
           },
           {
             "is": "mist",
@@ -278,7 +279,7 @@
       "name": "Payment Due",
       "once_per_round": true,
       "preys": "marked",
-      "text": "_Constitution Saving Throw:_ DC 18, one creature within 60 feet. _Failure:_ 14 (4d6) Necrotic damage, and the vampire regains Hit Points equal to half the damage dealt. A creature that was marked for the vampire before the fight has Disadvantage on the saving throw. _Failure or Success:_ The vampire can't take this action again until the start of its next turn.",
+      "text": "_Constitution Saving Throw:_ DC 18, one creature the vampire can see within 60 feet. _Failure:_ 14 (4d6) Necrotic damage, and the vampire regains Hit Points equal to half the damage dealt. A creature that was marked for the vampire before the fight has Disadvantage on the saving throw. _Failure or Success:_ The vampire can't take this action again until the start of its next turn.",
       "save": {
         "ability": "con",
         "dc": 18,
@@ -295,7 +296,10 @@
             "feeds": "necrotic",
             "feeds_share": 0.5
           }
-        ]
+        ],
+        "targets": {
+          "seen": true
+        }
       }
     }
   ]

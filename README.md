@@ -303,7 +303,11 @@ A profile says how a creature likes to fight. Name one in a setup for a side or 
 | `wolf-pack` | All go for the same one, the weakest if they can |
 | `disciplined-soldiers` | Stay together, share a target and avoid danger |
 | `cowardly-raiders` | Keep away, and run off the map when badly hurt or when their leader falls |
-| `cunning-mastermind` | Goes for spellcasters and the most dangerous, and uses its best spells |
+| `cunning-mastermind` | Goes for spellcasters and the most dangerous, uses its best spells, and leaves when it is losing |
+| `steadfast-guardian` | The same, but stays to the end: a boss in its lair, or one that guards something |
+| `proud-dragon` | Breathes on as many as it can, goes for the most dangerous, and flies off when it is nearly beaten |
+| `cruel-fiend` | Finishes off the wounded, and never runs, because most fiends get a new body at home |
+| `rampaging-titan` | Goes straight for the nearest and spends everything (the Tarrasque) |
 | `eager-raiders` | Charge the nearest and gang up |
 | `veteran-duelist`, `raging-berserker`, `walking-armor`, `hit-and-run-goblins`, `road-ambushers`, `road-toughs` | The enemies of the playtest fights |
 | `careful-party`, `careful-halvard`, `careful-thalion`, `careful-karzith`, `careful-ailsa` | The party, as the tactics notes say |
@@ -311,6 +315,8 @@ A profile says how a creature likes to fight. Name one in a setup for a side or 
 | `killer-ailsa`, `controller-ailsa`, `healer-ailsa` | Other ways to play Ailsa: for the kill, to hold everyone still, or to look after the party |
 | `crann` | Goes for whoever is under a witch's curse. Crann has it unless a setup says otherwise |
 | `careful-comparison-cleric`, `careful-comparison-druid`, `careful-comparison-wizard` | The three comparison characters, with careful play like the witch's |
+
+A quick fight gives each creature one of these by its kind (`tacticsOf` in `src/run/quick.js`), and a boss put in its lair becomes a `steadfast-guardian` (P34). Enemies don't spend the first round on someone tiny who looks harmless, such as Crann, until that one has done real damage. Nobody but the mindless walks away from a free hit without a good reason. A boss spends Legendary Resistance on what would take its turns, end a spell it needs or drop it, and lets small damage and a fall pass (`src/ai/boss.js`). A clever one doesn't run from enemies who are about to fall.
 
 A profile can leave settings out. The words that `target` and `rules` may use are in `src/ai/profile.js`, and `sim check` names any it doesn't know. `ruthless: true` lets a creature attack someone who is already down.
 

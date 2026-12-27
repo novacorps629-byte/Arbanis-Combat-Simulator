@@ -13,7 +13,7 @@
 // the dice of the fight, and the same situation always gives the same answer.
 
 import { createRng, nextUint32 } from '../core/rng.js';
-import { countsAgainst, returns, saveOf, STRANGERS, TURNS, wanted } from './score.js';
+import { countsAgainst, isTrifle, returns, saveOf, STRANGERS, TURNS, wanted } from './score.js';
 
 /** How often each turn is played forward: every face of a d20 comes up twice for its first roll. */
 export const TRIES = 40;
@@ -97,6 +97,7 @@ export function boardOf(scene) {
     ],
     mods: x.friend && x.curses ? [CURSED] : [],
     concentrates: Boolean(x.friend && x.concentrating),
+    trifle: profile.cunning >= 0.25 && isTrifle(x),
     struck: 0,
     told: 0,
     lost: 0,
@@ -463,8 +464,10 @@ function quickTurn(board, dice, p) {
       const reached = melee ? 1 : far <= p.range + speed ? p.afar : 0;
       // Nobody wakes a sleeper while there is someone else to fight.
       const asleep = q.holds.some(({ fragile, onDamage }) => fragile || onDamage) ? 0.3 : 1;
+      // Nor does anyone go for a raven then (P34).
+      const matters = q.trifle ? 0.3 : 1;
       const share = Math.min(1, (p.damage * p.attacks * 0.6) / q.left);
-      const value = reached * asleep * (1 + share + (p.friend ? 0 : 8 / (8 + far)) + (isHeld(q, OPEN) ? 0.4 : 0)) - far / 1000;
+      const value = reached * asleep * matters * (1 + share + (p.friend ? 0 : 8 / (8 + far)) + (isHeld(q, OPEN) ? 0.4 : 0)) - far / 1000;
       if (!best || value > best.value) best = { q, value, far, melee, reached };
     }
     if (!best) return;

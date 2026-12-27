@@ -1,0 +1,16 @@
+{
+  "id": "rampaging-titan",
+  "name": "Rampaging titan",
+  "type": "profile",
+  "source": "the simulator",
+  "sayAs": ["rampaging titan"],
+  "priorities": { "control": 2, "protect": 0, "heal": 1, "survive": 1, "kill": 5 },
+  "focusFire": 0.3,
+  "target": ["nearest"],
+  "aggression": 0.9,
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 1,
+  "teamwork": 0,
+  "cunning": 0.3,
+  "rules": []
+}

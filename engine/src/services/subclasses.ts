@@ -261,6 +261,7 @@ export function subclassFeatures(tools: SubclassTools) {
       decide: tools.decide,
       why: feature,
       against,
+      ...(against.length ? { deals: 0 } : {}),
     });
     const told = { feature, name: t.name, success: save.success, save: tools.saveText(save) };
     notes.push(message("subclass.save", told));

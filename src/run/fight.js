@@ -214,7 +214,10 @@ function applySet(content, plan, setups, profiles, text) {
     if (typeof value !== 'boolean') throw new Error(`"--set ${text}" needs yes or no.`);
     const none = value && chosen.find(({ member }) => !gainsInLair(content.catalog.monsters[member.use]));
     if (none) throw new Error(`${nameOfUse(content, setups, none.member.use) ?? who} gets nothing more in a lair by the rules.`);
-    for (const { member } of chosen) {
+    for (const { setup, member } of chosen) {
+      // At home it fights to the end, unless it was given tactics of its own.
+      const monster = content.catalog.monsters[member.use];
+      if (isQuick(setup) && member.profile === tacticsOf(monster, member.lair)) member.profile = tacticsOf(monster, value);
       if (value) member.lair = true;
       else delete member.lair;
     }

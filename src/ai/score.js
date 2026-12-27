@@ -30,6 +30,12 @@ export const STRANGERS = [
 const clamp = (low, value, high) => Math.min(high, Math.max(low, value));
 export const has = (creature, ...names) => names.some((name) => creature.conditions.includes(name));
 
+/** A Tiny creature that looks harmless, such as a witch's familiar, and the part of a Bandit's harm that it does. */
+const isTrifling = ({ tiny, looks }) => tiny && looks === 0;
+const TRIFLE = 0.35;
+/** Whether an enemy is one of those, and hasn't shown yet that it does as much harm as a Bandit. */
+export const isTrifle = (x) => !x.friend && isTrifling(x) && x.power < STRANGERS[0].power;
+
 /** What a side can tell about an enemy: its AC, Hit Points and how hard it hits. */
 export function estimate(x, { round, cunning }) {
   // Without cunning, everyone looks alike and nothing is learnt from what happens.
@@ -42,8 +48,10 @@ export function estimate(x, { round, cunning }) {
   if (x.bloodiedAt !== null) max = Math.max(x.whole + x.bloodiedAt, x.damage + 1);
   else max = Math.max(max, 2 * x.damage + 4);
   if (notices && x.regrows?.max) max = x.regrows.max;
-  const power = notices && round > 1 ? (2 * usual.power + x.dealt) / (2 + round - 1) : usual.power;
-  return { ac, max, left: Math.max(1, max - x.damage), power: Math.max(power, usual.power / 2), hit: usual.hit, save: usual.save };
+  // A raven or a rat does far less than a Bandit, until it shows that it can do more (P34).
+  const likely = usual.power * (notices && isTrifling(x) ? TRIFLE : 1);
+  const power = notices && round > 1 ? (2 * likely + x.dealt) / (2 + round - 1) : likely;
+  return { ac, max, left: Math.max(1, max - x.damage), power: Math.max(power, likely / 2), hit: usual.hit, save: usual.save };
 }
 
 /** The damage to expect from a turn of attacks, whoever they are at. */
@@ -198,7 +206,10 @@ export function wanted(scene, x) {
   // Focus fire: 1 goes for whoever is hurt already, 0 spreads the attacks around.
   const hurt = x.damage > 0 ? 0.5 + 0.5 * Math.min(1, x.damage / x.max) : 0;
   let factor = 1 + (focusFire - 0.5) * 1.8 * hurt;
-  const least = (value) => standing.every((y) => value(x) <= value(y));
+  // Nobody with any sense goes for a raven because it is the nearest or the weakest, while others stand (P34).
+  const matter = cunning >= 0.25 ? standing.filter((y) => !isTrifle(y)) : standing;
+  const passedOver = matter.length > 0 && !matter.includes(x);
+  const least = (value) => (matter.length ? matter : standing).every((y) => value(x) <= value(y));
   const fits = {
     nearest: () => least((y) => y.near),
     weakest: () => least((y) => y.left),
@@ -213,7 +224,7 @@ export function wanted(scene, x) {
   const weight = [4, 1, 0.5];
   words.forEach((word, i) => {
     // A named target counts for more than any kind of target.
-    if (fits[word]) factor += fits[word]() ? weight[i] ?? 0.25 : 0;
+    if (fits[word]) factor += !passedOver && fits[word]() ? weight[i] ?? 0.25 : 0;
     else if (x.id === word || x.id.replace(/-\d+$/, '') === word) factor += 6;
   });
   // Hurting a friend's Polymorph would only bring the enemy back. When nobody else is left, it has to.
@@ -1027,9 +1038,9 @@ export function burstsBeside(scene, space) {
 export const caution = ({ profile }) => (profile.priorities.survive / 3) * Math.max(0, 1.4 - 1.4 * profile.aggression);
 
 /** What being hurt this much would take from the creature that is choosing. */
-export const harm = (scene, damage) => {
+export const harm = (scene, damage, care = caution(scene)) => {
   const { me } = scene;
-  return caution(scene) * shareLost(damage, Math.max(1, me.left), me.max) * worth({ power: Math.max(me.power, 4) });
+  return care * shareLost(damage, Math.max(1, me.left), me.max) * worth({ power: Math.max(me.power, 4) });
 };
 
 /** The feet from every square to a goal, round walls, over rough ground and through doors it can open. Kept for the map. */

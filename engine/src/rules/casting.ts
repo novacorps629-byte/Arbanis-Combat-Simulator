@@ -53,6 +53,7 @@ import {
 } from "./damage";
 import { parseDiceExpression } from "./dice";
 import { message, RuleError } from "./messages";
+import { averageDamage } from "./odds";
 import { mathRng, type Rng } from "./rng";
 
 /** What a spell's hit does besides damage (`mechanics.on_hit`). */
@@ -1141,6 +1142,7 @@ function resolveSave(
       decide,
       modes,
       against: effect.against ?? effect.conditions,
+      deals: averageDamage(parts, { defenses: t.defenses }),
     });
   });
   const damageRoll = metamagic.damageRoll ?? rollDamage;

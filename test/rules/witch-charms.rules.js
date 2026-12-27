@@ -445,3 +445,56 @@ test('no charge, no charm', () => {
   const [who, start] = set('puppet-thread', ['tough D3'], 'tough', (copy) => { copy.characters[keeper('puppet-thread')].state.uses_spent = { 'witch:charm-charges': FULL }; });
   assert.ok(!asks(start, mace(who), 'Puppet Thread', { dice: [HIT] }));
 });
+
+// Allen's second test of the Witch: the Hagstone was paid for once the attack was over, so another charm
+// could be offered with a charge or a use of Marked Fate that was already gone, and the fight stopped.
+test('a second charm on the same attack is offered only when it can still be paid for after the Hagstone', () => {
+  for (const [charm, name] of [
+    ['blackthorn', 'Blackthorn'], ['puppet-thread', 'Puppet Thread'], ['straw-double', 'Straw Double'],
+    ['hand-of-glory', 'Hand of Glory'], ['corn-dolly', 'Corn Dolly'], ['rekindling', 'Rekindling'],
+  ]) {
+    const who = hero('witch', 17, { wanted: ['hagstone', charm, 'evil-eye'], name: `keeper-hagstone-${charm}` });
+    const near = (copy, get) => {
+      get('crann').position = { x: 0, y: 11 };
+      for (const c of copy.encounter.combatants) if (c.character === null && c.id !== 'crann') c.hp = 300;
+      if (['corn-dolly', 'rekindling'].includes(charm)) copy.characters[who].state.hp.current = 8;
+    };
+    const start = scene([`${who} C3`], ['tough D3'], null, near);
+    /** What the second charm is offered for, with so much left of each when the attack is made. */
+    const offered = ({ charges, fate, reaction, first }) => {
+      const state = marked(start, who, 'tough');
+      const ready = later(state, 'tough', (copy, get) => {
+        get(who).used.reaction = !reaction;
+        copy.characters[who].state.uses_spent = { ...copy.characters[who].state.uses_spent, 'witch:charm-charges': FULL - charges, 'witch:marked-fate': FATE - fate };
+      });
+      const seen = new Set();
+      let used = 0;
+      // Whatever is offered is taken too, which is what stopped the fight.
+      const { state: after } = take(ready, mace(who), {
+        dice: [HIT, HIT],
+        yes: (option, { encounter: { pending } }) => {
+          const { feature } = pending?.about ?? {};
+          if (feature?.startsWith('Hagstone')) {
+            if (used || feature.endsWith('(no Reaction)') !== (first === 'fate') || !option.id.startsWith('use')) return false;
+            used++;
+            return true;
+          }
+          if (!feature?.startsWith(name) || !option.id.startsWith('use')) return false;
+          seen.add(option.id.split(':')[1]);
+          return true;
+        },
+      });
+      assert.equal(used, 1, `${name}: the Hagstone is used`);
+      const left = paid(after, who);
+      assert.ok(left.charges >= 0 && left.fate >= 0);
+      return [...seen];
+    };
+    assert.deepEqual(offered({ charges: 1, fate: 3, reaction: true, first: 'fate' }), [], `${name}: no charge left`);
+    assert.deepEqual(offered({ charges: 1, fate: 3, reaction: true, first: 'reaction' }), [], `${name}: no charge left`);
+    assert.deepEqual(offered({ charges: 3, fate: 1, reaction: false, first: 'fate' }), [], `${name}: no use of Marked Fate left`);
+    assert.deepEqual(offered({ charges: 3, fate: 2, reaction: false, first: 'fate' }), ['fate'], name);
+    // The Hagstone took no Reaction, so that is still hers to use.
+    assert.deepEqual(offered({ charges: 3, fate: 1, reaction: true, first: 'fate' }), ['reaction'], name);
+    assert.deepEqual(offered({ charges: 3, fate: 1, reaction: true, first: 'reaction' }), ['fate'], name);
+  }
+});

@@ -1141,3 +1141,12 @@ The tests are in `test/ai/monster-tactics.rules.js`.
 - `spellsGiven` in `src/rules/sheet.ts` also has the spells that a resource casts for different costs (Weird Words), and gives those of a lineage to the species.
 
 The tests are in `test/rules/p100-corrections.rules.js`.
+
+## A second charm on the same attack (27 December 2026)
+
+A Hagstone, like every reaction to a roll, is paid for once the action is over. Until then a witch could be offered another charm with the charge or the use of Marked Fate that the Hagstone had already used up, and saying yes stopped the fight.
+
+- `holders` in `src/services/witchcraft.ts` takes off what is still to be paid (`unpaid`, from `reacted` in `src/services/encounter.ts`, up to `paidFor`).
+- `hasReaction` in `src/services/encounter.ts` no longer counts an answer that took no Reaction. So after a Hagstone with Marked Fate she can still use a charm with her Reaction.
+
+The test is in `test/rules/witch-charms.rules.js`.

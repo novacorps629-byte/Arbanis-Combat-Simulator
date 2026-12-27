@@ -16,7 +16,7 @@ import { GRIPPED, attackChoices, beastOf, brewsToThrow, doseOf, heeds, recoverab
 import { formOf } from './shapes.js';
 import { isHighest } from './highest-options.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
-import { highest, tricksFor } from './metamagic.js';
+import { highest, tricksFor, tricksOf } from './metamagic.js';
 import { abilityEffect, hitEffect, isCase } from './monster-effects.js';
 import { isSentAway } from './senses.js';
 
@@ -899,6 +899,9 @@ export function abilitiesOf(state, who, listed, idOf) {
   return groups.flatMap(([kind, entries]) =>
     entries.filter(({ cost }) => pays[cost]).flatMap(({ action, named, cost, label, targets, slot_levels: levels = [], charges = [], uses }) => {
       if (uses && uses.left < 1) return [];
+      // Without its voice it has to plan the turn with something else (Stolen Voice, P28).
+      const mute = engine.isVoiceless(context(state), state.encounter, me, action);
+      if (mute && (kind !== 'spell' || action.metamagic || !tricksOf(state, me)?.can.includes('subtle'))) return [];
       // A Warlock's own slots are all of one level, and the engine names them apart (`pact`).
       if (kind === 'spell' && action.slot_level && levels.length === 0 && !action.pact && !uses) return [];
       const m = action.spell && around(state).catalog.spells[action.spell].mechanics;
@@ -917,8 +920,9 @@ export function abilitiesOf(state, who, listed, idOf) {
       const higher = (!uses || levels.length) && (upcast?.damage.length || upcast?.heal || upcast?.targets || upcast?.projectiles) ? levels.slice(1) : [];
       const more = [...higher.map((level) => ({ slot_level: level })), ...charges.slice(1).map((n) => ({ charges: n }))];
       return [action, ...more.map((change) => ({ ...action, ...change }))].flatMap((way, i) => {
-        const does = effectOf(state, way);
-        if (!does) return [];
+        const found = effectOf(state, way);
+        if (!found) return [];
+        const does = mute ? { ...found, unspoken: true } : found;
         const { target, targets: aimed, ...rest } = way;
         const id = idOf({ kind, named, action });
         const how = i && (way.charges ? `charges-${way.charges}` : `slot-${way.slot_level}`);
@@ -1085,6 +1089,13 @@ function boltOf(state, c) {
   return best;
 }
 
+/** Whether it is a Wizard before anything else, and no Beast now. */
+function isWizard(state, c) {
+  if (c.character === null || blockOf(state, c)) return false;
+  const { classes } = sheetOf(state, c.character);
+  return classes.every(({ level }) => level <= (classes.find(({ class_id: id }) => id === 'wizard')?.level ?? 0));
+}
+
 /** The parts of a creature that only its own side knows. */
 export function ownPart(state, id) {
   const view = viewOf(state, id);
@@ -1105,6 +1116,7 @@ export function ownPart(state, id) {
     attacksLeft: c.attacks_left || (c.used.action && engine.extraAction(state.encounter, c).includes('attack') ? 1 : 0),
     // Whether Death Ward still waits for the blow that would drop it.
     warded: c.character !== null && (state.characters[c.character].state.lasting ?? []).some(({ spell }) => around(state).catalog.spells[spell]?.mechanics?.lasts?.wards),
+    ...(isWizard(state, c) ? { wizard: true } : {}),
     ...martialPart(state, c),
     ...holyPart(state, c),
     keeps: keepsUp(state, c),

@@ -3728,6 +3728,8 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
           hover: z.boolean().optional(),
           /** A cloud of mist: no actions, in anyone's space, Resistance to all damage but sunlight's. */
           mist: z.boolean().optional(),
+          /** It can't speak (the vampire's bat). */
+          mute: z.boolean().optional(),
           /** The one a mimic lies in wait in, and the one to fight in (settings `mimic`, `shapes`). */
           starts: z.enum(["hiding", "fighting", "always"]).optional(),
         }),

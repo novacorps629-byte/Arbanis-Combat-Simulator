@@ -195,7 +195,7 @@
     {
       "name": "\"You Know I'm Right\"",
       "once_per_round": true,
-      "text": "_Wisdom Saving Throw:_ DC 27, one creature within 60 feet. _Failure:_ 18 (4d8) Psychic damage, and the target can't take Reactions until the end of its next turn. _Failure or Success:_ The whisperer can't take this action again until the start of its next turn.",
+      "text": "_Wisdom Saving Throw:_ DC 27, one creature within 60 feet that can hear it. _Failure:_ 18 (4d8) Psychic damage, and the target can't take Reactions until the end of its next turn. _Failure or Success:_ The whisperer can't take this action again until the start of its next turn.",
       "save": {
         "ability": "wis",
         "dc": 27,
@@ -216,7 +216,10 @@
               }
             ]
           }
-        ]
+        ],
+        "targets": {
+          "hears": true
+        }
       }
     }
   ]

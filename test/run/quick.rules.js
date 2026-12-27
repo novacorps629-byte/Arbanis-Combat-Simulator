@@ -374,3 +374,9 @@ test('a quick fight can be played with either kind of tactics', async () => {
     assert.equal(data.summary.tactics.used, tactics);
   }
 });
+
+test('a name with brackets can be written the way it is shown', () => {
+  const foes = (said) => makeFight(said, content).setup.sides[1].members.map(({ use }) => use);
+  assert.deepEqual(foes('a level 15 fighter against a Waking Elder Dragon (Silver)'), ['waking-elder-dragon-silver']);
+  assert.deepEqual(foes('a level 20 fighter against two Waking Elder Dragons (Red) and a troll'), ['waking-elder-dragon-red', 'waking-elder-dragon-red', 'troll']);
+});

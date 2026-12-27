@@ -5,7 +5,7 @@
   "description": "The last of its age, with one fight left in it. From the sheets Allen approved on 25 December 2026 (D178).",
   "size": "Gargantuan",
   "creature_type": "Dragon",
-  "alignment": "Neutral",
+  "alignment": "Lawful Good",
   "armor_class": 18,
   "initiative": 5,
   "hit_points": 217,
@@ -41,7 +41,7 @@
   ],
   "senses": "Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 19",
   "passive_perception": 19,
-  "languages": "Common, Draconic",
+  "languages": "Common, Draconic, Elvish",
   "cr": "14",
   "xp": 11500,
   "proficiency_bonus": 5,
@@ -187,7 +187,7 @@
     {
       "name": "\"Why Did You Come?\"",
       "once_per_round": true,
-      "text": "_Wisdom Saving Throw:_ DC 18, one creature within 60 feet. _Failure:_ 18 (4d8) Psychic damage. _Failure or Success:_ The dragon can't take this action again until the start of its next turn.",
+      "text": "_Wisdom Saving Throw:_ DC 18, one creature within 60 feet that can hear the dragon. _Failure:_ 18 (4d8) Psychic damage. _Failure or Success:_ The dragon can't take this action again until the start of its next turn.",
       "save": {
         "ability": "wis",
         "dc": 18,
@@ -198,7 +198,10 @@
             "dice": "4d8",
             "type": "psychic"
           }
-        ]
+        ],
+        "targets": {
+          "hears": true
+        }
       }
     }
   ]

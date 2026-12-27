@@ -1092,3 +1092,13 @@ A summoned creature that disappears when it drops isn't in the fight any more, b
 - `src/services/options.ts`: `besideHit`.
 
 The simulator asks about it on someone else's turn in `src/handlers/cleave.js`. The tests are in `test/rules/stress-corrections.rules.js`.
+
+## After the review of the bestiary's fourth batch (P38, 27 December 2026)
+
+- "Are You Sure?" has to be heard: not by someone Deafened, inside a Silence or Unconscious ("unaware of your surroundings"), nor out of a Silence. Whoever has to roll is its target, so Total Cover stops it (pages 190 and 179). What has to be heard uses the same check everywhere: `hears` and `canHear` in `src/services/encounter.ts`, and `canHear` in `src/services/monster-effects.ts`. So the dying don't hear it at their Death Saving Throws, and nobody Unconscious can be given a Suggestion.
+- A spell attack that hits can be taken by someone else as well (Behind Me, In My Place, Into the Wind, Someone Else's Blood): `redirect` in `src/services/encounter.ts`.
+- A form of a Shape-Shift can be `mute`, as the vampire's bat is. Then it has no Legendary Action that casts Command, and in no form does it have one whose attack that form lacks (`formedMonster` in `src/rules/shapes.ts`). This holds for the SRD's Vampire too.
+- A corpse behind Total Cover can't be raised.
+- What a creature pays with its own Hit Points isn't taken from its Temporary Hit Points.
+
+The tests are at the end of `test/rules/arbanis-great-foes.rules.js`.

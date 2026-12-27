@@ -19,6 +19,7 @@
     "test:content": "node --test \"test/content/*.content.js\"",
     "test:rules": "node --test \"test/rules/*.rules.js\" \"test/log/*.rules.js\" \"test/ai/*.rules.js\" \"test/run/*.rules.js\"",
     "official": "node --max-semi-space-size=96 src/run/official.js",
+    "balance": "node src/run/balance.js",
     "tactics:speed": "node test/ai/speed.js",
     "start": "node bin/start.js",
     "windows:pack": "node bin/pack-windows.js",

@@ -110,6 +110,15 @@ The five playtest fights are easy by the SRD's budgets (page 202): the party win
 
 The saved fights have Ailsa with 2 Healing Draughts and 1 Smoke Pot. The long day without Draughts is `sim day the-long-day --set ailsa-kit.carry.healing-draught=0 --set ailsa-kit.carry.sleep-dust=1 --set ailsa-kit.carry.vigor-broth=1`.
 
+## The balance report
+
+`npm run balance` compares Allen's classes with the SRD's, and Allen's creatures with SRD monsters of the same Challenge Rating, by the limits of D247. All of it is about 42,000 fights and takes about a day on 4 cores. It can be stopped at any time and goes on where it was.
+
+- `--srd` plays only the SRD's side, `--only class-5` only the runs whose name starts that way, and `--minutes 9` starts nothing new after 9 minutes. `--report` judges what is finished
+- `src/run/balance.js` has the runs, `balance-fights.js` the fights and `balance-limits.js` the limits
+- Everyone is a ready-made character with the tactics of its class (`TACTICS` in `quick.js`), and all runs use the fast tactics
+- Each run is a file in `results/balance`, with its totals, its seed, its rules versions and the whole fight. Runs of different versions are never compared: empty that folder after a change to the rules or the tactics
+
 ## Watching fights and marking turns
 
 `sim page <result>` puts four fights of a result on one page: a typical one, a close one, a loss and one where Ailsa mattered most (`--who` names someone else). It says when the result has no such fight. Name fights yourself with `--fight 12`, or after the result: `sim page the-crowd-100-seed-1:typical two-blades-100-seed-1:4,17`. The page needs no internet and no other file. The buttons or the arrow keys go through it, and with Shift a whole turn at a time.

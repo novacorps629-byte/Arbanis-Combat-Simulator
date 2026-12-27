@@ -18284,6 +18284,13 @@ function run(
         computePlaySheet(ref.build, ref.state, ctx.catalog).actions.find(
           (a) => a.key === action.feature || a.name === action.feature,
         ) ?? fail(message("refusal.no_feature", { name: c.name, feature: action.feature }));
+      // A spell that a feature casts needs words like any other (Magic Initiate; P28).
+      const words = f.cast && lookup(ctx.catalog.spells, f.cast.spell);
+      if (words && isVoiceless(ctx, e, c, { ...action, feature: f.key }))
+        refuse(message("refusal.no_verbal", { name: c.name, spell: words.name }));
+      const hush = modifiersOn(e, c.id).find(({ modifier: m }) => m.no_verbal);
+      if (words && hush && /\bV\b/.test(words.components))
+        fail(message("refusal.silenced", { name: c.name, label: hush.label }));
       if (f.halves_attack_damage || f.reduces_attack_damage) {
         fail(message("refusal.offered_when_attack_hits", { feature: f.name, name: c.name }));
       }
@@ -19031,25 +19038,11 @@ function run(
       const wish = action.wish ? (lookup(ctx.catalog.spells, "wish") as SpellDef) : null;
       if (wish && (spell === wish || spell.level > 8 || action.free || action.item))
         fail(message("refusal.wish", { spell: spell.name }));
-      const mute =
-        !!action.free &&
-        c.character !== null &&
-        !!characterRestSheet(c).limited_uses.find((x) => x.key === action.free)?.casts?.silent;
-      // Nor has the Darkness of Shadow Arts (Warrior of Shadow).
-      const wordless = mute || !!action.free?.endsWith(":shadow-arts");
       // Psychic Spells (Great Old One; P53) is for Warlock spells, not for an item's or a Wish.
       const ofPact =
         c.character !== null && !action.item && isWarlocks(characterRestSheet(c), spell.id);
       const { rules: unspoken } = encounterCombatant(e, c.id, ctx);
-      if (
-        !wordless &&
-        /\bV\b/.test(
-          wish || action.item
-            ? (wish ?? spell).components
-            : neededComponents(spell, unspoken, ofPact),
-        ) &&
-        conditionSays(ctx, c, "no_verbal")
-      )
+      if (isVoiceless(ctx, e, c, action))
         refuse(message("refusal.no_verbal", { name: c.name, spell: spell.name }));
       // Through a magic item (our addition): no slot, no components, and the item pays.
       const through = action.item ? powerFor(c, action.item, action.power) : null;
@@ -20142,6 +20135,40 @@ export const conditionSays = (
     | "curse",
 ): boolean =>
   [...conditionsOf(ctx, c)].some((id) => lookup(ctx.catalog.conditions, id)?.[rule] === true);
+
+/**
+ * Whether a condition that takes its voice, such as Stolen Voice, keeps a creature from casting this
+ * spell now, with a slot or through a feature such as Magic Initiate. Silence goes by where it
+ * stands, and is checked with the spell itself.
+ */
+export function isVoiceless(
+  ctx: EncounterContext,
+  e: Encounter,
+  c: EncounterCombatant,
+  action: EncounterAction,
+): boolean {
+  if (action.type !== "cast" && action.type !== "feature") return false;
+  if (!conditionSays(ctx, c, "no_verbal")) return false;
+  const ref = c.character === null ? null : characterRef(ctx, c);
+  const sheet = ref && computePlaySheet(ref.build, ref.state, ctx.catalog);
+  if (action.type === "feature") {
+    const cast = sheet?.actions.find((a) => a.key === action.feature)?.cast;
+    return /\bV\b/.test((cast && lookup(ctx.catalog.spells, cast.spell)?.components) ?? "");
+  }
+  // Subtle Spell: "without any Verbal, Somatic, or Material components".
+  if ([action.metamagic, action.metamagic_more].some((x) => x?.option === "subtle")) return false;
+  // Some uses need no words, and nor has the Darkness of Shadow Arts any (Warrior of Shadow).
+  const use = sheet?.limited_uses.find((x) => x.key === action.free);
+  if (action.free && (use?.casts?.silent || action.free.endsWith(":shadow-arts"))) return false;
+  const spell = lookup(ctx.catalog.spells, action.wish ? "wish" : action.spell);
+  if (!spell) return false;
+  // Psychic Spells (Great Old One; P53) is for Warlock spells, not for an item's or a Wish.
+  const ofPact = !!sheet && !action.item && isWarlocks(sheet, spell.id);
+  const { rules } = encounterCombatant(e, c.id, ctx);
+  const needed =
+    action.wish || action.item ? spell.components : neededComponents(spell, rules, ofPact);
+  return /\bV\b/.test(needed);
+}
 
 /** Reactions its other heads still have for Opportunity Attacks (Reactive Heads; P31). */
 export function spareHeads(ctx: EncounterContext, c: EncounterCombatant): number {

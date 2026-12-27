@@ -62,6 +62,8 @@ export function changesFor(scene, { use, target, targets, caught }, already) {
   const { tricks } = does;
   if (!tricks || already.metamagic_more || (already.metamagic && !tricks.second)) return change;
   const { me, foes } = scene;
+  // Without its voice there is no other way to cast it (Stolen Voice).
+  if (does.unspoken) return { ...change, ...named(tricks, { option: 'subtle' }) };
   if (does.roll === 'save' && tricks.can.includes('heightened')) {
     const at = foes.filter((x) => (caught ?? targets).includes(x.id) && !x.down).sort((a, b) => worth(b) - worth(a))[0] ?? (target.x.friend ? null : target.x);
     if (at) {

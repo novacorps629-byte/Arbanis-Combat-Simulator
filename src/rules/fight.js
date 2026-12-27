@@ -108,8 +108,10 @@ export const follow = (state, from) => {
  * @param {object} [changes] settings to change, by name (settings.js)
  * @param {object} [carried] how characters come out of an earlier fight of the same day, by id
  *   (rest.js). Anyone who isn't in it starts fresh after a Long Rest, with what the setup gives
+ * @param {{ surprised?: string[], byHand?: string[] }} [how] who is surprised, by id (page 13), and who
+ *   is played by a person, so that nothing with a limited number of uses is spent for them
  */
-export function createFight(setup, content, seed, changes = {}, carried = {}) {
+export function createFight(setup, content, seed, changes = {}, carried = {}, { surprised = [], byHand = [] } = {}) {
   const { catalog } = content;
   const map = content.maps.get(setup.map);
   if (!map) throw new Error(`There is no map called "${setup.map}".`);
@@ -207,7 +209,7 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
         return given.events;
       });
   }));
-  const prepared = setup.sides.flatMap(({ name }) => prepare(state, name));
+  const prepared = setup.sides.flatMap(({ name }) => prepare(state, name, byHand));
   prepared.push(...storeSpells(state));
   const events = [
     {
@@ -223,7 +225,7 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
   ];
   // D16: every creature rolls its own Initiative, where the SRD (page 13) has identical
   // creatures share a roll.
-  const rolled = run(state, { type: 'roll_initiative', group: settings['initiative.groups'] });
+  const rolled = run(state, { type: 'roll_initiative', group: settings['initiative.groups'], ...(surprised.length ? { surprised } : {}) });
   events.push(...rolled.events);
   keep(state, rolled);
   if (state.encounter.pending) {
@@ -278,7 +280,7 @@ function rested(build, catalog, carry) {
  * "before-fight" for them. They take a spell slot. One that is still there from an earlier fight
  * isn't cast again, and neither is one that has no slot left.
  */
-function prepare(state, side) {
+function prepare(state, side, byHand) {
   const { catalog, content } = around(state);
   const events = [];
   for (const { id, character } of state.encounter.combatants.filter((c) => c.side === side && c.character !== null)) {
@@ -344,7 +346,7 @@ function prepare(state, side) {
     }
     // Magical Cunning (Warlock L2, SRD p. 72): 1-minute rite before a fight if Pact slots are spent.
     const cunning = sheet.actions.find((a) => a.magical_cunning);
-    if (cunning && (sheet.play.pact_magic?.spent ?? 0) > 0) {
+    if (cunning && !byHand.includes(id) && (sheet.play.pact_magic?.spent ?? 0) > 0) {
       const left = sheet.play.uses.find((u) => u.key === cunning.uses);
       if (!left || left.spent < left.max) {
         const done = run(state, { type: 'feature', id, feature: cunning.key });
@@ -1458,6 +1460,26 @@ export function applyOption(state, option) {
     if (departed.some(({ id }) => id === now)) endTurn(work);
     carryOn(work);
   }
+  if (work.state.over) work.events.push({ type: 'end', ...work.state.over });
+  return { state: work.state, events: stamp(work.state, work.events, before) };
+}
+
+/**
+ * Something that a dungeon master decides outside the rules, such as a chandelier that falls: it
+ * uses nobody's turn. Not while someone has a choice to make, which has to be answered first.
+ * @param {object} state
+ * @param {object[]} actions for the engine, such as `effects` or `place`
+ * @param {string} why in a few words, for the log
+ * @returns {{ state: object, events: object[] }}
+ */
+export function intervene(state, actions, why) {
+  if (state.over) throw new RefusedOption(['The fight is over.']);
+  if (pendingOf(state) || question(state)) throw new RefusedOption([`${memberOf(state, whoDecides(state)).name} has to choose first.`]);
+  const before = { round: state.encounter.round, turn: engine.currentCombatant(state.encounter)?.id ?? null };
+  const work = workOn(state);
+  work.events.push({ type: 'ruling', why });
+  for (const action of actions) if (!work.state.over) work.act(action);
+  carryOn(work);
   if (work.state.over) work.events.push({ type: 'end', ...work.state.over });
   return { state: work.state, events: stamp(work.state, work.events, before) };
 }

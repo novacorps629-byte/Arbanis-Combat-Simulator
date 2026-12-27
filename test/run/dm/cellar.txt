@@ -1,0 +1,17 @@
+name: Flooded cellar
+light: dark
+floor: rock
+
+map:
+##############
+#A.n.#~~~~~..#
+#AA..+~~~--.G#
+#..,,#..--..G#
+##=###.mm..B.#
+%....o..1122.#
+%.*..#..1122./
+##############
+
+at C7: haze
+at J4: undergrowth, raised 5
+light at L4: 10/20

@@ -752,4 +752,20 @@ describe('P44 part c: characters from a dungeon master sheet', () => {
     assert.equal(res.build, null);
     assert.deepEqual(res.problems, ['"Chain Mail" can\'t be worn together with the rest. Leave out "worn" where it is only carried.']);
   });
+
+  it('gives a Paladin and a Ranger the Fighting Style on the sheet, whichever list it is in', () => {
+    for (const cls of ['Ranger', 'Paladin']) {
+      for (const [style, id] of [['Defense', 'defense'], ['Two-Weapon Fighting', 'two-weapon-fighting'], ['Archery', 'archery']]) {
+        for (const lists of [{ feats: ['Savage Attacker', style] }, { chose: [style] }]) {
+          const res = readSheet({
+            name: 'Fen Reed', class: cls, level: 3, species: 'Elf', background: 'Soldier',
+            scores: { str: 14, dex: 17, con: 14, int: 10, wis: 15, cha: 14 }, ...lists,
+          }, content);
+          assert.deepEqual([res.problems, res.missing], [[], []]);
+          assert.deepEqual(res.build.choices[`class:${cls.toLowerCase()}:2#fighting_style=feat#style`], [id]);
+          assert.ok(!res.filled.some((line) => line.includes('Fighting Style')), 'it was not chosen by the computer');
+        }
+      }
+    }
+  });
 });

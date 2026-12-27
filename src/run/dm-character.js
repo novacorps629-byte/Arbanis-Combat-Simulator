@@ -1301,6 +1301,21 @@ export function readSheet(sheet, content) {
       return done.changed;
     };
 
+    // 0. A Paladin or Ranger first chooses between a Fighting Style feat and something else. A style that
+    // the sheet names is that choice, and only then is there a place to put it.
+    {
+      const res = engine.resolve(build, catalog);
+      const names = [...(sheet.feats ?? []), ...wantedChoseRaw].map((raw) => resolveInTable(raw, catalog.feats));
+      const either = names.some((feat) => feat?.category === 'fighting_style') && res.choices.find(
+        (c) => c.fixed === null && c.definition.id === 'fighting_style' && c.definition.kind !== 'feat'
+          && res.selected(c).length < res.required(c) && res.options(c).some((o) => o.id === 'feat' && !o.unavailable),
+      );
+      if (either) {
+        build = builder.setChoice(build, catalog, either.key, ['feat']).build;
+        progressed = true;
+      }
+    }
+
     // 1. Feats (and fighting styles that might be listed in either `feats` or `chose`).
     {
       const res = engine.resolve(build, catalog);

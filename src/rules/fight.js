@@ -927,7 +927,8 @@ function lyingRefusal(state, me) {
 /**
  * "You can end Concentration at any time (no action required)" (page 179). It is only an option when
  * every enemy that is left is away by a spell that this side concentrates on, as with Banishment,
- * this one's among them, and comes back when it ends. One from another plane stays away once the
+ * this one's among them, and comes back when it ends. So is one that is shut in, as in the box of a
+ * Forcecage or a Resilient Sphere, because nothing gets through to it. One from another plane stays away once the
  * minute is over, so then it is better to wait. When two casters each hold one, the first to act
  * lets go, and the other holds on.
  */
@@ -936,13 +937,26 @@ function bringsBack(state, me) {
   if (!spellOf(me)) return false;
   const left = state.encounter.combatants.filter((c) => c.side !== me.side && !c.defeated && !c.departed && !isDead(state, c) && !(isDown(state, c) && !comesBack(c)));
   const { catalog } = around(state);
-  const holds = ({ away }) => {
-    const by = away?.by ? memberOf(state, away.by) : null;
-    return by?.side === me.side && spellOf(by) === away.spell;
+  // The boxes of force with none of its own side inside, and who is in each.
+  const boxes = state.encounter.zones.filter((z) => z.unique === 'forcecage' && z.choice === 'box' && !z.breached).map((z) => {
+    const squares = new Set((engine.zoneSquares(state.encounter, z.id, context(state)) ?? []).map(({ x, y }) => `${x},${y}`));
+    const inside = state.encounter.combatants.filter(({ position }) => position && squares.has(`${position.x},${position.y}`));
+    return { by: z.by, label: z.label, holds: new Set(inside.some(({ side }) => side === me.side) ? [] : inside.map(({ id }) => id)) };
+  });
+  // Who keeps it away, and with which spell.
+  const keeper = ({ id, away }) => {
+    if (away?.by) return away;
+    const shut = state.encounter.marks.find(({ on, modifier }) => on === id && modifier?.enclosed) ?? boxes.find(({ holds: inside }) => inside.has(id));
+    return shut ? { by: shut.by, spell: shut.label } : null;
   };
-  const stays = (c) => (Object.values(catalog.spells).find(({ name }) => name === c.away.spell)?.mechanics?.banishes?.forever_types ?? [])
+  const holds = (c) => {
+    const kept = keeper(c);
+    const by = kept && memberOf(state, kept.by);
+    return by?.side === me.side && spellOf(by) === kept.spell;
+  };
+  const stays = (c) => (Object.values(catalog.spells).find(({ name }) => name === keeper(c).spell)?.mechanics?.banishes?.forever_types ?? [])
     .some((type) => type.toLowerCase() === engine.creatureTypeOf(context(state), c).toLowerCase());
-  return left.some(({ away }) => away?.by === me.id) && left.every((c) => holds(c) && !stays(c));
+  return left.some((c) => keeper(c)?.by === me.id) && left.every((c) => holds(c) && !stays(c));
 }
 
 /**

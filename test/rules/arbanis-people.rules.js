@@ -4,8 +4,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOption, legalOptions, viewOf } from '../../src/rules/fight.js';
+import { applyOption, isOver, legalOptions, viewOf } from '../../src/rules/fight.js';
 import { decide } from '../../src/ai/decide.js';
+import { hero } from './heroes.js';
 import { attackWith, change, conditionsOf, dice, fight, find, from, hold, hurtBy, roll, standing, taking, turnOf, untilTurnOf, uses, yes } from './dummies.js';
 
 /** Says yes when it is asked about this ability, and no to everything else. */
@@ -617,4 +618,151 @@ test('What Were You Saying?: no attack rolls and no spells that hurt, until the 
   const caster = change(standing(dazed, 'mage'), (_, get) => { if (!get('mage').conditions.includes('distracted')) get('mage').conditions.push('distracted'); });
   assert.equal(spellAt(caster, 'fireball'), undefined);
   assert.ok(spellAt(caster, 'invisibility'));
+});
+
+// --- what Antigravity's review found --------------------------------------------------------------
+
+/** The open field with a stone wall between two columns, from its top to its bottom. */
+const walled = (column) => {
+  const field = from.maps.get('open-field-20x12');
+  const id = `wall-at-${column}`;
+  from.maps.set(id, { ...field, id, walls: [{ from: [column, 0], to: [column, 12], blocks: ['move', 'sight'] }] });
+  return { map: id };
+};
+
+test('The Heart Answers: not through a wall', () => {
+  const saves = (more) => {
+    const start = turnOf(fight(['desert-raider-leader B2'], ['weak B3', 'tough D2'], more), 'weak', (_, get) => { get('desert-raider-leader').hp = 50; });
+    const { events } = taking(dice(start, [20, 15]), attackWith('weak', 'fire', 'desert-raider-leader'), yes);
+    return events.filter(({ type }) => type === 'save').map(({ who }) => who).sort();
+  };
+  assert.deepEqual(saves(), ['tough', 'weak']);
+  assert.deepEqual(saves(walled(2)), ['weak']);
+});
+
+test("Someone Else's Blood, Lay On Hands, Force the Spark and Drink don't reach through a wall", () => {
+  const pulled = (more) => {
+    const start = turnOf(fight(['steward-pollens B2', 'bandit C2'], ['weak B3'], more), 'weak');
+    const { events } = taking(dice(start, [20, 15]), attackWith('weak', 'fire', 'steward-pollens'), (answers) => answers.find(({ id }) => id !== 'decline' && !id.endsWith(':none')));
+    return hurtBy(events, 'bandit') > 0;
+  };
+  assert.deepEqual([pulled(), pulled(walled(2))], [true, false]);
+  const touches = (more) => uses(standing(fight(['tomb-knight B2', 'ogre C2'], ['weak T1'], more), 'tomb-knight', (_, get) => { get('ogre').hp = 10; }), 'Lay On Hands (1/Day)').length;
+  assert.deepEqual([touches(), touches(walled(2))], [1, 0]);
+  const leaps = (more) => {
+    const start = standing(fight(['lightning-scholar A1'], ['weak B3', 'tough C3'], more), 'lightning-scholar');
+    const { state } = taking(dice(start, [20, 1]), uses(start, 'Force the Spark').find(({ target }) => target === 'weak'));
+    const { events } = untilTurnOf(dice(state, [6, 1]), 'weak');
+    return [hurtBy(events, 'tough') > 0, hurtBy(events, 'lightning-scholar') > 0];
+  };
+  assert.deepEqual(leaps(), [true, false]);
+  assert.deepEqual(leaps(walled(2)), [false, true], 'the nearest that it can reach');
+  const drinks = (more) => {
+    const start = turnOf(fight(['desert-sorcerer B2', 'desert-raider C2'], ['weak H1'], more), 'weak', (_, get) => { get('desert-sorcerer').hp = 100; });
+    let offered = 0;
+    taking(start, legalOptions(start).find(({ kind }) => kind === 'end-turn'), (answers) => { offered ||= answers.filter(({ label }) => label.includes('Drink')).length; return undefined; });
+    return offered;
+  };
+  assert.deepEqual([drinks(), drinks(walled(2))], [1, 0]);
+});
+
+test('Misty Step, Lesser Restoration and Sanctuary take a Bonus Action, and share their uses as before', () => {
+  for (const [id, spell] of [['desert-raider', 'misty-step'], ['desert-raider-leader', 'misty-step'], ['desert-sorcerer', 'misty-step'], ['stair-guard', 'sanctuary'], ['iarnman-silverclaw', 'lesser-restoration']]) {
+    const start = standing(fight([`${id} A1`, 'ogre B1'], ['weak H1']), id, (_, get) => { get('ogre').conditions.push('poisoned'); });
+    const ways = legalOptions(start).filter(({ action }) => action.type === 'cast' && action.spell === spell);
+    assert.ok(ways.length && ways.every(({ cost }) => cost === 'bonus_action'), id);
+  }
+  const mended = silverclaw((_, get) => { get('ogre').conditions.push('poisoned'); get('iarnman-silverclaw').daily_used['Level 2 Slots'] = 2; });
+  assert.equal(spellAt(mended, 'lesser-restoration'), undefined, 'both level 2 slots are gone');
+  const start = standing(fight(['desert-raider A1'], ['weak C1']), 'desert-raider');
+  const gone = taking(start, legalOptions(start).find(({ action }) => action.spell === 'misty-step')).state;
+  const back = uses(change(gone, (_, get) => { get('desert-raider').used.bonus_action = false; }), 'A Pinch of Dust (1/Day)');
+  assert.match(back[0].label, /Misty Step again/);
+});
+
+test('A Stair Guard sleeps like anyone else, unlike a Tomb Knight', () => {
+  assert.ok(!viewOf(fight(['stair-guard A1'], ['weak F1']), 'stair-guard').rules.includes('sleepless'));
+});
+
+test('Lay On Hands with less than 5 left in the pool heals someone who stays Poisoned, and Hit Points come first for the fallen', () => {
+  const after = (left, hp) => {
+    const start = silverclaw((_, get) => {
+      Object.assign(get('ogre'), { hp, conditions: ['poisoned'] });
+      get('iarnman-silverclaw').daily_used['Lay On Hands'] = 30 - left;
+    });
+    const option = uses(start, 'Lay On Hands').find(({ target }) => target === 'ogre');
+    const { state } = taking(start, option);
+    return [find(state, 'ogre').hp, conditionsOf(state, 'ogre').includes('poisoned')];
+  };
+  assert.deepEqual(after(3, 10), [13, true]);
+  assert.deepEqual(after(5, 10), [10, false]);
+  assert.deepEqual(after(9, 10), [14, false]);
+  const fallen = standing(fight(['iarnman-silverclaw A1', 'halvard A2'], ['weak H1']), 'iarnman-silverclaw', (copy, get) => {
+    Object.assign(copy.characters.halvard.state, { conditions: ['poisoned', 'unconscious', 'prone'] });
+    copy.characters.halvard.state.hp.current = 0;
+    get('iarnman-silverclaw').daily_used['Lay On Hands'] = 25;
+  });
+  const { state } = taking(fallen, uses(fallen, 'Lay On Hands').find(({ target }) => target === 'halvard'));
+  assert.equal(viewOf(state, 'halvard').hp, 5);
+});
+
+const missileer = hero('wizard', 5, { wanted: ['magic-missile'], name: 'missileer' });
+
+test('"Stand Behind Me" keeps off Magic Missile too, as Shield does', () => {
+  const start = turnOf(fight(['archmage-of-the-people A1', 'ogre C1'], ['bandit E1', `${missileer} F1`]), 'bandit');
+  const missiles = (state) => {
+    const ready = standing(state, missileer);
+    const option = spellAt(ready, 'magic-missile');
+    return hurtBy(taking(ready, { ...option, action: { ...option.action, targets: ['ogre'] } }).events, 'ogre');
+  };
+  const guarded = taking(dice(start, [20, 11]), attackWith('bandit', 'Scimitar', 'ogre'), only('Stand Behind Me')).state;
+  assert.ok(missiles(start) > 0);
+  assert.equal(missiles(guarded), 0);
+});
+
+test('Read the Blow: only against an attacker whom the Sister sees', () => {
+  const asked = (id, more) => {
+    let offered = false;
+    const start = change(turnOf(fight([`${id} A1`], ['weak B1']), 'weak'), more);
+    taking(dice(start, [20, 12], [20, 12]), attackWith('weak', 'fire', id), (answers) => { offered ||= answers.some(({ label }) => label.includes('Read the Blow')); return undefined; });
+    return offered;
+  };
+  for (const id of ['weird-sister', 'senior-sister']) {
+    assert.ok(asked(id, () => {}), id);
+    assert.ok(!asked(id, (_, get) => { get(id).conditions.push('blinded'); }), `${id}, Blinded`);
+    assert.ok(!asked(id, (_, get) => { get('weak').conditions.push('invisible'); }), `${id}, attacked by someone Invisible`);
+  }
+});
+
+test('Stoop doubles her jumps until the end of the turn', () => {
+  const start = turnOf(fight(['blood-hawk-abbess A5'], ['weak G5']), 'blood-hawk-abbess');
+  const stoop = legalOptions(start, { moves: false }).find(({ stoops }) => stoops);
+  const { state } = taking(start, stoop);
+  assert.ok(find(state, 'blood-hawk-abbess').long_jumps);
+  assert.ok(!find(untilTurnOf(state, 'weak').state, 'blood-hawk-abbess').long_jumps);
+});
+
+test('Drink: the computer leaves its own people alone while it would waste part of it', () => {
+  const chosen = (hp) => {
+    const start = turnOf(fight(['desert-sorcerer B2', 'desert-raider-leader C2'], ['tough S2']), 'tough', (_, get) => { get('desert-sorcerer').hp = hp; });
+    const asked = applyOption(start, legalOptions(start).find(({ kind }) => kind === 'end-turn')).state;
+    assert.ok(legalOptions(asked).some(({ label }) => label.includes('Drink')));
+    return decide(asked, from.profiles, 'fast').label;
+  };
+  assert.match(chosen(60), /Drink/);
+  assert.doesNotMatch(chosen(177), /Drink/);
+});
+
+test('An archmage lets the last enemy out of its box of force, and the fight comes to an end', () => {
+  let state = standing(fight(['archmage-of-the-hunt B2'], ['grand-marshal-blackthorn J5'], { seed: 3 }), 'archmage-of-the-hunt');
+  const box = legalOptions(state).find(({ label }) => /^Forcecage.*box around/.test(label));
+  state = applyOption(state, box).state;
+  let opened = false;
+  for (let i = 0; i < 400 && !isOver(state).over; i++) {
+    const option = decide(state, from.profiles, 'fast');
+    opened ||= option.action?.type === 'end_concentration';
+    state = applyOption(state, option).state;
+  }
+  assert.ok(opened && isOver(state).over);
+  assert.ok(state.encounter.round < 15, `round ${state.encounter.round}`);
 });

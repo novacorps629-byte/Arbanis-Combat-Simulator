@@ -5,7 +5,7 @@
   "description": "The head of an order that never strikes first. From the sheets Allen approved on 25 December 2026 (D178).",
   "size": "Medium",
   "creature_type": "Humanoid (Human, Monk)",
-  "alignment": "Neutral Good",
+  "alignment": "Lawful Good",
   "armor_class": 19,
   "initiative": 7,
   "hit_points": 130,

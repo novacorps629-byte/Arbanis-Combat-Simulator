@@ -127,9 +127,10 @@ function drunk(scene, options) {
   const { me, friends, profile } = scene;
   const ways = options.flatMap((option) => {
     const x = friends.find(({ id }) => id === option.target);
-    if (!x) return [];
-    const gained = harm(scene, Math.min(option.drinks, me.max - me.left, x.left));
-    const lost = harm(scene, Math.min(option.drinks, x.left)) * profile.teamwork * (x.left <= option.drinks ? 1 : 0.4);
+    // Not while it would waste part of the drink: its own people are worth more than that.
+    if (!x || me.max - me.left < option.drinks) return [];
+    const gained = harm(scene, Math.min(option.drinks, x.left));
+    const lost = harm(scene, Math.min(option.drinks, x.left)) * profile.teamwork * (x.left <= option.drinks ? 1 : 0.4) * Math.max(1, x.power / me.power);
     return [{ value: gained - lost, option }];
   });
   return ways.sort((a, b) => b.value - a.value)[0] ?? null;

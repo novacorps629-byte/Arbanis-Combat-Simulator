@@ -204,7 +204,7 @@
     },
     {
       "name": "Spellcasting, Level 2 (2/Day)",
-      "text": "The paladin casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 14): At Will: Aid, Lesser Restoration, Warding Bond, Zone of Truth.",
+      "text": "The paladin casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 14): At Will: Aid, Warding Bond, Zone of Truth.",
       "casts": {
         "ability": "cha",
         "save_dc": 14,
@@ -212,9 +212,6 @@
         "spells": [
           {
             "spell": "aid"
-          },
-          {
-            "spell": "lesser-restoration"
           },
           {
             "spell": "warding-bond"
@@ -229,6 +226,22 @@
     }
   ],
   "bonus_actions": [
+    {
+      "name": "Lesser Restoration (2/Day)",
+      "per_day": 2,
+      "text": "The paladin casts _Lesser Restoration_, using the same spellcasting ability as Spellcasting.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 14,
+        "attack_bonus": 6,
+        "spells": [
+          {
+            "spell": "lesser-restoration"
+          }
+        ]
+      },
+      "pool": "Level 2 Slots"
+    },
     {
       "name": "Draconic Hide (1/Day)",
       "per_day": 1,

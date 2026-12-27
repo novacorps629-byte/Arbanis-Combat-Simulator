@@ -55,11 +55,10 @@
     },
     {
       "name": "Deaf to Demons",
-      "text": "The knight has Advantage on saving throws against the spells and abilities of Fiends, and magic can't put it to sleep.",
+      "text": "The knight has Advantage on saving throws against the spells and abilities of Fiends.",
       "saves_from": [
         "fiend"
-      ],
-      "sleepless": true
+      ]
     },
     {
       "name": "Fight as One",
@@ -99,7 +98,7 @@
     },
     {
       "name": "Spellcasting",
-      "text": "The knight casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 15): 2/Day Each: Dispel Magic, Sanctuary. 1/Day Each: Calm Emotions, Daylight.",
+      "text": "The knight casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 15): 2/Day Each: Dispel Magic. 1/Day Each: Calm Emotions, Daylight.",
       "casts": {
         "ability": "cha",
         "save_dc": 15,
@@ -107,10 +106,6 @@
         "spells": [
           {
             "spell": "dispel-magic",
-            "per_day": 2
-          },
-          {
-            "spell": "sanctuary",
             "per_day": 2
           },
           {
@@ -126,6 +121,21 @@
     }
   ],
   "bonus_actions": [
+    {
+      "name": "Sanctuary (2/Day)",
+      "per_day": 2,
+      "text": "The knight casts _Sanctuary_, using the same spellcasting ability as Spellcasting.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 15,
+        "attack_bonus": 7,
+        "spells": [
+          {
+            "spell": "sanctuary"
+          }
+        ]
+      }
+    },
     {
       "name": "Lay On Hands (1/Day)",
       "per_day": 1,

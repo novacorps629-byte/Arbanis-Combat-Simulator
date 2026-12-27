@@ -163,17 +163,19 @@ This reads the text of a stat block, in the 2024 layout or the 2014 one, and say
 
 `src/rules/stat-block.js` reads the text and `src/rules/stat-block-effects.js` what a hit or a failed save does. Whatever they don't understand stays in the creature's text and is named, there and in the result of every fight: "part of Hooked Staff" is an attack that works but for some of its words. A condition is only used when its end is understood, so that none lasts a whole fight by mistake.
 
-Every result of such a fight says that it is provisional until the replays are approved (P13). When someone in it has an ability that doesn't work yet, it says that it isn't accurate yet and names the ability. Results also name the creatures that aren't in the SRD, because their numbers can't be compared with it.
+Every result of such a fight says that it is provisional until the replays are approved. When someone in it has an ability that doesn't work yet, it says that it isn't accurate yet and names the ability. Results also name the creatures that aren't in the SRD, because their numbers can't be compared with it.
 
 The saved file holds each character's full build under `characters`, so the fight stays the same when the way characters are made changes. In a cloud session, commit new files in `setups` and `profiles`, or they are lost with the session.
 
 ## Marking a map
 
-Open `web/mark.html` in a browser, by double-clicking it. It is one file and needs no internet.
+"Mark a map" on the start page opens `web/mark.html` inside the simulator, where "Save map" puts the map and its picture straight into `content/maps`, ready for any fight. `src/run/map-screen.js` does the work. A map that was made on the page can be changed and saved again, unless a saved fight wouldn't work on it any more. The other maps can be opened too, and saved under another name.
+
+The same page also works on its own: open `web/mark.html` in a browser, by double-clicking it. It is one file and needs no internet.
 
 1. Choose the map's picture. The page looks for the grid that is drawn in it. If the lines don't sit on the picture's own squares, draw a box over one of them, or type the numbers. Marks stay where they are on the picture when the grid changes.
 2. Mark walls, doors, windows, furniture, trees, water, Difficult Terrain, cover and height. Water is shallow, deep, or deep with a current. Windows, other tall things and trees get the `tall` mark, so nobody flies over them (D35).
-3. "Save map" downloads one file with the picture inside it. Then:
+3. On its own, "Save map" downloads one file with the picture inside it. Then:
 
 ```
 node bin/sim.js import-map old-barn.json

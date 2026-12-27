@@ -5,6 +5,7 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { applyEvent, framesOf, stepsOf } from '../../web/frames.js';
 import { doorsOf } from '../../web/ground.js';
 import { applyOption, legalOptions, observe, restoreFight, viewOf, whoDecides } from '../../src/rules/fight.js';
@@ -15,7 +16,7 @@ import { loadContent } from '../../src/run/content.js';
 import { playPlan } from '../../src/run/day.js';
 import { contentFor, preparePlan, seedOf } from '../../src/run/fight.js';
 import { checkExpect, meets, readMarks, saveMarks, START } from '../../src/run/marks.js';
-import { fingerprint, makePage, referenceOf } from '../../src/run/page.js';
+import { chooseFights, fingerprint, makePage, referenceOf } from '../../src/run/page.js';
 import { findResult } from '../../src/run/results.js';
 import { makeHero } from '../../src/run/heroes.js';
 import { scene } from '../ai/tactics.js';
@@ -253,4 +254,21 @@ test('the page shows a door that somebody opens, from then on', () => {
   assert.doesNotMatch(start, /dasharray/);
   assert.equal(after.match(/dasharray/g).length, 1);
   assert.equal(after, doorsOf({ ...map, doors: [{ ...map.doors[0], state: 'open' }, map.doors[1]] }));
+});
+
+test('a draw is called a draw, and only when no fight was lost', async () => {
+  const lines = (fight, winner) => [
+    { type: 'fight', creatures: [{ id: 'a', name: 'A', side: 'party', at: 'A1', hp: 10, max: 10, ac: 10 }, { id: 'b', name: 'B', side: 'enemies', at: 'C1', hp: 10, max: 10, ac: 10 }] },
+    { type: 'end', winner, rounds: 3, reason: winner ? 'won' : 'rounds' },
+  ].map((event) => JSON.stringify({ fight, ...event })).join('\n');
+  const titles = async (...winners) => {
+    const folder = join(root, `ends-${winners.map((x) => (x ?? 'nobody')[0]).join('')}`);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'events.jsonl.gz'), gzipSync(`${winners.map((x, i) => lines(i + 1, x)).join('\n')}\n`));
+    const result = { name: 'ends', folder, summary: { side: 'party', fights: winners.length, plan: { name: 'Ends' }, totals: { creatures: {} } } };
+    return (await chooseFights(result, { kinds: ['loss'] })).found.map(({ fight, title }) => [fight, title]);
+  };
+  assert.deepEqual(await titles('party', null, 'party'), [[2, 'A draw']]);
+  assert.deepEqual(await titles('party', null, 'enemies'), [[3, 'A loss']]);
+  assert.deepEqual(await titles('party', 'party'), []);
 });

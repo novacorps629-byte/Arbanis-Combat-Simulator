@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyOption, context, legalOptions, viewOf, whyNot } from '../../src/rules/fight.js';
 import { moverOf } from '../../engine/dist/index.js';
+import { tellEach } from '../../src/log/readable.js';
 import { shortRest } from '../../src/rules/rest.js';
 import { content } from './arena.js';
 import { hero, mage } from './heroes.js';
@@ -41,6 +42,7 @@ test('Careful Spell: whoever it spares succeeds and takes nothing', () => {
   const state = scene([`${me} C3`, 'fighter G5'], ['ogre G3'], me, tough('ogre'));
   const { events } = take(state, 'spell:fireball', { change: { area: { point: { x: 7.5, y: 2.5 } }, metamagic: { option: 'careful', targets: ['fighter'] } } });
   assert.equal(lost(events, 'fighter'), 0);
+  assert.equal(only(events, 'save').find(({ who }) => who === 'fighter').automatic, 'Careful Spell');
   assert.ok(lost(events, 'ogre') > 0);
 });
 
@@ -115,8 +117,14 @@ test('Sculpt Spells: friends the Evoker sees take nothing, one more than the lev
   const state = scene([`${me} C3`, 'fighter G5'], ['ogre G3'], me, tough('ogre'));
   const option = find(state, 'spell:fireball');
   assert.deepEqual(option.choose.sculpt, { count: 4 });
-  const { events } = take(state, option, { change: { area: { point: { x: 7.5, y: 2.5 } }, sculpt: ['fighter'] } });
+  const { events } = take(state, option, { change: { area: { point: { x: 7.5, y: 2.5 } }, sculpt: ['fighter'] }, dice: [MAKE] });
   assert.equal(lost(events, 'fighter'), 0);
+  assert.equal(only(events, 'save').find(({ who }) => who === 'fighter').automatic, 'Sculpt Spells');
+  // The log says how a save turns the whole roll into what the ogre loses.
+  const told = tellEach([{ type: 'fight', creatures: [me, 'fighter', 'ogre'].map((id) => ({ id, name: id, hp: 500, max: 500 })) }, ...events]);
+  const [{ total }] = only(events, 'damage');
+  assert.ok(told.includes('fighter Dexterity save for Fireball succeeds automatically (Sculpt Spells)'), told.join('\n'));
+  assert.ok(told.some((words) => words?.startsWith(`(halved to ${Math.floor(total / 2)}; ogre `)), told.join('\n'));
 });
 
 test('Overchannel: the highest dice, and from the second time on Necrotic damage (page 83)', () => {

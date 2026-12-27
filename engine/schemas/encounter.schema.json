@@ -864,6 +864,40 @@
               "by"
             ]
           },
+          "post": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "y": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          },
+          "forsworn": {
+            "type": "boolean"
+          },
+          "rested": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
           "banded": {
             "type": "array",
             "items": {
@@ -3004,6 +3038,7 @@
             "type": "string",
             "enum": [
               "damage",
+              "source_damage",
               "source_incapacitated",
               "acting",
               "spell",
@@ -3202,7 +3237,8 @@
                   "source_down",
                   "source_incapacitated",
                   "target_down",
-                  "out_of_sight"
+                  "out_of_sight",
+                  "source_damage"
                 ]
               }
             },

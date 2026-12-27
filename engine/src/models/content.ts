@@ -3054,6 +3054,8 @@ export const ConditionSchema = z.strictObject({
   no_verbal: z.boolean().optional(),
   /** It can't teleport (in the Tarrasque's jaws). */
   no_teleport: z.boolean().optional(),
+  /** It can't attack whoever it comes from, or aim harmful magic at them (False Face; P38). */
+  spares_source: z.boolean().optional(),
   /** No attack rolls, and no spells that deal damage (What Were You Saying?; P38). */
   no_harm: z.boolean().optional(),
   /** A curse: one creature has at most one of them from the same witch (our addition). */
@@ -3429,6 +3431,8 @@ const MonsterEndsOn = z.array(
     "source_incapacitated",
     "target_down",
     "out_of_sight",
+    /** The creature it comes from damages the target (False Face; P38). */
+    "source_damage",
   ]),
 );
 
@@ -3580,6 +3584,8 @@ export const MonsterEffectSchema = z.strictObject({
   drains: z.union([z.literal("all"), z.enum(DAMAGE_TYPES)]).optional(),
   /** The monster regains as many Hit Points as the damage of this type that was dealt (Dace's Bite; P38). */
   feeds: z.enum(DAMAGE_TYPES).optional(),
+  /** Only this part of it (half of Payment Due's; P38). */
+  feeds_share: z.number().positive().optional(),
   /** Only the first hit in a turn brings it (the Blood Hawk Abbess's Talon Strike; P38). */
   once_a_turn: z.boolean().optional(),
   /** The target loses its Reaction, if it has one left (Remember; P38). */
@@ -3625,6 +3631,8 @@ export const MonsterTargetsSchema = z.strictObject({
   lacks: z.enum(["attuned"]).optional(),
   /** It isn't Deafened (Hum; P38). */
   hears: z.boolean().optional(),
+  /** Up to so many of them (The Offer; P38). */
+  count: z.int().min(2).optional(),
   /** It can see the monster, or the monster can see it. */
   sees: z.boolean().optional(),
   seen: z.boolean().optional(),
@@ -3740,6 +3748,8 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
     rounds: z.int(),
     /** It has no more than so many of them at a time. */
     most: z.int().min(1),
+    /** Whoever rises acts right after its turn, not on an Initiative of its own (The Dead Listen; P38). */
+    follows: z.boolean().optional(),
   }),
   /** Trees near it rise and fight for it, with its own stat block (Animate Trees; P32). */
   z.strictObject({
@@ -3807,6 +3817,8 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
    * wall, which costs it nothing (Drop from Above; P38). `effect` has the save.
    */
   z.strictObject({ do: z.literal("drop"), from: z.int().min(5), effect: MonsterEffectSchema }),
+  /** A creature within so many feet that has 0 Hit Points becomes Stable (Mercy; P38). */
+  z.strictObject({ do: z.literal("stabilize"), feet: z.int().min(5) }),
   /** A touch: it or a creature within 5 feet regains Hit Points, and these conditions end (Lay On Hands; P38). */
   z.strictObject({
     do: z.literal("mend"),
@@ -3903,6 +3915,17 @@ const MonsterReactionSchema = z.discriminatedUnion("to", [
     to: z.literal("ally_fails"),
     within: z.int(),
     against: z.array(z.string()).min(1),
+  }),
+  /**
+   * An enemy within so many feet succeeds on a D20 Test, or only one that hits it (`hit`), and rolls
+   * again, using the new roll. With a `save` it does only when it fails that (Are You Sure?).
+   */
+  z.strictObject({
+    to: z.literal("rerolls"),
+    within: z.int(),
+    hit: z.boolean().optional(),
+    hears: z.boolean().optional(),
+    save: z.strictObject({ ability: z.enum(ABILITIES), dc: z.int() }).optional(),
   }),
   /** It is hit: an ally within so many feet is hit instead (Someone Else's Blood). */
   z.strictObject({ to: z.literal("passes_hit"), within: z.int() }),
@@ -4120,6 +4143,10 @@ const MonsterActionObject = z.strictObject({
     .enum(["death", "turn_start", "own_turn_start", "own_turn_end"])
     .nullable()
     .default(null),
+  /** Hit Points that each use costs it, after so many that are free (Failing Breath; P38). */
+  costs_hp: z.strictObject({ hp: z.int().min(1), free: z.int().min(0).default(0) }).optional(),
+  /** Never on two of its turns in a row (Failing Breath; P38). */
+  rests: z.boolean().optional(),
   /** It can do this only at home, when the setting says that the fight is there (P38). */
   at_home: z.boolean().optional(),
   /** It only works while the monster is in the water (P31, our addition). */
@@ -4350,8 +4377,11 @@ const MonsterActionObject = z.strictObject({
    * its other senses are (The Humming; P38). Not someone who hums along with it, by the setting.
    */
   senses_moving: z.int().min(5).optional(),
-  /** Those in any stage of the hum, by the setting, have Disadvantage on their saves (Hum; P38). */
-  preys: z.enum(["dreaming"]).optional(),
+  /**
+   * Those that a setting names have Disadvantage on their saves: in any stage of the hum (Hum), or
+   * marked before the fight (the Old Vampire; P38).
+   */
+  preys: z.enum(["dreaming", "marked"]).optional(),
   /** Once per turn, a hit of its deals this much more damage (Charged; P38). */
   charged: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
   /** Its `save`, at the end of its turn, is for one enemy, with damage of one of these types at random (Spell-Flowers; P38). */
@@ -4373,6 +4403,13 @@ const MonsterActionObject = z.strictObject({
   /** The Heart Answers does nothing to it (P38). */
   attuned: z.boolean().optional(),
   /**
+   * When it dies, whoever is `attuned` within so many feet can't use this ability for so many rounds,
+   * and has Disadvantage on attack rolls until the end of its next turn (When It Dies; P38).
+   */
+  dims: z
+    .strictObject({ feet: z.int().min(5), ability: z.string(), rounds: z.int().min(1) })
+    .optional(),
+  /**
    * It drops to 1 Hit Point instead of 0, once a day, unless it is killed outright, and each of
    * these monsters on its side that sees it gains Temporary Hit Points (Last Stand; P38).
    */
@@ -4388,6 +4425,32 @@ const MonsterActionObject = z.strictObject({
    * since the end of its own last turn (Fight as One; P38).
    */
   together: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+  /**
+   * It attacks nobody who has sworn before the fight to leave, unless they break their word by
+   * attacking or hurting its side. Then it has Advantage against them (At Their Word; P38).
+   */
+  honors: z.boolean().optional(),
+  /**
+   * Within so many feet of where it began the fight nothing moves it or knocks it Prone, and an enemy
+   * in its reach that goes nearer to that spot provokes an Opportunity Attack (P38).
+   */
+  stands_guard: z.int().min(5).optional(),
+  /** Being Frightened doesn't keep it from going nearer (P38). */
+  undaunted: z.boolean().optional(),
+  /** Its save does nothing to those who aren't fooled, by the setting (False Face; P38). */
+  feigns: z.boolean().optional(),
+  /** Away from home its damage of one type is of another, by the setting (Undead Champion; P38). */
+  estranged: z.strictObject({ from: z.enum(DAMAGE_TYPES), to: z.enum(DAMAGE_TYPES) }).optional(),
+  /** What the settings can take from it: a trait that heals it, dice of an attack, its face (P38). */
+  weakening: z
+    .strictObject({
+      heals: z.string(),
+      attack: z.string(),
+      average: z.int(),
+      dice: Dice,
+      face: z.string(),
+    })
+    .optional(),
   /** Fog and smoke don't block its sight within so many feet (Knows the Fog; P38). */
   fog_sight: z.int().min(5).optional(),
   /** Its allies within so many feet add this to their saves; its own have it (Aura of Protection; P38). */
@@ -4541,7 +4604,12 @@ export const MonsterSchema = z.strictObject({
     .default(null),
   /** Legendary Resistance uses per day, and in its lair: a failed save can succeed instead. */
   legendary_resistance: z
-    .strictObject({ uses: z.int().min(1), in_lair: z.int().min(1).nullable().default(null) })
+    .strictObject({
+      uses: z.int().min(0),
+      in_lair: z.int().min(1).nullable().default(null),
+      /** Hit Points that each use costs it (Dying Elder Dragon; P38). */
+      hp: z.int().min(1).optional(),
+    })
     .nullable()
     .default(null),
   legendary_actions: z.array(MonsterActionSchema).default([]),

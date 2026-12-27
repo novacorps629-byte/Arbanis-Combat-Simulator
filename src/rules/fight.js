@@ -515,6 +515,11 @@ export const context = (state, rng) => ({
     banner: state.settings['company.banner'],
     weak_spot: state.settings['weakSpot.known'],
     home: state.settings['archmage.home'],
+    marked: listed(state.settings['vampire.marked']),
+    sworn: listed(state.settings['dragon.sworn']),
+    undeceived: listed(state.settings['falseFace.immune']),
+    champion: state.settings['champion.home'],
+    whisperer: { resistance: state.settings['whisperer.fewer'], fed: state.settings['whisperer.fed'], face: state.settings['whisperer.face'] },
     dreaming: ['hum.dreaming', 'hum.humming', 'hum.answering'].flatMap((name) => listed(state.settings[name])),
     humming: ['hum.humming', 'hum.answering'].flatMap((name) => listed(state.settings[name])),
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
@@ -877,6 +882,9 @@ function refusal(state, action) {
   return ['attack', 'unarmed', 'batter', 'sever'].includes(action.type) ? multiattackRefusal(state, me, action) : null;
 }
 
+/** What a stat block's ability or Legendary Action of this name does without an attack, a save or a spell. */
+const deedOf = (state, me, name) => ['actions', 'bonus_actions', 'legendary_actions'].flatMap((list) => blockOf(state, me)?.[list] ?? []).find((line) => line.name === name)?.deed?.do;
+
 /** Why a creature can't aim this at whom it is aimed at, or with what it holds, or null. */
 export function targetRefusal(state, who, action) {
   const me = memberOf(state, who);
@@ -896,8 +904,8 @@ export function targetRefusal(state, who, action) {
       if (!prey.includes(id)) return `${me.name} is berserk, and attacks the nearest creature it can see.`;
     } else if (target.side === me.side) {
       if (attacks) return `${target.name} is on ${me.name}'s side.`;
-    } else if (isDown(state, target) && !(action.type === 'deed' && isDead(state, target)) && !comesBack(target) && !state.settings.attackDowned && !state.ruthless.includes(who)) {
-      // D15: only ruthless enemies attack someone who is down. An area can still catch them. Create Specter wants a corpse.
+    } else if (isDown(state, target) && !(action.type === 'deed' && (isDead(state, target) || deedOf(state, me, action.ability) === 'stabilize')) && !comesBack(target) && !state.settings.attackDowned && !state.ruthless.includes(who)) {
+      // D15: only ruthless enemies attack someone who is down. An area can still catch them. Create Specter wants a corpse, and Mercy someone who is dying.
       return `${target.name} is at 0 Hit Points, and this fight's settings leave the fallen alone.`;
     }
   }

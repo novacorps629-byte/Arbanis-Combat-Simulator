@@ -86,7 +86,7 @@ const WORKING_KEYS = [
   'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground',
   'blurred', 'always_has', 'reactive', 'magic_proof', 'opened_by', 'bound',
   'adhesive', 'origin', 'deed', 'reacts', 'heads', 'head_reactions', 'limbs',
-  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'senses_moving', 'saves_from', 'sleepless', 'more_reactions', 'foresees', 'attuned', 'bloodied_open', 'upsets', 'last_stand', 'fog_sight', 'save_aura', 'weak_spot', 'stoops', 'lucky', 'focused', 'together',
+  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'senses_moving', 'saves_from', 'sleepless', 'more_reactions', 'foresees', 'attuned', 'bloodied_open', 'upsets', 'last_stand', 'fog_sight', 'save_aura', 'weak_spot', 'stoops', 'lucky', 'focused', 'together', 'honors', 'stands_guard', 'undaunted', 'feigns', 'estranged', 'weakening', 'dims',
 ];
 
 const modifier = (score) => Math.floor((score - 10) / 2);
@@ -1097,8 +1097,22 @@ function parseSave(text, origin, { isTrait = false } = {}) {
   };
 }
 
-/** What the text of a creature of Arbanis (P38) says in words that this reader doesn't know: `preys` holds them. */
-const inKnownWords = ({ text, preys }) => (preys ? text.replace(/ A creature in any stage of the hum has Disadvantage on this save\./, '') : text);
+/**
+ * What the text of a creature of Arbanis (P38) says in words that this reader doesn't know, as ones that it does
+ * know: `count`, `costs_hp`, `preys`, `feeds_share` and the marks on its targets hold them.
+ */
+function inKnownWords({ text, costs_hp: costs, preys, save }) {
+  const { targets, effects = [] } = save ?? {};
+  const said = [
+    [targets?.count, /Up to \w+ creatures (within \d+ feet) that can hear [^.]+\. (_[^_]+_ DC \d+)\./, '$2, one creature $1.'],
+    [costs, / The [^.]+? can't take this action two turns in a row\. Each use after the first costs it \d+ Hit Points\./, ''],
+    [preys, / A creature in any stage of the hum has Disadvantage on this save\./, ''],
+    [preys, / A creature that was marked for [^.]+? before the fight has Disadvantage on the saving throw\./, ''],
+    [effects.some((x) => x.feeds_share), /, and the [^.]+? regains Hit Points equal to half the damage dealt/, ''],
+    [effects.some((x) => x.modifiers?.some((m) => m.no_reactions)), /, and the target can't take Reactions until the end of its next turn/, ''],
+  ];
+  return said.reduce((now, [is, words, plainer]) => (is ? now.replace(words, plainer) : now), text);
+}
 
 /**
  * What the text of an attack or a saving throw effect says that its data doesn't do, or ''. Only for
@@ -1148,10 +1162,10 @@ export function unreadLegendary(entry, origin = null) {
   const words = legendaryWords(entry.text).replace(entry.deed_last ? FLIES_LAST : /$^/, '');
   const rest = entry.deed && !entry.deed_last ? words.replace(MOVES_FIRST, '').replace(TELEPORTS_FIRST, '') : words;
   // Chewers from the Wall, Call the Stalkers (P38): `deed` has the monster, the distance and who comes.
-  if (['summon', 'command', 'drink'].includes(entry.deed?.do)) return '';
+  if (['summon', 'command', 'drink', 'raise', 'stabilize'].includes(entry.deed?.do)) return '';
   // Remember (P38): `spends_reaction` is what the reader leaves as text.
   const told = entry.save?.effects?.some((x) => x.spends_reaction) ? /,? and the target loses its next Reaction/ : /$^/;
-  if (entry.save) return parseSave(entry.text.replace(/\s+/g, ' ').replace(ONCE, '').replace(told, ''), origin)?.left ?? '';
+  if (entry.save) return parseSave(inKnownWords(entry).replace(/\s+/g, ' ').replace(ONCE, '').replace(told, ''), origin)?.left ?? '';
   if (entry.casts) return rest.split(/(?<=\.) /).filter((x) => !/\bcasts?\b/i.test(x)).join(' ');
   if (entry.attacks?.length) return rest.replace(/^(?:it|the [^.]+?) makes? (?:one|a|an) [A-Z][^.,]*? attack\.?/i, '').trim();
   if (entry.uses) return rest.replace(/^If the [^,]+? has at least one creature Charmed or Grappled, (?=it )/, '').replace(entry.regains ? / and regains \d+ \(\d+d\d+\) Hit Points/i : /$^/, '').replace(/^(?:it|the [^.]+?) uses [^.,]+?\.?$/i, '').trim();
@@ -1162,7 +1176,7 @@ export function unreadLegendary(entry, origin = null) {
 function traitLeft({ text, ...entry }) {
   const said = asciiDash(stripInlineMd(text)).split(/(?<=[.!?]) +/);
   if (entry.aura) return said.slice(said.findIndex((x) => /\bdamage\b/i.test(x)) + 1).join(' ');
-  const isRead = ['entering', 'incorporeal', 'harmed_by_water', 'corrodes', 'barbed', 'light_weakness', 'berserk', 'charged', 'together'].some((key) => entry[key]) || entry.deed?.do === 'drop';
+  const isRead = ['entering', 'incorporeal', 'harmed_by_water', 'corrodes', 'barbed', 'light_weakness', 'berserk', 'charged', 'together', 'weakening'].some((key) => entry[key]) || entry.deed?.do === 'drop';
   if (isRead || !isWorkingAction(entry)) return '';
   return said.filter((x) => /\btakes?\b[^.]*\d+d\d+[^.]*\bdamage\b/i.test(x)).join(' ');
 }

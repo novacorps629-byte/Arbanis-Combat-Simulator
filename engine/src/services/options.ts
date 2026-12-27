@@ -862,7 +862,7 @@ export function combatantOptions(
     for (const line of view.save_actions) {
       const targets: TargetSpec = line.area
         ? { kind: "area", count: null, range: line.range ?? null, ids: [], area: line.area }
-        : creature(line.range ?? null, candidates(line.range ?? null), null);
+        : creature(line.range ?? null, candidates(line.range ?? null), line.targets?.count ?? null);
       save_actions.push(
         entry(
           {

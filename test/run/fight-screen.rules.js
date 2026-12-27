@@ -100,7 +100,7 @@ test('a fight is made step by step, saved, run and changed again', async () => {
 test('a dragon can be in its lair, and a troll has no such choice', async () => {
   const { monsters } = await get('api/parts');
   // 27 in the SRD, and the Deep Mother (P38).
-  assert.equal(monsters.filter(({ lair }) => lair).length, 28);
+  assert.equal(monsters.filter(({ lair }) => lair).length, 30);
   const now = await steps(await start(), party, { do: 'add', side: 1, who: { use: 'adult-red-dragon', lair: true } }, { do: 'add', side: 1, who: { use: 'troll', lair: true } });
   assert.deepEqual(now.setup.sides[1].members.map(({ lair }) => lair), [true, undefined]);
   assert.match(now.called, /an Adult Red Dragon in its lair and a Troll/);

@@ -50,7 +50,8 @@ export const mayStrikeAway = (state, id) =>
  * or Suggestion it leaves the caster's whole side alone.
  */
 export const isCharmedBy = (state, who, charmer) =>
-  (state.encounter.effects.some((x) => x.condition === 'charmed' && x.target === who && x.source === charmer) ||
+  // Whom a False Face fools can't attack it either, and it isn't Charmed (P38).
+  state.encounter.effects.some((x) => x.condition === 'false-face' && x.target === who && x.source === charmer) || (state.encounter.effects.some((x) => x.condition === 'charmed' && x.target === who && x.source === charmer) ||
     state.encounter.marks.some(({ on, by, modifier }) => on === who && modifier?.charmed && modifier.charmed !== 'charmer' && find(state, by)?.side === find(state, charmer)?.side))
   // It has no effect in an Aura of Devotion (page 56).
   && !state.encounter.marks.some(({ on, modifier }) => on === who && modifier?.unaffected_by?.includes('charmed'));

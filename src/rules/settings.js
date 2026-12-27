@@ -100,6 +100,18 @@ const SETTINGS = {
   'archmage.home': { value: 'away', isRight: (value) => ['away', 'home'].includes(value) },
   // P38: whether the enemies of a creature with a Weak Spot know its secret ('known'), or not ('secret').
   'weakSpot.known': { value: 'secret', isRight: (value) => ['secret', 'known'].includes(value) },
+  // P38: whom an old vampire has marked before the fight, who has sworn to a dying dragon to leave, and
+  // whom a false face doesn't fool: the ids of creatures, with commas between them.
+  'vampire.marked': { value: [], isRight: someone },
+  'dragon.sworn': { value: [], isRight: someone },
+  'falseFace.immune': { value: [], isRight: someone },
+  // P38: whether the Undead Champion fights at 'home', or 'away', where his Radiant damage is Necrotic.
+  'champion.home': { value: 'home', isRight: (value) => ['home', 'away'].includes(value) },
+  // P38: what was done against the Whisperer before the fight: up to 6 fewer uses of Legendary Resistance,
+  // whether it is still fed, and whether it still has its false face.
+  'whisperer.fewer': { value: 0, isRight: (value) => Number.isInteger(value) && value >= 0 && value <= 6 },
+  'whisperer.fed': { value: true, isRight: yesNo },
+  'whisperer.face': { value: true, isRight: yesNo },
   // P38: who has slept within hearing of the Deep Mother's hum, by how far it has gone: the ids of
   // creatures, with commas between them. All of them have Disadvantage against her Hum, and her brood
   // notices the last two also when they stay still.

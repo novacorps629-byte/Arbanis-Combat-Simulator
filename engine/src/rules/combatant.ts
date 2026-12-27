@@ -321,6 +321,10 @@ export interface DecisionAbout {
   readonly level?: number;
   /** What the rest of a hit should do on average (our addition). */
   readonly expects?: number;
+  /** The conditions a failed save would bring (our addition, P34). */
+  readonly against?: readonly string[];
+  /** And the damage it would do to this creature on average, when that is known (our addition, P34). */
+  readonly deals?: number;
 }
 
 /**
@@ -1966,6 +1970,7 @@ export function rollSavingThrow(
     modes = [],
     why,
     against = [],
+    deals,
   }: {
     rng?: Rng;
     mode?: RollMode;
@@ -1976,6 +1981,8 @@ export function rollSavingThrow(
     why?: string;
     /** The conditions it avoids or ends (Fey Ancestry: Charmed). */
     against?: readonly string[];
+    /** The damage a failed save does to it on average (our addition, P34). */
+    deals?: number;
   } = {},
 ): SaveResult {
   const noted = (result: SaveResult, dice: readonly number[]): SaveResult => {
@@ -1997,7 +2004,17 @@ export function rollSavingThrow(
       dc,
       left,
     });
-    return decide(decision("legendary_resistance", combatant, question, true));
+    // Our addition (P34): what the save is for, the conditions and the damage it avoids and the uses left, for whoever weighs it.
+    const about = {
+      moment: "save_fails",
+      by: null,
+      target: combatant.id,
+      feature: why ?? "",
+      amount: left,
+      against,
+      ...(deals === undefined ? {} : { deals }),
+    } as const;
+    return decide(decision("legendary_resistance", combatant, question, true, { about }));
   };
   const failing = combatant.condition_rolls.fail_saves[ability];
   if (failing) {

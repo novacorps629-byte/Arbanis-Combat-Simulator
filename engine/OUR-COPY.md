@@ -1111,3 +1111,14 @@ A condition that takes a creature's voice, such as Stolen Voice, stopped its spe
 - `src/index.ts`: exports it, so that the tactics don't plan with spells that can't be cast. The list of public names in `tests/__snapshots__/api.test.ts.snap` has it too.
 
 The tests are in `test/ai/voiceless.rules.js`.
+
+## Legendary Resistance says what the save is for (P34, 27 December 2026)
+
+The question whether to use Legendary Resistance now carries `about`: what the save is for (empty for a spell's own save, or one a blow brings with it), the uses left, `against`, the conditions a failed save would bring, and `deals`, the damage it would do to this creature on average, after its Immunity and Resistance, when that is known. The simulator's tactics weigh that. What happens is the same.
+
+- `src/rules/combatant.ts`: `about` in the question, `against` and `deals` in `DecisionAbout`, and `deals` as an option of `rollSavingThrow`.
+- `src/rules/casting.ts`: every save against a spell, a zone or a monster's ability gives `deals`.
+- `src/services/encounter.ts` and `src/services/subclasses.ts`: a new save against a condition, and a feature's save that only keeps off a condition, give `deals` as 0.
+- `src/models/encounter.ts`: `against` and `deals` in `PendingSchema`.
+
+The tests are in `test/ai/monster-tactics.rules.js`.

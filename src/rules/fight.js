@@ -17,7 +17,7 @@ import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
-import { abilitiesOf, castBack, cursersOf, effectOf, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart, turnsPsychic, witheringCost } from './effects.js';
+import { abilitiesOf, castBack, cursersOf, effectOf, failedSave, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart, turnsPsychic, witheringCost } from './effects.js';
 import { isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
 import { addTask, answer, answerRefusal, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
 import { fromDouble, onlyFromDouble } from './double.js';
@@ -1728,9 +1728,10 @@ function askedOf(state, side, { kind, recommended, about, action }) {
     : kind === 'reflect_enchantment' ? castBack(state, about.target, about) : null;
   // A charm that turns a save round is told which spell that was against. Everyone saw it cast (P35).
   const against = kind === 'charm' && /^save_/.test(about?.moment ?? '') && action.type === 'cast' ? effectOf(state, action) : null;
-  const { dc: _, bonus: __, ...stake } = against ?? {};
+  const failed = kind === 'legendary_resistance' ? failedSave(state, about, action) : null;
+  const { dc: _, bonus: __, ...stake } = against ?? failed ?? {};
   const powers = kind === 'item_hit' ? hitPowers(state, about.by, about.target) : null;
-  return { kind, recommended, ...(powers ? { powers } : {}), ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}), ...(against ? { stake } : {}) };
+  return { kind, recommended, ...(powers ? { powers } : {}), ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}), ...(against ?? failed ? { stake } : {}) };
 }
 
 /** The smoke and fog that stands in this creature's way: not the insects of its own staff (page 246). */

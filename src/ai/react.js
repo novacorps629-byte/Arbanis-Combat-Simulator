@@ -5,6 +5,7 @@ import { goalOf, likedRange, placesOf, placeWorth, usesOf, wayHarm } from './opt
 import { playFrom } from './ahead.js';
 import { foresees } from './foresight.js';
 import { arcaneAnswer } from './arcane.js';
+import { worthResisting } from './boss.js';
 import { arbanisAnswer } from './arbanis.js';
 import { bardWarlockAnswer } from './bard-warlock.js';
 import { holyAnswer } from './holy.js';
@@ -238,7 +239,8 @@ function afterRoll(scene, asked, ways, no, ahead) {
     }
     return asked.recommended ? yes : null;
   }
-  // Legendary Resistance and the like cost little and are always good.
+  if (kind === 'legendary_resistance') return profile.cunning < 0.25 || worthResisting(scene, asked) ? yes : null;
+  // Everything else costs little and is always good.
   return yes;
 }
 

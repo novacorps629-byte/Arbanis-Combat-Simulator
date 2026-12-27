@@ -215,12 +215,16 @@ export function placesOf(scene, moves) {
   })];
 }
 
+/** How much anyone who can think minds being struck at for nothing, however little it fears for itself. */
+const FREE_HIT = 0.5;
+
 /** The harm of getting somewhere: Opportunity Attacks, and areas on the way. */
 export function wayHarm(scene, move, disengaged = false) {
   if (!move) return 0;
   const burnt = (move.crosses ?? []).filter((id) => id.startsWith('burns:'));
-  let damage = 5 * ((move.crosses?.length ?? 0) - burnt.length);
-  if (!disengaged) for (const id of move.provokes ?? []) damage += scene.foes.find((x) => x.id === id)?.power ?? 5;
+  const damage = 5 * ((move.crosses?.length ?? 0) - burnt.length);
+  let blows = 0;
+  if (!disengaged) for (const id of move.provokes ?? []) blows += scene.foes.find((x) => x.id === id)?.power ?? 5;
   // A friend it would burn on the way counts like one caught in an area of effect.
   const friends = burnt.reduce((sum, id) => {
     const x = scene.friends.find((y) => `burns:${y.id}` === id);
@@ -230,7 +234,11 @@ export function wayHarm(scene, move, disengaged = false) {
   }, 0);
   // One blow on the way can end its Concentration too.
   const struck = !disengaged && move.provokes?.length && scene.me.concentrating;
-  return (damage ? harm(scene, damage) : 0) + (struck ? 0.25 * heldWorth(scene) : 0) + friends;
+  // Fearless isn't foolish: only the mindless give away a free hit for nothing (P34).
+  // An enemy it is after counts for more, so its own wounds do in the same way, as in regret().
+  const care = blows && scene.profile.cunning >= 0.1
+    ? Math.max(caution(scene), FREE_HIT * (scene.profile.priorities.kill / 3) * Math.max(1, ...scene.standing.map((x) => wanted(scene, x)))) : undefined;
+  return (damage + blows ? harm(scene, damage + blows, care) : 0) + (struck ? 0.25 * heldWorth(scene) : 0) + friends;
 }
 
 /** The range it likes to fight at: its profile's, or the one its best attack has. */
@@ -241,7 +249,10 @@ export function likedRange(scene) {
   // Whoever is careful, and does more with a cantrip than with a weapon in hand, has no business beside an enemy (P28).
   if (profile.aggression < 0.5 && me.bolt && me.bolt.damage > Math.max(0, ...me.strikes.map((s) => s.damage * me.attacksPerAction))) return [20, Math.max(30, me.bolt.range)];
   if (best(true) >= best(false)) return [0, 5];
-  return [20, Math.max(30, ...me.strikes.filter((s) => !s.melee).map((s) => s.range))];
+  // Someone bold who is about as good with a mace as with a crossbow shoots until the enemy comes, and
+  // then stays and fights. To step back for a slightly better shot would only give away a free hit (P34).
+  const near = profile.aggression >= 0.5 && best(true) >= 0.7 * best(false) ? 0 : 20;
+  return [near, Math.max(30, ...me.strikes.filter((s) => !s.melee).map((s) => s.range))];
 }
 
 /** What standing somewhere is worth, before anything is done there. Zero is a safe, good place. */

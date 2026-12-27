@@ -528,7 +528,15 @@ function bestStrike(scene, places, { attack = '*', count = scene.me.attacksPerAc
 function flees(scene) {
   const { me, profile } = scene;
   const { whenHpBelow, whenLeaderFalls } = profile.retreat;
-  return me.sent || me.left < whenHpBelow * me.max || (whenLeaderFalls && leaderless(scene));
+  return me.sent || (me.left < whenHpBelow * me.max && !nearlyWon(scene)) || (whenLeaderFalls && leaderless(scene));
+}
+/** Whether the enemies still standing should fall well before they could drop it (P34). Only a clever one sees that. */
+function nearlyWon({ me, friends, standing, profile }) {
+  if (profile.cunning < 0.5 || !standing.length) return false;
+  const sum = (list, of) => list.reduce((all, x) => all + of(x), 0);
+  const ours = sum([me, ...friends.filter((x) => x !== me && !x.down)], ({ power }) => power);
+  const rounds = sum(standing, ({ left }) => left) / Math.max(ours, 1);
+  return 2 * rounds * sum(standing, ({ power }) => power) <= me.left;
 }
 /** The leader is whoever looks most dangerous on its side, if that is only one. */
 function leaderless({ view, me }) {

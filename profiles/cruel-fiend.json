@@ -1,0 +1,16 @@
+{
+  "id": "cruel-fiend",
+  "name": "Cruel fiend",
+  "type": "profile",
+  "source": "the simulator",
+  "sayAs": ["cruel fiend"],
+  "priorities": { "control": 4, "protect": 1, "heal": 1, "survive": 2, "kill": 5 },
+  "focusFire": 0.7,
+  "target": ["wounded", "spellcaster"],
+  "aggression": 0.65,
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 0.9,
+  "teamwork": 0.4,
+  "cunning": 0.8,
+  "rules": []
+}

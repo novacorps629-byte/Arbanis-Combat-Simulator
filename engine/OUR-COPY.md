@@ -1092,3 +1092,12 @@ A summoned creature that disappears when it drops isn't in the fight any more, b
 - `src/services/options.ts`: `besideHit`.
 
 The simulator asks about it on someone else's turn in `src/handlers/cleave.js`. The tests are in `test/rules/stress-corrections.rules.js`.
+
+## Spells without a voice (P28, 27 December 2026)
+
+A condition that takes a creature's voice, such as Stolen Voice, stopped its spells, but not one that a feature casts, such as the spell of Magic Initiate. Silence missed those too. Both stop them now. Subtle Spell needs no words, so it works without a voice.
+
+- `src/services/encounter.ts`: `isVoiceless`, which the cast and the feature both ask.
+- `src/index.ts`: exports it, so that the tactics don't plan with spells that can't be cast. The list of public names in `tests/__snapshots__/api.test.ts.snap` has it too.
+
+The tests are in `test/ai/voiceless.rules.js`.

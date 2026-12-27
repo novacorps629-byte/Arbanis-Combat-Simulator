@@ -507,6 +507,7 @@ export {
   encounterCombatant,
   extraAction,
   feetApart,
+  isVoiceless,
   formLimit,
   formOf,
   hasSwimSpeed,

@@ -108,6 +108,8 @@ export function usesOf(scene, extras = []) {
   for (const entry of [...view.can, ...extras, ...help]) {
     const { does, kind } = entry;
     if (ownFirst(entry) || tooDear(entry)) continue;
+    // A Wizard never throws daggers, whatever they would do (Allen, P28).
+    if (me.wizard && kind === 'attack' && entry.action.thrown) continue;
     // Another shape is weighed against all of a turn (wild.js).
     // So is leaving, and stopping time (highest.js).
     if (does.extraAction || does.grants || does.shape || does.parts?.[0]?.does.shape || does.leaves || does.stops || does.useless || does.recalls) continue;
@@ -129,6 +131,8 @@ export function usesOf(scene, extras = []) {
     for (const x of consider) {
       // Some features only work on those it has hit, or done something else to, already.
       if (does.only && !does.only.includes(x.id)) continue;
+      // Nor does it walk up to anyone to use a weapon: that is for whoever stands beside it already.
+      if (me.wizard && kind === 'attack' && x.near > 5) continue;
       // Entangle and the like take hold of nobody in the air (P28).
       if (does.grounded && x.space.altitude > 0) continue;
       // An attack can be made in more than one way: the best with Disadvantage, without either, and with Advantage.

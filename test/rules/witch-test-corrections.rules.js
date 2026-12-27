@@ -245,3 +245,16 @@ test('Rekindling at 0 Hit Points still needs less than a quarter before the dama
   const [, sturdy] = ember((_, get) => { Object.assign(get('crann'), { position: { x: 4, y: 2 }, hp: Math.ceil(pet / 4) }); });
   assert.ok(!asks(sturdy, mace('crann'), 'Rekindling', { dice: [[20, 20], [6, 6], [6, 6]] }));
 });
+
+// --- R3. what Crann is ---------------------------------------------------------------------------------
+
+test('Crann is Fey "instead of a Beast", as a familiar is, so spells for Beasts do nothing to it', () => {
+  const who = hero('witch', 9);
+  mage(9, 'dominate-beast');
+  const start = scene([`${who} C5`], ['mage H5', 'wolf H8'], 'mage');
+  assert.equal(content.catalog.summons.crann.stat_block.creature_type, 'Fey');
+  assert.ok(!ids(start).includes('spell:dominate-beast:crann'));
+  // The same spell on a Beast of the other side.
+  const other = scene(['mage H5'], ['wolf H8'], 'mage');
+  assert.ok(ids(other).includes('spell:dominate-beast:wolf'));
+});

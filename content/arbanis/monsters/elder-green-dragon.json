@@ -1,0 +1,254 @@
+{
+  "id": "elder-green-dragon",
+  "name": "Elder Green Dragon",
+  "source": "arbanis",
+  "description": "A dragon older than the oldest that anyone has written down. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Gargantuan",
+  "creature_type": "Dragon (Chromatic)",
+  "alignment": "Lawful Evil",
+  "armor_class": 22,
+  "initiative": 15,
+  "hit_points": 518,
+  "hit_dice": "28d20+224",
+  "speed": {
+    "walk": 40,
+    "fly": 80,
+    "swim": 40
+  },
+  "abilities": {
+    "str": 27,
+    "dex": 12,
+    "con": 26,
+    "int": 24,
+    "wis": 20,
+    "cha": 24
+  },
+  "saving_throws": {
+    "str": 8,
+    "dex": 8,
+    "con": 8,
+    "int": 7,
+    "wis": 12,
+    "cha": 7
+  },
+  "skills": {
+    "arcana": 14,
+    "deception": 21,
+    "insight": 12,
+    "perception": 19,
+    "persuasion": 14,
+    "stealth": 8
+  },
+  "immunities": [
+    "poison"
+  ],
+  "condition_immunities": [
+    "poisoned"
+  ],
+  "senses": "Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 29",
+  "passive_perception": 29,
+  "languages": "Common, Draconic",
+  "cr": "24",
+  "xp": 62000,
+  "proficiency_bonus": 7,
+  "multiattack": 3,
+  "traits": [
+    {
+      "name": "Amphibious",
+      "text": "The dragon can breathe air and water."
+    },
+    {
+      "name": "Legendary Resistance (4/Day, or 5/Day in Lair)",
+      "text": "If the dragon fails a saving throw, it can choose to succeed instead."
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack (Dragon Form Only)",
+      "text": "The dragon makes three Rend attacks. It can replace one attack with a use of Spellcasting."
+    },
+    {
+      "name": "Rend (Dragon Form Only)",
+      "text": "_Melee Attack Roll:_ +15, reach 15 ft. _Hit:_ 17 (2d8 + 8) Slashing damage plus 14 (4d6) Poison damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 15,
+        "reach": 15,
+        "damage": [
+          {
+            "average": 17,
+            "dice": "2d8",
+            "bonus": 8,
+            "type": "slashing"
+          },
+          {
+            "average": 14,
+            "dice": "4d6",
+            "type": "poison"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Poison Breath (Dragon Form Only)",
+      "recharge": "5–6",
+      "text": "_Constitution Saving Throw:_ DC 23, each creature in a 90-foot Cone. _Failure:_ 84 (24d6) Poison damage. _Success:_ Half damage.",
+      "save": {
+        "ability": "con",
+        "dc": 23,
+        "on_success": "half",
+        "damage": [
+          {
+            "average": 84,
+            "dice": "24d6",
+            "type": "poison"
+          }
+        ],
+        "area": {
+          "shape": "cone",
+          "size": 90,
+          "width": 5
+        }
+      }
+    },
+    {
+      "name": "Spellcasting",
+      "text": "The dragon casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 22): At Will: Detect Magic, Detect Thoughts, Suggestion. 1/Day Each: Dimension Door, Geas, Modify Memory.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 22,
+        "attack_bonus": 14,
+        "spells": [
+          {
+            "spell": "detect-magic"
+          },
+          {
+            "spell": "detect-thoughts"
+          },
+          {
+            "spell": "suggestion"
+          },
+          {
+            "spell": "dimension-door",
+            "per_day": 1
+          },
+          {
+            "spell": "geas",
+            "per_day": 1
+          },
+          {
+            "spell": "modify-memory",
+            "per_day": 1
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Other Form",
+      "text": "The dragon shape-shifts into a Medium Humanoid (Speed 30 ft.), or it returns to its dragon form. Its game statistics, other than its size and Speed, are the same in each form.",
+      "deed": {
+        "do": "shift",
+        "forms": [
+          {
+            "is": "dragon",
+            "name": "dragon form"
+          },
+          {
+            "is": "humanoid",
+            "name": "Humanoid form",
+            "size": "Medium",
+            "speed": {
+              "walk": 30
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "\"Are You Sure?\"",
+      "text": "_Trigger:_ A creature within 60 feet that can hear the dragon succeeds on a D20 Test. _Response—Wisdom Saving Throw:_ DC 22, the triggering creature. _Failure:_ The target rerolls the D20 Test and must use the new roll.",
+      "reacts": {
+        "to": "rerolls",
+        "within": 60,
+        "hears": true,
+        "save": {
+          "ability": "wis",
+          "dc": 22
+        }
+      }
+    }
+  ],
+  "legendary_text": "Legendary Action Uses: 3 (4 in Lair). Immediately after another creature's turn, the dragon can expend a use to take one of the following actions. The dragon regains all expended uses at the start of each of its turns.",
+  "legendary_uses": {
+    "uses": 3,
+    "in_lair": 4
+  },
+  "legendary_resistance": {
+    "uses": 4,
+    "in_lair": 5
+  },
+  "legendary_actions": [
+    {
+      "name": "Command",
+      "once_per_round": true,
+      "text": "The dragon casts _Command_, requiring no spell components and using Charisma as the spellcasting ability (spell save DC 22). The dragon can't take this action again until the start of its next turn.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 22,
+        "spells": [
+          {
+            "spell": "command"
+          }
+        ],
+        "attack_bonus": null
+      }
+    },
+    {
+      "name": "Green Air",
+      "once_per_round": true,
+      "text": "_Constitution Saving Throw:_ DC 23, each creature in a 20-foot-radius Sphere centered on a point the dragon can see within 90 feet. _Failure:_ 17 (5d6) Poison damage, and the target can't take Reactions until the end of its next turn. _Failure or Success:_ The dragon can't take this action again until the start of its next turn.",
+      "save": {
+        "ability": "con",
+        "dc": 23,
+        "range": 90,
+        "damage": [
+          {
+            "average": 17,
+            "dice": "5d6",
+            "type": "poison"
+          }
+        ],
+        "area": {
+          "shape": "sphere",
+          "size": 20,
+          "width": 5
+        },
+        "effects": [
+          {
+            "until": "end_of_its",
+            "modifiers": [
+              {
+                "no_reactions": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Pounce (Dragon Form Only)",
+      "text": "The dragon moves up to half its Speed, and it makes one Rend attack.",
+      "attacks": [
+        "Rend (Dragon Form Only)"
+      ],
+      "deed": {
+        "do": "move",
+        "share": 0.5
+      }
+    }
+  ]
+}

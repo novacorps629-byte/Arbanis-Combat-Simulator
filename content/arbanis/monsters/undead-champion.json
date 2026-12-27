@@ -1,0 +1,229 @@
+{
+  "id": "undead-champion",
+  "name": "Undead Champion",
+  "source": "arbanis",
+  "description": "A holy warrior who died and stayed at the gate. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Undead",
+  "alignment": "Lawful Neutral",
+  "armor_class": 20,
+  "initiative": 13,
+  "hit_points": 266,
+  "hit_dice": "28d8+140",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 20,
+    "dex": 12,
+    "con": 20,
+    "int": 14,
+    "wis": 16,
+    "cha": 22
+  },
+  "saving_throws": {
+    "str": 5,
+    "dex": 1,
+    "con": 11,
+    "int": 2,
+    "wis": 9,
+    "cha": 12
+  },
+  "skills": {
+    "history": 8,
+    "religion": 8,
+    "persuasion": 12
+  },
+  "resistances": [
+    "radiant"
+  ],
+  "immunities": [
+    "necrotic",
+    "poison"
+  ],
+  "condition_immunities": [
+    "charmed",
+    "exhaustion",
+    "frightened",
+    "paralyzed",
+    "poisoned"
+  ],
+  "senses": "Darkvision 120 ft.; Passive Perception 13",
+  "passive_perception": 13,
+  "languages": "Common plus two other languages",
+  "cr": "19",
+  "xp": 22000,
+  "proficiency_bonus": 6,
+  "multiattack": 3,
+  "traits": [
+    {
+      "name": "Legendary Resistance (4/Day)",
+      "text": "If the champion fails a saving throw, it can choose to succeed instead."
+    },
+    {
+      "name": "Away from Home",
+      "text": "Away from its home, all the champion's Radiant damage is Necrotic damage instead.",
+      "estranged": {
+        "from": "radiant",
+        "to": "necrotic"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The champion makes three Radiant Sword attacks."
+    },
+    {
+      "name": "Radiant Sword",
+      "text": "_Melee Attack Roll:_ +11, reach 5 ft. _Hit:_ 14 (2d8 + 5) Slashing damage plus 18 (4d8) Radiant damage. If this damage reduces the target to 0 Hit Points, the target becomes Stable.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 11,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 14,
+            "dice": "2d8",
+            "bonus": 5,
+            "type": "slashing"
+          },
+          {
+            "average": 18,
+            "dice": "4d8",
+            "type": "radiant"
+          }
+        ],
+        "on_hit": [
+          {
+            "drops": true,
+            "kills": "stable"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Radiant Burst",
+      "recharge": "5–6",
+      "text": "_Constitution Saving Throw:_ DC 20, each creature of the champion's choice in a 30-foot Emanation originating from it. _Failure:_ 45 (10d8) Radiant damage, and the target has the Blinded condition until the end of its next turn. _Success:_ Half damage only.",
+      "save": {
+        "ability": "con",
+        "dc": 20,
+        "on_success": "half",
+        "damage": [
+          {
+            "average": 45,
+            "dice": "10d8",
+            "type": "radiant"
+          }
+        ],
+        "area": {
+          "shape": "emanation",
+          "size": 30,
+          "width": 5
+        },
+        "targets": {
+          "enemies": true
+        },
+        "effects": [
+          {
+            "conditions": [
+              "blinded"
+            ],
+            "until": "end_of_its"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spellcasting",
+      "text": "The champion casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 20): At Will: Light, Thaumaturgy. 2/Day Each: Cure Wounds (level 5 version), Dispel Magic. 1/Day Each: Flame Strike, Power Word Kill.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 20,
+        "attack_bonus": 12,
+        "spells": [
+          {
+            "spell": "light"
+          },
+          {
+            "spell": "thaumaturgy"
+          },
+          {
+            "spell": "cure-wounds",
+            "per_day": 2,
+            "level": 5
+          },
+          {
+            "spell": "dispel-magic",
+            "per_day": 2
+          },
+          {
+            "spell": "flame-strike",
+            "per_day": 1
+          },
+          {
+            "spell": "power-word-kill",
+            "per_day": 1
+          }
+        ]
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "\"Behind Me\"",
+      "text": "_Trigger:_ A creature within 5 feet of the champion is hit by an attack roll. _Response:_ The champion takes the hit instead.",
+      "reacts": {
+        "to": "ally_hit",
+        "within": 5,
+        "share": 0
+      }
+    }
+  ],
+  "legendary_text": "Legendary Action Uses: 3. Immediately after another creature's turn, the champion can expend a use to take one of the following actions. The champion regains all expended uses at the start of each of its turns.",
+  "legendary_uses": {
+    "uses": 3
+  },
+  "legendary_resistance": {
+    "uses": 4
+  },
+  "legendary_actions": [
+    {
+      "name": "Hold the Gate",
+      "once_per_round": true,
+      "text": "The champion moves up to half its Speed without provoking Opportunity Attacks, and it makes one Radiant Sword attack. The champion can't take this action again until the start of its next turn.",
+      "attacks": [
+        "Radiant Sword"
+      ],
+      "deed": {
+        "do": "move",
+        "share": 0.5,
+        "safe": true
+      }
+    },
+    {
+      "name": "\"Kneel\"",
+      "once_per_round": true,
+      "text": "The champion casts _Command_, requiring no spell components and using Charisma as the spellcasting ability (spell save DC 20). The champion can't take this action again until the start of its next turn.",
+      "casts": {
+        "ability": "cha",
+        "save_dc": 20,
+        "spells": [
+          {
+            "spell": "command"
+          }
+        ],
+        "attack_bonus": null
+      }
+    },
+    {
+      "name": "Mercy",
+      "text": "One creature within 60 feet that has 0 Hit Points becomes Stable.",
+      "deed": {
+        "do": "stabilize",
+        "feet": 60
+      }
+    }
+  ]
+}

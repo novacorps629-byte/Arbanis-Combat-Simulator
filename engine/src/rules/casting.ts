@@ -36,6 +36,7 @@ import {
   rerollHit,
   rerollInspired,
   resistsMagic,
+  rollAgain,
   rollD20,
   rollLowAgain,
   rollSavingThrow,
@@ -705,9 +706,14 @@ export function castSpell(
         ({ critical_on_hit } = now);
         hit = lands();
       }
-      const reroll = hit
+      let reroll = hit
         ? rerollHit(caster, target, { d20: roll.d20, total }, what, decide, rng)
         : null;
+      const doubted = hit && !reroll ? (decide.again?.(caster, "attack", target) ?? null) : null;
+      if (doubted) {
+        const { again, from, ...now } = rollAgain(roll, total, rng);
+        reroll = { ...doubted, from, again, d20: now.roll.d20 };
+      }
       if (reroll) {
         total += reroll.d20 - roll.d20;
         roll = { ...roll, d20: reroll.d20 };

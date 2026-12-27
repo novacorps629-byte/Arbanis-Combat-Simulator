@@ -301,6 +301,12 @@ export const EncounterCombatantSchema = z.object({
     .optional(),
   // P38.
   /** Who has damaged its side since the start of its turn, and in the round before that. */
+  /** Where it began the fight, for one that guards that place (P38). */
+  post: z.strictObject({ x: z.int(), y: z.int() }).optional(),
+  /** It has broken its word to a creature that let it go (At Their Word; P38). */
+  forsworn: z.boolean().optional(),
+  /** The round of its last use of an ability that it can't use two turns in a row (P38). */
+  rested: z.record(z.string(), z.int()).optional(),
   /** Whom others of its band have hit since the end of its last turn (Fight as One; P38). */
   banded: z.array(z.string()).optional(),
   wronged: z.object({ now: z.array(z.string()), before: z.array(z.string()) }).optional(),
@@ -493,7 +499,7 @@ export const EncounterEffectSchema = z.object({
   ends_on: z
     .array(
       z.enum([
-        ...(["damage", "source_incapacitated", "acting", "spell"] as const),
+        ...(["damage", "source_damage", "source_incapacitated", "acting", "spell"] as const),
         // Our additions (P31): Hit Points restored by magic, its source down, and at the end of a
         // turn without a line to its source.
         ...(["healing", "source_down", "target_down", "out_of_sight"] as const),
@@ -1290,6 +1296,16 @@ export const EncounterSettingsSchema = z
     banner: z.enum(["none", "flying"]).optional(),
     /** Whether a fight is at an archmage's home (P38). */
     home: z.enum(["away", "home"]).optional(),
+    /** Whom an old vampire has marked, who has sworn to a dying dragon to leave, and whom a false face doesn't fool (P38). */
+    marked: z.array(z.string()).optional(),
+    sworn: z.array(z.string()).optional(),
+    undeceived: z.array(z.string()).optional(),
+    /** Whether the Undead Champion fights away from home (P38). */
+    champion: z.enum(["home", "away"]).optional(),
+    /** What was done against the Whisperer before the fight (P38). */
+    whisperer: z
+      .strictObject({ resistance: z.int().min(0), fed: z.boolean(), face: z.boolean() })
+      .optional(),
     /** Whether its enemies know a creature's weak spot (P38). */
     weak_spot: z.enum(["secret", "known"]).optional(),
     /**

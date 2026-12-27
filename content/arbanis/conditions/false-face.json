@@ -1,0 +1,7 @@
+{
+  "id": "false-face",
+  "name": "taken in",
+  "source": "arbanis",
+  "description": "The creature sees a face it can't harm (False Face, D178). It can't attack the creature that wears it or target that creature with harmful magic, until that creature damages it.",
+  "spares_source": true
+}

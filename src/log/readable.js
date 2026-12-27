@@ -63,6 +63,18 @@ function teller(events) {
     const [, curse, to] = /^pass:(.+)@(.+)$/.exec(use) ?? [];
     return curse ? `${words(curse)} for ${name(to)}` : name(use);
   };
+  /** The damage rolled last, and who has made a save against it: a creature can take half of it. */
+  let rolled = null;
+  const savers = new Map();
+  /** What half of the roll came to for someone who saved, such as "14", or null. */
+  const halfOf = ({ who, cause, parts = [] }) => {
+    if (!rolled || rolled.cause !== cause || savers.get(who) !== cause) return null;
+    const byType = (list, key, each = (x) => x) => list.reduce((all, x) => ({ ...all, [x.type]: (all[x.type] ?? 0) + each(x[key]) }), {});
+    const [whole, halves, taken] = [byType(rolled.parts, 'total'), byType(rolled.parts, 'total', (x) => Math.floor(x / 2)), byType(parts, 'amount')];
+    const types = Object.keys(taken);
+    const isHalf = types.length > 0 && types.every((type) => taken[type] < whole[type] && [halves[type], Math.floor(whole[type] / 2)].includes(taken[type]));
+    return isHalf ? listing(types.map((type) => (types.length > 1 ? `${taken[type]} ${type}` : `${taken[type]}`))) : null;
+  };
   const hpOf = (id) => `${creatures.get(id).hp}/${creatures.get(id).max}`;
 
   for (const { who: id, ...e } of events) if (e.type === 'joins') creatures.set(id, { id, ...e });
@@ -96,6 +108,7 @@ function teller(events) {
       return `${who}${e.with} at ${name(e.target)}, ${test(e, [e.with])} against AC ${e.ac}${e.parry ? ` (${e.parry.ac} from ${e.parry.cause})` : ''}${cover}, ${result}`;
     },
     damage: (e) => {
+      rolled = e;
       const parts = e.parts.map(({ type, formula, dice, mods, total, because }) => {
         const rolled = dice.length ? `${doubled(formula, e.critical)} (${dice.join(', ')})${added(mods, false)} = ` : '';
         return `${rolled}${total} ${type}${because ? ` because ${because}` : ''}`;
@@ -108,6 +121,9 @@ function teller(events) {
       const c = creatures.get(e.who);
       c.hp = e.to;
       const notes = [];
+      const half = e.change === 'damage' && halfOf(e);
+      if (half) notes.push(`halved to ${half}`);
+      if (e.graze) notes.push(`Graze deals ${e.parts.reduce((sum, { amount }) => sum + amount, 0)} damage`);
       for (const part of e.parts ?? []) {
         if (part.because) notes.push(`${part.because} makes ${part.amount} ${part.type ?? ''} into ${part.taken}`.replace('  ', ' '));
       }
@@ -117,6 +133,7 @@ function teller(events) {
     },
     'temporary-hp': (e) => `${name(e.who)} has ${e.to} Temporary HP`,
     save: (e) => {
+      savers.set(e.who, e.cause);
       const about = `${name(e.who)} ${ABILITIES[e.ability]} save${e.cause ? ` for ${e.cause}` : ''}`;
       const result = e.success ? 'succeeds' : 'fails';
       if (e.d20 === undefined) return `${about} ${result} automatically (${e.automatic})`;

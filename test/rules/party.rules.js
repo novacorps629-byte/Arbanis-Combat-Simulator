@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as engine from '../../engine/dist/index.js';
 import { applyOption, context, legalOptions, observe, viewOf, whyNot } from '../../src/rules/fight.js';
-import { readableLog } from '../../src/log/readable.js';
+import { readableLog, tellEach } from '../../src/log/readable.js';
 import { attack, calmly, changed, content, endTurn, fight, onTurnOf, strike, withDice } from './arena.js';
 import { character } from '../engine-trial/fight.js';
 
@@ -144,7 +144,9 @@ test('Hold Person only takes Humanoids', () => {
 test("Halvard's Graze deals 3 on a miss", () => {
   const { events } = strike(withDice(scene(['halvard C3'], ['warrior-veteran D3'], 'halvard'), [20, 2]), 'Greatsword', 'warrior-veteran');
   assert.equal(only(events, 'attack')[0].hit, false);
-  assert.deepEqual(only(events, 'hp').map(({ from, to }) => from - to), [3]);
+  assert.deepEqual(only(events, 'hp').map(({ from, to, graze }) => [from - to, graze]), [[3, true]]);
+  const told = tellEach([{ type: 'fight', creatures: [{ id: 'halvard', name: 'Halvard' }, { id: 'warrior-veteran', name: 'Warrior Veteran', hp: 65, max: 65 }] }, ...events]);
+  assert.ok(told.some((words) => /^\(Graze deals 3 damage; Warrior Veteran \d+\/65\)$/.test(words)), told.join('\n'));
 });
 
 /** The engine's own result for an attack, with dice given one by one. */

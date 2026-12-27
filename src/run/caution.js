@@ -33,7 +33,7 @@ export function cautions({ quick }) {
   const capital = (words) => words[0].toUpperCase() + words.slice(1);
   const names = (list) => by(list).map(([who, all]) => `  ${capital(who)}: ${all.map(({ what }) => what).join(', ')}.`);
   return [
-    'Provisional: the replays of quick fights are still to be approved (P13).',
+    'Provisional: the replays of quick fights are still to be approved.',
     ...(missing.length ? ["Doesn't work yet, or only in part:", ...by(missing).flatMap(([who, all]) => [
       ...names(all.filter(({ note }) => !note)),
       ...all.filter(({ note }) => note).map(({ what, note }) => `  ${capital(who)}, ${what}: ${note}`),

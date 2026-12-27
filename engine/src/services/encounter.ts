@@ -10157,6 +10157,8 @@ function run(
       no_slot?: boolean;
       /** Metamagic: Careful Spell's and Heightened Spell's creatures; Twinned Spell's level. */
       careful?: readonly string[];
+      /** The creatures that Sculpt Spells keeps safe. */
+      sculpted?: readonly string[];
       heightened?: readonly string[];
       effective_levels?: number;
       condition?: string;
@@ -10281,6 +10283,7 @@ function run(
       held,
       wall: placedWall,
       careful: carefulIds,
+      sculpted: sculptedIds,
       heightened: heightenedIds,
       weapon: _weapon,
       word: _word,
@@ -10334,6 +10337,7 @@ function run(
         }
       }
     }
+    for (const i of indices(sculptedIds)) succeed.set(i, "Sculpt Spells");
     for (const [i, t] of targets.entries()) {
       const type = creatureTypeOf(ctx, t);
       const view = views[i] as Combatant;
@@ -19398,7 +19402,6 @@ function run(
         if (action.sculpt.length > 1 + spell.level)
           fail(message("refusal.sculpt_count", { spell: spell.name, most: 1 + spell.level }));
       }
-      const protectedIds = [...(metaOf("careful")?.targets ?? []), ...(action.sculpt ?? [])];
       // A spell that lets its caster choose creatures in its area takes in only so many (Slow).
       const most =
         action.area && area && (cast.mechanics?.save?.spares || cast.mechanics?.picks)
@@ -19569,7 +19572,8 @@ function run(
         push: action.push,
         to: action.to,
         dispelled: action.zone,
-        careful: protectedIds.length ? protectedIds : undefined,
+        careful: metaOf("careful")?.targets,
+        sculpted: action.sculpt,
         heightened: metaOf("heightened")?.targets,
         effective_levels: metaOf("twinned") ? 1 : 0,
         ...afterRolls(c, spell, owed),

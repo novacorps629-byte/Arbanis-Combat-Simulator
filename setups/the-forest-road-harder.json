@@ -1,0 +1,39 @@
+{
+  "id": "the-forest-road-harder",
+  "name": "The harder forest road",
+  "type": "setup",
+  "source": "Playtest fights, harder",
+  "rulesVersion": "1.0",
+  "sayAs": ["harder forest road", "fight five harder"],
+  "map": "forest-road-12x8",
+  "sides": [
+    {
+      "name": "party",
+      "profile": "careful-party",
+      "members": [
+        { "use": "halvard", "at": "B5", "profile": "careful-halvard" },
+        { "use": "karzith", "at": "C4", "profile": "careful-karzith" },
+        { "use": "thalion", "at": "C5", "profile": "careful-thalion" },
+        { "use": "ailsa-kit", "at": "B4", "profile": "careful-ailsa", "carry": { "healing-draught": 2, "smoke-pot": 1 } }
+      ]
+    },
+    {
+      "name": "enemies",
+      "profile": "road-ambushers",
+      "members": [
+        { "use": "bandit-captain-hand-crossbow", "at": "H2" },
+        { "use": "tough", "at": "E3", "profile": "road-toughs" },
+        { "use": "tough", "at": "E6", "profile": "road-toughs" },
+        { "use": "bandit", "at": "J1" },
+        { "use": "bandit", "at": "K2" },
+        { "use": "bandit", "at": "I7" },
+        { "use": "bandit", "at": "J8" },
+        { "use": "berserker", "at": "H5", "profile": "raging-berserker" },
+        { "use": "tough", "at": "I4", "profile": "road-toughs" },
+        { "use": "tough", "at": "I5", "profile": "road-toughs" }
+      ]
+    }
+  ],
+  "limits": { "maxRounds": 30 },
+  "options": { "attackDowned": false }
+}

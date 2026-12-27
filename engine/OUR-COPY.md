@@ -1133,3 +1133,11 @@ The question whether to use Legendary Resistance now carries `about`: what the s
 - `src/models/encounter.ts`: `against` and `deals` in `PendingSchema`.
 
 The tests are in `test/ai/monster-tactics.rules.js`.
+
+## What the review of the witch corrections found (27 December 2026)
+
+- `seesPlace` in `src/services/encounter.ts` says whether a creature sees a space, to teleport into it say. Blinded, it sees only what its Blindsight reaches (page 177). Every teleport asks it now, and Passwall. Straw Double let a Blinded witch teleport, and a Blinded creature with Blindsight couldn't teleport at all. A familiar that is called back still appears without being able to see. `src/index.ts` exports it, so the list of public names in `tests/__snapshots__/api.test.ts.snap` has it too.
+- Rekindling at 0 Hit Points is asked about once it is known what gets through (`lastEmber`): after wards, Resistance and what ignores it. Before, it went by the damage before Arcane Ward, Bastion of Law and a Shield Guardian, and missed Overcome Defenses (page 88). `toTake`, which Corn Dolly and Straw Double go by, knows Overcome Defenses now (`overcoming`).
+- `spellsGiven` in `src/rules/sheet.ts` also has the spells that a resource casts for different costs (Weird Words), and gives those of a lineage to the species.
+
+The tests are in `test/rules/p100-corrections.rules.js`.

@@ -33,13 +33,15 @@ export function squaresToAppear(state, me, feet, unseen = false, viewer = me, si
     .flatMap((x) => spaceSquares(spaceOf(state, x.id)).map(({ x: a, y: b }) => key(a, b))));
   const found = [];
   const reach = feet / 5;
+  // Blinded, only within its Blindsight.
+  const sees = viewOf(state, viewer.id).conditions.includes('blinded') ? engine.seesPlace : engine.seesSpace;
   for (let x = Math.max(0, position.x - reach); x <= Math.min(map.width - 1, position.x + reach); x++) {
     for (let y = Math.max(0, position.y - reach); y <= Math.min(map.height - 1, position.y + reach); y++) {
       const at = { position: { x, y }, size };
       if ((x === position.x && y === position.y) || standBlocked(map, { x, y }, size)) continue;
       if (spaceSquares(at).some((square) => taken.has(key(square.x, square.y)))) continue;
       if (distance(map, spaceOf(state, me.id), { ...at, altitude: 0 }) > feet) continue;
-      if (unseen || engine.seesSpace(state.encounter, context(state), viewer, { ...me, position: { x, y }, altitude: 0 })) found.push({ x, y });
+      if (unseen || sees(state.encounter, context(state), viewer, { ...me, position: { x, y }, altitude: 0 })) found.push({ x, y });
     }
   }
   return found;

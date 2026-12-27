@@ -122,8 +122,6 @@ export function placesFor(state, me, { ability, target }) {
     const who = target ? memberOf(state, target) : me;
     if (!who?.position) return [];
     if (deed.trees) return besideTrees(state, me, deed.feet);
-    // It is always "to an unoccupied space it can see", and Blinded it sees none.
-    if (viewOf(state, me.id).conditions.includes('blinded')) return [];
     // An ally that is taken along instead goes where the one who sends it can see.
     return squaresToAppear(state, who, deed.feet, false, me).map((at) => ({ to: squareName(at), at, feet: feetFrom(who.position, at) }));
   }
@@ -462,7 +460,7 @@ function treesNear(state, me, { ability }) {
     const [x, y] = name.split(',').map(Number);
     return { x, y };
   }).filter((position) => distance(map, own, { position, size: 1, altitude: 0 }) <= deed.feet
-    && engine.seesSpace(state.encounter, context(state), me, { ...me, size: 'medium', position, altitude: 0 }));
+    && engine.seesPlace(state.encounter, context(state), me, { ...me, size: 'medium', position, altitude: 0 }));
 }
 
 const plainAt = ({ x, y, altitude }) => ({ x, y, ...(altitude ? { altitude } : {}) });

@@ -1868,7 +1868,7 @@ function run(
     fail: (why) => fail(why),
     sees: (c, t) => canSee(e, ctx, c, t),
     seesSpace: (c, t) => seesSpace(e, ctx, c, t),
-    seesAt: (c, t, at) => seesSpace(e, ctx, c, { ...t, position: at, altitude: c.altitude }),
+    seesAt: (c, t, at) => seesPlace(e, ctx, c, { ...t, position: at, altitude: c.altitude }),
     inShadow: (c) => inShadow(ctx, c),
     checkTeleport: (c, name, feet, to) =>
       checkTeleport(c, { name, mechanics: { teleports: feet } } as unknown as SpellDef, to),
@@ -2030,12 +2030,13 @@ function run(
       applyTo(t, [{ type: "damage", instances: [...instances] }]);
       damager = was;
     },
-    places: (c, feet) => {
+    places: (c, feet, eyes = true) => {
       const from = c.position;
       if (!from) return [];
       const size = spaceOf(ctx, c);
       const blocked = new Set(e.map.blocked.map(squareKey));
       const reach = Math.floor(feet / 5);
+      const sees = eyes ? seesPlace : seesSpace;
       const found: { at: GridPoint; far: number }[] = [];
       for (let dy = -reach; dy <= reach; dy++) {
         for (let dx = -reach; dx <= reach; dx++) {
@@ -2043,7 +2044,7 @@ function run(
           const to = { ...at, altitude: c.altitude };
           if (at.x < 0 || at.y < 0 || blocked.has(squareKey(at))) continue;
           if (ctx.grid?.offMap?.(at, size) || ctx.grid?.standBlocked(to, size)) continue;
-          if (spaceTaken(c, to) || !seesSpace(e, ctx, c, spaceAt(c, to))) continue;
+          if (spaceTaken(c, to) || !sees(e, ctx, c, spaceAt(c, to))) continue;
           found.push({ at, far: Math.max(Math.abs(dx), Math.abs(dy)) + Math.hypot(dx, dy) / 100 });
         }
       }
@@ -3348,6 +3349,18 @@ function run(
   };
   const concentrationOf = (c: EncounterCombatant): string | null =>
     c.monster !== null ? c.concentration : characterRef(ctx, c).state.concentration;
+  /** The damage that whoever deals it takes past Resistances (Overcome Defenses; our addition). */
+  const overcoming = (
+    c: EncounterCombatant,
+    instances: readonly DamageInstance[],
+  ): DamageInstance[] => {
+    const by = zoneOwner ?? damager;
+    if (!by || by.id === c.id || tumbling) return [...instances];
+    const dealer = encounterCombatant(e, by.id, ctx);
+    return instances.map((d) =>
+      overcomes(dealer, d.type ?? null) ? { ...d, ignores_resistance: true } : d,
+    );
+  };
   /** Damage with what a potion or an item does about it (our addition). */
   const withDefenses = (
     c: EncounterCombatant,
@@ -3370,13 +3383,7 @@ function run(
       );
     }
     // Overcome Defenses is for all the damage it deals: a feature's or a zone's too.
-    const by = zoneOwner ?? damager;
-    if (by && by.id !== c.id && instances?.length && !tumbling) {
-      const dealer = encounterCombatant(e, by.id, ctx);
-      instances = instances.map((d) =>
-        overcomes(dealer, d.type ?? null) ? { ...d, ignores_resistance: true } : d,
-      );
-    }
+    if (instances?.length) instances = overcoming(c, instances);
     return {
       ...a,
       ...(instances ? { instances } : {}),
@@ -3413,7 +3420,8 @@ function run(
       resistances: [...(defenses.resistances ?? []), ...(a.resistances ?? [])],
       immunities: [...(defenses.immunities ?? []), ...(a.immunities ?? [])],
     };
-    const parts = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
+    const dealt = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
+    const parts = a.instances && all.resistances.length ? overcoming(c, dealt) : dealt;
     return parts.reduce((sum, d) => sum + adjustDamage(d, all).amount, 0);
   };
   /** Wasting (P35): the creature "loses any Resistance to Necrotic damage". */
@@ -3478,9 +3486,6 @@ function run(
           given = unresisted(c, { ...rest, instances: [...parts, more] });
         }
         consumed = witch.cornDolly(c, toTake(c, given), source);
-        // Nothing else keeps it up, and it can regain Hit Points.
-        if (!consumed && !wardOf(c) && !noHealingOf(c))
-          consumed = witch.lastEmber(c, toTake(c, given), source);
       }
       // Other Temporary Hit Points take the place of a brew's, and don't end with it.
       if (
@@ -3576,6 +3581,11 @@ function run(
         dealt = taken.dealt;
         hurt(c, before, instances, defenses);
         warded = t.hp > 0 && taken.hp === 0 ? wardOf(c, taken.died) : null;
+        // Rekindling (P35): nothing else keeps it up, and it can regain Hit Points.
+        if (!warded && !noHealing && e.round > 0 && t.hp > 0 && taken.hp === 0) {
+          consumed = witch.lastEmber(c, dealt, source);
+          if (consumed) warded = wardOf(c, taken.died);
+        }
         if (!warded && t.hp > 0 && taken.hp === 0) rescued = subclasses.rescues(c, taken.died);
         if (warded || rescued) survives = true;
         else if (c.monster !== null && t.hp > 0 && taken.hp === 0) {
@@ -7828,7 +7838,7 @@ function run(
     const stands = ctx.grid?.standBlocked(at, 1);
     if (stands) fail(message("refusal.cant_move", { name: spell.name, ...at, why: stands }));
     if (!c.position) return;
-    if (conditionsOf(ctx, c).has("blinded") || !seesSpace(e, ctx, c, spaceAt(c, at)))
+    if (!seesPlace(e, ctx, c, spaceAt(c, at)))
       refuse(message("refusal.cant_see_space", { name: c.name, spell: spell.name }));
   };
   /** The size of a spell's area, larger with a higher slot for some (Fog Cloud). */
@@ -9672,7 +9682,7 @@ function run(
     const d = feetApart(ctx, c, there) ?? 0;
     if (d > feet) refuse(message("refusal.point_feet_away_out_2", { d, spell: spell.name }));
     if (unseen) return;
-    if (conditionsOf(ctx, c).has("blinded") || !seesSpace(e, ctx, c, there)) {
+    if (!seesPlace(e, ctx, c, there)) {
       refuse(message("refusal.cant_see_space", { name: c.name, spell: spell.name }));
     }
   };
@@ -11382,7 +11392,7 @@ function run(
     const d = gridDistance(from, 1, c.position, spaceOf(ctx, c));
     if (range !== null && d > range)
       refuse(message("refusal.point_feet_away_out_2", { d, spell: spell.name }));
-    if (!seesSpace(e, ctx, c, { ...c, position: { x: from.x, y: from.y }, altitude: 0 }))
+    if (!seesPlace(e, ctx, c, { ...c, position: { x: from.x, y: from.y }, altitude: 0 }))
       refuse(message("refusal.cant_see_space", { name: c.name, spell: spell.name }));
     const line = Array.from({ length: steps + 1 }, (_, i) => ({
       x: from.x + Math.sign(dx) * i,
@@ -11666,7 +11676,7 @@ function run(
       const gap = Math.min(...targets.map((t) => feetApart(ctx, there, t) ?? 0));
       if (gap > m.arrives)
         refuse(message("refusal.point_feet_away_out_2", { d: gap, spell: spell.name }));
-      if (conditionsOf(ctx, c).has("blinded") || !seesSpace(e, ctx, c, there))
+      if (!seesPlace(e, ctx, c, there))
         refuse(message("refusal.cant_see_space", { name: c.name, spell: spell.name }));
     }
     for (const t of m.brings ? targets.filter((x) => x !== c) : []) {
@@ -14169,7 +14179,7 @@ function run(
       const there = spaceAt(who, spot);
       const d = feetApart(ctx, who, there) ?? 0;
       if (d > feet) refuse(message("refusal.point_feet_away_out_2", { d, spell: label }));
-      if (!unseen && (conditionsOf(ctx, c).has("blinded") || !seesSpace(e, ctx, c, there)))
+      if (!unseen && !seesPlace(e, ctx, c, there))
         refuse(message("refusal.cant_see_space", { name: c.name, spell: label }));
       teleport(who, spot);
     };
@@ -21019,6 +21029,28 @@ export function seesSpace(
   const walls = sightWallsOf(e, ctx, c);
   return ctx.grid.look(gridSpace(ctx, c), sensesAgainst(e, ctx, c, t), gridSpace(ctx, t), walls)
     .sees;
+}
+
+/**
+ * Whether `c` can see the space `there`, to teleport into it say. Blinded, it sees only what its
+ * Blindsight reaches: "you can see anything that isn't behind Total Cover even if you have the
+ * Blinded condition" (p. 177). Our addition.
+ */
+export function seesPlace(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  there: EncounterCombatant,
+): boolean {
+  if (!conditionsOf(ctx, c).has("blinded")) return seesSpace(e, ctx, c, there);
+  const feet = feetApart(ctx, c, there) ?? 0;
+  if (groundBetween(c, there, feet)) return false;
+  const snow = seesSnow(e, ctx, c, there);
+  if (snow !== null) return snow;
+  const senses = { ...sensesOf(e, ctx, c), blinded: true };
+  if (!ctx.grid || !c.position || !there.position) return senses.blindsight >= feet && feet > 0;
+  const walls = sightWallsOf(e, ctx, c);
+  return ctx.grid.look(gridSpace(ctx, c), senses, gridSpace(ctx, there), walls).sees;
 }
 
 /**

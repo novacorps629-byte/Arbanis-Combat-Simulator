@@ -35,8 +35,7 @@ function brewsOf(state, me) {
 
 /** Whether she sees a square, as Boil Over needs (Allen, 26 December 2026): not while Blinded, nor through a wall. */
 export function seesPlace(state, me, { x, y }) {
-  return !viewOf(state, me.id).conditions.includes('blinded')
-    && engine.seesSpace(state.encounter, context(state), me, { ...me, position: { x, y }, altitude: 0 });
+  return engine.seesPlace(state.encounter, context(state), me, { ...me, position: { x, y }, altitude: 0 });
 }
 
 /** The creatures that this witch has boiled over, and that are still about. */

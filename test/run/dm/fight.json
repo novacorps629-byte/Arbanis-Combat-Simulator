@@ -1,0 +1,15 @@
+{
+  "name": "Ambush in the cellar",
+  "map": "flooded-cellar",
+  "party": [
+    { "who": "Tamsin", "at": "A" },
+    { "who": "Brannik", "at": "A" },
+    { "who": "Odo", "at": "A", "playedBy": "simulator" }
+  ],
+  "enemies": [
+    { "what": "goblin-warrior", "count": 2, "at": "G" },
+    { "what": "ogre", "called": "Old Grumble", "at": "K6", "tactics": "eager-raiders" }
+  ],
+  "surprised": ["Old Grumble"],
+  "seed": "cellar-1"
+}

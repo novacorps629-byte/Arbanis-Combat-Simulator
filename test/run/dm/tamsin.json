@@ -1,0 +1,30 @@
+{
+  "name": "Tamsin Vale",
+  "class": "Wizard",
+  "level": 3,
+  "subclass": "Evoker",
+  "species": "Human",
+  "background": "Sage",
+  "scores": { "str": 8, "dex": 12, "con": 14, "int": 17, "wis": 14, "cha": 10 },
+  "skills": ["Arcana", "History", "Insight", "Investigation", "Acrobatics"],
+  "expertise": ["Arcana"],
+  "feats": ["Alert", "Magic Initiate"],
+  "cantrips": ["Fire Bolt", "Ray of Frost", "Shocking Grasp", "Poison Spray", "Acid Splash"],
+  "spellbook": ["Magic Missile", "Mage Armor", "Sleep", "Hideous Laughter", "Burning Hands", "Ice Knife", "Color Spray", "Protection from Evil and Good", "Hold Person", "Scorching Ray", "Shatter", "Chromatic Orb"],
+  "prepared": ["Magic Missile", "Hold Person", "Scorching Ray", "Mage Armor", "Shatter", "Sleep", "Ray of Sickness"],
+  "items": [
+    { "item": "Quarterstaff", "worn": true },
+    { "item": "Dagger", "count": 2 },
+    { "item": "Spellbook" },
+    { "item": "Potion of Healing", "count": 2 },
+    { "item": "Grandmother's brass compass" }
+  ],
+  "expect": { "maxHp": 20, "ac": 14, "initiative": 3, "speed": 30, "spellSaveDc": 13, "spellAttack": 5 },
+  "now": {
+    "hp": 11,
+    "slots": { "1": 2, "2": 1 },
+    "hitDice": { "d6": 1 },
+    "uses": { "Arcane Recovery": 0 },
+    "lasting": [{ "spell": "Mage Armor", "level": 1 }]
+  }
+}

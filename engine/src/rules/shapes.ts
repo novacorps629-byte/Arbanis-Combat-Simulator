@@ -392,6 +392,12 @@ export function formedMonster(own: MonsterDef, form: MonsterForm): MonsterDef {
     list.filter(({ name }) => inForm(name, form));
   const actions = has(own.actions);
   const several = actions.some(({ name }) => name.startsWith("Multiattack"));
+  // Nor a Legendary Action whose attack it doesn't have in this form, or Command without a voice:
+  // "You speak a one-word command" (p. 116).
+  const lacks = (name: string) => !actions.some((a) => a.name === name);
+  const fits = ({ attacks, casts }: MonsterDef["legendary_actions"][number]) =>
+    !(attacks.length && attacks.every(lacks)) &&
+    !(form.mute && casts?.spells.some(({ spell }) => spell === "command"));
   const made: MonsterDef = {
     ...own,
     ...(form.size ? { size: form.size } : {}),
@@ -401,7 +407,7 @@ export function formedMonster(own: MonsterDef, form: MonsterForm): MonsterDef {
     actions,
     bonus_actions: has(own.bonus_actions),
     reactions: has(own.reactions),
-    legendary_actions: has(own.legendary_actions),
+    legendary_actions: has(own.legendary_actions).filter(fits),
   };
   const forms = FORMED.get(own) ?? new Map<string, MonsterDef>();
   FORMED.set(own, forms.set(form.is, made));

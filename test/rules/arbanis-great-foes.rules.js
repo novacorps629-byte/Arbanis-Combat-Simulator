@@ -363,3 +363,86 @@ test('"Go Back", Radiant Burst and The Offer stop at a wall', () => {
     assert.ok(hurt() > 0 && hurt(walled(4)) === 0, name);
   }
 });
+
+// --- after Antigravity's review of the fourth batch -----------------------------------------------
+
+/** One of the test creatures with something more: a Silence around it, or a spell with an attack roll. */
+const special = (id, more) => {
+  from.catalog.monsters[id] = { ...structuredClone(from.catalog.monsters.weak), id, name: id, ...more };
+};
+special('hushed', { traits: [{ name: 'Hollow', text: 'As Silence, within 5 feet of it.', hushed: 5 }] });
+special('bolter', { actions: [{ name: 'Spellcasting', text: '', casts: { ability: 'int', save_dc: 15, attack_bonus: 10, spells: [{ spell: 'fire-bolt', note: '' }] } }] });
+
+test('"Are You Sure?" has to be heard, and doesn\'t reach through a wall', () => {
+  const asked = (hushed, more) => {
+    const start = turnOf(fight(['elder-green-dragon A1', 'ogre H2', `hushed ${hushed}`], ['weak G1'], more), 'weak');
+    const { state } = taking(dice(start, [20, 15], [20, 1], [20, 1]), attackWith('weak', 'fire', 'ogre'), says);
+    return find(state, 'elder-green-dragon').used.reaction;
+  };
+  assert.equal(asked('T12'), true);
+  assert.equal(asked('F1'), false, 'whoever stands in a Silence hears nothing');
+  assert.equal(asked('A5'), false, 'and nobody hears her out of one');
+  assert.equal(asked('T12', walled(5)), false, 'Total Cover');
+});
+
+test('Whoever is Unconscious doesn\'t hear what is said to them, so the dying don\'t either', () => {
+  const aims = (who, by) => calls(after(change(fight(['whispering-shadow A1'], [`${who} H1`, 'strong H3']), by), 'strong'), "You Know I'm Right").filter(({ target }) => target === who).length;
+  assert.ok(aims('weak', () => {}) > 0 && aims('halvard', () => {}) > 0);
+  assert.equal(aims('weak', (_, get) => get('weak').conditions.push('unconscious')), 0);
+  assert.equal(aims('halvard', (copy) => { copy.characters.halvard.state.hp.current = 0; }), 0);
+});
+
+test('"Behind Me" takes the hit of a spell attack too, whatever his own AC', () => {
+  const bolt = (at) => {
+    const start = standing(fight(['undead-champion A3', `ogre ${at}`], ['bolter F1']), 'bolter');
+    // 18 hits the ogre's AC 11, and wouldn't hit his 20.
+    return taking(dice(start, [20, 8]), spellAt(start, 'fire-bolt', 'ogre'), yes);
+  };
+  const near = bolt('A1');
+  assert.equal(hurtBy(near.events, 'ogre'), 0);
+  assert.ok(hurtBy(near.events, 'undead-champion') > 0);
+  assert.ok(hurtBy(bolt('A9').events, 'ogre') > 0, 'only for someone beside him');
+});
+
+test('As a bat the Old Vampire can Bite, but not speak or strike', () => {
+  const start = standing(fight(['old-vampire B1'], ['weak C1']), 'old-vampire', (copy) => hold(copy, 'old-vampire', 'weak'));
+  const as = (form) => (form ? taking(start, uses(start, 'Shape-Shift').find(({ label }) => label.includes(form))).state : start);
+  const can = (form) => {
+    const now = standing(as(form), 'old-vampire', (copy) => hold(copy, 'old-vampire', 'weak'));
+    return [uses(now, 'Bite (Bat or Vampire Form Only)').length > 0, ...['"Sit Down"', 'Deathless Strike', 'Payment Due'].map((name) => calls(after(now), name).length > 0)];
+  };
+  assert.deepEqual(can(), [true, true, true, true]);
+  assert.deepEqual(can('bat'), [true, false, false, true]);
+  assert.deepEqual(can('mist'), [false, false, false, false]);
+});
+
+test('Payment Due needs to see its target, and the words of the others to be heard', () => {
+  const aims = (who, name, by) => calls(after(change(fight([`${who} A1`], ['weak H1', 'strong H3']), by)), name).filter(({ target }) => target === 'weak').length;
+  const has = (id, condition) => (_, get) => get(id).conditions.push(condition);
+  assert.ok(aims('old-vampire', 'Payment Due', () => {}) > 0);
+  assert.equal(aims('old-vampire', 'Payment Due', has('weak', 'invisible')), 0);
+  assert.equal(aims('old-vampire', 'Payment Due', has('old-vampire', 'blinded')), 0);
+  for (const [who, name] of [
+    ['whispering-shadow', "You Know I'm Right"], ['the-whisperer', "You Know I'm Right"],
+    ...['dying-elder-dragon', ...['silver', 'red', 'brass'].map((x) => `waking-elder-dragon-${x}`)].map((x) => [x, 'Why Did You Come?']),
+  ]) {
+    assert.ok(aims(who, name, () => {}) > 0, who);
+    assert.equal(aims(who, name, has('weak', 'deafened')), 0, who);
+  }
+});
+
+test('The Dead Listen doesn\'t reach a corpse behind a wall', () => {
+  const corpses = (more) => calls(after(change(fight(['whispering-shadow A1'], ['bandit G1', 'weak G3'], more), (_, get) => {
+    Object.assign(get('bandit'), { hp: 0, defeated: true, died: 1 });
+  })), 'The Dead Listen').length;
+  assert.deepEqual([corpses(), corpses(walled(4))], [1, 0]);
+});
+
+test('Temporary Hit Points don\'t pay for Failing Breath', () => {
+  const dragon = 'dying-elder-dragon';
+  const start = standing(fight([`${dragon} A1`], ['weak F1']), dragon, (_, get) => {
+    Object.assign(get(dragon), { hp: 20, temp_hp: 10, daily_used: { 'uses:Failing Breath': 1 } });
+  });
+  const { state } = taking(start, uses(start, 'Failing Breath')[0]);
+  assert.ok(find(state, dragon).defeated);
+});

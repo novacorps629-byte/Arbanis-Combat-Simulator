@@ -5,7 +5,7 @@
   "description": "An elder dragon who has slept long enough. From the sheets Allen approved on 25 December 2026 (D178).",
   "size": "Gargantuan",
   "creature_type": "Dragon",
-  "alignment": "Neutral",
+  "alignment": "Lawful Good",
   "armor_class": 19,
   "initiative": 6,
   "hit_points": 263,
@@ -41,7 +41,7 @@
   ],
   "senses": "Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 20",
   "passive_perception": 20,
-  "languages": "Common, Draconic",
+  "languages": "Common, Draconic, Elvish",
   "cr": "17",
   "xp": 18000,
   "proficiency_bonus": 6,
@@ -182,7 +182,7 @@
     {
       "name": "\"Why Did You Come?\"",
       "once_per_round": true,
-      "text": "_Wisdom Saving Throw:_ DC 19, one creature within 60 feet. _Failure:_ 18 (4d8) Psychic damage. _Failure or Success:_ The dragon can't take this action again until the start of its next turn.",
+      "text": "_Wisdom Saving Throw:_ DC 19, one creature within 60 feet that can hear the dragon. _Failure:_ 18 (4d8) Psychic damage. _Failure or Success:_ The dragon can't take this action again until the start of its next turn.",
       "save": {
         "ability": "wis",
         "dc": 19,
@@ -193,7 +193,10 @@
             "dice": "4d8",
             "type": "psychic"
           }
-        ]
+        ],
+        "targets": {
+          "hears": true
+        }
       }
     }
   ]

@@ -1,0 +1,186 @@
+{
+  "id": "half-lamp-hunter",
+  "name": "Half-Lamp Hunter",
+  "source": "arbanis",
+  "description": "Someone who is half dead already, and hunts the rest. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid (Dhampir)",
+  "alignment": "Neutral Good",
+  "armor_class": 15,
+  "initiative": 3,
+  "hit_points": 71,
+  "hit_dice": "11d8+22",
+  "speed": {
+    "walk": 30,
+    "climb": 30
+  },
+  "abilities": {
+    "str": 14,
+    "dex": 16,
+    "con": 14,
+    "int": 10,
+    "wis": 15,
+    "cha": 12
+  },
+  "saving_throws": {
+    "str": 2,
+    "dex": 5,
+    "con": 2,
+    "int": 0,
+    "wis": 4,
+    "cha": 1
+  },
+  "skills": {
+    "perception": 4,
+    "stealth": 5,
+    "survival": 6
+  },
+  "resistances": [
+    "necrotic"
+  ],
+  "senses": "Darkvision 60 ft.; Passive Perception 14",
+  "passive_perception": 14,
+  "languages": "Common",
+  "cr": "3",
+  "xp": 700,
+  "proficiency_bonus": 2,
+  "multiattack": 2,
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The hunter makes two attacks, using Silvered Boat Hook or Light Crossbow in any combination. It can replace one attack with a Bite attack."
+    },
+    {
+      "name": "Silvered Boat Hook",
+      "text": "_Melee Attack Roll:_ +5, reach 10 ft. _Hit:_ 8 (1d10 + 3) Piercing damage, plus 3 (1d6) Radiant damage if the target is an Undead. If the target is Medium or smaller, the hunter can pull it up to 5 feet straight toward itself.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 5,
+        "reach": 10,
+        "damage": [
+          {
+            "average": 8,
+            "dice": "1d10",
+            "bonus": 3,
+            "type": "piercing"
+          },
+          {
+            "average": 3,
+            "dice": "1d6",
+            "type": "radiant",
+            "when": "undead"
+          }
+        ],
+        "on_hit": [
+          {
+            "max_size": "Medium",
+            "pull": 5
+          }
+        ]
+      }
+    },
+    {
+      "name": "Light Crossbow",
+      "text": "_Ranged Attack Roll:_ +5, range 80/320 ft. _Hit:_ 7 (1d8 + 3) Piercing damage.",
+      "attack": {
+        "kind": "ranged",
+        "bonus": 5,
+        "range": "80/320",
+        "damage": [
+          {
+            "average": 7,
+            "dice": "1d8",
+            "bonus": 3,
+            "type": "piercing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Bite",
+      "text": "_Melee Attack Roll:_ +5, reach 5 ft. _Hit:_ 5 (1d4 + 3) Piercing damage plus 7 (2d6) Necrotic damage. If the target isn't an Undead or a Construct, the hunter regains Hit Points equal to the Necrotic damage dealt. The hunter can bite only while it is Bloodied.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 5,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 5,
+            "dice": "1d4",
+            "bonus": 3,
+            "type": "piercing"
+          },
+          {
+            "average": 7,
+            "dice": "2d6",
+            "type": "necrotic"
+          }
+        ],
+        "when_bloodied": true,
+        "on_hit": [
+          {
+            "not_types": [
+              "undead",
+              "construct"
+            ],
+            "feeds": "necrotic"
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Throw the Lamp (1/Day)",
+      "per_day": 1,
+      "text": "_Dexterity Saving Throw:_ DC 13, each creature in a 5-foot-radius Sphere centered on a point within 30 feet. _Failure:_ 7 (2d6) Fire damage, and an Undead target has Disadvantage on its next attack roll. _Success:_ Half damage only.",
+      "save": {
+        "ability": "dex",
+        "dc": 13,
+        "on_success": "half",
+        "range": 30,
+        "damage": [
+          {
+            "average": 7,
+            "dice": "2d6",
+            "type": "fire"
+          }
+        ],
+        "area": {
+          "shape": "sphere",
+          "size": 5,
+          "width": 5
+        },
+        "effects": [
+          {
+            "types": [
+              "undead"
+            ],
+            "modifiers": [
+              {
+                "rolls": [
+                  "attack"
+                ],
+                "mode": "disadvantage",
+                "once": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "\"Behind You\"",
+      "text": "_Trigger:_ An Undead the hunter can see hits one of its allies with an attack roll. _Response:_ The ally adds 2 to its AC against that attack, possibly causing it to miss.",
+      "reacts": {
+        "to": "guards",
+        "ac": 2,
+        "types": [
+          "undead"
+        ]
+      }
+    }
+  ]
+}

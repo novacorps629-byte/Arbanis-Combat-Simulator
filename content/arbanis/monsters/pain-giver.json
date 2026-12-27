@@ -1,0 +1,92 @@
+{
+  "id": "pain-giver",
+  "name": "Pain-Giver",
+  "source": "arbanis",
+  "description": "Someone who gives pain back to whoever dealt it. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Small",
+  "creature_type": "Humanoid",
+  "alignment": "Neutral",
+  "armor_class": 12,
+  "initiative": 2,
+  "hit_points": 27,
+  "hit_dice": "6d6+6",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 8,
+    "dex": 14,
+    "con": 12,
+    "int": 13,
+    "wis": 10,
+    "cha": 16
+  },
+  "saving_throws": {
+    "str": -1,
+    "dex": 2,
+    "con": 1,
+    "int": 1,
+    "wis": 0,
+    "cha": 3
+  },
+  "skills": {
+    "perception": 2,
+    "stealth": 4
+  },
+  "senses": "Passive Perception 12",
+  "passive_perception": 12,
+  "languages": "Common",
+  "cr": "2",
+  "xp": 450,
+  "proficiency_bonus": 2,
+  "traits": [
+    {
+      "name": "Can't Stop",
+      "text": "The creature is upset once it is Bloodied, or when it sees the other one hurt. While it is upset, it makes a DC 13 Wisdom saving throw each time Feel It could be used. On a failed save, it must use it, even against a friend. A creature within 5 feet can take an action to calm it with a successful DC 13 Charisma (Persuasion) check.",
+      "upsets": {
+        "dc": 13,
+        "calm": 13
+      }
+    },
+    {
+      "name": "Never Dies",
+      "text": "At 0 Hit Points, the creature has the Unconscious condition and is Stable."
+    }
+  ],
+  "actions": [
+    {
+      "name": "Thrown Object",
+      "text": "_Ranged Attack Roll:_ +4, range 20/60 ft. _Hit:_ 4 (1d4 + 2) Bludgeoning damage.",
+      "attack": {
+        "kind": "ranged",
+        "bonus": 4,
+        "range": "20/60",
+        "damage": [
+          {
+            "average": 4,
+            "dice": "1d4",
+            "bonus": 2,
+            "type": "bludgeoning"
+          }
+        ]
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "Feel It",
+      "text": "_Trigger:_ A creature the Pain-Giver can see within 60 feet damages someone else. _Response—Wisdom Saving Throw:_ DC 13, that creature. _Failure:_ Psychic damage equal to the damage dealt, up to 20. _Success:_ Half damage.",
+      "reacts": {
+        "to": "wounds",
+        "within": 60,
+        "most": 20
+      },
+      "save": {
+        "ability": "wis",
+        "dc": 13,
+        "on_success": "half",
+        "range": 60
+      }
+    }
+  ]
+}

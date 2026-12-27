@@ -66,13 +66,20 @@ export function checkCreature(creature, hasSpell) {
     // SRD 5.2.1 p. 256: the Proficiency Bonus follows from the Challenge Rating.
     const rating = creature.cr.includes('/') ? 0 : Number(creature.cr);
     const right = 2 + Math.max(0, Math.floor((rating - 1) / 4));
-    if (bonus !== right) problems.push(`"proficiency_bonus" is ${bonus}, but CR ${creature.cr} gives ${right}.`);
+    // A stat block made from a character goes by that character's level instead (P38).
+    const level = creature.as_level;
+    if (level) {
+      const own = 2 + Math.floor((level - 1) / 4);
+      if (bonus !== own) problems.push(`"proficiency_bonus" is ${bonus}, but level ${level} gives ${own}.`);
+    } else if (bonus !== right) problems.push(`"proficiency_bonus" is ${bonus}, but CR ${creature.cr} gives ${right}.`);
   }
+  // Its own Aura of Protection is in its saves (P38).
+  const aura = creature.traits.find(({ save_aura: rule }) => rule)?.save_aura.bonus ?? 0;
   for (const ability of ABILITIES) {
     const score = creature.abilities[ability];
     range(`abilities, ${ability}`, score, 1, 30);
     const plain = modifier(score);
-    const save = creature.saving_throws[ability];
+    const save = creature.saving_throws[ability] - aura;
     if (save !== plain && save !== plain + bonus) {
       problems.push(
         `"saving_throws, ${ability}" is ${signed(save)}. A score of ${score} gives ${signed(plain)}, or ${signed(plain + bonus)} with proficiency.`,
@@ -80,7 +87,9 @@ export function checkCreature(creature, hasSpell) {
     }
   }
   const wisdom = modifier(creature.abilities.wis);
-  const passive = 10 + (creature.skills.perception ?? wisdom);
+  // A Weird Sister adds her Proficiency Bonus to it (P38).
+  const observes = creature.traits.some(({ name }) => name === 'Uncanny Observation') ? bonus : 0;
+  const passive = 10 + (creature.skills.perception ?? wisdom) + observes;
   if (creature.passive_perception !== passive) {
     problems.push(`"passive_perception" is ${creature.passive_perception}, but Perception gives ${passive}.`);
   }

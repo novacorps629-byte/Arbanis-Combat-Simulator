@@ -163,17 +163,19 @@ This reads the text of a stat block, in the 2024 layout or the 2014 one, and say
 
 `src/rules/stat-block.js` reads the text and `src/rules/stat-block-effects.js` what a hit or a failed save does. Whatever they don't understand stays in the creature's text and is named, there and in the result of every fight: "part of Hooked Staff" is an attack that works but for some of its words. A condition is only used when its end is understood, so that none lasts a whole fight by mistake.
 
-Every result of such a fight says that it is provisional until the replays are approved (P13). When someone in it has an ability that doesn't work yet, it says that it isn't accurate yet and names the ability. Results also name the creatures that aren't in the SRD, because their numbers can't be compared with it.
+Every result of such a fight says that it is provisional until the replays are approved. When someone in it has an ability that doesn't work yet, it says that it isn't accurate yet and names the ability. Results also name the creatures that aren't in the SRD, because their numbers can't be compared with it.
 
 The saved file holds each character's full build under `characters`, so the fight stays the same when the way characters are made changes. In a cloud session, commit new files in `setups` and `profiles`, or they are lost with the session.
 
 ## Marking a map
 
-Open `web/mark.html` in a browser, by double-clicking it. It is one file and needs no internet.
+"Mark a map" on the start page opens `web/mark.html` inside the simulator, where "Save map" puts the map and its picture straight into `content/maps`, ready for any fight. `src/run/map-screen.js` does the work. A map that was made on the page can be changed and saved again, unless a saved fight wouldn't work on it any more. The other maps can be opened too, and saved under another name.
+
+The same page also works on its own: open `web/mark.html` in a browser, by double-clicking it. It is one file and needs no internet.
 
 1. Choose the map's picture. The page looks for the grid that is drawn in it. If the lines don't sit on the picture's own squares, draw a box over one of them, or type the numbers. Marks stay where they are on the picture when the grid changes.
 2. Mark walls, doors, windows, furniture, trees, water, Difficult Terrain, cover and height. Water is shallow, deep, or deep with a current. Windows, other tall things and trees get the `tall` mark, so nobody flies over them (D35).
-3. "Save map" downloads one file with the picture inside it. Then:
+3. On its own, "Save map" downloads one file with the picture inside it. Then:
 
 ```
 node bin/sim.js import-map old-barn.json
@@ -195,7 +197,7 @@ A door is open, closed or locked. During a fight a closed one can be opened, and
 - `content/arbanis/characters` has Karzith, Thalion, Halvard and Ailsa (`ailsa-kit`) as builds: the choices made at each level. The engine works out every number from those, and `test/rules/party.rules.js` and `test/rules/witch.rules.js` compare them with the character sheets. `comparison-cleric`, `comparison-druid` and `comparison-wizard` are the three who take the witch's seat for comparison, and `test/rules/comparison.rules.js` checks their numbers, features and spells.
 - The witch is in `classes/witch.json` and `subclasses/seer.json`, from the build kit rules V4, for all 20 levels. Her familiar Crann is in `summons/crann.json`, and her brews are in `magic-items`. In a setup, `carry` gives a member its bottles, and `"familiar": { "at": "D8", "profile": "crann" }` says where Crann starts and how he fights. Both parts can be left out.
 - Her charms, greater curses and Withering are carried out by `engine/src/services/witchcraft.ts`. A brew's `brew` list says what it does by the level of the witch who made it: the highest witch on the side of whoever uses it, or a level 1 witch's when there is none. The tests are `test/rules/witch-levels.rules.js` and `test/rules/witch-charms.rules.js`.
-- `content/arbanis/monsters` also has the creatures from the sheets Allen approved, as numbers only and under the names on those sheets. `test/rules/arbanis-creatures.rules.js` lets each of them finish a fight. The setting `company.banner` says whether the Stara Kru fight in sight of their banner. `hum.dreaming`, `hum.humming` and `hum.answering` take the ids of creatures, with commas between them, who are in that stage of the Deep Mother's hum.
+- `content/arbanis/monsters` also has the creatures from the sheets Allen approved, as numbers only and under the names on those sheets. `test/rules/arbanis-creatures.rules.js` lets each of them finish a fight. The setting `company.banner` says whether the Stara Kru fight in sight of their banner. `hum.dreaming`, `hum.humming` and `hum.answering` take the ids of creatures, with commas between them, who are in that stage of the Deep Mother's hum. With `weakSpot.known=known` the Desert Sorcerer's enemies know his weak spot, and with `archmage.home=home` the Archmage of the Archive fights at home.
 - `subclasses/war-domain.json` goes up to level 17. Six spells that the witch or the War Domain has and the SRD doesn't are in `content/arbanis/spells`, in our own words and by the 2024 rules: Crusader's Mantle, Steel Wind Strike, Crown of Madness, Feign Death, Hunger of Hadar and Grasping Vine. `test/rules/war-domain.rules.js` tests both.
 - `subclasses/warrior-of-the-weird-sisterhood.json` is the Monk subclass from Chapter 5, with everything in it but the Friends cantrip. `sim fight "a level 11 monk of the weird sisterhood against a troll"` plays one. The setting `weirdWords.covers=first` keeps Empowered Words to the first three spells.
 - `subclasses/assassin.json` is the Rogue's Assassin, from the sheet Allen checked against the 2024 Player's Handbook. It isn't in the SRD, so it stays out of any online version (P43). `sim fight "a level 11 assassin rogue against 2 ogres"` plays one.

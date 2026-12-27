@@ -1,0 +1,181 @@
+{
+  "id": "desert-raider-leader",
+  "name": "Desert Raider Leader",
+  "source": "arbanis",
+  "description": "The one whom the other raiders guard. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Humanoid",
+  "alignment": "Neutral Evil",
+  "armor_class": 14,
+  "initiative": 2,
+  "hit_points": 97,
+  "hit_dice": "13d8+39",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 14,
+    "dex": 14,
+    "con": 16,
+    "int": 16,
+    "wis": 10,
+    "cha": 8
+  },
+  "saving_throws": {
+    "str": 2,
+    "dex": 2,
+    "con": 6,
+    "int": 6,
+    "wis": 0,
+    "cha": -1
+  },
+  "skills": {
+    "arcana": 6,
+    "athletics": 5,
+    "stealth": 5
+  },
+  "gear": "Studded Leather Armor",
+  "senses": "Passive Perception 10",
+  "passive_perception": 10,
+  "languages": "Common, Elvish",
+  "cr": "5",
+  "xp": 1800,
+  "proficiency_bonus": 3,
+  "multiattack": 2,
+  "traits": [
+    {
+      "name": "Not All There",
+      "text": "The raider has Advantage on saving throws to avoid or end the Charmed or Frightened condition.",
+      "save_against": {
+        "conditions": [
+          "charmed",
+          "frightened"
+        ]
+      }
+    },
+    {
+      "name": "Attuned",
+      "text": "On ground where magic fails, the raider makes a check with a +2 bonus (DC 10 plus the spell's level) or loses the spell. It skips the check within 60 feet of a living leader.",
+      "attuned": true
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The raider makes two attacks, using Tomb Pick or Dust-Fire in any combination."
+    },
+    {
+      "name": "Tomb Pick",
+      "text": "_Melee Attack Roll:_ +5, reach 5 ft. _Hit:_ 11 (2d8 + 2) Piercing damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 5,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 11,
+            "dice": "2d8",
+            "bonus": 2,
+            "type": "piercing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Dust-Fire",
+      "text": "_Ranged Attack Roll:_ +6, range 60 ft. _Hit:_ 13 (3d8) Fire damage.",
+      "attack": {
+        "kind": "ranged",
+        "bonus": 6,
+        "range": "60",
+        "damage": [
+          {
+            "average": 13,
+            "dice": "3d8",
+            "type": "fire"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spellcasting",
+      "text": "The raider casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): 2/Day Each: Dispel Magic. 1/Day Each: Fireball.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 14,
+        "attack_bonus": 6,
+        "spells": [
+          {
+            "spell": "dispel-magic",
+            "per_day": 2
+          },
+          {
+            "spell": "fireball",
+            "per_day": 1
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Misty Step (2/Day)",
+      "text": "The raider casts _Misty Step_, using the same spellcasting ability as Spellcasting.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 14,
+        "attack_bonus": 6,
+        "spells": [
+          {
+            "spell": "misty-step",
+            "per_day": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "A Pinch of Dust (1/Day)",
+      "per_day": 1,
+      "text": "The raider gains 10 Temporary Hit Points and regains one use of a spell.",
+      "deed": {
+        "do": "refresh",
+        "temp_hp": 10
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "The Heart Answers (1/Day)",
+      "per_day": 1,
+      "text": "_Trigger:_ The raider becomes Bloodied. _Response—Constitution Saving Throw:_ DC 14, each creature within 10 feet that isn't attuned. _Failure:_ 10 (3d6) Force damage, and the target is pushed up to 10 feet straight away from the raider. _Success:_ Half damage only.",
+      "reacts": {
+        "to": "bloodied"
+      },
+      "save": {
+        "ability": "con",
+        "dc": 14,
+        "on_success": "half",
+        "damage": [
+          {
+            "average": 10,
+            "dice": "3d6",
+            "type": "force"
+          }
+        ],
+        "area": {
+          "shape": "emanation",
+          "size": 10,
+          "width": 5
+        },
+        "targets": {
+          "lacks": "attuned"
+        },
+        "effects": [
+          {
+            "push": 10
+          }
+        ]
+      }
+    }
+  ]
+}

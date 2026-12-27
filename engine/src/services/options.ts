@@ -736,7 +736,7 @@ export function combatantOptions(
         line.action_per_day === null
           ? null
           : {
-              left: line.action_per_day - (c.daily_used[line.action] ?? 0),
+              left: line.action_per_day - (c.daily_used[line.action_key] ?? 0),
               max: line.action_per_day,
             },
       ].filter((x) => x !== null);
@@ -855,10 +855,11 @@ export function combatantOptions(
   const def = statBlockOf(ctx, c);
   if (def) {
     const daily = (name: string) => {
-      const max = [...def.actions, ...def.bonus_actions, ...def.reactions].find(
+      const own = [...def.actions, ...def.bonus_actions, ...def.reactions].find(
         (a) => a.name === name,
-      )?.per_day;
-      return max ? { left: max - (c.daily_used[name] ?? 0), max } : null;
+      );
+      const max = own?.per_day;
+      return max ? { left: max - (c.daily_used[own.pool ?? name] ?? 0), max } : null;
     };
     for (const line of view.save_actions) {
       const targets: TargetSpec = line.area

@@ -10,6 +10,7 @@ import { folderFiles } from '../../bin/pack-windows.js';
 import { viewCharacter } from '../../src/run/character-screen.js';
 import { check } from '../../src/run/check.js';
 import { loadContent } from '../../src/run/content.js';
+import { classesOf } from '../../src/run/names.js';
 import { makeFight } from '../../src/run/quick.js';
 import { serve } from '../../src/run/serve.js';
 import { newFolder } from './made-up.js';
@@ -19,6 +20,9 @@ const home = fileURLToPath(new URL('../../', import.meta.url));
 const contentRoot = newFolder();
 for (const folder of ['content', 'setups', 'profiles']) cpSync(join(home, folder), join(contentRoot, folder), { recursive: true });
 const { url, server } = await serve({ results: join(contentRoot, 'results'), contentRoot, port: 47260 });
+// The full check of the content keeps this thread busy for longer than the 5 seconds after which the
+// server closes a connection that nothing uses. fetch would then ask again on one that is being closed.
+server.keepAliveTimeout = 60_000;
 after(() => {
   server.close();
   server.closeAllConnections();
@@ -270,6 +274,7 @@ test('built-in playtest characters, ready-made class names, monsters and illegal
   assert.equal(opened.isOwn, false);
   await refused('api/character/save', { build: opened.build, carry: opened.carry, name: 'Halvard', from: 'halvard' }, /came with the simulator/);
   await refused('api/character/save', { build: opened.build, carry: opened.carry, name: 'Ailsa Kit' }, /came with the simulator/);
+  for (const name of ['Ailsa', 'ailsa']) await refused('api/character/save', { build: opened.build, carry: opened.carry, name }, /^"Ailsa" came with the simulator/);
   await refused('api/character/save', { build: opened.build, carry: opened.carry, name: 'Fighter' }, /ready-made class/);
   await refused('api/character/save', { build: opened.build, carry: opened.carry, name: 'Witch' }, /ready-made class/);
   await refused('api/character/save', { build: opened.build, carry: opened.carry, name: 'Troll' }, /creature in the rules/);
@@ -292,4 +297,17 @@ test('built-in playtest characters, ready-made class names, monsters and illegal
   await refused('api/character', { build: draft.build, carry: draft.carry, step: { do: 'baseScores', scores: { str: 15, dex: 15, con: 15, int: 15, wis: 15, cha: 15 } } }, /27|points|budget/i);
   await refused('api/character', { build: draft.build, carry: draft.carry, step: { do: 'gear', item: 'not-a-real-item', qty: 1 } }, /no item called/i);
   await refused('api/character/save', { build: draft.build, carry: draft.carry, name: 'Incomplete Hero' }, /isn't ready to save yet/);
+});
+
+test('every class of a multiclass character is named, on this screen and on the fight screen', async () => {
+  const { catalog } = await loadContent(contentRoot);
+  const level = (id) => ({ class_id: id, hp: null });
+  const build = { class_id: 'fighter', levels: [level('fighter'), level('fighter'), level('rogue'), level('rogue')], choices: { x: ['champion'] } };
+  assert.equal(classesOf(build, catalog), 'Fighter 3 (Champion) / Rogue 2');
+  assert.equal(classesOf({ ...build, levels: build.levels.slice(0, 2) }, catalog), 'Fighter (Champion)');
+  const { characters } = await get('api/character-parts');
+  assert.equal(characters.find(({ id }) => id === 'halvard').classNames, 'Fighter (Champion)');
+  const opened = await get('api/character/halvard');
+  assert.equal(opened.classNames, 'Fighter (Champion)');
+  assert.equal((await get('api/parts')).characters.find(({ id }) => id === 'halvard').classes, 'Fighter (Champion)');
 });

@@ -53,6 +53,7 @@ a{color:var(--ours)}footer{color:var(--soft);font-size:14px}
     <button type="button" id="make">Make a new fight</button>
     <button type="button" id="characters">Make or change a character</button>
     <button type="button" id="paste">Paste a stat block</button>
+    <button type="button" id="mark">Mark a map</button>
   </form>
   <p class="soft" style="margin-top:8px">Up to 100 fights, the computer looks ahead before each turn, which is slower. The same seed always plays the same fights, so change it for new dice.</p>
   <p id="problem" role="alert" hidden></p>
@@ -157,7 +158,7 @@ async function follow() {
       else $('bar').removeAttribute('value');
       const seconds = Math.round((performance.now() - started) / 1000);
       // The fights come in groups, so a short run says nothing until its end.
-      $('how-far').textContent = `Playing ${job.name}: ${job.done ? `${job.done} of ${job.all} done, ` : ''}${seconds} seconds so far.`;
+      $('how-far').textContent = `Playing ${job.name}: ${job.done ? `${job.done} of ${job.all} done, ` : ''}${seconds} second${seconds === 1 ? '' : 's'} so far.`;
       await new Promise((resolve) => setTimeout(resolve, 400));
     }
   } finally {
@@ -185,6 +186,7 @@ $('change').addEventListener('click', () => { location.href = `/fight#${$('setup
 $('make').addEventListener('click', () => { location.href = '/fight'; });
 $('characters').addEventListener('click', () => { location.href = '/character'; });
 $('paste').addEventListener('click', () => { location.href = '/creature'; });
+$('mark').addEventListener('click', () => { location.href = '/mark'; });
 $('stop').addEventListener('click', () => ask('/api/stop', {}).catch(complain));
 
 refresh().then((job) => {

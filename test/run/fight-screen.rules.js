@@ -14,6 +14,9 @@ const home = fileURLToPath(new URL('../../', import.meta.url));
 const contentRoot = newFolder();
 for (const folder of ['content', 'setups', 'profiles']) cpSync(join(home, folder), join(contentRoot, folder), { recursive: true });
 const { url, server } = await serve({ results: join(contentRoot, 'results'), contentRoot, port: 47220 });
+// The full check of the content keeps this thread busy for longer than the 5 seconds after which the
+// server closes a connection that nothing uses. fetch would then ask again on one that is being closed.
+server.keepAliveTimeout = 60_000;
 after(() => {
   server.close();
   server.closeAllConnections();
@@ -210,4 +213,11 @@ test("the picture of a map is shown, and a broken file is named instead of being
   writeFileSync(join(contentRoot, 'setups/broken.json'), '{');
   assert.match((await get('api/parts')).problem, /setups\/broken\.json/);
   rmSync(join(contentRoot, 'setups/broken.json'));
+});
+
+test('two monsters of the same name can be told apart in the list', async () => {
+  const { monsters } = await (await fetch(new URL('api/parts', url))).json();
+  assert.deepEqual(monsters.filter(({ name }) => name.startsWith('Bandit Captain')).map(({ id, name }) => [id, name]),
+    [['bandit-captain', 'Bandit Captain'], ['bandit-captain-hand-crossbow', 'Bandit Captain (hand crossbow)']]);
+  assert.equal(new Set(monsters.map(({ name }) => name)).size, monsters.length);
 });

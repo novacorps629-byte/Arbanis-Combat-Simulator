@@ -21,7 +21,7 @@ export const fingerprint = (parts) => createHash('sha256').update(JSON.stringify
 const KINDS = {
   typical: { title: 'A typical fight', choose: typical },
   close: { title: 'A close one', choose: close },
-  loss: { title: 'A loss', choose: (all) => typical(all.filter(({ won }) => !won)) },
+  loss: { title: ({ draw }) => (draw ? 'A draw' : 'A loss'), choose: lostOne },
   star: { title: 'One where it was mostly', choose: (all) => best(all, (x) => x.star) },
 };
 export const kindsOfFight = Object.keys(KINDS);
@@ -35,6 +35,11 @@ function typical(all) {
   const usual = won.length * 2 >= all.length ? won : all.filter((x) => !x.won);
   const [rounds, hp] = ['rounds', 'hp'].map((key) => middle(usual.map((x) => x[key])));
   return best(usual, (x) => -Math.abs(x.rounds - rounds) / Math.max(1, rounds) - Math.abs(x.hp - hp));
+}
+/** A typical loss, or a typical draw when no fight was lost. */
+function lostOne(all) {
+  const lost = all.filter(({ won, draw }) => !won && !draw);
+  return typical(lost.length ? lost : all.filter(({ draw }) => draw));
 }
 /** The win with the most of the party down, and then the fewest Hit Points left. */
 function close(all) {
@@ -72,7 +77,10 @@ export async function chooseFights(result, { numbers = [], kinds = [], star }) {
   for (const kind of kinds) {
     const x = all.length ? KINDS[kind].choose(all) : null;
     if (!x || (kind === 'star' && !x.star)) missing.push(kind);
-    else choose(x, kind === 'star' ? `One where ${creatures[star].name} mattered most` : KINDS[kind].title);
+    else {
+      const { title } = KINDS[kind];
+      choose(x, kind === 'star' ? `One where ${creatures[star].name} mattered most` : typeof title === 'function' ? title(x) : title);
+    }
   }
   return { found: [...chosen.values()].map((x) => ({ fight: x.fight, title: x.title, about: aboutOf(x, creatures[star]?.name), parts: x.parts })), missing };
 }

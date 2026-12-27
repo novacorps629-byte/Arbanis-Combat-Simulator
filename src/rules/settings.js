@@ -96,6 +96,10 @@ const SETTINGS = {
   // P38: whether a Stara Kru company fights in sight of its banner, 'flying' within 60 feet of all of them,
   // or has 'none' there. Nobody can take or burn it.
   'company.banner': { value: 'none', isRight: (value) => ['none', 'flying'].includes(value) },
+  // P38: whether an archmage who can do more at home is there ('home'), or 'away' from it.
+  'archmage.home': { value: 'away', isRight: (value) => ['away', 'home'].includes(value) },
+  // P38: whether the enemies of a creature with a Weak Spot know its secret ('known'), or not ('secret').
+  'weakSpot.known': { value: 'secret', isRight: (value) => ['secret', 'known'].includes(value) },
   // P38: who has slept within hearing of the Deep Mother's hum, by how far it has gone: the ids of
   // creatures, with commas between them. All of them have Disadvantage against her Hum, and her brood
   // notices the last two also when they stay still.

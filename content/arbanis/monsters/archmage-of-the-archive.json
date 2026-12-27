@@ -1,0 +1,201 @@
+{
+  "id": "archmage-of-the-archive",
+  "name": "Archmage of the Archive",
+  "source": "arbanis",
+  "description": "One of three archmages: the one who keeps what is written. From the sheets Allen approved on 26 December 2026.",
+  "size": "Medium",
+  "creature_type": "Humanoid (Elf, Wizard)",
+  "alignment": "Lawful Neutral",
+  "armor_class": 17,
+  "initiative": 7,
+  "hit_points": 170,
+  "hit_dice": "31d8+31",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 10,
+    "dex": 14,
+    "con": 12,
+    "int": 20,
+    "wis": 15,
+    "cha": 16
+  },
+  "saving_throws": {
+    "str": 0,
+    "dex": 2,
+    "con": 1,
+    "int": 9,
+    "wis": 6,
+    "cha": 3
+  },
+  "skills": {
+    "arcana": 13,
+    "history": 9,
+    "perception": 6
+  },
+  "immunities": [
+    "psychic"
+  ],
+  "condition_immunities": [
+    "charmed"
+  ],
+  "defenses_note": "Immunities: Charmed (with _Mind Blank_)",
+  "gear": "Wand",
+  "senses": "Darkvision 60 ft.; Passive Perception 16",
+  "passive_perception": 16,
+  "languages": "Common, Elvish, plus four other languages",
+  "cr": "12",
+  "xp": 8400,
+  "proficiency_bonus": 4,
+  "multiattack": 4,
+  "traits": [
+    {
+      "name": "Magic Resistance",
+      "text": "The archmage has Advantage on saving throws against spells and other magical effects.",
+      "save_advantage": "magic"
+    },
+    {
+      "name": "Wakeful",
+      "text": "Magic can't put the archmage to sleep.",
+      "sleepless": true
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The archmage makes four Arcane Burst attacks."
+    },
+    {
+      "name": "Arcane Burst",
+      "text": "_Melee or Ranged Attack Roll:_ +9, reach 5 ft. or range 150 ft. _Hit:_ 27 (4d10 + 5) Force damage.",
+      "attack": {
+        "kind": "melee_or_ranged",
+        "bonus": 9,
+        "reach": 5,
+        "range": "150",
+        "damage": [
+          {
+            "average": 27,
+            "dice": "4d10",
+            "bonus": 5,
+            "type": "force"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spellcasting",
+      "text": "The archmage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 17): At Will: Detect Magic, Detect Thoughts, Disguise Self, Invisibility, Light, Mage Armor (included in AC), Mage Hand, Prestidigitation. 2/Day Each: Banishment, Wall of Force. 1/Day Each: Mind Blank (cast before combat), Teleport, Maze, Modify Memory.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 17,
+        "spells": [
+          {
+            "spell": "detect-magic"
+          },
+          {
+            "spell": "detect-thoughts"
+          },
+          {
+            "spell": "disguise-self"
+          },
+          {
+            "spell": "invisibility"
+          },
+          {
+            "spell": "light"
+          },
+          {
+            "spell": "mage-armor",
+            "note": "included in AC"
+          },
+          {
+            "spell": "mage-hand"
+          },
+          {
+            "spell": "prestidigitation"
+          },
+          {
+            "spell": "mind-blank",
+            "per_day": 1,
+            "note": "cast before combat"
+          },
+          {
+            "spell": "teleport",
+            "per_day": 1
+          },
+          {
+            "spell": "banishment",
+            "per_day": 2
+          },
+          {
+            "spell": "wall-of-force",
+            "per_day": 2
+          },
+          {
+            "spell": "maze",
+            "per_day": 1
+          },
+          {
+            "spell": "modify-memory",
+            "per_day": 1
+          }
+        ],
+        "attack_bonus": 9
+      }
+    },
+    {
+      "name": "Dispel Magic at Home",
+      "at_home": true,
+      "text": "The archmage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 17). The archmage can do this only at home: At Will: Dispel Magic.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 17,
+        "attack_bonus": 9,
+        "spells": [
+          {
+            "spell": "dispel-magic"
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Misty Step (3/Day)",
+      "text": "The mage casts _Misty Step_, using the same spellcasting ability as Spellcasting.",
+      "per_day": 3,
+      "casts": {
+        "ability": "int",
+        "save_dc": 17,
+        "spells": [
+          {
+            "spell": "misty-step"
+          }
+        ],
+        "attack_bonus": 9
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "Protective Magic (3/Day)",
+      "text": "The archmage casts _Counterspell_ or _Shield_ in response to the spell's trigger, using the same spellcasting ability as Spellcasting.",
+      "per_day": 3,
+      "casts": {
+        "ability": "int",
+        "save_dc": 17,
+        "spells": [
+          {
+            "spell": "counterspell"
+          },
+          {
+            "spell": "shield"
+          }
+        ],
+        "attack_bonus": 9
+      }
+    }
+  ]
+}

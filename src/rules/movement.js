@@ -526,7 +526,7 @@ export function quickActions(state, id) {
   const plain = monster !== null ? [] : traitsOf(state.characters[character], catalog)
     .flatMap(({ text }) => [...text.matchAll(/You can take the (\w+) action as a\s+Bonus Action\./g)].map((found) => found[1]));
   const texts = monster !== null
-    ? monsterOf(state, c).bonus_actions.map(({ text }) => /^The [\w -]+ takes the ([\w, ]+ or [\w]+|\w+) action\.$/.exec(text)?.[1])
+    ? monsterOf(state, c).bonus_actions.map(({ text, stoops }) => (stoops ? /^The [\w -]+ takes the ([\w, ]+ or [\w]+|\w+) action\./ : /^The [\w -]+ takes the ([\w, ]+ or [\w]+|\w+) action\.$/).exec(text)?.[1])
     : traitsOf(state.characters[character], catalog)
       .map(({ text }) => /one of the following actions as a Bonus Action: ([\w, ]+)\./.exec(text)?.[1]);
   const named = [...texts, ...plain].filter(Boolean).join(' ').toLowerCase();

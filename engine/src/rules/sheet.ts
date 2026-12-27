@@ -94,6 +94,8 @@ export interface AttackLine {
   readonly charge?: number;
   readonly advantage?: "grappled" | "damaged" | "first_round";
   readonly spares_held?: boolean;
+  /** Only while it is Bloodied itself (P38). */
+  readonly when_bloodied?: boolean;
   readonly busy?: { readonly label: string; readonly others: boolean };
   readonly brings?: readonly MonsterEffect[];
   readonly kind: "melee" | "ranged";

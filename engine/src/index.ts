@@ -525,6 +525,7 @@ export {
   moverOf,
   namesWeapon,
   reachesFar,
+  seesPlace,
   seesSpace,
   spaceTakenBy,
   spellRangeBonus,

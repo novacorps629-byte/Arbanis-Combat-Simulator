@@ -56,7 +56,7 @@ export interface WitchTools extends MonsterTools {
   against<T>(source: SaveSource | null, run: () => T): T;
   hurt(by: C, t: C, damage: readonly { amount: number; type: string }[], label: string): void;
   /** The free places within so many feet that it can see, nearest first. */
-  places(c: C, feet: number): GridPoint[];
+  places(c: C, feet: number, eyes?: boolean): GridPoint[];
   /** The curses of `by` on `t`. */
   cursesOf(t: C, by: C): readonly { label: string }[];
   settings: { charms_hurt?: "before" | "after"; corn_dolly?: "turn" | "damage" };
@@ -725,12 +725,11 @@ export function witchcraft(tools: WitchTools) {
   };
   /**
    * "This works even if the damage would reduce either of them to 0 hit points" (Allen, 27 December
-   * 2026). Asked before the damage, which then leaves `t` with 1 Hit Point until what this returns
-   * gives back the rest. Whoever would get nothing back isn't saved: a familiar too far away.
+   * 2026). Asked once it is known that the `amount` that gets through takes `t` to 0. The damage then
+   * leaves it with 1 Hit Point until what this returns gives back the rest. Whoever would get nothing back isn't saved: a familiar too far away.
    */
   const lastEmber = (t: C, amount: number, by: C | null): (() => void) | null => {
-    const { hp, temp_hp, max_hp } = tools.view(t.id);
-    if (hp <= 0 || amount < hp + temp_hp) return null;
+    const { hp, max_hp } = tools.view(t.id);
     if (tools.settings.charms_hurt !== "after" && hp >= max_hp / 4) return null;
     for (const h of holders("rekindling", by && by !== t ? by : null)) {
       const { x, f } = h;
@@ -840,7 +839,7 @@ export function witchcraft(tools: WitchTools) {
   const recall = (x: C): Message | null => {
     const pet = familiarOf(x);
     if (!pet) return message("refusal.no_familiar", { name: x.name });
-    const at = x.position && tools.places({ ...pet, position: x.position, altitude: x.altitude }, 5)[0];
+    const at = x.position && tools.places({ ...pet, position: x.position, altitude: x.altitude }, 5, false)[0];
     if (x.position && !at) return message("refusal.no_room", { name: pet.name });
     pet.defeated = false;
     delete pet.died;

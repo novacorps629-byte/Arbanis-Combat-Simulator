@@ -1158,6 +1158,7 @@ export function ownPart(state, id) {
     wronged: [...new Set([...(c.wronged?.now ?? []), ...(c.wronged?.before ?? [])])],
     ...traitPart(state, c),
     immunities: [...view.defenses.immunities],
+    resistances: [...view.defenses.resistances],
     summoned: Boolean(c.summon),
     // The witch whose curses it hunts, as Crann does with Ill-Wishing.
     huntsFor: view.attacks.some((line) => line.hunts_cursed) ? c.summon?.by ?? null : null,

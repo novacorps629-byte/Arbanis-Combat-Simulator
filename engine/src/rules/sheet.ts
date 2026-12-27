@@ -1889,8 +1889,9 @@ function spellcastingSummary(
 }
 
 /**
- * The spells that come from each spellcasting feature. A source without spellcasting of its own, such
- * as a subclass, gives them through its class. Our addition.
+ * The spells that come from each spellcasting feature. A source without spellcasting of its own gives
+ * them through what it is a part of (a lineage through its species), else through its class (a
+ * subclass). Our addition.
  */
 function spellsGiven(res: Resolution): Map<ActiveSource, Set<string>> {
   const casting = res.sources.filter((src) => src.grants.spellcasting);
@@ -1898,13 +1899,19 @@ function spellsGiven(res: Resolution): Map<ActiveSource, Set<string>> {
   const add = (src: ActiveSource, ids: readonly string[]) => {
     const through =
       casting.find((x) => x === src) ??
+      casting.find(
+        (x) => src.key.startsWith(x.key) && "#+@".includes(src.key.charAt(x.key.length)),
+      ) ??
       casting.find((x) => src.class_id !== null && x.class_id === src.class_id);
     if (through) for (const id of ids) given.get(through)?.add(id);
   };
   for (const src of res.sources) {
     add(src, src.grants.cantrips);
     add(src, src.grants.spells);
-    for (const { casts } of src.grants.resources) add(src, casts?.spells ?? []);
+    for (const { casts } of src.grants.resources) {
+      add(src, casts?.spells ?? []);
+      add(src, casts?.costs?.flatMap(({ spells }) => spells) ?? []);
+    }
   }
   for (const choice of res.choices) {
     if (choice.definition.kind === "spell") add(choice.source, res.contributed(choice));

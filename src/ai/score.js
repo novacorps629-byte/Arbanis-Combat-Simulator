@@ -904,9 +904,10 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   // Crown of Madness: its action goes to a blow against its own side.
   if (does.crowns && scene.standing.some((x) => x !== target && distance(scene.grid, x.space, target.space) <= 10)) sum += control * chance * 1.2 * target.power;
   if (does.pushes && target.near <= 15) sum += control * chance * (does.pushes / 50) * target.power;
-  // Whoever saves again at the end of each turn, as against Slow, is free of it before long.
+  // Whoever saves again at the end of each turn, as against Slow, is free of it before long. Against
+  // Fear it only saves out of its caster's sight.
   const goesOn = (1 + chance + chance * chance) / TURNS;
-  for (const m of hinders) sum += control * chance * (m.repeat_save ? goesOn : 1) * modifierWorth(target, [m], worth(target));
+  for (const m of hinders) sum += control * chance * (m.repeat_save && !m.flees ? goesOn : 1) * modifierWorth(target, [m], worth(target));
   if (does.marks?.includes('advantage_against')) sum += 0.1 * chance * worth(target);
   // Faerie Fire: every attack on it has Advantage, and not only the next one.
   if (does.marks?.includes('outlined') && !target.opened) sum += 0.25 * chance * worth(target);

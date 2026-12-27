@@ -77,6 +77,7 @@ Every command ends with whose choice is next. Then:
 
 ## What it doesn't do
 
+- The Witch follows the build kit rules V4 (`witch_build_kit_rules.md`), at every level. Read an older sheet with those, and leave out what V4 doesn't have.
 - Spells, feats and items that aren't in the SRD 5.2.1 are missing, unless they are Arbanis content. Say so when a player wants to use one, and agree on something else. Don't let it do nothing without a word.
 - Social scenes, traps, travel and ability checks outside a fight are yours.
 - Nothing about your game belongs in the simulator's repository: no sheets, maps, names or notes. Don't change any file there, and don't commit or push anything.

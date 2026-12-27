@@ -46,7 +46,7 @@ This downloads Node.js for Windows, checks that it is the right file, and writes
 
 "Make a new fight" and "Change this fight" on the start page open a screen for the party, the enemies, the map, where everyone starts and how they fight. `src/run/builder.js` does the work, with the same parts as `sim fight` below.
 
-- Anyone on either side can be a character with a sheet, a ready-made character by class, level and subclass, or any creature. Drag them on the map, or use the arrow keys. A place that is taken, a wall or off the map is refused.
+- Anyone on either side can be a character with a sheet, a ready-made character by class, level and subclass (a witch of any tradition too), or any creature. Drag them on the map, or use the arrow keys. A place that is taken, a wall or off the map is refused.
 - A strategy is a tactics profile. Choose one for a side, for all creatures of a kind or for one of them. "Adjust" changes its dials, priorities, targets, healing, distance and flight, and saves it in `profiles` under a name of its own.
 - What doesn't work yet is named before the fight is run.
 - Fights are saved in `setups` with `"source": "the fight screen"`. One that was made there or with `sim fight` can be changed, and another name saves a copy. The playtest fights and the ready strategies are never written over.

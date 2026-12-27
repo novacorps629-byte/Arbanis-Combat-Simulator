@@ -1,0 +1,153 @@
+{
+  "version": 2,
+  "name": "Malefic Witch",
+  "alignment": null,
+  "class_id": "witch",
+  "species_id": "human",
+  "background_id": "sage",
+  "ability_method": "standard_array",
+  "rolled_pool": [],
+  "base_scores": {
+    "str": 8,
+    "dex": 13,
+    "con": 14,
+    "int": 10,
+    "wis": 15,
+    "cha": 12
+  },
+  "background_bonus": {
+    "wis": 2,
+    "con": 1
+  },
+  "choices": {
+    "class:witch:2#subclass": [
+      "malefic-witch"
+    ],
+    "class:witch#equipment": [
+      "a"
+    ],
+    "class:witch#cantrips": [
+      "chill-touch",
+      "vicious-mockery"
+    ],
+    "class:witch:4#feat": [
+      "ability-score-improvement"
+    ],
+    "class:witch#prepared": [
+      "slow",
+      "hypnotic-pattern",
+      "fear",
+      "web",
+      "moonbeam",
+      "spike-growth",
+      "hold-person",
+      "faerie-fire",
+      "hideous-laughter",
+      "bane",
+      "sleep"
+    ],
+    "class:witch#recipes": [
+      "healing-draught",
+      "witchfire-flask",
+      "sour-milk"
+    ],
+    "class:witch:3#recipe_3": [
+      "vigor-broth"
+    ],
+    "class:witch:5#recipe_5": [
+      "spider-silk-flask"
+    ],
+    "class:witch:7#recipe_7": [
+      "warding-tonic"
+    ],
+    "class:witch:2#charms": [
+      "hagstone",
+      "blackthorn"
+    ],
+    "class:witch:5#charm_5": [
+      "iron-nail"
+    ],
+    "creation#languages": [
+      "common-sign-language",
+      "draconic"
+    ],
+    "class:witch#skills": [
+      "deception",
+      "insight"
+    ],
+    "class:witch#curses": [
+      "evil-eye",
+      "heavy-limbs"
+    ],
+    "species:human#size": [
+      "medium"
+    ],
+    "species:human#skillful": [
+      "acrobatics"
+    ],
+    "species:human#versatile": [
+      "alert"
+    ],
+    "feat:magic-initiate@background:sage#spellcasting_ability": [
+      "wis"
+    ],
+    "feat:magic-initiate@background:sage#cantrips": [
+      "fire-bolt",
+      "ray-of-frost"
+    ],
+    "feat:magic-initiate@background:sage#spell": [
+      "magic-missile"
+    ],
+    "background:sage#equipment": [
+      "a"
+    ],
+    "feat:ability-score-improvement@class:witch:4#feat#increase": [
+      "wis",
+      "con"
+    ],
+    "class:witch:4#cantrip_4": [
+      "poison-spray"
+    ],
+    "class:witch:5#curse_5": [
+      "witchs-brand"
+    ]
+  },
+  "levels": [
+    {
+      "class_id": "witch",
+      "hp": null
+    },
+    {
+      "class_id": "witch",
+      "hp": null
+    },
+    {
+      "class_id": "witch",
+      "hp": null
+    },
+    {
+      "class_id": "witch",
+      "hp": null
+    },
+    {
+      "class_id": "witch",
+      "hp": null
+    },
+    {
+      "class_id": "witch",
+      "hp": null
+    }
+  ],
+  "packs": [
+    "srd-corrections",
+    "arbanis"
+  ],
+  "source": "the character screen",
+  "carry": {
+    "studded-leather-armor": 1,
+    "potion-of-healing": 2,
+    "healing-draught": 2,
+    "witchfire-flask": 1,
+    "spider-silk-flask": 1
+  }
+}

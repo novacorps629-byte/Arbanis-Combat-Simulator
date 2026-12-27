@@ -1,0 +1,16 @@
+{
+  "id": "proud-dragon",
+  "name": "Proud dragon",
+  "type": "profile",
+  "source": "the simulator",
+  "sayAs": ["proud dragon"],
+  "priorities": { "control": 3, "protect": 1, "heal": 2, "survive": 3, "kill": 5 },
+  "focusFire": 0.7,
+  "target": ["most-dangerous", "wounded"],
+  "aggression": 0.5,
+  "retreat": { "whenHpBelow": 0.2, "whenLeaderFalls": false },
+  "spending": 0.9,
+  "teamwork": 0.3,
+  "cunning": 0.9,
+  "rules": []
+}

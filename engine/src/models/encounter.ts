@@ -1133,6 +1133,10 @@ export const PendingSchema = z.object({
       d20: z.int().optional(),
       /** What the rest of a hit should do on average, for a die that would go on top of it. */
       expects: z.int().optional(),
+      /** The conditions a failed save would bring (our addition, P34). */
+      against: z.array(z.string()).optional(),
+      /** And the damage it would do on average. */
+      deals: z.number().optional(),
     })
     .optional(),
 });

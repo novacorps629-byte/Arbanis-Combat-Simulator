@@ -2,7 +2,7 @@
   "id": "witch",
   "name": "Witch",
   "source": "arbanis",
-  "description": "Allen's witch, from the build kit (witch_build_kit_rules.md V4, 25 December 2026), at levels 1 to 20. The spells that aren't in the SRD are our own summaries.",
+  "description": "Allen's witch, from the build kit rules, version 4 (25 December 2026), at levels 1 to 20. The spells that aren't in the SRD are our own summaries.",
   "primary_abilities": [
     "wis"
   ],

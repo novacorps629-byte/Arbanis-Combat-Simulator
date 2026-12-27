@@ -460,7 +460,7 @@ function find() {
 function drawSheets() {
   const here = now.setup.sides.flatMap(({ members }) => members.map(({ use }) => use));
   $('sheets').innerHTML = `${parts.party.some((id) => !here.includes(id)) ? '<button data-sheet="">The usual party</button>' : ''}${parts.characters
-    .map(({ id, name, level, class: kind }) => `<button data-sheet="${esc(id)}"${here.includes(id) ? ' disabled' : ''}>${esc(name)}, level ${level} ${esc(kind)}</button>`).join('')}`;
+    .map(({ id, name, level, classes: kind }) => `<button data-sheet="${esc(id)}"${here.includes(id) ? ' disabled' : ''}>${esc(name)}, level ${level} ${esc(kind)}</button>`).join('')}`;
 }
 function drawSubclasses() {
   const { subclasses, subclassFrom } = parts.classes.find(({ id }) => id === $('class').value);
@@ -655,6 +655,9 @@ addEventListener('beforeunload', (e) => { if (isChanged) e.preventDefault(); });
   // The paste screen sends a creature that was just saved.
   const [, who] = /^add=([a-z0-9-]+)$/.exec(id) ?? [];
   if (who) change(() => ({ do: 'add', side: 1, who: { use: who } }));
+  // And the map page a map.
+  const [, map] = /^map=([a-z0-9-]+)$/.exec(id) ?? [];
+  if (map) change(() => ({ do: 'map', map }));
 })().catch(complain);
 }
 </script>

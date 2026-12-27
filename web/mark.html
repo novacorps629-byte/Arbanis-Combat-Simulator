@@ -8,6 +8,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e9ecf1);--soft:light-dark(#565d69,#a4acb8);--line:light-dark(#d4d8df,#2e3541);--panel:light-dark(#f3f5f8,#181d25);--ours:light-dark(#0b4f8a,#5aa9ea);--on:light-dark(#fff,#0f1217);--ground:light-dark(#fbfbfa,#141922)}
 *{box-sizing:border-box;min-width:0}
+a{color:var(--ours)}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 main{max-width:1500px;margin:auto;padding:16px max(16px,2vw) 48px}
@@ -65,6 +66,7 @@ label{font-size:14px}
 <div class="work">
 <div class="side">
   <section class="setup">
+    <p id="home" hidden style="margin-bottom:8px"><a href="/">Back to the start page</a></p>
     <h2>1. Picture</h2>
     <div class="row">
       <label>The map's picture <input type="file" id="picture" accept="image/*"></label>
@@ -113,6 +115,7 @@ label{font-size:14px}
       <label>Name of the map <input id="name" maxlength="60" placeholder="Old Barn"></label>
       <label>Light <select id="light"><option>bright</option><option>dim</option><option>dark</option></select></label>
       <button id="save" class="main">Save map</button>
+      <button id="use" hidden>Make a fight on it</button>
       <button id="copy" hidden>Copy the map as text</button>
     </div>
     <p id="saveNote" class="soft" role="status" style="margin-top:8px;white-space:pre-line;overflow-wrap:anywhere"></p>
@@ -120,7 +123,7 @@ label{font-size:14px}
   </section>
 </div>
 <div class="stage">
-  <p id="status" role="status">Choose a picture to begin.</p>
+  <p id="status" role="status">Choose a picture to begin, or draw on the empty grid.</p>
   <div class="row zoom" style="margin-bottom:10px">
     <button id="undo" disabled>Undo</button>
     <button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button>
@@ -318,10 +321,12 @@ function squaresAround([x, y], wide, [w, h]) {
   return names;
 }
 
-/** The squares joined to this one that have the same mark of a kind, or none. Walls and trees stop it. */
+/** The squares joined to this one that have the same mark of a kind, or none. Walls, windows, doors and trees stop it. */
 function areaOf(map, kind, name, [w, h]) {
   const kept = markOn(map, kind, name);
-  const walls = map.walls.filter(({ blocks }) => blocks.includes('sight'));
+  // The lines around a tree are part of it, so they don't keep one tree from the next.
+  const ofTrees = kind === 'trees' ? (map.squares.trees ?? []).flatMap(treeEdges) : [];
+  const walls = [...map.walls.filter((wall) => wall.blocks.includes('sight') || (isTall(wall) && !ofTrees.some((edge) => isSameLine(wall, edge)))), ...map.doors];
   const side = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   const meets = (a, b) => walls.some(({ from, to }) => side(a, b, from) * side(a, b, to) <= 0 && side(from, to, a) * side(from, to, b) <= 0);
   const found = new Set([name]);
@@ -883,6 +888,9 @@ async function openWaiting() {
   $('light').value = saved.light ?? 'bright';
   undo = [];
   isSaved = true;
+  clearSaved();
+  // One of the simulator's own maps can be fought on straight away.
+  $('use').hidden = !(inApp && openId);
   drawGround();
   fit();
   keepDraft();
@@ -898,7 +906,8 @@ $('new').addEventListener('click', () => {
   drawGround();
   fit();
   keepDraft();
-  say('Choose a picture to begin.');
+  say('Choose a picture to begin, or draw on the empty grid.');
+  clearSaved();
 });
 $('open').addEventListener('change', async ({ target }) => {
   const [file] = target.files;
@@ -948,39 +957,80 @@ function readDraft() {
 }
 
 // --- saving ---
-// As a page in Claude it keeps maps with the page, where Claude can read them. Opened as a file it saves a file.
-const canStore = Boolean(window.claude?.use);
-const store = canStore ? Promise.all(['db', 'assets'].map((name) => window.claude.use(name))).then(([db, assets]) => (db && assets ? { db, assets } : null), () => null) : Promise.resolve(null);
+// Inside the simulator it saves straight into it. As a page in Claude it keeps maps with the page, where
+// Claude can read them. Opened as a file it saves a file.
+const inApp = location.pathname === '/mark';
+const canStore = inApp || Boolean(window.claude?.use);
+const store = inApp ? Promise.resolve({ app: true }) : canStore ? Promise.all(['db', 'assets'].map((name) => window.claude.use(name))).then(([db, assets]) => (db && assets ? { db, assets } : null), () => null) : Promise.resolve(null);
 let openId = null, busy = false;
 const tellSave = (words) => { $('saveNote').textContent = words; };
+/** What was said about the last map that was saved isn't about this one. */
+function clearSaved() {
+  tellSave('');
+  for (const id of ['use', 'copy', 'text']) $(id).hidden = true;
+}
+/** Asks the simulator, when the page is open inside it. */
+async function ask(path, body) {
+  let response;
+  try {
+    response = await fetch(path, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  } catch {
+    throw new Error('The simulator isn\'t running any more. Double-click "Start Arbanis" again, and keep this page open.');
+  }
+  const answer = await response.json();
+  if (!response.ok) throw Object.assign(new Error(answer.problem), { status: response.status });
+  return answer;
+}
 
 function blobOf(data) {
   const [, type, body] = /^data:([^;]+);base64,(.*)$/s.exec(data);
   return new Blob([Uint8Array.from(atob(body), (c) => c.charCodeAt(0))], { type });
 }
 async function fromStore(asset) {
-  const answer = await fetch(`/_blob/${asset}`);
+  const answer = await fetch(`/${inApp ? 'map-picture' : '_blob'}/${asset}`);
   if (!answer.ok) throw new Error('The picture of this map can\'t be loaded. Try again.');
   return { ...await loadPicture(await read(await answer.blob(), 'readAsDataURL')), asset };
 }
-async function listSaved(db) {
-  const { docs } = await db.collection('maps').get();
-  $('kept').hidden = !docs.length;
-  $('saved').replaceChildren(new Option('Choose a map', ''), ...docs.map((doc) => new Option(doc.data().name, doc.id)));
+async function listSaved({ app, db }) {
+  const maps = app ? (await ask('/api/maps')).maps : (await db.collection('maps').get()).docs.map((doc) => ({ id: doc.id, name: doc.data().name }));
+  $('kept').hidden = !maps.length;
+  $('saved').replaceChildren(new Option('Choose a map', ''), ...maps.map(({ id, name }) => new Option(name, id)));
   $('saved').value = openId ?? '';
 }
 $('saved').addEventListener('change', async ({ target }) => {
   const id = target.value;
   if (!id) return;
   try {
-    const { db } = await store;
-    const kept = (await db.doc(`maps/${id}`).get()).data();
-    waiting = { id, saved: JSON.parse(kept.map), picture: () => (kept.picture ? fromStore(kept.picture) : null) };
+    const { app, db } = await store;
+    const kept = app ? null : (await db.doc(`maps/${id}`).get()).data();
+    const saved = app ? await ask(`/api/map/${id}`) : JSON.parse(kept.map);
+    const asset = app ? saved.picture && id : kept.picture;
+    waiting = { id, saved, picture: () => (asset ? fromStore(asset) : null) };
     await openWaiting();
   } catch (error) { say(error.message); } finally { target.value = openId ?? ''; }
 });
 
-async function saveHere({ db, assets }, map) {
+/** Saves the map in the simulator, for any fight. */
+async function saveInApp(map) {
+  const [what, used] = [`save ${map.id}`, picture];
+  tellSave('Saving. Keep this page open.');
+  try {
+    await ask('/api/map/save', { map, replace: openId === map.id || asked === what });
+  } catch (error) {
+    if (error.status !== 409) throw error;
+    // There is one of that name already. A second press replaces it.
+    asked = what;
+    tellSave(error.message);
+    return false;
+  }
+  asked = '';
+  if (used) used.asset = map.id;
+  openId = map.id;
+  await listSaved({ app: true }).catch(() => {});
+  return true;
+}
+async function saveHere({ app, db, assets }, map) {
+  if (app) return saveInApp(map);
   const used = picture;
   const doc = db.doc(`maps/${map.id}`);
   if (openId !== map.id && (await doc.get()).exists
@@ -990,7 +1040,7 @@ async function saveHere({ db, assets }, map) {
   const { data: _, ...shown } = map.picture ?? {};
   await doc.set({ name: map.name, map: JSON.stringify({ ...map, ...(map.picture && { picture: shown }) }), picture: used?.asset ?? null, savedAt: new Date().toISOString() });
   openId = map.id;
-  await listSaved(db).catch(() => {});
+  await listSaved({ db }).catch(() => {});
   return true;
 }
 function saveFile(map) {
@@ -1023,15 +1073,16 @@ $('save').addEventListener('click', async () => {
     if (here) {
       if (!await saveHere(here, map)) return;
       isSaved = JSON.stringify(marks) === before;
-      tellSave(`${map.name} is saved.${leftOut} Tell Claude in the chat who fights on it.`);
+      $('use').hidden = !inApp;
+      tellSave(inApp ? `${map.name} is saved, and is in the list of maps for every fight.${leftOut}` : `${map.name} is saved.${leftOut} Tell Claude in the chat who fights on it.`);
     } else {
       saveFile(map);
       // The page can't see whether the browser kept the file. Some viewers inside apps don't.
       isSaved = true;
       $('copy').hidden = false;
       tellSave([
-        `${map.id}.json should now be in your downloads, with the picture inside it.${leftOut}`,
-        'If there is no such file, press "Copy the map as text", paste it to Claude, and send the picture with it.',
+        `${map.id}.json should now be in your downloads${map.picture ? ', with the picture inside it' : ''}.${leftOut}`,
+        `If there is no such file, press "Copy the map as text" and paste it to Claude${map.picture ? ', and send the picture with it' : ''}.`,
         'Give the file to Claude and say who fights, or in the simulator\'s folder run:',
         `node bin/sim.js import-map "path to ${map.id}.json"`,
         `node bin/sim.js fight "four level 5 characters against three ogres" --map ${map.id}`,
@@ -1039,10 +1090,12 @@ $('save').addEventListener('click', async () => {
     }
     keepDraft();
   } catch (error) {
+    if (inApp) { tellSave(`The map isn't saved: ${error.message}`); return; }
     $('copy').hidden = false;
     tellSave(`The map isn't saved: ${error.message} Try again, or press "Copy the map as text" and paste it to Claude.`);
   } finally { busy = false; $('save').disabled = false; }
 });
+$('use').addEventListener('click', () => { location.href = `/fight#map=${openId}`; });
 $('copy').addEventListener('click', async () => {
   const ready = readyMap();
   if (!ready) return;
@@ -1052,12 +1105,12 @@ $('copy').addEventListener('click', async () => {
   const words = JSON.stringify(map);
   try {
     await navigator.clipboard.writeText(words);
-    tellSave('The map is copied. Paste it to Claude, and send the picture with it.');
+    tellSave(`The map is copied. Paste it to Claude${map.picture ? ', and send the picture with it' : ''}.`);
   } catch {
     $('text').hidden = false;
     $('text').value = words;
     $('text').select();
-    tellSave('Copy all of the text below and paste it to Claude. Send the picture with it.');
+    tellSave(`Copy all of the text below and paste it to Claude.${map.picture ? ' Send the picture with it.' : ''}`);
   }
 });
 for (const id of ['name', 'light']) $(id).addEventListener('change', () => { isSaved = false; keepDraft(); });
@@ -1086,7 +1139,9 @@ async function start() {
   fit();
   const here = await store;
   if (!here) return;
-  listSaved(here.db).catch(() => {});
+  $('home').hidden = !inApp;
+  $('use').hidden = !(inApp && openId);
+  listSaved(here).catch(() => {});
   if (!isWorthIt || !draft.asset || picture) return;
   try {
     const found = await fromStore(draft.asset);

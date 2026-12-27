@@ -174,6 +174,7 @@ const SIZE_LINE = /^[\s>#*_-]*(?:Tiny|Small|Medium|Large|Huge|Gargantuan)\b/i;
 export function fillIn({ text, fill }) {
   const given = Object.keys(MISSING).map((id) => [id, tidy(Object(fill)[id])]).filter(([, value]) => value);
   if (typeof text !== 'string' || !given.length) refuse('Fill in at least one of them.');
+  for (const [id, value] of given) if (['armor_class', 'hit_points'].includes(id) && !/^\+?0*[1-9]/.test(value)) refuse(`${MISSING[id].name} has to start with a whole number, 1 or more, such as ${MISSING[id].example}.`);
   const line = (id) => given.filter(([key]) => key === id).map(([, value]) => MISSING[id].line(value));
   const lines = text.split(/\r?\n/);
   const isThere = (x) => x.trim() !== '';
@@ -249,7 +250,7 @@ export async function readCreature(sent, content, root) {
     name: monster.name,
     kind: isWhole ? `${monster.size} ${monster.creature_type}${monster.alignment ? `, ${monster.alignment}` : ''}` : '',
     numbers: isWhole ? numbersOf(monster) : [],
-    abilities: Object.entries(ABILITIES).map(([id, title]) => ({ name: title, score: monster.abilities?.[id] ?? null, save: monster.saving_throws?.[id] === undefined ? '' : signed(monster.saving_throws[id]) })),
+    abilities: Object.entries(ABILITIES).map(([id, title]) => ({ name: title, score: monster.abilities?.[id] ?? null, modifier: monster.abilities?.[id] === undefined ? '' : signed(engine.abilityModifier(monster.abilities[id])), save: monster.saving_throws?.[id] === undefined ? '' : signed(monster.saving_throws[id]) })),
     sections: isWhole ? abilitiesOf(monster, unfinished, content.catalog.spells) : [],
     // Such as Lair Actions, which aren't kept with the creature's other abilities.
     apart: unfinished.filter(({ section }) => !known.has(section)).map(({ name }) => name),

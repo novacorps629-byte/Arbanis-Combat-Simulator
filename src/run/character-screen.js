@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import * as engine from '../../engine/dist/index.js';
 import { itemOf, itemTitle, unattuned, withGear } from '../rules/gear.js';
 import { fillHero } from './heroes.js';
-import { listing, slug } from './names.js';
+import { classesOf, listing, slug } from './names.js';
 import { HOME } from './quick.js';
 import { asSaved } from './request.js';
 import { unfinishedOfCharacter } from './unfinished.js';
@@ -173,8 +173,7 @@ export function partsOfCharacter(content) {
       name: raw.name,
       level: (raw.levels?.length ?? 0) + 1,
       classId: raw.class_id,
-      className: cls?.name ?? raw.class_id,
-      subclassName: sub?.name ?? null,
+      classNames: classesOf(raw, catalog),
       speciesName: sp?.name ?? null,
       isOwn: isOwnCharacter(raw),
       isArbanis: Boolean((cls && cls.source !== 'srd-5.2.1') || (sub && sub.source !== 'srd-5.2.1')),
@@ -629,6 +628,7 @@ export function viewCharacter(build, carry, content, notes = []) {
     carry,
     notes,
     level,
+    classNames: classesOf(build, catalog),
     levels: build.levels.map((l, i) => ({
       level: i + 2,
       classId: l.class_id,
@@ -779,6 +779,10 @@ export function saveCharacter({ build: rawBuild, carry: rawCarry, name: given, f
       refuse(`There is already a saved character called "${existing.name}". Give this one another name, or open "${existing.name}" to change it.`);
     }
   }
+
+  // One that came with the simulator can have a file of another name: Ailsa's is "ailsa-kit".
+  const namesake = id === from ? undefined : [...content.characters.values()].find((x) => !isOwnCharacter(x) && slug(x.name) === id);
+  if (namesake) refuse(`"${namesake.name}" came with the simulator. Save your character under another name, so that you can tell them apart.`);
 
   build = builder.setName(build, catalog, cleanName).build;
   const ev = engine.evaluate(build, catalog);

@@ -151,7 +151,15 @@ function resolveMundaneId(input, catalog) {
   return null;
 }
 
+/** The item that a sheet names, also when it names several: "Arrows", "Potions of Healing". */
 function resolveItem(written, catalog) {
+  const found = resolveOneItem(written, catalog);
+  if (!found.missing) return found;
+  const single = String(written).replace(/^([^(]*?[^s\s(])s\b/i, '$1');
+  return single === written ? found : resolveOneItem(single, catalog);
+}
+
+function resolveOneItem(written, catalog) {
   if (typeof written !== 'string' || !written.trim()) return { missing: true };
   const raw = written.trim();
 
@@ -255,6 +263,8 @@ function resolveUse(input, uses) {
     ?? uses.find((u) => plainly(u.name) === p)
     ?? uses.find((u) => u.key.split(':').at(-1) === s)
     ?? uses.find((u) => plainly(u.name.replace(/\s*\([^)]*\)\s*$/, '')) === p)
+    // "Hunter's Mark", for "Favored Enemy (free Hunter's Mark)".
+    ?? uses.find((u) => plainly(/\(free ([^)]*)\)$/.exec(u.name)?.[1] ?? '') === p)
     ?? null
   );
 }
@@ -777,6 +787,16 @@ function itemKeyForSheet(inst, catalog) {
   return magic.name;
 }
 
+/** The ids of all that a build has: what was chosen, and what its class, species and the like give. */
+function placedIn(build, catalog, counts = () => true) {
+  const res = engine.resolve(build, catalog);
+  return new Set([
+    ...res.choices.filter(counts).flatMap((c) => res.selected(c)),
+    ...res.sources.flatMap(({ grants }) => [...grants.skills, ...grants.cantrips, ...grants.spells]),
+    ...res.featSources().map(({ feat }) => feat.id),
+  ]);
+}
+
 // --- Public API -------------------------------------------------------------------------------
 
 /**
@@ -786,14 +806,15 @@ function itemKeyForSheet(inst, catalog) {
  * @returns {{
  *   id: string, name: string,
  *   build: object|null, state: object|null,
- *   filled: string[], missing: { kind: string, name: string }[],
+ *   filled: string[], missing: { kind: string, name: string, why?: string }[],
  *   differs: { what: string, sheet: number, simulator: number }[], problems: string[],
  * }} `build` is an engine build that createFight takes as a character, with "packs" as saveCharacter
  *   has them. `state` is its play state, for the `carried` of createFight.
  *   `filled` says which choices the sheet left open and what was chosen for them.
- *   `missing` is what the simulator doesn't have, such as a homebrew item or a spell that isn't in the
+ *   `missing` is what the character doesn't get: what the simulator doesn't have, such as a homebrew item or a spell that isn't in the
  *   SRD (`kind` is "spell", "item", "feat", "species"...). Those are left out, and are no problem,
- *   unless there is no character without them: the class, the species or the background.
+ *   unless there is no character without them: the class, the species or the background. `why` is there
+ *   for what the simulator does have, but this character has no room for or can't take
  *   `differs` is where the numbers don't agree with `expect`.
  *   `problems` say in plain words why there is no character, all of them at once. Then `build` and
  *   `state` are null. A key that isn't in the format is a problem too, so that no typing error is lost
@@ -1385,7 +1406,10 @@ export function readSheet(sheet, content) {
     }
 
     // 8. Spellbook & Savant choices.
-    const bookWanted = sheet.spellbook !== undefined ? wantedSpellbook : wantedPrepared;
+    // A book can hold more than the levels give, copied from others. Those that are prepared go in first.
+    const bookWanted = sheet.spellbook !== undefined
+      ? wantedSpellbook.toSorted((a, b) => wantedPrepared.includes(b) - wantedPrepared.includes(a))
+      : wantedPrepared;
     if (stepApply((c) => c.definition.kind === 'spell' && SPELLBOOK_CHOICE_IDS.has(c.definition.id), bookWanted)) {
       progressed = true;
     }
@@ -1558,6 +1582,7 @@ export function readSheet(sheet, content) {
   let state = engine.parseState({ starting_equipment: true });
 
   // 5a. Items
+  const worn = []; // what is worn or held, with what it became in the state
   for (const entry of rawItems) {
     const resItem = resolveItem(entry.item, catalog);
     if (resItem.missing) {
@@ -1586,6 +1611,7 @@ export function readSheet(sheet, content) {
     if (entry.worn === true) {
       try {
         state = engine.applyAction(build, state, catalog, { type: 'equip', id: added.id, equipped: true }).state;
+        worn.push({ id: added.id, name: entry.item });
       } catch (error) {
         problems.push(error instanceof engine.PlayError ? error.messages.join(' ') : error.message);
       }
@@ -1617,6 +1643,11 @@ export function readSheet(sheet, content) {
         }
       }
     }
+  }
+
+  // The engine takes off what can't be worn along with something later in the list.
+  for (const { id: its, name: what } of worn) {
+    if (!state.inventory.some((x) => x.id === its && x.equipped)) problems.push(`"${what}" can't be worn together with the rest. Leave out "worn" where it is only carried.`);
   }
 
   // 5b. Long-Rest default for Heroic Inspiration (Human Resourceful, Luck Blade), overridden by now.inspiration.
@@ -1836,6 +1867,41 @@ export function readSheet(sheet, content) {
     if (Array.isArray(nowIn.foretold) && nowIn.foretold.every((d) => isInt(d) && d >= 1 && d <= 20)) {
       state = engine.parseState({ ...state, foretold: [...nowIn.foretold] });
     }
+  }
+
+  // What the simulator knows, but found no place for. Without this it would be gone without a word.
+  const placed = placedIn(build, catalog);
+  const tell = (kind, names, table) => {
+    for (const raw of Array.isArray(names) ? names : []) {
+      if (typeof raw !== 'string') continue;
+      const found = kind === 'feat' ? resolveFeat(raw, catalog)?.feat : resolveInTable(raw, table);
+      if (found && !placed.has(found.id)) missing.push({ kind, name: raw, why: "this character can't have it, or has no room for it" });
+    }
+  };
+  tell('skill', sheet.skills, SKILL_TABLE);
+  tell('feat', sheet.feats);
+  tell('spell', sheet.cantrips, catalog.spells);
+  tell('spell', sheet.spellbook, catalog.spells);
+  // A spell that is only in the book isn't prepared, and one that isn't in it either is told once.
+  const ready = placedIn(build, catalog, (c) => !SPELLBOOK_CHOICE_IDS.has(c.definition.id));
+  for (const raw of sheet.prepared ?? []) {
+    const found = resolveInTable(raw, catalog.spells);
+    if (found && !ready.has(found.id) && !missing.some((m) => m.name === raw)) missing.push({ kind: 'prepared spell', name: raw, why: "this character can't have it, or has no room for it" });
+  }
+  const chosen = (kind) => new Set(engine.resolve(build, catalog).choices.filter((c) => c.definition.kind === kind).flatMap((c) => build.choices[c.key] ?? []));
+  for (const [kind, key, table, what] of [['expertise', 'expertise', SKILL_TABLE, 'expertise'], ['weapon_mastery', 'masteries', catalog.weapons, 'weapon mastery']]) {
+    const has = chosen(kind);
+    for (const raw of sheet[key] ?? []) {
+      const found = resolveInTable(raw, table);
+      if (found && !has.has(found.id)) missing.push({ kind: what, name: raw, why: "this character can't have it, or has no room for it" });
+    }
+  }
+  for (const raw of wantedChoseRaw) {
+    const isTold = matchedChoseRaw.has(raw) || missing.some((m) => m.name.toLowerCase() === raw.trim().toLowerCase());
+    if (!isTold && !placed.has(slug(raw))) missing.push({ kind: 'choice', name: raw, why: "this character can't have it, or has no room for it" });
+  }
+  if (sheet.forms?.length && druidLevel < 2) {
+    for (const raw of sheet.forms) missing.push({ kind: 'form', name: raw, why: 'only a Druid of level 2 or higher has Wild Shape' });
   }
 
   // --- Phase 6: Final legality evaluation & expect comparison --------------------------------

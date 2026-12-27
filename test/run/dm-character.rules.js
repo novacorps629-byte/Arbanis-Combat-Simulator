@@ -688,4 +688,68 @@ describe('P44 part c: characters from a dungeon master sheet', () => {
     assert.ok(wiz5.state.inventory.some((i) => i.item === 'spell-scroll' && i.variant === 'fireball'));
     assert.ok(wiz5.state.inventory.some((i) => i.item === 'weapon-1' && i.base === 'quarterstaff' && i.equipped));
   });
+
+  const wizard = {
+    name: 'Ada Quill', class: 'Wizard', level: 3, subclass: 'Evoker', species: 'Human', background: 'Sage',
+    scores: { str: 8, dex: 12, con: 14, int: 17, wis: 14, cha: 10 },
+  };
+  const fighter = {
+    name: 'Bo Harrow', class: 'Fighter', level: 3, subclass: 'Champion', species: 'Human', background: 'Soldier',
+    scores: { str: 17, dex: 14, con: 15, int: 8, wis: 12, cha: 10 },
+  };
+
+  it('says what the simulator knows but the character has no room for', () => {
+    const left = (sheet) => {
+      const res = readSheet(sheet, content);
+      assert.deepEqual(res.problems, []);
+      return res.missing.map(({ kind, name, why }) => `${kind}: ${name}${why ? '' : ' (not known)'}`);
+    };
+    assert.deepEqual(left({ ...wizard, prepared: ['Fireball', 'Mage Armor'] }), ['prepared spell: Fireball']);
+    assert.deepEqual(left({ ...wizard, skills: ['Arcana', 'History', 'Insight', 'Investigation', 'Acrobatics', 'Stealth'] }), ['skill: Stealth']);
+    assert.deepEqual(left({ ...fighter, cantrips: ['Fire Bolt'], feats: ['Alert', 'Tough'], expertise: ['Athletics'], forms: ['Wolf'] }), [
+      'feat: Tough', 'spell: Fire Bolt', 'expertise: Athletics', 'form: Wolf',
+    ]);
+    assert.deepEqual(left({ ...fighter, masteries: ['Longsword', 'Greatsword', 'Longbow', 'Dagger'], chose: ['Defense', 'Agonizing Blast'] }), [
+      'weapon mastery: Dagger', 'choice: Agonizing Blast',
+    ]);
+    // Seven more than a level 3 Wizard with this feat can prepare: each that is left out is named.
+    const many = ['Magic Missile', 'Mage Armor', 'Sleep', 'Shield', 'Burning Hands', 'Thunderwave', 'Fog Cloud', 'Detect Magic', 'Identify', 'Hold Person', 'Web'];
+    const res = readSheet({ ...wizard, prepared: many }, content);
+    const has = new Set(Object.entries(res.build.choices).filter(([key]) => /#(prepared|spell)$/.test(key)).flatMap(([, ids]) => ids));
+    const idOf = (name) => name.toLowerCase().replaceAll(' ', '-');
+    assert.deepEqual(res.missing.map((m) => m.name).toSorted(), many.filter((name) => !has.has(idOf(name))).toSorted());
+    assert.ok(res.missing.length >= 4);
+  });
+
+  it('keeps what is prepared in a spellbook with more spells than the levels give', () => {
+    const book = ['Shield', 'Magic Missile', 'Sleep', 'Grease', 'Thunderwave', 'Fog Cloud', 'Detect Magic', 'Find Familiar', 'Disguise Self'];
+    const res = readSheet({
+      name: 'Orm Copyist', class: 'Wizard', level: 2, species: 'Orc', background: 'Soldier',
+      scores: { str: 8, dex: 14, con: 16, int: 15, wis: 12, cha: 10 },
+      spellbook: book, prepared: ['Disguise Self', 'Shield', 'Magic Missile', 'Sleep', 'Grease'],
+    }, content);
+    assert.deepEqual(res.problems, []);
+    assert.deepEqual(res.build.choices['class:wizard#prepared'].toSorted(), ['disguise-self', 'grease', 'magic-missile', 'shield', 'sleep']);
+    assert.equal(res.missing.length, 1, 'eight fit, and the ninth is named');
+    assert.ok(!['Disguise Self', 'Shield', 'Magic Missile', 'Sleep', 'Grease'].includes(res.missing[0].name));
+  });
+
+  it('reads several of an item, and a free casting by the name of its spell', () => {
+    const res = readSheet({
+      name: 'Fen Reed', class: 'Ranger', level: 3, subclass: 'Hunter', species: 'Elf', background: 'Soldier',
+      scores: { str: 14, dex: 17, con: 14, int: 10, wis: 15, cha: 8 },
+      items: [{ item: 'Arrows', count: 19 }, { item: 'Daggers', count: 2 }, { item: 'Potions of Healing', count: 3 }, { item: 'Pebbles' }],
+      now: { uses: { "Hunter's Mark": 1 } },
+    }, content);
+    assert.deepEqual(res.problems, []);
+    assert.deepEqual(res.state.inventory.map((x) => [x.item, x.qty]), [['arrow', 19], ['dagger', 2], ['potion-of-healing', 3]]);
+    assert.deepEqual(res.missing, [{ kind: 'item', name: 'Pebbles' }]);
+    assert.equal(sheetNow(res.build, res.state, catalog).now.uses["Favored Enemy (free Hunter's Mark)"], 1);
+  });
+
+  it('does not take off armor without a word', () => {
+    const res = readSheet({ ...fighter, items: [{ item: 'Chain Mail', worn: true }, { item: 'Leather Armor', worn: true }] }, content);
+    assert.equal(res.build, null);
+    assert.deepEqual(res.problems, ['"Chain Mail" can\'t be worn together with the rest. Leave out "worn" where it is only carried.']);
+  });
 });

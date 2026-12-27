@@ -158,7 +158,7 @@ function character([file], options, { folder, content }) {
   writeJson(fileOf(folder, 'characters', made.id), sheet);
   const lines = [
     ...made.differs.map(({ what, sheet: theirs, simulator }) => `CHECK: ${what} is ${theirs} on the sheet, and ${simulator} here.`),
-    ...made.missing.map(({ kind, name }) => `Not in the simulator, so left out: ${name} (${kind}).`),
+    ...made.missing.map(({ kind, name, why }) => (why ? `CHECK: ${name} (${kind}) is left out: ${why}.` : `Not in the simulator, so left out: ${name} (${kind}).`)),
     ...made.filled.map((text) => `Chosen by the computer: ${text}.`),
   ];
   return {
@@ -417,7 +417,9 @@ async function savePicture(svg, file) {
       const browser = await chromium.launch();
       try {
         const page = await browser.newPage({ deviceScaleFactor: 2 });
-        await page.setContent(`<body style="margin:0;display:inline-block">${svg}</body>`);
+        // As wide as the drawing counts on: an iPhone's screen, or more for a wide map.
+        const squares = Number(/viewBox="\S+ \S+ (\S+)/.exec(svg)?.[1] ?? 0) / 40;
+        await page.setContent(`<body style="margin:0;width:${Math.ceil(Math.max(393, squares * 21))}px">${svg}</body>`);
         mkdirSync(join(base, '..'), { recursive: true });
         await page.locator('svg').first().screenshot({ path: `${base}.png` });
         return `${base}.png`;

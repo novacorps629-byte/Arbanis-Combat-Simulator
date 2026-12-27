@@ -318,3 +318,48 @@ test('The Whisperer: 50 Hit Points a turn, and what was done before the fight', 
   assert.equal(roll(plain.events, 'save', 'weak'), undefined);
   assert.throws(() => fightSettings({ 'whisperer.fewer': 7 }));
 });
+
+// --- walls (SRD p. 179: Total Cover can't be targeted directly) ------------------------------------
+
+/** The open field with a stone wall between two columns, from its top to its bottom. */
+const walled = (column) => {
+  const field = from.maps.get('open-field-20x12');
+  const id = `wall-at-${column}`;
+  from.maps.set(id, { ...field, id, walls: [{ from: [column, 0], to: [column, 12], blocks: ['move', 'sight'] }] });
+  return { map: id };
+};
+
+test('Mercy and the calls on one creature don\'t reach through a wall', () => {
+  const mercy = (more) => {
+    const dying = change(fight(['undead-champion A1'], ['halvard H1', 'weak H3'], more), (copy) => {
+      Object.values(copy.characters)[0].state.hp.current = 0;
+    });
+    return calls(after(dying), 'Mercy').length;
+  };
+  assert.deepEqual([mercy(), mercy(walled(3))], [1, 0]);
+  for (const [who, name] of [
+    ['old-vampire', 'Payment Due'],
+    ['whispering-shadow', "You Know I'm Right"],
+    ['waking-elder-dragon-red', 'Why Did You Come?'],
+  ]) {
+    const aims = (more) => calls(after(fight([`${who} A1`], ['weak H3'], more)), name).filter(({ target }) => target === 'weak').length;
+    assert.ok(aims() > 0 && aims(walled(5)) === 0, name);
+  }
+});
+
+test('"Go Back", Radiant Burst and The Offer stop at a wall', () => {
+  const back = (more) => {
+    const start = after(fight(['waking-elder-dragon-red A5'], ['weak E6', 'strong E8'], more));
+    const way = calls(start, '"Go Back"')[0];
+    return way ? hurtBy(taking(start, way).events) : 0;
+  };
+  assert.ok(back() > 0 && back(walled(4)) === 0);
+  for (const [who, name] of [['undead-champion', 'Radiant Burst'], ['whispering-shadow', 'The Offer']]) {
+    const hurt = (more) => {
+      const start = standing(fight([`${who} A1`], ['weak F1'], more), who);
+      const way = uses(start, name)[0];
+      return way ? hurtBy(taking(start, way).events) : 0;
+    };
+    assert.ok(hurt() > 0 && hurt(walled(4)) === 0, name);
+  }
+});

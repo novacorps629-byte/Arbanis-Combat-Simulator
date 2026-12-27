@@ -5,7 +5,7 @@
   "description": "One of three archmages: the one who steps in front of others. From the sheets Allen approved on 26 December 2026.",
   "size": "Small",
   "creature_type": "Humanoid (Halfling, Wizard)",
-  "alignment": "Neutral",
+  "alignment": "Neutral Good",
   "armor_class": 17,
   "initiative": 7,
   "hit_points": 170,
@@ -46,7 +46,7 @@
   "passive_perception": 16,
   "languages": "Common, Elvish, plus four other languages",
   "cr": "12",
-  "xp": 8000,
+  "xp": 8400,
   "proficiency_bonus": 4,
   "multiattack": 4,
   "traits": [

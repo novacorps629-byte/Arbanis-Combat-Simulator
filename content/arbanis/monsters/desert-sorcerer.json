@@ -92,7 +92,7 @@
     },
     {
       "name": "Spellcasting",
-      "text": "The sorcerer casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 18): At Will: Detect Magic, Mage Hand. 2/Day Each: Dispel Magic, Misty Step. 1/Day Each: Cone of Cold, Wall of Fire.",
+      "text": "The sorcerer casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 18): At Will: Detect Magic, Mage Hand. 2/Day Each: Dispel Magic. 1/Day Each: Cone of Cold, Wall of Fire.",
       "casts": {
         "ability": "int",
         "save_dc": 18,
@@ -106,10 +106,6 @@
           },
           {
             "spell": "dispel-magic",
-            "per_day": 2
-          },
-          {
-            "spell": "misty-step",
             "per_day": 2
           },
           {
@@ -186,6 +182,23 @@
         "effects": [
           {
             "spends_reaction": true
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Misty Step (2/Day)",
+      "per_day": 2,
+      "text": "The sorcerer casts _Misty Step_, using the same spellcasting ability as Spellcasting.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 18,
+        "attack_bonus": 10,
+        "spells": [
+          {
+            "spell": "misty-step"
           }
         ]
       }

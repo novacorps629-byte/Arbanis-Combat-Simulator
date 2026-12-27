@@ -1011,6 +1011,10 @@ What the 19 people of the third batch (D178) and the six that Allen approved on 
   - Fight as One counts the hits of other guards since the end of the attacking guard's own last turn.
   - Prescience is rolled at the start of the fight. Weak Spot does nothing unless it is known, and Dispel Magic at will nothing away from home.
   - Take the Wound and the like: that someone "never dies" is only told. Modify Memory does nothing in a fight.
+  - What touches or reaches one creature needs a way there (`inReach`): not past Total Cover, such as a wall. That goes for Lay On Hands, Drink, Someone Else's Blood, the arc of Force the Spark, The Heart Answers, and a wickmite's Nestle and Gnaw.
+  - A spell with a casting time of a Bonus Action costs one in these stat blocks too, so it stands among the Bonus Actions.
+  - `sees` on a Reaction to a hit: only against an attacker whom the creature sees (Read the Blow).
+  - A creature may also let go of a spell that shuts in its last enemies, the box of a Forcecage or a Resilient Sphere, as it may for Banishment (D233).
   - Fog sight treats every heavily obscured square as fog, but not magical Darkness.
   - An attack that knocks out does so to characters. A monster at 0 Hit Points is out of the fight either way.
   - Drink is only from Raiders and Leaders, who are always willing.

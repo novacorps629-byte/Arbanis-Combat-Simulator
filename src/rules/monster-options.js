@@ -312,7 +312,7 @@ function addDeed(state, me, deed, { cost, action }, add, canPay = {}) {
         if (x.side !== me.side || !x.position || isDead(state, x) || feetTo(x) > 5) continue;
         const { hp, max_hp: most, conditions } = viewOf(state, x.id);
         const left = deed.pool ? deed.hp - (me.daily_used[action.ability] ?? 0) : deed.hp;
-        const cures = deed.ends.filter((id) => conditions.includes(id) && left >= (deed.pool?.ends ?? 0));
+        const cures = deed.ends.filter((id) => conditions.includes(id) && (!deed.pool || left >= deed.pool.ends + (hp > 0 ? 0 : 1)));
         if (left <= 0 || (hp >= most && !cures.length)) continue;
         const does = { roll: 'none', damage: { ...NOTHING }, heal: left - (cures.length ? deed.pool?.ends ?? 0 : 0), ...(cures.length ? { cures } : {}), range: 5, limited: true };
         offer({ label: `${label} on ${x.id === me.id ? 'itself' : x.name}`, target: x.id, does }, { target: x.id });
@@ -326,7 +326,7 @@ function addDeed(state, me, deed, { cost, action }, add, canPay = {}) {
     // A Pinch of Dust (P38): which spell comes back, if one was cast.
     case 'refresh': {
       const { spells } = around(state).catalog;
-      const spent = def.actions.flatMap(({ name, casts }) => (casts?.spells ?? []).filter(({ spell, per_day: most }) => most && me.daily_used[`${name}#${spell}`])
+      const spent = [...def.actions, ...def.bonus_actions].flatMap(({ name, casts }) => (casts?.spells ?? []).filter(({ spell, per_day: most }) => most && me.daily_used[`${name}#${spell}`])
         .map(({ spell }) => ({ key: `${name}#${spell}`, spell: spells[spell] })));
       const does = { roll: 'none', damage: { ...NOTHING }, temporary: deed.temp_hp, range: 0, limited: true };
       if (!spent.length) offer({ target: me.id, does });

@@ -3867,6 +3867,8 @@ const MonsterReactionSchema = z.discriminatedUnion("to", [
   z.strictObject({
     to: z.literal("hit"),
     ac: z.int().default(0),
+    /** Only against an attacker it can see (Read the Blow; P38). */
+    sees: z.boolean().optional(),
     /** The hit misses, whatever the roll was (Stutter; P38). */
     misses: z.boolean().optional(),
     melee: z.boolean().default(false),

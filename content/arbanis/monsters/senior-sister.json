@@ -118,10 +118,11 @@
   "reactions": [
     {
       "name": "Read the Blow",
-      "text": "_Trigger:_ The Sister is hit by an attack roll. _Response:_ The Sister adds 3 to her AC against that attack, possibly causing it to miss.",
+      "text": "_Trigger:_ A creature the Sister can see hits her with an attack roll. _Response:_ The Sister adds 3 to her AC against that attack, possibly causing it to miss.",
       "reacts": {
         "to": "hit",
-        "ac": 3
+        "ac": 3,
+        "sees": true
       }
     }
   ]

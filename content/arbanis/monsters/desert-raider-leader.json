@@ -99,7 +99,7 @@
     },
     {
       "name": "Spellcasting",
-      "text": "The raider casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): 2/Day Each: Dispel Magic, Misty Step. 1/Day Each: Fireball.",
+      "text": "The raider casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): 2/Day Each: Dispel Magic. 1/Day Each: Fireball.",
       "casts": {
         "ability": "int",
         "save_dc": 14,
@@ -107,10 +107,6 @@
         "spells": [
           {
             "spell": "dispel-magic",
-            "per_day": 2
-          },
-          {
-            "spell": "misty-step",
             "per_day": 2
           },
           {
@@ -122,6 +118,21 @@
     }
   ],
   "bonus_actions": [
+    {
+      "name": "Misty Step (2/Day)",
+      "text": "The raider casts _Misty Step_, using the same spellcasting ability as Spellcasting.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 14,
+        "attack_bonus": 6,
+        "spells": [
+          {
+            "spell": "misty-step",
+            "per_day": 2
+          }
+        ]
+      }
+    },
     {
       "name": "A Pinch of Dust (1/Day)",
       "per_day": 1,

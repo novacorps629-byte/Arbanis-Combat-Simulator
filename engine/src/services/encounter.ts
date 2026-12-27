@@ -2652,6 +2652,7 @@ function run(
     const own = t.monster !== null && hasReaction(t) ? monsterDef(ctx, t).reactions : [];
     for (const { name, reacts } of own) {
       if (reacts?.to !== "hit" || reacts.melee) continue;
+      if (reacts.sees && !canSee(e, ctx, t, by)) continue;
       const most = dailyUses(ctx, t, name);
       if (most !== null && (t.daily_used[name] ?? 0) >= most) continue;
       return {
@@ -2696,7 +2697,8 @@ function run(
           if (most !== null) x.daily_used[key] = (x.daily_used[key] ?? 0) + 1;
           notes.push(message("reaction.parry", { name: x.name, feature: found.name, bonus: ac }));
           if (!lasts) return;
-          const modifier = ModifierSchema.parse({ ac });
+          // It is the Shield spell, so Magic Missile does nothing either (SRD p. 161).
+          const modifier = ModifierSchema.parse({ ac, spared_by: ["magic-missile"] });
           const ends = { at: "start" as const, of: x.id, count: 1, skip_current: false };
           addModifiers(t, x.id, found.name, [{ modifier, ends }], false);
           return true;
@@ -3129,7 +3131,7 @@ function run(
         x.id !== c.id &&
         alliesOf(e, t.id, x) &&
         standing(x) &&
-        (feetApart(ctx, t, x) ?? Number.POSITIVE_INFINITY) <= within,
+        inReach(e, ctx, t, x, within),
     );
     if (!near.length) return null;
     const question = message("decision.passes_hit", { name: t.name, reaction: found.name });
@@ -13516,6 +13518,7 @@ function run(
         const far = (y: EncounterCombatant) => feetApart(ctx, c, y) ?? Number.POSITIVE_INFINITY;
         const [next] = e.combatants
           .filter((y) => y.id !== c.id && y.position && !outOfFight(ctx, y))
+          .filter((y) => inReach(e, ctx, c, y))
           .sort((a, b) => far(a) - far(b));
         if (next) {
           rng.note?.({ kind: "because", by: c.id, dice: [], why: x.label });
@@ -13634,7 +13637,7 @@ function run(
         (x) =>
           x.id !== c.id &&
           !outOfFight(ctx, x) &&
-          (feetApart(ctx, c, x) ?? Number.POSITIVE_INFINITY) <= size &&
+          inReach(e, ctx, c, x, size) &&
           !special.misfit(c, x, save.targets, answers.name),
       );
       if (near.length && reactsWith(c, answers.name, null))
@@ -14262,7 +14265,7 @@ function run(
     const grappled = mine.filter((x) => x.condition === "grappled");
     if (deed.do === "mend") {
       const t = find(action.target ?? c.id);
-      if (t.defeated || !alliesOf(e, t.id, c) || (feetApart(ctx, c, t) ?? 0) > 5) {
+      if (t.defeated || !alliesOf(e, t.id, c) || !inReach(e, ctx, c, t, 5)) {
         no();
         return;
       }
@@ -14271,7 +14274,8 @@ function run(
     if (deed.do === "drink") {
       const t = find(action.target ?? "");
       const own = t.monster !== null && deed.monsters.includes(t.monster);
-      if (!own || outOfFight(ctx, t) || !alliesOf(e, t.id, c) || (feetApart(ctx, c, t) ?? 0) > deed.feet) {
+      const near = inReach(e, ctx, c, t, deed.feet);
+      if (!own || outOfFight(ctx, t) || !alliesOf(e, t.id, c) || !near) {
         no();
         return;
       }
@@ -14463,11 +14467,16 @@ function run(
       case "mend": {
         const t = find(action.target ?? c.id);
         let amount = deed.hp;
+        let { ends } = deed;
         if (deed.pool) {
           // A pool for the day (Lay On Hands of a Paladin): what is missing, as far as it goes.
           const left = deed.hp - (c.daily_used[line.name] ?? 0);
           const { hp, max_hp: most, conditions } = encounterCombatant(e, t.id, ctx);
-          const cost = deed.ends.some((x) => conditions.includes(x)) ? deed.pool.ends : 0;
+          // Ending Poisoned is a choice: not when it can't be paid for, and Hit Points come first for
+          // someone who is down.
+          const cures = left >= deed.pool.ends + (hp > 0 ? 0 : 1);
+          ends = cures ? deed.ends.filter((x) => conditions.includes(x)) : [];
+          const cost = ends.length ? deed.pool.ends : 0;
           amount = Math.min(left - cost, most - hp);
           if (amount < 0 || amount + cost <= 0) {
             no();
@@ -14478,7 +14487,7 @@ function run(
         const told = { name: c.name, label: line.name, target: t.name, amount };
         notes.push(message("monster.mends", told));
         if (amount) mends(t, amount);
-        for (const condition of deed.ends)
+        for (const condition of ends)
           cure(t, condition, message("why.cured", { label: line.name }));
         break;
       }
@@ -14527,7 +14536,7 @@ function run(
       case "nestle": {
         const t = find(action.target ?? "");
         const item = magicOn(t).find((x) => x.id === action.item);
-        if (!item || nestledIn(e, c.id) || t === c || (feetApart(ctx, c, t) ?? 0) > 5) {
+        if (!item || nestledIn(e, c.id) || t === c || !inReach(e, ctx, c, t, 5)) {
           no();
           return;
         }
@@ -14550,7 +14559,7 @@ function run(
         const item = magicOn(t).find((x) => x.id === action.item);
         const near = nest
           ? nest.target === t.id && nest.item === action.item
-          : deed.do === "gnaw" && t !== c && (feetApart(ctx, c, t) ?? 0) <= 5;
+          : deed.do === "gnaw" && t !== c && inReach(e, ctx, c, t, 5);
         if (!item || !near) {
           no();
           return;
@@ -14662,8 +14671,8 @@ function run(
       case "stabilize": {
         const t = find(action.target ?? "");
         const { hp } = encounterCombatant(e, t.id, ctx);
-        const d = feetApart(ctx, c, t) ?? 0;
-        if (t.monster !== null || hp > 0 || d > deed.feet || outOfFight(ctx, t)) {
+        const near = inReach(e, ctx, c, t, deed.feet);
+        if (t.monster !== null || hp > 0 || !near || outOfFight(ctx, t)) {
           no();
           return;
         }
@@ -15189,7 +15198,10 @@ function run(
   const stoops = (c: EncounterCombatant): void => {
     if (c.monster === null) return;
     const rule = monsterDef(ctx, c).bonus_actions.find((a) => a.stoops)?.stoops;
-    if (rule) c.granted_attacks = { attack: rule.attack, count: 1, run: rule.feet };
+    if (!rule) return;
+    c.granted_attacks = { attack: rule.attack, count: 1, run: rule.feet };
+    // "Her jump distance is doubled until the end of the turn."
+    c.long_jumps = true;
   };
   /** One attack a feature granted this turn (Flurry of Blows, War Priest). */
   const spendGranted = (c: EncounterCombatant, attack: string, t: EncounterCombatant): void => {
@@ -20763,6 +20775,19 @@ export function feetApart(
   if (ctx.grid) return ctx.grid.distance(gridSpace(ctx, a), gridSpace(ctx, b));
   return gridDistance(a.position, spaceOf(ctx, a), b.position, spaceOf(ctx, b));
 }
+
+/** Whether `a` can touch or reach `b`: near enough, and not behind Total Cover (SRD p. 179; P38). */
+const inReach = (
+  e: Encounter,
+  ctx: EncounterContext,
+  a: EncounterCombatant,
+  b: EncounterCombatant,
+  feet = Number.POSITIVE_INFINITY,
+): boolean => {
+  if (a.id === b.id) return true;
+  const d = feetApart(ctx, a, b);
+  return d !== null && d <= feet && coverBetween(e, ctx, a, b).degree !== "total";
+};
 
 /** The space of a combatant that has a position. */
 function gridSpace(ctx: EncounterContext, c: EncounterCombatant): GridSpace {

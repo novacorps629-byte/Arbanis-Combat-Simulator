@@ -99,7 +99,7 @@
     },
     {
       "name": "Spellcasting",
-      "text": "The raider casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 12): 1/Day Each: Burning Hands, Misty Step.",
+      "text": "The raider casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 12): 1/Day Each: Burning Hands.",
       "casts": {
         "ability": "int",
         "save_dc": 12,
@@ -108,16 +108,27 @@
           {
             "spell": "burning-hands",
             "per_day": 1
-          },
-          {
-            "spell": "misty-step",
-            "per_day": 1
           }
         ]
       }
     }
   ],
   "bonus_actions": [
+    {
+      "name": "Misty Step (1/Day)",
+      "text": "The raider casts _Misty Step_, using the same spellcasting ability as Spellcasting.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 12,
+        "attack_bonus": 4,
+        "spells": [
+          {
+            "spell": "misty-step",
+            "per_day": 1
+          }
+        ]
+      }
+    },
     {
       "name": "A Pinch of Dust (1/Day)",
       "per_day": 1,

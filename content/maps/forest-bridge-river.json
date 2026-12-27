@@ -1,0 +1,1249 @@
+{
+  "id": "forest-bridge-river",
+  "name": "Forest Bridge River",
+  "type": "map",
+  "source": "Marked by hand",
+  "rulesVersion": "1.0",
+  "size": [
+    30,
+    20
+  ],
+  "light": "bright",
+  "squares": {
+    "difficult": [
+      "C5",
+      "B6",
+      "C6",
+      "D6",
+      "M4",
+      "M5",
+      "N5",
+      "L6",
+      "I8",
+      "C13",
+      "C14",
+      "E13",
+      "AB5",
+      "AB6",
+      "AC6",
+      "AB7",
+      "AB13",
+      "U6",
+      "U15",
+      "R15",
+      "P15",
+      "G3",
+      "H2",
+      "C18",
+      "D18",
+      "E17",
+      "F16",
+      "O8",
+      "N9",
+      "N10",
+      "M11",
+      "L12",
+      "L13",
+      "K14",
+      "K15",
+      "F14",
+      "G14",
+      "Q8",
+      "W8",
+      "Q13",
+      "W13",
+      "N8",
+      "M9",
+      "L10",
+      "O10",
+      "N12",
+      "O12",
+      "N13",
+      "K12",
+      "J15",
+      "L15",
+      "K16"
+    ],
+    "shallow": [
+      "T1",
+      "U1",
+      "V1",
+      "T2",
+      "U2",
+      "V2",
+      "T3",
+      "U3",
+      "V3",
+      "T4",
+      "U4",
+      "V4",
+      "R5",
+      "S5",
+      "T5",
+      "U5",
+      "R6",
+      "S6",
+      "T6",
+      "R7",
+      "S7",
+      "T7",
+      "S8",
+      "T8",
+      "U8",
+      "S9",
+      "T9",
+      "U9",
+      "S13",
+      "T13",
+      "U13",
+      "S14",
+      "T14",
+      "U14",
+      "S15",
+      "T15",
+      "R16",
+      "S16",
+      "T16",
+      "U16",
+      "R17",
+      "S17",
+      "T17",
+      "P18",
+      "Q18",
+      "R18",
+      "P19",
+      "Q19",
+      "R19",
+      "O20",
+      "P20",
+      "Q20",
+      "R20"
+    ],
+    "trees": [
+      "B3",
+      "F2",
+      "M3",
+      "J6",
+      "Q3",
+      "I20",
+      "Z3",
+      "AC2",
+      "AD5",
+      "H6",
+      "B15",
+      "B19",
+      "M19",
+      "X6",
+      "X16",
+      "V19",
+      "AD14",
+      "AC19"
+    ],
+    "cover": {
+      "C5": "half",
+      "B6": "half",
+      "C6": "half",
+      "D6": "half",
+      "M4": "half",
+      "M5": "half",
+      "N5": "half",
+      "L6": "half",
+      "I8": "half",
+      "C13": "half",
+      "C14": "half",
+      "E13": "half",
+      "AB5": "half",
+      "AB6": "half",
+      "AC6": "half",
+      "AB7": "half",
+      "AB13": "half",
+      "U6": "half",
+      "U15": "half",
+      "R15": "half",
+      "P15": "half",
+      "G3": "half",
+      "H2": "half",
+      "C18": "half",
+      "D18": "half",
+      "E17": "half",
+      "F16": "half",
+      "O8": "half",
+      "N9": "half",
+      "N10": "half",
+      "M11": "half",
+      "L12": "half",
+      "L13": "half",
+      "K14": "half",
+      "K15": "half",
+      "F14": "half",
+      "G14": "half",
+      "Q8": "half",
+      "W8": "half",
+      "Q13": "half",
+      "W13": "half",
+      "B3": "half",
+      "F2": "half",
+      "M3": "half",
+      "J6": "half",
+      "Q3": "half",
+      "I20": "half",
+      "Z3": "half",
+      "AC2": "half",
+      "AD5": "half",
+      "H6": "half",
+      "B15": "half",
+      "B19": "half",
+      "M19": "half",
+      "X6": "half",
+      "X16": "half",
+      "V19": "half",
+      "AD14": "half",
+      "AC19": "half"
+    }
+  },
+  "walls": [
+    {
+      "from": [
+        1,
+        2
+      ],
+      "to": [
+        2,
+        2
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        2,
+        2
+      ],
+      "to": [
+        2,
+        3
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        2,
+        3
+      ],
+      "to": [
+        1,
+        3
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        1,
+        3
+      ],
+      "to": [
+        1,
+        2
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        5,
+        1
+      ],
+      "to": [
+        6,
+        1
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        6,
+        1
+      ],
+      "to": [
+        6,
+        2
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        6,
+        2
+      ],
+      "to": [
+        5,
+        2
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        5,
+        2
+      ],
+      "to": [
+        5,
+        1
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        12,
+        2
+      ],
+      "to": [
+        13,
+        2
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        13,
+        2
+      ],
+      "to": [
+        13,
+        3
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        13,
+        3
+      ],
+      "to": [
+        12,
+        3
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        12,
+        3
+      ],
+      "to": [
+        12,
+        2
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        9,
+        5
+      ],
+      "to": [
+        10,
+        5
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        10,
+        5
+      ],
+      "to": [
+        10,
+        6
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        10,
+        6
+      ],
+      "to": [
+        9,
+        6
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        9,
+        6
+      ],
+      "to": [
+        9,
+        5
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        16,
+        2
+      ],
+      "to": [
+        17,
+        2
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        17,
+        2
+      ],
+      "to": [
+        17,
+        3
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        17,
+        3
+      ],
+      "to": [
+        16,
+        3
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        16,
+        3
+      ],
+      "to": [
+        16,
+        2
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        8,
+        19
+      ],
+      "to": [
+        9,
+        19
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        9,
+        19
+      ],
+      "to": [
+        9,
+        20
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        9,
+        20
+      ],
+      "to": [
+        8,
+        20
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        8,
+        20
+      ],
+      "to": [
+        8,
+        19
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        25,
+        2
+      ],
+      "to": [
+        26,
+        2
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        26,
+        2
+      ],
+      "to": [
+        26,
+        3
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        26,
+        3
+      ],
+      "to": [
+        25,
+        3
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        25,
+        3
+      ],
+      "to": [
+        25,
+        2
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        28,
+        1
+      ],
+      "to": [
+        29,
+        1
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        29,
+        1
+      ],
+      "to": [
+        29,
+        2
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        29,
+        2
+      ],
+      "to": [
+        28,
+        2
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        28,
+        2
+      ],
+      "to": [
+        28,
+        1
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        29,
+        4
+      ],
+      "to": [
+        30,
+        4
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        30,
+        4
+      ],
+      "to": [
+        30,
+        5
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        30,
+        5
+      ],
+      "to": [
+        29,
+        5
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        29,
+        5
+      ],
+      "to": [
+        29,
+        4
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        7,
+        5
+      ],
+      "to": [
+        8,
+        5
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        8,
+        5
+      ],
+      "to": [
+        8,
+        6
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        8,
+        6
+      ],
+      "to": [
+        7,
+        6
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        7,
+        6
+      ],
+      "to": [
+        7,
+        5
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        1,
+        14
+      ],
+      "to": [
+        2,
+        14
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        2,
+        14
+      ],
+      "to": [
+        2,
+        15
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        2,
+        15
+      ],
+      "to": [
+        1,
+        15
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        1,
+        15
+      ],
+      "to": [
+        1,
+        14
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        1,
+        18
+      ],
+      "to": [
+        2,
+        18
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        2,
+        18
+      ],
+      "to": [
+        2,
+        19
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        2,
+        19
+      ],
+      "to": [
+        1,
+        19
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        1,
+        19
+      ],
+      "to": [
+        1,
+        18
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        12,
+        18
+      ],
+      "to": [
+        13,
+        18
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        13,
+        18
+      ],
+      "to": [
+        13,
+        19
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        13,
+        19
+      ],
+      "to": [
+        12,
+        19
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        12,
+        19
+      ],
+      "to": [
+        12,
+        18
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        23,
+        5
+      ],
+      "to": [
+        24,
+        5
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        24,
+        5
+      ],
+      "to": [
+        24,
+        6
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        24,
+        6
+      ],
+      "to": [
+        23,
+        6
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        23,
+        6
+      ],
+      "to": [
+        23,
+        5
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        23,
+        15
+      ],
+      "to": [
+        24,
+        15
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        24,
+        15
+      ],
+      "to": [
+        24,
+        16
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        24,
+        16
+      ],
+      "to": [
+        23,
+        16
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        23,
+        16
+      ],
+      "to": [
+        23,
+        15
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        21,
+        18
+      ],
+      "to": [
+        22,
+        18
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        22,
+        18
+      ],
+      "to": [
+        22,
+        19
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        22,
+        19
+      ],
+      "to": [
+        21,
+        19
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        21,
+        19
+      ],
+      "to": [
+        21,
+        18
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        29,
+        13
+      ],
+      "to": [
+        30,
+        13
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        30,
+        13
+      ],
+      "to": [
+        30,
+        14
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        30,
+        14
+      ],
+      "to": [
+        29,
+        14
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        29,
+        14
+      ],
+      "to": [
+        29,
+        13
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        28,
+        18
+      ],
+      "to": [
+        29,
+        18
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        29,
+        18
+      ],
+      "to": [
+        29,
+        19
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        29,
+        19
+      ],
+      "to": [
+        28,
+        19
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        28,
+        19
+      ],
+      "to": [
+        28,
+        18
+      ],
+      "blocks": [
+        "move"
+      ],
+      "tall": true
+    },
+    {
+      "from": [
+        16,
+        9
+      ],
+      "to": [
+        23,
+        9
+      ],
+      "blocks": [
+        "move"
+      ]
+    },
+    {
+      "from": [
+        16,
+        12
+      ],
+      "to": [
+        23,
+        12
+      ],
+      "blocks": [
+        "move"
+      ]
+    }
+  ],
+  "doors": [],
+  "picture": {
+    "file": "forest-bridge-river.jpg",
+    "pixelsPerSquare": 83.2,
+    "offset": [
+      0,
+      0
+    ]
+  }
+}

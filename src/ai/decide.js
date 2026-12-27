@@ -80,10 +80,10 @@ export function decide(state, profiles, tactics = 'fast') {
 /**
  * Whether staying out of reach, in the air or under the ground, would only put the fight off (P28):
  * it has nothing that reaches farther than its claws, and nobody on its side fights on the ground
- * meanwhile.
+ * meanwhile. Nothing that reaches far works from under the ground.
  */
-const isStuckApart = ({ me, friends }, uses) => (me.flies || me.space.altitude !== 0)
-  && !uses.some(({ reach, targets }) => reach >= 15 && targets.some(({ x }) => !x.friend))
+const isStuckApart = ({ me, friends }, uses) => (me.flies || me.idled || me.space.altitude !== 0)
+  && (me.space.altitude < 0 || !uses.some(({ reach, targets }) => reach >= 15 && targets.some(({ x }) => !x.friend)) && !(me.idled && me.flies && me.strikes.some(({ melee }) => !melee)))
   && !friends.some((x) => x !== me && !x.down && x.space && !(x.space.altitude >= 10) && !(x.space.altitude < 0));
 
 function takeTurn(state, scene, ahead) {
@@ -113,7 +113,8 @@ function takeTurn(state, scene, ahead) {
   const others = listed.filter(({ to }) => !to);
   const uses = usesOf(scene, extrasOf(scene, others)).filter(({ slot }) => !runs || slot !== 'main')
     .map((use) => inStoppedTime(scene, use)).filter(({ targets }) => targets.length);
-  scene.mustMeet = !runs && mayAct && isStuckApart(scene, uses);
+  // Once it has come to the ground in vain, it waits there, or the other side would find nobody again.
+  scene.mustMeet = !runs && (mayAct || me.idled) && isStuckApart(scene, uses);
   const goal = scene.standing.length ? goalOf(scene, uses) : null;
   const aid = scene.standing.length ? aidOf(scene, uses) : null;
   const range = likedRange(scene);

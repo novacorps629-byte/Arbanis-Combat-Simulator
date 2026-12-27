@@ -357,7 +357,8 @@ export function combatantOptions(
       .filter((x) => (self || x.id !== c.id) && !x.defeated && !outOfFight(ctx, x))
       .filter((x) => x.id === c.id || !behindTotalCover(x))
       .map((x, i) => ({ x, i, d: x.id === c.id ? 0 : feetApart(ctx, from, x) }))
-      .filter(({ d }) => range === null || d === null || d <= range);
+      .filter(({ d }) => range === null || d === null || d <= range)
+      .filter(({ x }) => !near || !near.position === !x.position);
     const rank = (x: EncounterCombatant) => (x.id === c.id ? 2 : alliesOf(e, x.id, c) ? 1 : 0);
     rows.sort(
       (a, b) =>

@@ -1049,3 +1049,8 @@ The options already listed only creatures within 5 feet of the first one (page 9
 - `src/messages/en.ts`: the line that says why.
 
 The test is in `test/rules/stress-corrections.rules.js`.
+
+It also comes after a hit that dropped the first creature, because the rule only asks for a hit. Once the first creature has left the map, nobody counts as beside it, for Cleave and for Horde Breaker.
+
+- `src/services/encounter.ts`: `isBeside`, and Cleave before the check for a defeated target.
+- `src/services/options.ts`: the same in the list of targets.

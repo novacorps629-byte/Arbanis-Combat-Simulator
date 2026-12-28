@@ -2017,6 +2017,7 @@ function run(
     sheetOf: (c) => characterRestSheet(c),
     allied: (a, b) => alliesOf(e, a, b),
     hasReaction: (c) => hasReaction(c),
+    unpaid: (c) => reacted.slice(paidFor).filter((r) => r.by === c.id),
     fatedBy: (c, t) => fatedBy(c, t),
     inTurnOrder: () => inTurnOrder(),
     pick: (d) => pick(d),
@@ -2238,6 +2239,8 @@ function run(
     /** The use it spends instead of the Reaction (Marked Fate). */
     fate?: string | null;
   }[] = [];
+  /** How many of those have been paid for: all of them, once the action itself is over. */
+  let paidFor = 0;
   /**
    * The reactions others can take to a roll: a character with a `modifies_roll` reaction for
    * this kind of roll, its reaction and a use left, not Incapacitated, within range of the roller
@@ -2613,7 +2616,7 @@ function run(
     !x.used.reaction &&
     !conditionSays(ctx, x, "no_reactions") &&
     !lastingSays(e, x.id, "no_reactions") &&
-    !reacted.some((r) => r.by === x.id) &&
+    !reacted.some((r) => r.by === x.id && !r.free) &&
     !conditionsOf(ctx, x).has("incapacitated");
   /** Everyone, in Initiative order from the creature whose turn it is: who is asked first. */
   const inTurnOrder = (): EncounterCombatant[] => {
@@ -19910,6 +19913,7 @@ function run(
       }
     }
   }
+  paidFor = reacted.length;
   // The witch's charms that answer what happened (P35).
   witch.settle();
   // Invisibility: "The spell ends early immediately after the target makes an attack roll, deals

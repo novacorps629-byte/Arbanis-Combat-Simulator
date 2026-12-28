@@ -46,6 +46,8 @@ export interface WitchTools extends MonsterTools {
   sheetOf(c: C): PlaySheet;
   allied(a: string, b: C): boolean;
   hasReaction(c: C): boolean;
+  /** The features `c` has answered a roll with during this action, which are paid for once it is over. */
+  unpaid(c: C): readonly { key: string; fate?: string | null }[];
   /** Whether `t` is marked by the Marked Fate of `c`. */
   fatedBy(c: C, t: C): boolean;
   inTurnOrder(): C[];
@@ -157,7 +159,13 @@ export function witchcraft(tools: WitchTools) {
       const f = sheet.actions.find((a) => a.charm === charm);
       const left = (key: string | null) => {
         const use = sheet.play.uses.find((u) => u.key === key);
-        return use ? use.max - use.spent : 0;
+        if (!use) return 0;
+        // A Hagstone on this attack has its charge, and its use of Marked Fate, still to be taken.
+        const taken = tools.unpaid(x).reduce((sum, r) => {
+          const a = sheet.actions.find((y) => y.key === r.key);
+          return sum + (a?.uses === key ? a.cost : 0) + (r.fate === key ? 1 : 0);
+        }, 0);
+        return use.max - use.spent - taken;
       };
       if (!f || left(f.uses) < f.cost) return [];
       const ways: Way[] = [];

@@ -169,10 +169,15 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
     }
     return;
   }
+  // A summoned creature that such a hit took to 0 Hit Points is gone already.
+  const isFoeStill = (id) => {
+    const x = memberOf(state, id);
+    return Boolean(x) && x.side !== me.side && !isDead(state, x);
+  };
   if (feature.eldritch_smite) {
     const hitIds = [...new Set((me.pact_hits ?? []).map((x) => x.on))];
     for (const id of hitIds) {
-      if (memberOf(state, id)?.side !== me.side && !isDead(state, memberOf(state, id))) {
+      if (isFoeStill(id)) {
         offer({ target: id }, { label: `${entry.label} on ${byName(state, id)}`, target: id, choose: { prone: [true, false] } });
       }
     }
@@ -181,7 +186,7 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   if (feature.lifedrinker) {
     const hitIds = [...new Set((me.pact_hits ?? []).map((x) => x.on))];
     for (const id of hitIds) {
-      if (memberOf(state, id)?.side !== me.side && !isDead(state, memberOf(state, id))) {
+      if (isFoeStill(id)) {
         offer({ target: id, damage_type: 'necrotic' }, { label: `${entry.label} on ${byName(state, id)}`, target: id, choose: { damage_type: ['necrotic', 'psychic', 'radiant'], heal: [true, false] } });
       }
     }
@@ -190,7 +195,7 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   if (feature.hurls_through_hell) {
     const hitIds = [...new Set(me.hits ?? [])];
     for (const id of hitIds) {
-      if (memberOf(state, id)?.side !== me.side && !isDead(state, memberOf(state, id))) {
+      if (isFoeStill(id)) {
         offer({ target: id }, { label: `${entry.label} on ${byName(state, id)}`, target: id });
       }
     }

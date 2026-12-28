@@ -244,7 +244,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, 
   if (m.wall || m.teleports || m.dispels || m.revives || m.shapes || isHighest(m) || m.forms || m.weapon_attack || m.zone?.image || m.zone?.ram) return null;
   // A smite is cast "immediately after hitting a target with a Melee weapon", so only for that hit.
   const hit = m.after_hit ? me.last_hit : null;
-  if (m.after_hit && !hit?.melee) return null;
+  // Whoever was called is gone at once when that hit takes it to 0 Hit Points.
+  if (m.after_hit && !(hit?.melee && memberOf(state, hit.target))) return null;
   // Nor what needs a place that holy.js finds.
   const holy = holyEffect(state, me, spell, { free, above, casting });
   if (!holy) return null;

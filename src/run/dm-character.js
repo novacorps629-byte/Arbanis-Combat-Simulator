@@ -16,6 +16,9 @@
 //                                Only these, so no starting equipment is added. "worn" is worn or held,
 //                                and one that is magic is written as for "carry" in a setup
 //                                ("flame-tongue:greatsword")
+//   familiar                     { "form": "cat", "called": "Pip" }: which animal it is, and its own name. A
+//                                witch's is a cat, crab, frog, rat, raven (unless said) or spider. Someone
+//                                with Find Familiar has one only when it is written here
 //   expect                       { maxHp, ac, initiative, speed, spellSaveDc, spellAttack }: numbers on
 //                                the sheet to check against. maxHp also sets the Hit Points per level,
 //                                where they were rolled. ac is as things are now, Mage Armor included
@@ -48,8 +51,9 @@ const SKILL_TABLE = Object.fromEntries(engine.SKILLS.map((id) => [id, { id, name
 const TOP_KEYS = new Set([
   'name', 'species', 'background', 'class', 'level', 'subclass', 'classes', 'scores',
   'skills', 'expertise', 'feats', 'cantrips', 'spellbook', 'prepared', 'masteries', 'forms',
-  'chose', 'items', 'expect', 'now',
+  'chose', 'items', 'familiar', 'expect', 'now',
 ]);
+const FAMILIAR_KEYS = new Set(['form', 'called', 'type']);
 const CLASS_ENTRY_KEYS = new Set(['class', 'level', 'subclass']);
 const SCORE_KEYS = new Set(ABILITIES);
 const ITEM_KEYS = new Set(['item', 'count', 'worn', 'attuned', 'chargesLeft']);
@@ -837,6 +841,14 @@ export function readSheet(sheet, content) {
   const id = name ? slug(name) : '';
   if (!name) problems.push('The character sheet needs a "name".');
   else if (!id) problems.push('The character "name" must have at least one letter or number.');
+
+  if (sheet.familiar !== undefined) {
+    if (!isPlainObject(sheet.familiar)) problems.push('"familiar" must be an object, such as { "form": "cat", "called": "Pip" }.');
+    else {
+      checkUnknownKeys(sheet.familiar, FAMILIAR_KEYS, '"familiar"', problems);
+      for (const [key, value] of Object.entries(sheet.familiar)) if (typeof value !== 'string' || !value.trim()) problems.push(`"${key}" of the familiar must be some text.`);
+    }
+  }
 
   // 2. Species & Background
   let speciesDef = null;

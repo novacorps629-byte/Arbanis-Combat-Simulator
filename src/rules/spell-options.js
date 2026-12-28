@@ -63,17 +63,17 @@ const nearestFirst = (state, me, list) => {
   return [...list].sort((a, b) => feet(a) - feet(b));
 };
 
-/** What spells there are on a creature that Dispel Magic could end, with the side that cast each. */
+/** What spells there are on a creature that Dispel Magic could end (not Weird Words, which are ki), with the side that cast each. */
 export function spellsOn(state, id) {
   const { marks, effects } = state.encounter;
   const { character } = memberOf(state, id);
   const holds = (by, label) => effects.filter((x) => x.target === id && x.source === by && x.label === label).map(({ condition }) => condition);
   const sideOf = (by) => state.encounter.combatants.find((x) => x.id === by)?.side ?? null;
   const found = new Map();
-  for (const { label, level, by } of [
+  for (const { label, level, by, ki } of [
     ...effects.filter((x) => x.target === id).map(({ source, ...x }) => ({ ...x, by: source })),
     ...marks.filter(({ on }) => on === id),
-  ]) if (level !== undefined) found.set(`${by} ${label}`, { label, level, side: sideOf(by), conditions: holds(by, label) });
+  ]) if (level !== undefined && !ki) found.set(`${by} ${label}`, { label, level, side: sideOf(by), conditions: holds(by, label) });
   if (character !== null) {
     for (const { spell, slot_level: level } of state.characters[character].state.lasting ?? []) {
       found.set(spell, { label: around(state).catalog.spells[spell]?.name ?? spell, level, side: memberOf(state, id).side });

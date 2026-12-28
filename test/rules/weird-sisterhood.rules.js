@@ -164,6 +164,30 @@ test('Weird Words are ki, not magic: "Counterspell can\'t stop them"', () => {
   assert.equal(pending(applyOption(theirs, find(theirs, 'spell:hold-person:bandit')).state)?.kind, 'counterspell');
 });
 
+test('Weird Words are ki, not magic: Dispel Magic can\'t end them (Allen, 28 December 2026)', () => {
+  const me = sister(17);
+  mage(5, 'dispel-magic');
+  const dispels = (state) => legalOptions(state).filter(({ action }) => action.spell === 'dispel-magic' && action.targets?.[0] === 'bandit');
+  const byHand = { action: { type: 'cast', id: 'mage', spell: 'dispel-magic', targets: ['bandit'], slot_level: 3 } };
+  const start = scene([`${me} C3`], ['mage G3', 'bandit E3'], me, foretold(me));
+  for (const [id, condition] of [['charm-person', 'charmed'], ['hold-person', 'paralyzed'], ['suggestion', 'charmed'], ['mass-suggestion', 'charmed']]) {
+    const { state } = take(start, `spell:${id}:free:bandit`, { dice: [FAIL] });
+    assert.ok(has(state, 'bandit', condition), id);
+    const now = later(state, 'mage');
+    assert.deepEqual(dispels(now), [], `${id}: nothing for it to end`);
+    const { state: after } = applyOption(now, byHand);
+    assert.ok(has(after, 'bandit', condition), `${id}: it goes on`);
+    assert.equal(at(after, 'mage').used.action, true, 'Dispel Magic was cast');
+  }
+  // The same spell from a slot is magic, and ends.
+  const other = hero('bard', 6, { name: 'spellcaster', wanted: ['hold-person'] });
+  const theirs = scene([`${other} C3`], ['mage G3', 'bandit E3'], other);
+  const { state: held } = take(theirs, 'spell:hold-person:bandit', { dice: [FAIL] });
+  const [way] = dispels(later(held, 'mage'));
+  assert.ok(has(held, 'bandit', 'paralyzed') && way);
+  assert.ok(!has(applyOption(later(held, 'mage'), way).state, 'bandit', 'paralyzed'));
+});
+
 test('Mass Suggestion: a charmed target does nothing to anyone until it is hurt', () => {
   const me = sister(17);
   const state = scene([`${me} C3`], ['ogre D3'], me, both(foretold(me), tough('ogre')));

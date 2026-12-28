@@ -67,12 +67,13 @@ function nameLast(state, called) {
 /**
  * Gives a place to every creature that a magic item has just called, such as an Elemental Gem's:
  * the nearest free one to whoever called it. The SRD lets the caller choose any within range.
+ * One that is banished has no place either, but it comes back by itself (page 112).
  * @returns {object[]} an event for each, for the log
  */
 export function placeCalled(state, act) {
   const { map } = around(state);
   const events = [];
-  for (const { id, name, side, summon } of state.encounter.combatants.filter((c) => c.summon && !c.position)) {
+  for (const { id, name, side, summon } of state.encounter.combatants.filter((c) => c.summon && !c.position && !c.away)) {
     const from = spaceOf(state, summon.by);
     const { size } = spaceOf(state, id);
     const taken = new Set(state.encounter.combatants.filter((x) => x.position && !isDead(state, x))

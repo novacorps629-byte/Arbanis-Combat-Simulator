@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decide } from '../../src/ai/decide.js';
 import { legalOptions } from '../../src/rules/fight.js';
-import { hero } from './heroes.js';
-import { at, ids, later, only, scene, take } from './spell-scenes.js';
+import { hero, mage } from './heroes.js';
+import { at, FAIL, has, ids, later, only, scene, take } from './spell-scenes.js';
 
 /** A Wraith's Specter at C2 with 1 Hit Point, on its own turn, among these characters. */
 const raised = (others) => {
@@ -81,5 +81,32 @@ test('nor is there anyone left for what a Warlock adds to a hit', () => {
     });
     assert.equal(at(state, id), undefined);
     assert.ok(ids(state).includes('end-turn'));
+  }
+});
+
+// A Deep Mother's stalkers came straight back, and once she was dead the fight stopped (28 December 2026).
+test('a summoned creature that is banished stays away until the spell ends, whether its summoner lives or not (page 112)', () => {
+  for (const summonerDies of [false, true]) {
+    const made = raised([`${mage(9, 'banishment')} E3`, 'fighter T12']);
+    const { id } = made;
+    const turn = later(made.state, 'mage', ({ encounter }) => {
+      if (!summonerDies) return;
+      encounter.order = encounter.order.filter((one) => one !== 'wraith');
+      encounter.combatants = encounter.combatants.filter((one) => one.id !== 'wraith');
+      encounter.turn = encounter.order.indexOf('mage');
+    });
+    const was = at(turn, id).position;
+    const sent = take(turn, `spell:banishment:${id}`, { dice: [FAIL] });
+    assert.equal(only(sent.events, 'away')[0].gone, true);
+    assert.equal(at(sent.state, id).position, null);
+    // What anyone does next doesn't bring it back.
+    const next = take(sent.state, 'end-turn');
+    assert.deepEqual([sent, next].flatMap(({ events }) => only(events, 'joins')), []);
+    assert.equal(at(next.state, id).position, null);
+    assert.ok(has(next.state, id, 'incapacitated'));
+    // It is back where it was once the caster keeps another spell going.
+    const again = later(next.state, 'mage');
+    const { state } = take(again, legalOptions(again).find(({ action }) => action.type === 'cast' && action.spell === 'banishment' && action.targets?.[0] !== id) ?? 'action:end_concentration', { dice: [FAIL] });
+    assert.deepEqual(at(state, id).position, was);
   }
 });

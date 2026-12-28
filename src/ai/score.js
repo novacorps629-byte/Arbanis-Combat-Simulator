@@ -495,7 +495,7 @@ export const seenAhead = (scene, does) => (does.concentration && scene.me.concen
 const strikeWorth = ({ bonus, damage }) => (clamp(1, 8 + bonus, 19) / 20) * damage;
 
 /** What someone fights with, for the powers of magic items. The attacks of a stat block don't say which are weapons. */
-const armsOf = ({ strikes = [] }) => (strikes.some(({ weapon }) => weapon) ? strikes.filter(({ weapon }) => weapon) : strikes.filter(({ name }) => name !== 'Unarmed Strike'));
+const armsOf = ({ strikes = [] }) => (strikes.some(({ weapon }) => weapon) ? strikes.filter(({ weapon }) => weapon) : strikes.filter(({ unarmed }) => !unarmed));
 
 /** What the magic items of one's own do for the turns after this one (item-options.js). */
 function itemWorth(scene, does, target) {

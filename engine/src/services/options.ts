@@ -478,7 +478,7 @@ export function combatantOptions(
     }
     if (
       c.granted_attacks &&
-      isGranted(c.granted_attacks.attack, line.name) &&
+      isGranted(c.granted_attacks.attack, line) &&
       c.granted_attacks.count > 0
     ) {
       attacks.push(

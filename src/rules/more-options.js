@@ -598,14 +598,15 @@ export function attackChoices(state, me, { attack, granted }) {
   const level = sheetOf(state, me).classes.find(({ class_id: id }) => id === 'barbarian')?.level ?? 0;
   const cunning = line.riders.some(({ id }) => id === 'sneak-attack') && unused('sneak-attack') ? from(CUNNING) : [];
   const brutal = line.ability === 'str' && unused('brutal-strike') && toggled('reckless-attack') ? from(BRUTAL) : [];
-  const attuned = attack === 'Unarmed Strike' && knows('elemental_attunement');
+  const fist = engine.isUnarmed(line);
+  const attuned = fist && knows('elemental_attunement');
   const moonlit = knows('improved_circle_forms') && sheetOf(state, me).form;
   const choose = {
     ...(cunning.length ? { cunning, cunningCount: knows('improved_cunning_strike') ? 2 : 1 } : {}),
     ...(brutal.length ? { brutal, brutalCount: level >= 17 ? 2 : 1 } : {}),
     ...(granted && knows('open_hand_technique') && me.granted_attacks?.feature?.endsWith(':flurry-of-blows') ? { technique: ['addle', 'push', 'topple'] } : {}),
     ...(knows('tactical_master') && line.mastery ? { mastery: ['push', 'sap', 'slow'] } : {}),
-    ...(knows('empowered_strikes') && attack === 'Unarmed Strike' ? { force_damage: [true, false] } : {}),
+    ...(knows('empowered_strikes') && fist ? { force_damage: [true, false] } : {}),
     ...(attuned ? { damage_type: ELEMENTS } : {}),
     ...(moonlit ? { damage_type: [...new Set([line.damage_type, 'radiant'])] } : {}),
     ...(line.pact_weapon ? { damage_type: [...new Set([line.damage_type, 'necrotic', 'psychic', 'radiant'])] } : {}),
@@ -624,8 +625,10 @@ export function attackChoices(state, me, { attack, granted }) {
  * What goes with any hit, also in a Reaction: Force damage for a Monk's Unarmed Strike (page 51).
  * Frenzy is only for its own turn.
  */
-export const always = (state, id, attack) =>
-  (attack === 'Unarmed Strike' && viewOf(state, id).rules?.includes('empowered_strikes') ? { force_damage: true } : {});
+export function always(state, id, attack) {
+  const { attacks, rules } = viewOf(state, id);
+  return rules?.includes('empowered_strikes') && engine.isUnarmed(attacks.find(({ name }) => name === attack)) ? { force_damage: true } : {};
+}
 
 /** Everyone alive on a side who has a place on the map, the creature itself too. */
 const sideOf = (state, me, ally) => [...(ally ? [me] : []), ...others(state, me, { ally })];

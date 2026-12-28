@@ -1159,3 +1159,16 @@ Allen's ruling: Weird Words are ki, not magic, so Dispel Magic can't end what la
 - `src/models/encounter.ts`: `ki` in both schemas. `schemas/` is regenerated.
 
 The tests are in `test/rules/weird-sisterhood.rules.js` and `test/rules/arbanis-people.rules.js`, outside the engine.
+
+## The half-lamp's Bite (28 December 2026)
+
+The half-lamp, a dhampir, is a species of Allen's Chapter 5 (`content/arbanis/species/half-lamp.json`, outside the engine). Four rules of its own are in the engine:
+
+- `half_lamp_bite`: `biteLine` in `src/rules/sheet.ts` adds the attack "Bite", an Unarmed Strike with 1d4 plus the better of Strength and Dexterity. It has `unarmed`, and `isUnarmed` is what everything about Unarmed Strikes asks now, instead of the name: Flurry of Blows, Stunning Strike, Empowered Strikes, Elemental Attunement, Hand of Harm, Radiant Strikes and Crusader's Mantle. A spell that changes the strike's own damage (Alter Self) doesn't change the Bite.
+- `borrowed_life`: `borrowed` in `src/services/subclasses.ts` asks once a hit is known, and adds the Necrotic damage to the attack. `drains` on that part of the damage (`src/rules/damage.ts`) gives its dealer as many Hit Points as got through, once the damage is taken.
+- `never_suffocates` (Half-Dead): `neverSuffocates` in `src/services/monster-effects.ts`. What would suffocate it (Engulf, Whelm, Smother) still holds and hurts it.
+- `tracker_of_the_dead`: the Search action in `src/services/encounter.ts` has Advantage when an Undead is hiding. Others who hide at the same time are found by the first d20 alone, as they would be without it. Passive Perception is as before, because it only finds hidden objects.
+- `src/index.ts` exports `isUnarmed`, `BORROWED` and `borrowedDice`, so the list of public names in `tests/__snapshots__/api.test.ts.snap` has them too.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules/half-lamp.rules.js` and `test/ai/half-lamp.rules.js`.

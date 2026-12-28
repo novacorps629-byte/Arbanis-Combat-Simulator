@@ -855,7 +855,7 @@ export function readSheet(sheet, content) {
   if (typeof sheet.species !== 'string' || !sheet.species.trim()) {
     problems.push('The character sheet needs a "species".');
   } else {
-    speciesDef = resolveInTable(sheet.species, catalog.species);
+    speciesDef = resolveInTable(/^dhampir$/i.test(sheet.species.trim()) ? 'half-lamp' : sheet.species, catalog.species);
     if (!speciesDef) {
       addMissing(missing, 'species', sheet.species);
       problems.push(`Unknown species "${sheet.species}".`);

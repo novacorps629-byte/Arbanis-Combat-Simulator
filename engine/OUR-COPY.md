@@ -1150,3 +1150,12 @@ A Hagstone, like every reaction to a roll, is paid for once the action is over. 
 - `hasReaction` in `src/services/encounter.ts` no longer counts an answer that took no Reaction. So after a Hagstone with Marked Fate she can still use a charm with her Reaction.
 
 The test is in `test/rules/witch-charms.rules.js`.
+
+## Dispel Magic can't end Weird Words (28 December 2026)
+
+Allen's ruling: Weird Words are ki, not magic, so Dispel Magic can't end what lasts of them. This holds for the monk's (`casts.ki`) and for those of the two Weird Sisters (`casts.spoken`).
+
+- `ki` on an effect or a mark says that Weird Words made it. `castBy` in `src/services/encounter.ts` sets it, and `dispel` passes over it. The `level` stays, so everything else that asks for it is as before.
+- `src/models/encounter.ts`: `ki` in both schemas. `schemas/` is regenerated.
+
+The tests are in `test/rules/weird-sisterhood.rules.js` and `test/rules/arbanis-people.rules.js`, outside the engine.

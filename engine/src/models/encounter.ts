@@ -559,6 +559,8 @@ export const EncounterEffectSchema = z.object({
   range: z.int().optional(),
   /** The level of the spell it comes from, while that can be dispelled. */
   level: z.int().optional(),
+  /** Weird Words made it, which are ki and not magic, so Dispel Magic can't end it. */
+  ki: z.boolean().optional(),
   /** It is held in the air meanwhile (Telekinesis). */
   suspended: z.boolean().optional(),
   // Our additions, for what a monster's ability does (P31, `MonsterEffectSchema`).
@@ -828,6 +830,8 @@ export const SpellMarkSchema = z.object({
   // Our additions: the level of its spell, while that can be dispelled, and the save `on` repeats
   // at the end of each of its turns to end it (Slow).
   level: z.int().optional(),
+  /** Weird Words made it, which are ki and not magic, so Dispel Magic can't end it. */
+  ki: z.boolean().optional(),
   repeat_save: z
     .object({ ability: z.enum(ABILITIES), dc: z.int(), heightened: z.boolean().optional() })
     .optional(),

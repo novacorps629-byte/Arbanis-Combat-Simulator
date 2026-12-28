@@ -3199,6 +3199,9 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         },
+        "ki": {
+          "type": "boolean"
+        },
         "suspended": {
           "type": "boolean"
         },
@@ -3741,6 +3744,9 @@
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
+        },
+        "ki": {
+          "type": "boolean"
         },
         "repeat_save": {
           "type": "object",

@@ -34,6 +34,17 @@ test('Weird Words are no magic: no Counterspell, and nothing for someone who is 
   assert.ok(asked);
 });
 
+test('Weird Words are no magic: Dispel Magic can\'t end them', () => {
+  const start = standing(fight(['weird-sister A1'], ['bandit F1', 'archmage-of-the-archive F3'], { changes: { 'archmage.home': 'home' } }), 'weird-sister');
+  const { state } = taking(dice(start, [20, 1]), spellAt(start, 'hold-person', 'bandit'));
+  assert.ok(conditionsOf(state, 'bandit').includes('paralyzed'));
+  const now = standing(state, 'archmage-of-the-archive');
+  assert.equal(spellAt(now, 'dispel-magic', 'bandit'), undefined);
+  // If it were magic, there would be something to end.
+  const magic = change(now, (copy) => { for (const x of copy.encounter.effects) delete x.ki; });
+  assert.ok(spellAt(magic, 'dispel-magic', 'bandit'));
+});
+
 test('Weird Words are no magic: Magic Resistance gives no Advantage against them', () => {
   const start = standing(fight(['weird-sister A1'], ['weak F1', 'archmage F3']), 'weird-sister');
   const { events } = taking(start, spellAt(start, 'command', 'archmage'));

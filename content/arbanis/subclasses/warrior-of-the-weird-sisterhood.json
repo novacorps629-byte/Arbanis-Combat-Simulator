@@ -40,7 +40,7 @@
         },
         {
           "name": "Weird Words",
-          "text": "As a Magic action, you can spend 2 Focus Points to cast Command, Charm Person or Dissonant Whispers without Material components, if you can speak and the target can hear you. The save DC is 8 plus your Wisdom modifier and Proficiency Bonus. The words are ki, not magic, so Counterspell can't stop them."
+          "text": "As a Magic action, you can spend 2 Focus Points to cast Command, Charm Person or Dissonant Whispers without Material components, if you can speak and the target can hear you. The save DC is 8 plus your Wisdom modifier and Proficiency Bonus. The words are ki, not magic, so Counterspell can't stop them and Dispel Magic can't end them."
         }
       ]
     },

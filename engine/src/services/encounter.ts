@@ -9871,8 +9871,9 @@ function run(
     const add = (by: string | null, label: string, level: number | undefined) => {
       if (level !== undefined) found.set(`${by} ${label}`, { by, label, level });
     };
-    for (const x of e.effects) if (x.target === t.id) add(x.source, x.label, x.level);
-    for (const m of e.marks) if (m.on === t.id) add(m.by, m.label, m.level);
+    // Weird Words are "ki, not magic", so it can't end them (Allen, 28 December 2026).
+    for (const x of e.effects) if (x.target === t.id && !x.ki) add(x.source, x.label, x.level);
+    for (const m of e.marks) if (m.on === t.id && !m.ki) add(m.by, m.label, m.level);
     const whole = settings.dispel === "everywhere";
     for (const { by, label, level } of found.values()) {
       if (dispels(c, label, level, slot, ability)) endSpell(by, label, whole ? undefined : t.id);
@@ -10261,6 +10262,8 @@ function run(
       two_handed?: boolean;
       /** Whom Conjure Celestial's light heals, found here from the area's creatures. */
       soothed?: readonly string[];
+      /** Weird Words: ki and not magic, so Dispel Magic can't end what lasts of it. */
+      ki?: boolean;
     },
   ): SpellCastResult => {
     const m = spell.mechanics;
@@ -10345,6 +10348,7 @@ function run(
       through: _through,
       two_handed: _two_handed,
       soothed: _soothed,
+      ki: _ki,
       again = false,
       ability: _ability,
       choice: _choice,
@@ -11281,12 +11285,14 @@ function run(
       spell.duration !== "Instantaneous"
     ) {
       const level = r.slot_level ?? spell.level;
+      const made = options.ki ? { level, ki: true } : { level };
       for (const x of e.effects) {
-        if (!ongoing[0]?.has(x) && x.source === c.id && x.label === spell.name) x.level = level;
+        if (!ongoing[0]?.has(x) && x.source === c.id && x.label === spell.name)
+          Object.assign(x, made);
       }
       for (const x of e.marks) {
         if (x.kind === "advantage_against") continue; // over with the next attack
-        if (!ongoing[1]?.has(x) && x.by === c.id && x.label === spell.name) x.level = level;
+        if (!ongoing[1]?.has(x) && x.by === c.id && x.label === spell.name) Object.assign(x, made);
       }
       for (const x of e.zones) if (!ongoing[2]?.has(x)) x.level = level;
     }
@@ -19624,6 +19630,7 @@ function run(
         ...(free
           ? { no_slot: true, no_materials: free.magic_action, max_dice: free.max_dice }
           : {}),
+        ki: spokenOnly || free?.ki,
         push: action.push,
         to: action.to,
         dispelled: action.zone,

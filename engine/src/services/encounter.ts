@@ -14419,7 +14419,8 @@ function run(
           ((feetApart(ctx, c, x) ?? 0) <= deed.feet && !conditionsOf(ctx, x).has("deafened"))) &&
         !outOfFight(ctx, x) &&
         !conditionsOf(ctx, x).has("incapacitated") &&
-        hasReaction(x);
+        // Call the Stalkers is only a move: it takes no Reaction, so a spent one doesn't stop it.
+        (deed.called || hasReaction(x));
       if (!able) {
         no();
         return;

@@ -575,6 +575,18 @@ test('Call the Stalkers: one of them moves its Speed toward her, and keeps its R
   assert.ok(!find(state, 'deep-stalker').used.reaction);
   assert.equal(calls(after(brood('L5', ['deep-chewer T1'])), 'Call the Stalkers').length, 0, 'there is no stalker');
 });
+test('Call the Stalkers: one that has used its Reaction can still come, but not one that is Incapacitated or banished', () => {
+  const way = (set) => {
+    const asked = after(brood('L5', ['deep-stalker S1'], set));
+    return { asked, call: calls(asked, 'Call the Stalkers')[0] };
+  };
+  const { asked, call } = way((_, get) => { get('deep-stalker').used = { ...get('deep-stalker').used, reaction: true }; });
+  assert.ok(call);
+  const { state } = taking(asked, call);
+  assert.ok(feetApart(state, 'deep-mother', 'deep-stalker') < feetApart(asked, 'deep-mother', 'deep-stalker'));
+  assert.equal(way((_, get) => { get('deep-stalker').conditions = ['incapacitated']; }).call, undefined);
+  assert.equal(way((_, get) => { Object.assign(get('deep-stalker'), { away: { ...get('deep-stalker').position, altitude: 0, spell: 'Banishment', by: 'weak' }, position: null }); }).call, undefined);
+});
 test("the Mimic of the SRD bites the same way: 7 (1d8 + 3) Piercing, or 12 (2d8 + 3) against whom it holds (page 308)", () => {
   const free = standing(fight(['mimic A1'], ['weak B1'], { changes: { 'mimic.form': 'own_form' } }), 'mimic');
   const held = change(free, (copy) => hold(copy, 'mimic', 'weak'));

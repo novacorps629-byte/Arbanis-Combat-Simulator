@@ -252,6 +252,8 @@ for (const moment of ['enters_reach', 'acted', 'dropped', 'turn_ends']) {
 // --- the rest of a Multiattack --------------------------------------------------------------------
 
 addTask('attack-again', (work, { who, made }) => {
+  // Whoever was called can be gone by what its own attack brought on.
+  if (!memberOf(work.state, who)) return;
   const moment = { kind: 'attack_again', who, made };
   if (made.length < attacksOf(work.state, who) && wouldAsk(work.state, moment)) ask(work, moment, { kind: 'after-acting' });
 });

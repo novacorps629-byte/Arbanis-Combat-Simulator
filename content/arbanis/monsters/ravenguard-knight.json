@@ -89,8 +89,8 @@
   ],
   "reactions": [
     {
-      "name": "Shield (2/Day)",
-      "per_day": 2,
+      "name": "Shield (3/Day)",
+      "per_day": 3,
       "text": "The knight casts Shield in response to that spell's trigger, using Intelligence as the spellcasting ability.",
       "casts": {
         "ability": "int",
@@ -101,22 +101,6 @@
             "spell": "shield"
           }
         ]
-      }
-    },
-    {
-      "name": "Absorb Elements (2/Day)",
-      "per_day": 2,
-      "text": "_Trigger:_ The knight takes Acid, Cold, Fire, Lightning, or Thunder damage. _Response:_ The knight has Resistance to that damage type until the start of its next turn, and its first melee hit on that turn deals an extra 3 (1d6) damage of that type.",
-      "reacts": {
-        "to": "element",
-        "types": [
-          "acid",
-          "cold",
-          "fire",
-          "lightning",
-          "thunder"
-        ],
-        "dice": "1d6"
       }
     }
   ]

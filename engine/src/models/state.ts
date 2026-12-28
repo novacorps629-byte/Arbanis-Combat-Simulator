@@ -67,6 +67,8 @@ export const CharacterStateSchema = z.object({
   /** What is drained of the Hit Point maximum and of ability scores (P31, our addition). */
   max_hp_lost: z.int().min(0).optional(),
   ability_lost: z.partialRecord(z.enum(ABILITIES), z.int().min(0)).optional(),
+  /** A wound that rests don't heal until a Medicine check of this DC treats it (P38, our addition). */
+  open_wound: z.object({ name: z.string(), dc: z.int().min(1) }).optional(),
   /** Condition ids (Exhaustion is `exhaustion`, above). */
   conditions: z.array(z.string()).default([]),
   /** The spell or effect you're concentrating on. */
@@ -247,6 +249,11 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("set_exhaustion"), level: n.min(0).max(6) }),
     // Our additions (P31): the Hit Point maximum, or an ability score, goes down until a Long Rest.
     z.object({ type: z.literal("drain"), amount: n.min(0) }),
+    /** `null`: it has been treated (Gray Wound; P38). */
+    z.object({
+      type: z.literal("set_open_wound"),
+      wound: z.object({ name: z.string(), dc: n.min(1) }).nullable(),
+    }),
     z.object({ type: z.literal("make_whole"), what: z.enum(["max_hp", "ability_score"]) }),
     z.object({ type: z.literal("weaken"), ability: z.enum(ABILITIES), amount: n.min(0) }),
     z.object({ type: z.literal("set_concentration"), spell: z.string().nullable() }),

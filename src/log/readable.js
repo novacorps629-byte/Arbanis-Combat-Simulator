@@ -11,6 +11,7 @@ const STATUS = {
   down: 'drops to 0 HP',
   stable: 'is Stable',
   up: 'is conscious again',
+  treated: 'has the wound treated',
 };
 const BODY = {
   splits: () => 'splits in two',
@@ -21,6 +22,7 @@ const BODY = {
   turns: () => 'turns into a monster',
   escapes: () => 'turns to mist and gets away',
   roots: () => 'takes root again',
+  wound: (_, name) => `has a ${name}, and regains no Hit Points from rests until it is treated`,
   stores: (_, spell) => `has ${spell} stored in it`,
 };
 const COVER = { half: 'Half Cover', three_quarters: 'Three-Quarters Cover' };

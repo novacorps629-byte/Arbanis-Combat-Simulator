@@ -8,6 +8,7 @@ const STATUS = { dead: 'dies', down: 'goes down', stable: 'is no longer dying', 
 const BODY = {
   splits: 'splits in two', head_dies: 'loses a head', heads_grow: 'grows new heads', loses_limb: 'loses a limb', suffocates: 'is suffocating',
   turns: 'turns into a monster', escapes: 'turns to mist and gets away', roots: 'takes root again',
+  wound: 'has a wound that turns gray',
 };
 
 /**

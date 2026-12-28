@@ -144,7 +144,7 @@ function numbersOf(m) {
     ['Gear', m.gear],
     ['Senses', m.senses],
     ['Languages', m.languages],
-    ['Challenge', `${m.cr} (${m.xp.toLocaleString('en-US')} XP)`],
+    ['Challenge', `${m.cr} (${m.xp.toLocaleString('en-US')} XP)${m.counts_as ? `, but count it as ${m.counts_as.cr} (${m.counts_as.xp.toLocaleString('en-US')} XP) until ${m.counts_as.until}` : ''}`],
     ['Proficiency Bonus', signed(m.proficiency_bonus)],
     ['Legendary Resistance', m.legendary_resistance && `${inLair(m.legendary_resistance)} a day`],
     ['Legendary Actions', m.legendary_uses && `${inLair(m.legendary_uses)} a round`],

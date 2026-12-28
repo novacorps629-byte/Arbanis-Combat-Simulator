@@ -1098,6 +1098,9 @@ export const extraAction = (e: Encounter, c: EncounterCombatant): readonly strin
 export const hasOwnAction = (e: Encounter, c: EncounterCombatant): boolean =>
   !c.used.action || (!!c.first_action && extraAction(e, c).includes(c.first_action));
 
+/** Magic items by how powerful they are (SRD "Magic Item Rarity"; Easily Tempted, P38). */
+const RARITIES: readonly string[] = ["Common", "Uncommon", "Rare", "Very Rare", "Legendary", "Artifact"];
+
 /** An attack line with a bonus on its attack rolls and its weapon damage. */
 function withWeaponBonus(line: AttackLine, bonus: number): AttackLine {
   if (!bonus) return line;
@@ -1627,6 +1630,7 @@ function run(
       const ref = characterRef(ctx, c);
       return computePlaySheet(ref.build, ref.state, ctx.catalog).scores[ability];
     },
+    woundOf: (c) => (c.character === null ? undefined : characterRef(ctx, c).state.open_wound),
     mends: (c, amount) => mends(c, amount),
     banish: (c, t, label, within) => sendAway(c, t, label, within),
     tire: (t, levels) => tire(t, levels),
@@ -3561,11 +3565,6 @@ function run(
         ];
         const immunities = [...(t.defenses.immunities ?? []), ...(a.immunities ?? [])];
         const defenses = { ...t.defenses, resistances, immunities };
-        const shielded = drawsIn(c, instances, defenses);
-        if (shielded) {
-          shadowy = [...shadowy, shielded];
-          defenses.resistances.push(shielded);
-        }
         // A ward takes some of it (Arcane Ward, Bastion of Law; P53).
         const past = subclasses.absorbs(c, instances, defenses);
         if (past) {
@@ -4615,6 +4614,42 @@ function run(
           });
       }
     }
+  };
+  /** What is within 5 feet of a wickmite keeps it out of every item: a cat, of any kind of making. */
+  const shunned = (c: EncounterCombatant): boolean => {
+    const trait = traitWith(defOf(ctx, c), "tempted")?.tempted;
+    if (!trait) return false;
+    return e.combatants.some((x) => {
+      if (x.id === c.id || outOfFight(ctx, x)) return false;
+      const form = x.character === null ? null : characterRef(ctx, x).state.shape?.form;
+      const def = form ? lookup(ctx.catalog.monsters, form) : defOf(ctx, x);
+      return !!def && trait.shuns.includes(def.name) && (feetApart(ctx, c, x) ?? 99) <= trait.feet;
+    });
+  };
+  /**
+   * Easily Tempted (P38): "If a more powerful magic item is within 5 feet at the start of its turn",
+   * which is one of a higher rarity than the item that it is in.
+   */
+  const tempt = (c: EncounterCombatant): void => {
+    const trait = traitWith(defOf(ctx, c), "tempted");
+    const nest = nestledIn(e, c.id);
+    if (!trait?.tempted || !nest || outOfFight(ctx, c)) return;
+    const { dc, feet } = trait.tempted;
+    const rank = (rarity = "") => RARITIES.indexOf(rarity);
+    const near = e.combatants.filter((x) => x.id !== c.id && (feetApart(ctx, c, x) ?? 99) <= feet);
+    const items = near.flatMap((x) => magicOn(x).map((item) => ({ x, item })));
+    const own = items.find(({ x, item }) => x.id === nest.target && item.id === nest.item);
+    const least = rank(own?.item.magic?.rarity);
+    if (!items.some(({ item }) => rank(item.magic?.rarity) > least)) return;
+    const save = rollSavingThrow(encounterCombatant(e, c.id, ctx), "wis", dc, {
+      rng,
+      decide,
+      why: trait.name,
+    });
+    notes.push(
+      message("effect.repeat_save", { name: c.name, label: trait.name, save: saveText(save) }),
+    );
+    if (!save.success) endEffect(nest, message("why.tempted"));
   };
   /** Gives an item charges back. */
   const fillItem = (c: EncounterCombatant, id: string, charges: number): void => {
@@ -6763,6 +6798,7 @@ function run(
     shunsLight(c);
     itemToggles(c);
     regenerate(c);
+    tempt(c);
     delete c.aimed;
     for (const m of e.marks) delete m.spent;
     lendAuras();
@@ -13470,45 +13506,6 @@ function run(
     else play(c, { type: "set_concentration", spell: null });
   };
   /**
-   * Absorb Elements (P38): its Reaction to damage of one of its types gives Resistance to it until
-   * the start of its next turn, and its first melee hit on that turn deals more of it.
-   */
-  const drawsIn = (
-    c: EncounterCombatant,
-    instances: readonly DamageInstance[],
-    defenses: Combatant["defenses"],
-  ): string | null => {
-    if (c.monster === null || e.round === 0) return null;
-    const found = monsterDef(ctx, c).reactions.find((a) => a.reacts?.to === "element");
-    if (found?.reacts?.to !== "element") return null;
-    const { types, dice } = found.reacts;
-    const kept = (type: string | null | undefined) =>
-      [...(defenses.resistances ?? []), ...(defenses.immunities ?? [])].some(
-        (x) => x === type || x === "all",
-      );
-    const worst = instances
-      .filter((d) => d.amount > 0 && types.includes(d.type as never) && !kept(d.type))
-      .sort((a, b) => b.amount - a.amount)[0]?.type;
-    if (!worst || !reactsWith(c, found.name, damager)) return null;
-    const turn = { of: c.id, count: 1, skip_current: false };
-    // Hurt on its own turn, it has the melee hit of its next turn, not of this one.
-    const mine = { ...turn, skip_current: current()?.id === c.id };
-    addModifiers(
-      c,
-      c.id,
-      found.name,
-      [
-        { modifier: ModifierSchema.parse({ resists: [worst] }), ends: { at: "start", ...turn } },
-        {
-          modifier: ModifierSchema.parse({ melee_damage: { dice, type: worst }, once: true }),
-          ends: { at: "end", ...mine },
-        },
-      ],
-      false,
-    );
-    return worst;
-  };
-  /**
    * Can't Stop (P38): while it is upset, "DC 13 Wisdom save each time this could trigger, or it must
    * use it". Whether it has to.
    */
@@ -14621,7 +14618,7 @@ function run(
       case "nestle": {
         const t = find(action.target ?? "");
         const item = magicOn(t).find((x) => x.id === action.item);
-        if (!item || nestledIn(e, c.id) || t === c || !inReach(e, ctx, c, t, 5)) {
+        if (!item || nestledIn(e, c.id) || t === c || !inReach(e, ctx, c, t, 5) || shunned(c)) {
           no();
           return;
         }

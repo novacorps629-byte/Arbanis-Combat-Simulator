@@ -414,6 +414,7 @@ describe('P44 part c: characters from a dungeon master sheet', () => {
           hp: 0,
           deathSaves: { successes: 2, failures: 1 },
           foretold: [4, 17],
+          openWound: { name: 'Gray Wound', dc: 12 },
         },
       },
     ];
@@ -434,6 +435,15 @@ describe('P44 part c: characters from a dungeon master sheet', () => {
       assert.deepEqual(exportedAgain, exported, `${sheet.name} sheetNow should be identical after round-trip`);
       assert.deepEqual(tellChanges(exported, exportedAgain), []);
     }
+  });
+
+  it('keeps a wound that rests do not heal, and says so (Gray Wound)', () => {
+    const tamsin = JSON.parse(readFileSync(TAMSIN_PATH, 'utf8'));
+    const { build, state } = readSheet(tamsin, content);
+    const [before, after] = [state, { ...state, open_wound: { name: 'Gray Wound', dc: 12 } }].map((x) => sheetNow(build, x, catalog));
+    assert.deepEqual(tellChanges(before, after), ['Gray Wound: it regains no Hit Points from Short or Long Rests until a DC 12 Wisdom (Medicine) check treats the wound.']);
+    assert.deepEqual(tellChanges(after, before), ['Gray Wound: treated.']);
+    assert.deepEqual(readSheet({ ...tamsin, now: { ...tamsin.now, openWound: { name: 'Gray Wound' } } }, content).problems, ['"now.openWound" must be an object, such as { "name": "Gray Wound", "dc": 12 }.']);
   });
 
   it('feeds into createFight and playFight, and tellChanges reports only what changed', () => {

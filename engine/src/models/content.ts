@@ -3612,6 +3612,11 @@ export const MonsterEffectSchema = z.strictObject({
   apart: z.boolean().optional(),
   /** Its nonmagical armor takes a −1 penalty; `any`: armor, or else a weapon (Antennae). */
   corrodes: z.enum(["armor", "any"]).optional(),
+  /**
+   * A wound that rests don't heal until a Wisdom (Medicine) check of this DC treats it. It has a save
+   * of its own under this name (Gray Wound; P38).
+   */
+  wounds: z.strictObject({ name: z.string(), dc: z.int() }).optional(),
   /** The target is on the monster's side while the first condition lasts (Dominate Mind). */
   controls: z.boolean().optional(),
   // P33, for legendary actions.
@@ -3949,12 +3954,6 @@ const MonsterReactionSchema = z.discriminatedUnion("to", [
   z.strictObject({ to: z.literal("wound"), within: z.int() }),
   /** Someone it sees within so many feet hurts someone else: its `save` for them, with as much damage as they dealt, up to `most` (Feel It). */
   z.strictObject({ to: z.literal("wounds"), within: z.int(), most: z.int() }),
-  /** Resistance to one of these types, and more damage on its next melee hit (Absorb Elements). */
-  z.strictObject({
-    to: z.literal("element"),
-    types: z.array(z.enum(DAMAGE_TYPES)).min(1),
-    dice: Dice,
-  }),
   /**
    * An enemy it sees within `within` feet misses: one of its side with the ability `uses`, as near
    * to it, moves up to half its Speed toward that enemy and uses it, with a Reaction of its own.
@@ -4489,6 +4488,14 @@ const MonsterActionObject = z.strictObject({
    * this DC whenever its Reaction could be used, or has to use it (Can't Stop; P38).
    */
   upsets: z.strictObject({ dc: z.int(), calm: z.int() }).optional(),
+  /**
+   * In a magic item at the start of its turn, with a rarer one within so many feet, it saves (Wisdom)
+   * or comes out to look. It can't go into an item so close to a creature with one of these names
+   * (Easily Tempted; P38).
+   */
+  tempted: z
+    .strictObject({ dc: z.int(), feet: z.int().min(5), shuns: z.array(z.string()).min(1) })
+    .optional(),
   /** Nobody else's side pushes or pulls it (Not to Be Moved; P38). */
   immovable: z.boolean().optional(),
   /** Advantage on saves against any spell that it has been a target of already (Not Twice; P38). */
@@ -4600,6 +4607,8 @@ export const MonsterSchema = z.strictObject({
   /** Challenge Rating: `17`, `1/4`. */
   cr: z.string(),
   xp: z.int(),
+  /** What it counts as when a fight is judged, and until when (Mirror-Jaguar; P38). It changes nothing else. */
+  counts_as: z.strictObject({ cr: z.string(), xp: z.int(), until: z.string() }).optional(),
   proficiency_bonus: z.int(),
   /** It was made from a character of this level, whose Proficiency Bonus it has (P38). */
   as_level: z.int().min(1).max(20).optional(),

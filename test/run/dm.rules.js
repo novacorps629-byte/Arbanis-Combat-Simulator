@@ -97,6 +97,43 @@ test('the marks of a map say where everyone starts, and the rest get a place', a
   assert.match(lines[0], /^The simulator chose a place for guard-4 \([A-Z]\d+\)\.$/);
 });
 
+const bettany = (more = {}) => ({
+  name: 'Bettany', species: 'human', background: 'sage', class: 'witch', level: 1,
+  scores: { str: 8, dex: 14, con: 14, int: 12, wis: 16, cha: 10 }, ...more,
+});
+const wood = { name: 'Wood', map: 'open-field-20x12', seed: 'wood', party: [{ who: 'Bettany', at: 'D6' }], enemies: [{ what: 'tough', at: 'P6' }] };
+
+test('a witch\'s familiar has the form and the name from her sheet, also in commands and pictures', async () => {
+  const { file, folder, run, start } = newGame();
+  await run('character', file('bettany.json', bettany({ familiar: { form: 'Cat', called: 'Pip' } })));
+  const { lines, data } = await start(wood);
+  assert.deepEqual(data.creatures.filter(({ id }) => /familiar|crann/.test(id)).map(({ id, name }) => [id, name]), [['familiar-cat', 'Pip']]);
+  assert.doesNotMatch(lines.join('\n'), /Crann/);
+  const { data: { files = [] }, lines: drawn } = await run('picture');
+  const all = [...drawn, ...readdirSync(folder, { recursive: true }).filter((name) => /\.(?:html|svg)$/.test(name)).map((name) => readFileSync(join(folder, name), 'utf8')), ...files].join('\n');
+  assert.match(all, /Pip/);
+  assert.doesNotMatch(all, /Crann/);
+  await run('rule', 'Pip', '--damage', '1', '--why', 'a test');
+  assert.match((await run('status')).lines.join('\n'), /Pip/);
+  await run('finish', '--why', 'a test');
+  assert.deepEqual(JSON.parse(readFileSync(join(folder, 'characters', 'bettany.json'), 'utf8')).familiar, { form: 'Cat', called: 'Pip' });
+});
+
+test('a familiar that nobody described is a raven, a plan can change it, and a wrong one is refused', async () => {
+  const pet = async (sheet, familiar) => {
+    const { file, run, start } = newGame();
+    await run('character', file('bettany.json', bettany(sheet)));
+    const { data } = await start({ ...wood, party: [{ ...wood.party[0], ...(familiar ? { familiar } : {}) }] });
+    return data.creatures.find(({ id }) => id.startsWith('familiar-')).name;
+  };
+  assert.equal(await pet({}), 'Raven');
+  assert.equal(await pet({ familiar: { called: 'Soot' } }), 'Soot');
+  assert.equal(await pet({ familiar: { form: 'cat', called: 'Pip' } }, { called: 'Pipkin' }), 'Pipkin');
+  await assert.rejects(pet({ familiar: { form: 'owl' } }), /can't be a "owl"\. It can be/);
+  await assert.rejects(pet({ familiar: { colour: 'black' } }), /colour/);
+  await assert.rejects(pet({ familiar: { called: 7 } }), /"called" of the familiar must be some text/);
+});
+
 test('a plan that can\'t be played says why', async () => {
   const { start, run } = newGame();
   await assert.rejects(start({ ...duel, weather: 'rain' }), /"weather" isn't part of a fight/);

@@ -1,6 +1,7 @@
 // A witch's familiar, such as Crann: a creature of its own on the map, there before the fight
 // starts. The class feature that gives it has the economy "before_fight" and says what it is; its
-// numbers come from the witch's level and Wisdom.
+// numbers come from the witch's level and Wisdom. A setup says which form it has, such as "cat", and
+// what it is "called". Without a form it is Crann, Ailsa's raven.
 //
 // It acts on its own turn, right after hers (D22), unless the setting "familiar.initiative" gives
 // it an Initiative of its own. At 0 Hit Points it is out of the fight, like any other creature.
@@ -14,11 +15,14 @@ import { distance, key, offMap, parseSquare, spaceSquares, squareName, standBloc
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
 import { spaceOf } from './movement.js';
 
+const listing = (words, last) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} ${last} ${words.at(-1)}` : words[0]);
+
 /**
  * Brings the familiar of everyone who has one.
- * @param {{ id: string, familiar?: { form?: string, type?: string, at?: string, profile?: string } }[]} keepers the characters,
+ * @param {{ id: string, familiar?: { form?: string, called?: string, type?: string, at?: string, profile?: string } }[]} keepers the characters,
  *   with what the setup says about the familiar of each. Without a square it starts beside them,
- *   and without a profile it has the one with its own name, such as "crann", if there is one
+ *   and without a profile it has the one with its own name, such as "crann", if there is one. Every
+ *   form of a witch's familiar fights like Crann
  * @param {(action: object) => void} act runs an action that rolls nothing
  */
 export function bringFamiliars(state, keepers, act) {
@@ -26,22 +30,38 @@ export function bringFamiliars(state, keepers, act) {
   const turn = state.settings['familiar.initiative'] === 'own' ? 'own' : 'after_caster';
   for (const { id, familiar = {} } of keepers) {
     const { build, state: now } = state.characters[id];
-    const own = engine.computePlaySheet(build, now, catalog).actions.filter(({ economy, summon }) => economy === 'before_fight' && summon);
-    // A Beast Master says which of the three beasts it has; a witch has only the one familiar.
+    const own = bondsOf(build, now, catalog);
+    // A Beast Master says which of the three beasts it has, and a witch which animal hers is.
     const wanted = ({ id }) => id === familiar.form;
     if (familiar.form !== undefined && !own.some(({ summon }) => summon.spec.forms.some(wanted))) {
       callFamiliar(state, id, familiar, act);
+      nameLast(state, familiar.called);
       continue;
     }
     for (const { key, summon } of own) {
       const { id: form, summon: template } = summon.spec.forms.find(wanted) ?? summon.spec.forms[0];
       act({ type: 'feature', id, feature: key, summon: { forms: [form], turn } });
+      nameLast(state, familiar.called);
       const { id: who } = state.encounter.combatants.at(-1);
       act({ type: 'place', id: who, ...(familiar.at ? parseSquare(familiar.at) : beside(state, id)) });
-      const profile = familiar.profile ?? (content.profiles?.has(template) ? template : undefined);
+      const usual = key.endsWith(':familiar-bond') ? 'crann' : template;
+      const profile = familiar.profile ?? (content.profiles?.has(usual) ? usual : undefined);
       if (profile !== undefined) state.profiles[who] = profile;
     }
   }
+}
+
+/** The features that give a character a companion before the fight, each with the forms it can have. */
+const bondsOf = (build, now, catalog) => engine.computePlaySheet(build, now, catalog).actions.filter(({ economy, summon }) => economy === 'before_fight' && summon);
+
+/** The forms that the companion of a character can have: `{ id, name }` for each. None with only the Find Familiar spell. */
+export const companionForms = (build, now, catalog) => bondsOf(build, now, catalog).flatMap(({ summon }) => summon.spec.forms.map(({ id, name }) => ({ id, name })));
+
+/** Gives the creature that came last its own name, if it has one. */
+function nameLast(state, called) {
+  if (called === undefined) return;
+  const { combatants } = state.encounter;
+  state.encounter = { ...state.encounter, combatants: combatants.with(-1, { ...combatants.at(-1), name: called }) };
 }
 
 /**
@@ -92,6 +112,8 @@ function callFamiliar(state, id, { form, at, type = 'fey', speed, profile }, act
   const druid = !spell && sheet.actions.some(({ key }) => key === companion);
   const chain = sheet.rules.includes('pact_of_the_chain');
   const chainFree = sheet.limited_uses.find((u) => u.key.endsWith(':pact-of-the-chain'))?.key ?? null;
+  const forms = companionForms(build, now, catalog);
+  if (!spell && !druid && !chain && forms.length) throw new Error(`The familiar of ${name} can't be a "${form}". It can be ${listing(forms.map((x) => x.id), 'or')}.`);
   if (!spell && !druid && !chain) throw new Error(`${name} doesn't know Find Familiar, so it can't start with a familiar.`);
   const baseForms = catalog.spells['find-familiar'].mechanics.summon.forms.map((x) => x.id);
   const allowed = chain ? [...baseForms, ...CHAIN_FORMS] : baseForms;

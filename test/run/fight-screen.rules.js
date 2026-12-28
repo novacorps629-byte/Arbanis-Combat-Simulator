@@ -168,6 +168,22 @@ test('with only one side there, two creatures still cannot share a place', async
   assert.ok((await post('api/fight', { setup }, 400)).problem);
 });
 
+test('a witch\'s familiar can be another animal with its own name, and both are saved', async () => {
+  const now = await steps(await start(), party, trolls);
+  const familiarOf = ({ creatures }) => creatures.find(({ isFamiliar }) => isFamiliar);
+  const crann = familiarOf(now);
+  assert.deepEqual([crann.name, crann.form], ['Crann', 'crann']);
+  assert.deepEqual(crann.forms.map(({ name }) => name), ['Crann', 'Raven', 'Cat', 'Crab', 'Frog', 'Rat', 'Spider']);
+  now.setup.sides[crann.member[0]].members[crann.member[1]].familiar = { form: 'cat', called: 'Pip' };
+  const next = await post('api/fight', { setup: now.setup });
+  const { id, name, form, member } = familiarOf(next);
+  assert.deepEqual([id, name, form, member], ['familiar-cat', 'Pip', 'cat', crann.member]);
+  const { id: fight } = await post('api/fight/save', { setup: next.setup, name: 'Pip and the trolls' });
+  assert.equal(familiarOf(await get(`api/fight/${fight}`)).name, 'Pip');
+  next.setup.sides[member[0]].members[member[1]].familiar.form = 'owl';
+  await refused('api/fight', { setup: next.setup }, /can't be a "owl"/);
+});
+
 test('another map gives everyone another place, and Crann goes along', async () => {
   const before = await get('api/fight/the-crowd');
   const { setup, creatures } = await steps(before, { do: 'map', map: 'forest-road-12x8' });

@@ -314,9 +314,39 @@
           "summon": {
             "forms": [
               {
+                "id": "crann",
+                "name": "Crann",
+                "summon": "crann"
+              },
+              {
                 "id": "raven",
                 "name": "Raven",
-                "summon": "crann"
+                "summon": "familiar-raven"
+              },
+              {
+                "id": "cat",
+                "name": "Cat",
+                "summon": "familiar-cat"
+              },
+              {
+                "id": "crab",
+                "name": "Crab",
+                "summon": "familiar-crab"
+              },
+              {
+                "id": "frog",
+                "name": "Frog",
+                "summon": "familiar-frog"
+              },
+              {
+                "id": "rat",
+                "name": "Rat",
+                "summon": "familiar-rat"
+              },
+              {
+                "id": "spider",
+                "name": "Spider",
+                "summon": "familiar-spider"
               }
             ],
             "turn": "after_caster",

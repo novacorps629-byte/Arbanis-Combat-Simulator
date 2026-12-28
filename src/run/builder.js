@@ -4,6 +4,7 @@
 
 import * as engine from '../../engine/dist/index.js';
 import { CONDITIONS, DEEDS, TARGETS } from '../ai/profile.js';
+import { companionForms } from '../rules/familiars.js';
 import { createFight } from '../rules/fight.js';
 import { itemTitle } from '../rules/gear.js';
 import { cautions } from './caution.js';
@@ -148,7 +149,15 @@ function look(setup, content) {
   if (problems.length) refuse(problems.join('\n'));
   const all = withCharacters(content, [setup]);
   const isEmpty = setup.sides.every(({ members }) => !members.length);
-  const { creatures } = isEmpty ? { creatures: [] } : createFight(setup, all, '1').opening[0];
+  const fight = isEmpty ? null : createFight(setup, all, '1');
+  const creatures = fight?.opening[0].creatures ?? [];
+  /** What a familiar is now and what else it could be, for the page to offer. */
+  const formsOf = (id, owner) => {
+    const keeper = fight.characters[owner];
+    const forms = keeper ? companionForms(keeper.build, keeper.state, all.catalog) : [];
+    const { form } = fight.encounter.combatants.find((c) => c.id === id).summon;
+    return forms.some((x) => x.id === form) ? { form, forms } : {};
+  };
   const ids = idsIn(setup);
   const places = new Map(setup.sides.flatMap(({ members }, side) => members.map((member, i) => [ids.get(member), [side, i]])));
   const unfinished = unfinishedIn(setup, all);
@@ -156,7 +165,7 @@ function look(setup, content) {
   return {
     setup,
     called: isFull ? nameOf(setup, content) : '',
-    creatures: creatures.map(({ id, name, side, at, size = 1, hp, max, ac, owner }) => ({ id, name, side, at, size, hp, max, ac, member: places.get(owner ?? id), isFamiliar: Boolean(owner) })),
+    creatures: creatures.map(({ id, name, side, at, size = 1, hp, max, ac, owner }) => ({ id, name, side, at, size, hp, max, ac, member: places.get(owner ?? id), isFamiliar: Boolean(owner), ...(owner ? formsOf(id, owner) : {}) })),
     items: Object.fromEntries([...new Set(carried)].map((id) => [id, itemTitle(id, content.catalog)])),
     missing: [...Map.groupBy(unfinished.missing, ({ who }) => who)].map(([who, all]) => ({ who, what: listing(all.map(({ what }) => what)) })),
     // The first line is about the results, and there are none yet.

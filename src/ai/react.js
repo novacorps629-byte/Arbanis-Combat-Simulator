@@ -233,6 +233,8 @@ function afterRoll(scene, asked, ways, no, ahead) {
     if (total !== undefined && aimed) return total + (amount + 1) / 2 >= aimed.ac && total <= (aimed.acAtMost ?? Infinity) ? yes : null;
     if (expects !== undefined && aimed && !aimed.friend) {
       // Nothing more on a blow that should be enough, unless it goes to someone else.
+      // Borrowed Life heals too, whether the blow is enough or not.
+      if (feature === 'Borrowed Life' && asked.recommended && aimed.kind.startsWith('humanoid') && me.left <= me.max / 2) return yes;
       if (expects >= aimed.left) return ways.find(({ id }) => id === 'use:sweeping_attack') ?? null;
       // The Bard's die is good for a save or a miss too: here for a Critical Hit, or to finish someone.
       if (feature === 'Combat Inspiration') return asked.recommended || expects + (amount + 1) / 2 >= aimed.left ? yes : null;

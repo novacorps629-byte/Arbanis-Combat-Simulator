@@ -103,6 +103,8 @@ export interface AttackLine {
   readonly ability: Ability | null;
   /** A weapon attack (not an Unarmed Strike). */
   readonly weapon: boolean;
+  /** An Unarmed Strike under a name of its own (the half-lamp's Bite; our addition). */
+  readonly unarmed?: true;
   readonly properties: readonly string[];
   /** Extra damage you can add on a hit (automatic riders are already in `damage_parts`). */
   readonly riders: readonly AttackRider[];
@@ -978,6 +980,7 @@ export function computeSheet(
   }
   const pactWeapon = allRules.includes("pact_of_the_blade") ? (play?.pact_weapon ?? null) : null;
   const attacks: AttackLine[] = [unarmedStrike(attackContext)];
+  if (allRules.includes("half_lamp_bite")) attacks.push(biteLine(attackContext));
   if (form) {
     // Its own Unarmed Strike goes by the form's Strength.
     attacks.unshift(...formAttacks.filter((a) => a.name !== "Unarmed Strike"));
@@ -2009,6 +2012,34 @@ function unarmedStrike(ctx: AttackContext): AttackLine {
     "Martial Arts",
     "Bonus Action: one extra Unarmed Strike",
   ]);
+}
+
+/** Whether an attack is an Unarmed Strike, whatever it is called (our addition). */
+export const isUnarmed = (line: Pick<AttackLine, "name" | "unarmed"> | undefined): boolean =>
+  line?.name === "Unarmed Strike" || line?.unarmed === true;
+
+/**
+ * The half-lamp's Bite (Arbanis, Chapter 5; our addition): an Unarmed Strike with "Strength or
+ * Dexterity for the attack and damage rolls", and 1d4 plus that modifier "in place of the strike's
+ * normal damage", so also in place of a Monk's Martial Arts die.
+ */
+function biteLine(ctx: AttackContext): AttackLine {
+  const strMod = abilityModifier(ctx.scores.str);
+  const dexMod = abilityModifier(ctx.scores.dex);
+  const ability = dexMod > strMod ? "dex" : "str";
+  const bonus = Math.max(strMod, dexMod);
+  const parts = [{ dice: "1d4", bonus, type: "piercing" }];
+  return {
+    ...unarmedStrike(ctx),
+    name: "Bite",
+    unarmed: true,
+    ability,
+    attack_bonus: bonus + ctx.pb,
+    damage: formatDamage(parts),
+    damage_type: "piercing",
+    damage_parts: parts,
+    notes: ["an Unarmed Strike"],
+  };
 }
 
 function attackLine(

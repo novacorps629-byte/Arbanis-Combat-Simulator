@@ -1858,6 +1858,7 @@ export function makeAttack(
     amount: p.total,
     type: p.type,
     ...(ignores(p.type) ? { ignores_resistance: true } : {}),
+    ...(p.drains ? { drains: true as const } : {}),
   }));
   const outcome = takeDamage(
     { hp: target.hp, temp: target.temp_hp, max: target.max_hp },

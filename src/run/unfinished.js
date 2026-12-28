@@ -115,7 +115,8 @@ function ofCharacter(build, who, carry, { catalog, coverage }, found) {
   for (const [id, entry] of Object.entries(coverage.options)) if (chosen.has(id)) judge(entry, catalog.features[id].name);
   for (const { id } of sheet.spells) judge(coverage.spells[id], `the spell ${catalog.spells[id].name}`, `the spell ${catalog.spells[id].name}`);
   const species = catalog.species[build.species_id];
-  if (species && species.id !== 'human') found.unlisted.push({ who, what: `the ${species.name}'s traits` });
+  // A human's traits are feats and a skill, and the half-lamp's are all built and tested.
+  if (species && !['human', 'half-lamp'].includes(species.id)) found.unlisted.push({ who, what: `the ${species.name}'s traits` });
   ofItems(carry, who, { catalog, coverage }, found);
 }
 

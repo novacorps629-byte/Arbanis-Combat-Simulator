@@ -169,7 +169,7 @@ import {
   shapedMonster,
   shiftOf,
 } from "../rules/shapes";
-import type { AttackLine, FeatureActionLine } from "../rules/sheet";
+import { type AttackLine, type FeatureActionLine, isUnarmed } from "../rules/sheet";
 import { type SummonVars, summonLimit, summonMonster } from "../rules/summons";
 import { TemplateError } from "../rules/templates";
 import {
@@ -398,9 +398,7 @@ function reaching(e: Encounter, c: EncounterCombatant, base: Combatant): Combata
   const attuned = base.rules.includes("elemental_attunement");
   if (!roots && !attuned) return base.attacks;
   return base.attacks.map((a) =>
-    (roots && isRooted(a)) || (attuned && a.name === "Unarmed Strike")
-      ? { ...a, reach: (a.reach ?? 5) + 10 }
-      : a,
+    (roots && isRooted(a)) || (attuned && isUnarmed(a)) ? { ...a, reach: (a.reach ?? 5) + 10 } : a,
   );
 }
 
@@ -692,7 +690,7 @@ const metalWeapon = (ctx: EncounterContext, id: string): boolean =>
 function rustable(ctx: EncounterContext, e: Encounter, c: EncounterCombatant): string | null {
   const weapons = Object.values(ctx.catalog.weapons);
   const line = encounterCombatant(e, c.id, ctx).attacks.find((a) => {
-    if (a.magical || a.name === "Unarmed Strike" || /\+\d/.test(a.name)) return false;
+    if (a.magical || isUnarmed(a) || /\+\d/.test(a.name)) return false;
     const kinds = weapons.filter((w) => usesWeapon(a, [w.name]));
     // The longest name is the weapon's own: a Greatclub isn't a Club.
     kinds.sort((x, y) => y.name.length - x.name.length);
@@ -1641,6 +1639,7 @@ function run(
     breathesWater: (c) =>
       c.monster !== null &&
       monsterDef(ctx, c).traits.some((x) => /Water Breathing|Amphibious/.test(x.name)),
+    neverSuffocates: (c) => encounterCombatant(e, c.id, ctx).rules.includes("never_suffocates"),
     keepsMaximum: (c) => modifiersOn(e, c.id).some(({ modifier: m }) => m.keeps_maximum),
     concentrate: (c, label) => {
       if (concentrationOf(c) === label) return;
@@ -8163,7 +8162,7 @@ function run(
     const strikes = strikeOptions(c, attacker, attackName, options);
     if (options.force_damage) attacker = withForce(attacker, attackName);
     else if (
-      attackName === "Unarmed Strike" &&
+      isUnarmed(attacker.attacks.find((a) => a.name === attackName)) &&
       options.damage_type &&
       attacker.rules.includes("elemental_attunement") &&
       (ELEMENTS as readonly string[]).includes(options.damage_type)
@@ -8383,12 +8382,12 @@ function run(
     const more = [
       ...(attacker.rules.includes("radiant_strikes") &&
       line?.kind === "melee" &&
-      (line.weapon || line.name === "Unarmed Strike")
+      (line.weapon || isUnarmed(line))
         ? [{ dice: "1d8", type: "radiant" }]
         : []),
       // Crusader's Mantle (P35) adds to an Unarmed Strike as well.
       ...modifiersOn(e, c.id).flatMap(({ modifier: { weapon_damage: extra } }) =>
-        extra && (line?.weapon || (extra.unarmed && line?.name === "Unarmed Strike"))
+        extra && (line?.weapon || (extra.unarmed && isUnarmed(line)))
           ? [{ dice: extra.dice, type: extra.type }]
           : [],
       ),
@@ -8580,7 +8579,7 @@ function run(
     } else {
       if (hit.riders.length) c.riders_used.push(...onceIds);
       c.hits.push(t.id);
-      const unarmed = hit.attack === "Unarmed Strike";
+      const unarmed = isUnarmed(line);
       if (unarmed || line?.monk_weapon) {
         c.monk_hits = [...(c.monk_hits ?? []), { on: t.id, unarmed }];
       }
@@ -8724,9 +8723,22 @@ function run(
       const halved = shot && target.rules.includes("missile_resistance");
       const resistances = halved ? { resistances: ["all"] } : {};
       const { taken, dropped } = measured(t, () => {
-        if (instances.length)
-          applyTo(t, [{ type: "damage", instances, critical: hit.critical_hit, ...resistances }]);
+        const plain = instances.map(({ drains: _, ...d }) => d);
+        if (plain.length)
+          applyTo(t, [
+            { type: "damage", instances: plain, critical: hit.critical_hit, ...resistances },
+          ]);
       });
+      // Borrowed Life (our addition): "Hit Points equal to the Necrotic damage dealt" by it.
+      const drunk = instances.reduce(
+        (sum, d) => sum + (d.drains ? adjustDamage(d, defenses).amount : 0),
+        0,
+      );
+      const fed = Math.min(drunk, taken.necrotic ?? 0);
+      if (fed > 0 && !outOfFight(ctx, c)) {
+        mends(c, fed);
+        notes.push(message("monster.feeds", { name: c.name, amount: fed }));
+      }
       delete t.exposed;
       if (beguiled)
         subclasses.beguiled(
@@ -15275,7 +15287,11 @@ function run(
     c.long_jumps = true;
   };
   /** One attack a feature granted this turn (Flurry of Blows, War Priest). */
-  const spendGranted = (c: EncounterCombatant, attack: string, t: EncounterCombatant): void => {
+  const spendGranted = (
+    c: EncounterCombatant,
+    attack: Pick<AttackLine, "name" | "unarmed">,
+    t: EncounterCombatant,
+  ): void => {
     onTurn(c, "attack");
     const granted = c.granted_attacks;
     if (!granted || granted.count === 0)
@@ -15306,7 +15322,8 @@ function run(
    * Strike, it can deal your choice of Force damage or its normal damage type."
    */
   const withForce = (attacker: Combatant, attackName: string): Combatant => {
-    if (attackName !== "Unarmed Strike" || !attacker.rules.includes("empowered_strikes"))
+    const fist = isUnarmed(attacker.attacks.find((a) => a.name === attackName));
+    if (!fist || !attacker.rules.includes("empowered_strikes"))
       fail(message("refusal.no_empowered_strikes", { name: attacker.name }));
     return withType(attacker, attackName, "force");
   };
@@ -15389,6 +15406,7 @@ function run(
     what: { skill: Skill } | { ability: Ability },
     dc: number | null,
     mode?: RollMode,
+    more: readonly ModeReason[] = [],
   ): CheckResult => {
     const skill = "skill" in what ? what.skill : null;
     const own = encounterCombatant(e, c.id, ctx);
@@ -15426,7 +15444,7 @@ function run(
       rng,
       decide,
       mode,
-      modes: helpOnCheck(c, skill),
+      modes: [...helpOnCheck(c, skill), ...more],
     });
     result = check;
     useInspiration(c, check.inspiration);
@@ -16473,7 +16491,7 @@ function run(
       if (d !== null && d > 5)
         refuse(message("refusal.feet_away_unarmed_strike", { target: t.name, d }));
       reachThrough(c, t);
-      if (action.granted) spendGranted(c, "Unarmed Strike", t);
+      if (action.granted) spendGranted(c, { name: "Unarmed Strike" }, t);
       else spendAttack(c, action.reaction);
       extendRage(c, t); // "Force an enemy to make a saving throw"
       // Dexterous Attacks: "you can use your Dexterity modifier instead of your Strength modifier
@@ -17428,27 +17446,40 @@ function run(
       const eye = subclasses.surging(c, "eye") ? "advantage" : undefined;
       const slow = paceModes(e)[0]?.mode;
       const pace = eye && slow && eye !== slow ? undefined : (eye ?? slow);
-      const check = checkRoll(
-        c,
-        { skill },
-        action.dc ?? target?.hidden ?? null,
-        skill === "perception" ? pace : undefined,
-      );
-      if (skill !== "perception") break;
-      // SRD "Finding Hidden Objects": only the hidden points near enough to be found, in sight.
-      const found = pointsInSight(e, ctx, c).filter(
-        (p) => check.total >= (p.dc as number) && !p.noticed_by.includes(c.id),
-      );
-      for (const p of found) p.noticed_by.push(c.id);
-      if (found.length) notes.push(message("search.finds", { name: c.name }));
       const hidden = e.combatants.filter(
         (x) =>
           x.hidden !== null &&
           x.id !== c.id &&
           (target ? x.id === target.id : !alliesOf(e, x.id, c)),
       );
+      // Tracker of the Dead: "Advantage on Wisdom (Perception or Survival) checks made to find or
+      // track Undead".
+      const isUndead = (x: EncounterCombatant) => creatureTypeOf(ctx, x) === "Undead";
+      const tracks =
+        (skill === "perception" || skill === "survival") &&
+        (target ? isUndead(target) : hidden.some(isUndead)) &&
+        encounterCombatant(e, c.id, ctx).rules.includes("tracker_of_the_dead");
+      const check = checkRoll(
+        c,
+        { skill },
+        action.dc ?? target?.hidden ?? null,
+        skill === "perception" ? pace : undefined,
+        tracks ? [modeReason("advantage", message("reason.features", { name: c.name }))] : [],
+      );
+      if (skill !== "perception") break;
+      // Whoever else is hiding is looked for without that Advantage: the first d20 counts.
+      const { mode: rolledWith, d20, rolls } = check.roll;
+      const alone = tracks && rolledWith === "advantage" && check.reasons.length === 1;
+      const totalFor = (x: EncounterCombatant): number =>
+        alone && !isUndead(x) ? check.total - d20 + (rolls[0] ?? d20) : check.total;
+      // SRD "Finding Hidden Objects": only the hidden points near enough to be found, in sight.
+      const found = pointsInSight(e, ctx, c).filter(
+        (p) => check.total >= (p.dc as number) && !p.noticed_by.includes(c.id),
+      );
+      for (const p of found) p.noticed_by.push(c.id);
+      if (found.length) notes.push(message("search.finds", { name: c.name }));
       for (const x of hidden) {
-        if (check.total >= (x.hidden as number))
+        if (totalFor(x) >= (x.hidden as number))
           unhide(x, message("why.found_by", { name: c.name }));
         else notes.push(message("search.misses", { name: c.name, target: x.name }));
       }
@@ -17915,7 +17946,7 @@ function run(
         fail(message("refusal.no_granted_attacks_left", { name: c.name }));
       if (action.granted) {
         // An attack a feature granted this turn (Flurry of Blows), without spending an action.
-        spendGranted(c, action.attack, t);
+        spendGranted(c, line ?? { name: action.attack }, t);
       } else if (action.cleave) {
         // SRD "Cleave": after a melee hit with this weapon, an attack against a second creature
         // within 5 feet of the first, once per turn; it isn't one of the Attack action's attacks. A hit

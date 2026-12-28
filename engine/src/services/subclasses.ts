@@ -23,7 +23,7 @@ import { type DamageInstance, type DamagePart, type Defenses, rollDamage } from 
 import { parseDiceExpression } from "../rules/dice";
 import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
-import type { AttackLine, FeatureActionLine } from "../rules/sheet";
+import { type AttackLine, type FeatureActionLine, isUnarmed } from "../rules/sheet";
 import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
 import { duplicitySubclass } from "./subclasses-duplicity";
@@ -105,14 +105,22 @@ export interface AttackFacts {
 const DIE = "superiority-dice";
 const FREE_DIE = "relentless-maneuver";
 const DREADFUL = "dreadful-strike";
+export const BORROWED = "borrowed-life";
+/** The d6s of Borrowed Life at a character level (the half-lamp, Arbanis Chapter 5). */
+export const borrowedDice = (level: number): number =>
+  level >= 17 ? 4 : level >= 11 ? 3 : level >= 5 ? 2 : 1;
 export const CAST_ACTION = "cast-with-an-action";
 /** A granted attack "with a weapon": no Unarmed Strike. */
 const WEAPON_ATTACK = "weapon";
 /** Whether an attack is one that a feature granted: `*` for any. */
-export const isGranted = (granted: string, attack: string): boolean =>
+export const isGranted = (
+  granted: string,
+  line: Pick<AttackLine, "name" | "unarmed">,
+): boolean =>
   granted === "*" ||
-  granted === attack ||
-  (granted === WEAPON_ATTACK && attack !== "Unarmed Strike");
+  granted === line.name ||
+  (granted === "Unarmed Strike" && isUnarmed(line)) ||
+  (granted === WEAPON_ATTACK && !isUnarmed(line));
 /** It has taken the Attack action this turn. */
 export const ATTACK_ACTION = "attack-action";
 export const CANTRIP_ATTACK = "cantrip-attack";
@@ -342,7 +350,7 @@ export function subclassFeatures(tools: SubclassTools) {
    * `done` comes after its damage. `aim` is whom it is at, which a reaction can change.
    */
   const attack = (c: C, aim: () => C, line: AttackLine | undefined, facts: AttackFacts) => {
-    const real = !!line && (line.weapon || line.name === "Unarmed Strike" || c.monster !== null);
+    const real = !!line && (line.weapon || isUnarmed(line) || c.monster !== null);
     // Most maneuvers and Combat Inspiration go with any attack roll, a spell's too.
     const rolls = real || facts.spell !== undefined;
     const own = line?.damage_type ?? facts.spell ?? "none";
@@ -461,7 +469,7 @@ export function subclassFeatures(tools: SubclassTools) {
         }
       }
       parts.push(...dreadful(t, critical), ...also.on_hit(expects(critical).expects), ...lunar());
-      parts.push(...fifth.on_hit(c, t, line));
+      parts.push(...fifth.on_hit(c, t, line), ...borrowed(t, critical));
       // Combat Inspiration, Offense: the die goes on the damage.
       const bard = inspirer(c);
       if (bard && c.inspiration && rolls) {
@@ -496,6 +504,28 @@ export function subclassFeatures(tools: SubclassTools) {
       tools.play(c, { type: "use", key: use.key });
       says(c, "Dreadful Strike", t);
       return [{ dice: flurry ? "2d8" : "2d6", bonus: 0, type: "psychic" }];
+    };
+    /**
+     * Borrowed Life (the half-lamp, Arbanis Chapter 5): once per turn, extra Necrotic damage with a
+     * Bite, and as many Hit Points back from a Humanoid that isn't willing. Nobody willing is bitten
+     * here: an attack on its own side is one that something forces it to make. It "has no effect on
+     * Undead or Constructs".
+     */
+    const borrowed = (t: C, critical: boolean): DamagePart[] => {
+      const sheet = line?.name === "Bite" && line.unarmed ? tools.sheetOf(c) : null;
+      const use = sheet?.play.uses.find((u) => u.key.endsWith(`:${BORROWED}`));
+      if (!sheet?.rules.includes("borrowed_life") || !use) return [];
+      if (use.spent >= use.max || c.features_used.includes(BORROWED)) return [];
+      const type = tools.typeOf(t);
+      if (["Undead", "Construct"].includes(type)) return [];
+      const wise = !tools.view(t.id).defenses.immunities?.includes("necrotic");
+      if (!ask(c, "Borrowed Life", t, wise, undefined, "attack_hits", expects(critical))) return [];
+      c.features_used.push(BORROWED);
+      tools.play(c, { type: "use", key: use.key });
+      says(c, "Borrowed Life", t);
+      const dice = `${borrowedDice(sheet.classes.reduce((sum, x) => sum + x.level, 0))}d6`;
+      const drains = type === "Humanoid" ? { drains: true as const } : {};
+      return [{ dice, bonus: 0, type: "necrotic", ...drains }];
     };
     const beside = (t: C): C[] =>
       foes(c).filter(

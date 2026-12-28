@@ -34,10 +34,24 @@ const CLASSES = {
   sorcerer: { main: 'cha', then: 'con', background: 'acolyte', back: true, wants: ['fire'] },
   warlock: { main: 'cha', then: 'con', background: 'acolyte', back: true, wants: ['agonizing-blast', 'eldritch-blast', 'armor-of-shadows', 'lessons-of-the-first-ones'] },
   wizard: { main: 'int', then: 'con', background: 'sage', back: true },
+  // A Seer unless another tradition is asked for. Whom she curses and what she brews and hangs up are the
+  // ones that fit any fight.
+  witch: {
+    main: 'wis', then: 'con', background: 'sage', back: true,
+    wants: [
+      'seer', 'evil-eye', 'witchs-brand', 'heavy-limbs', 'hag-ridden', 'death-knock',
+      'hagstone', 'evil-eye-bead', 'corn-dolly', 'rekindling', 'puppet-thread', 'wishbone',
+      'healing-draught', 'smoke-pot', 'witchfire-flask', 'retching-draught', 'ironbark-tonic', 'vigor-broth', 'spider-silk-flask', 'sleep-dust',
+      'poison-spray', 'vicious-mockery', 'chill-touch',
+      'hypnotic-pattern', 'slow', 'banishment', 'confusion', 'hold-monster', 'irresistible-dance', 'fear', 'web', 'stinking-cloud',
+    ],
+  },
 };
+/** How many bottles a witch brews at a Long Rest (build kit rules, parts 2 and 6), and one more for a Cauldron Witch. */
+const BREWS = [[17, 7], [13, 6], [9, 5], [5, 4], [3, 3], [1, 2]];
 /** For someone asked for with a bow or a light blade whose class would otherwise rely on Strength. */
 const ARCHER = { main: 'dex', then: 'con', background: 'soldier', back: true, equipment: 'b', wants: ['archery', 'longbow', 'shortsword', 'scimitar', ...MANEUVERS] };
-const PREPARES = ['cleric', 'druid', 'paladin', 'ranger', 'wizard'];
+const PREPARES = ['cleric', 'druid', 'paladin', 'ranger', 'witch', 'wizard'];
 export const HERO_CLASSES = Object.keys(CLASSES);
 
 /** Spells in the order they are taken, among those that work. */
@@ -129,7 +143,8 @@ export function makeHero(recipe, catalog, marks, name = catalog.classes[recipe.c
   if (subclass) full.subclass = subclass;
   const bought = shopping(build, gear, catalog);
   // What was asked for goes before what was bought, down to none at all.
-  const carry = Object.fromEntries(Object.entries({ ...bought, ...gear }).filter(([, qty]) => qty > 0));
+  const brewed = classId === 'witch' ? brews(build, catalog) : {};
+  const carry = Object.fromEntries(Object.entries({ ...brewed, ...bought, ...gear }).filter(([, qty]) => qty > 0));
   return { recipe: full, build, carry, bought: Object.keys(bought).filter((item) => carry[item]) };
 }
 
@@ -309,6 +324,20 @@ const MONEY = [[17, 20_000], [11, 5000], [5, 500]];
 /** D64: what that money goes on. 'nothing' leaves them with their class's and background's equipment. */
 const SPENDING = 'armor_and_potions';
 const POTION = { id: 'potion-of-healing', cost: 50 };
+
+/** Her bottles: one of each recipe that she knows, the most useful first, and then again. */
+function brews(build, catalog) {
+  const known = Object.entries(build.choices).filter(([key]) => /^class:witch.*#recipe/.test(key)).flatMap(([, picked]) => picked);
+  // A tonic against one type of damage is brewed for an enemy, and she doesn't know whom she will meet.
+  const { wants } = CLASSES.witch;
+  const place = (id) => (wants.includes(id) ? wants.indexOf(id) : wants.length);
+  const recipes = known.filter((id) => !catalog.magic_items[id].variants.length).toSorted((a, b) => place(a) - place(b));
+  const level = build.levels.length + 1;
+  const count = BREWS.find(([from]) => level >= from)[1] + (Object.values(build.choices).flat().includes('cauldron-witch') ? 1 : 0);
+  const bottles = {};
+  for (let i = 0; i < count; i++) bottles[recipes[i % recipes.length]] = (bottles[recipes[i % recipes.length]] ?? 0) + 1;
+  return bottles;
+}
 
 /**
  * What that money buys: the best armor the character is trained in and strong enough for, then

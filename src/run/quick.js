@@ -20,7 +20,7 @@ const LONGEST_ID = 60;
 /** The tactics of a ready-made character, by class. */
 export const TACTICS = {
   bard: 'careful-healer', cleric: 'careful-healer', druid: 'careful-healer',
-  sorcerer: 'careful-caster', warlock: 'careful-caster', wizard: 'careful-caster',
+  sorcerer: 'careful-caster', warlock: 'careful-caster', witch: 'careful-caster', wizard: 'careful-caster',
   ranger: 'archer', rogue: 'archer',
   barbarian: 'front-line', fighter: 'front-line', monk: 'front-line', paladin: 'front-line',
 };

@@ -34,20 +34,31 @@ Keep the game in a folder that stays, outside the repository, such as `/mnt/proj
 | --- | --- |
 | `name` | What the fight is called |
 | `map` | One of this game's maps, or one of the simulator's |
-| `party` | `who` for each character, and `at`: a square or a letter of the map. `"playedBy": "simulator"` for one that you would play yourself |
+| `party` | `who` for each character, and `at`: a square or a letter of the map. `"playedBy": "simulator"` for a companion that no player plays, and `tactics` for how it fights (below) |
 | `allies` | Creatures on the party's side, written like enemies. The simulator plays them, unless you add `"playedBy": "player"` |
 | `enemies` | `what`, and if you like `count`, `at` (a letter, a square or a list), `called` (the name that the players hear) and `tactics` (`sim list profiles`) |
 | `surprised` | Names, or `"enemies"` or `"party"`: they roll Initiative with Disadvantage |
+
+**Companions.** Let the simulator play everyone whom no player plays, with `"playedBy": "simulator"`. That saves the players a long wait in every round. `tactics` is the profile that comes nearest to how the companion fights: `front-line` for someone who fights up close, `archer`, `careful-healer` (heals anyone at half Hit Points or below first), `careful-caster`, or another from `sim list profiles`. Without it, the class decides.
 
 Whoever has no `at` gets a place from the simulator. An enemy's name is told to the players once they see it, so use `called` when they can't know what it is.
 
 ## During a fight
 
-Every command ends with whose choice is next. Then:
+The players wait while you work, so use as few steps as you can. A round should take one command, or two:
 
-1. Tell what happened, as a story.
-2. Ask the player whose character it is.
-3. Give their answer to `sim dm do`.
+1. Ask each player for the whole turn at once: movement, action, Bonus Action, and what a familiar does. Ask again only when something is missing that you can't do without.
+2. Give it all to one `sim dm do`, up to "end turn" of the last one that the players spoke for. The simulator plays everyone else in between.
+3. Tell what happened, as a story, and ask for the next turn. The report has what can be done next, so `status` and `options` aren't needed after it.
+
+```
+sim dm do "spell:entangle --at K6" "feature:witch:evil-eye:orc-1" "end turn" "Bromley: move next to orc-2" "end turn"
+```
+
+- Settings such as `--at`, `--level`, `--targets` and `--sure` go inside the quotes of what they belong to.
+- When another one's turn has begun, write whose it is first: `"Bromley: ..."`.
+- It stops at the first thing that can't be done, or when someone has a choice, such as a Reaction. What wasn't done is named after "NOT DONE". Sort that out before "end turn", because a turn that has ended doesn't come back. So never put several `sim dm do` after each other with `;`.
+- Extra damage that costs nothing, such as Sneak Attack, is added by itself.
 
 | The player says | You run |
 | --- | --- |
@@ -60,7 +71,7 @@ Every command ends with whose choice is next. Then:
 | "No, and don't ask me that again" | `sim dm do no --always` |
 | "That's it for me" | `sim dm do "end turn"` |
 
-`sim dm options` lists everything that can be done now, with the exact name of each. Use it when you aren't sure, and before you tell a player that something can't be done.
+Every report ends with what can be done now, with the exact name of each. `sim dm options` adds the squares that can be reached and what can be readied. Use it when a move is refused, or before you tell a player that something can't be done.
 
 - A turn only ends with "end turn". Before that, tell the player when the action or the Bonus Action is still unused.
 - When a move lets an enemy strike, or an area takes in a friend, nothing happens until you add `--sure`. Tell the player first.
@@ -72,6 +83,8 @@ Every command ends with whose choice is next. Then:
 **When a player tries something that isn't in the list**, such as swinging from the lamp, you decide what comes of it, and `sim dm rule` makes it happen: `sim dm rule "ogre" --damage 7 --type fire --why "the lamp falls on the ogre"`. It can also give `--heal`, `--temp`, `--condition`, `--end` (of a condition) and a new place with `--to`. It uses nobody's action, so be sparing with it, and never use it to change what the dice said.
 
 ## After a fight
+
+Tell the players how it ended first. The sheets can wait until they have heard it.
 
 `sim dm finish` ends it. When the story ends it earlier, because the enemies give up or flee, add `--why "the bandits surrender"`. It says what to change on each sheet: Hit Points, spell slots, uses and items. Write that on the sheets, because they are what counts. The log with every die is kept in the game's folder.
 

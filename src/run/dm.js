@@ -19,7 +19,7 @@ import { randomInt } from 'node:crypto';
 import { parseSquare, spaceForSize, squareName } from '../core/grid.js';
 import { tellPlayers } from '../log/players.js';
 import { readableLog, tellEach } from '../log/readable.js';
-import { whoDecides } from '../rules/fight.js';
+import { memberOf, whoDecides } from '../rules/fight.js';
 import { afterFight } from '../rules/rest.js';
 import { readSheet, sheetNow, tellChanges } from './dm-character.js';
 import {
@@ -130,7 +130,19 @@ function tellAsks(game, asks) {
   }
   const left = turnLeft(game);
   const has = [left.action && 'the action', !left.action && left.attack && 'an attack', left.bonusAction && 'the Bonus Action', left.moves > 0 && `up to ${left.moves} feet of movement`].filter(Boolean);
-  return [`${asks.name} still has ${has.length ? listing(has) : 'nothing but the end of the turn'}. "sim dm options" lists everything.`];
+  return [`${asks.name} still has ${has.length ? listing(has) : 'nothing but the end of the turn'}.`, ...tellShort(groupOptions(game).groups)];
+}
+
+/** What anybody can do, which needs no line of its own after every move. */
+const USUAL = /^(?:action:(?:dash|disengage|dodge|study|hide|search|help|influence|utilize|magic)|move:lie|end-turn|unarmed|grapple|shove)/;
+/** The options of a turn, short enough to come with every report. "sim dm options" has the rest. */
+function tellShort(groups) {
+  const usual = groups.filter(({ id }) => USUAL.test(id));
+  return [
+    ...groups.filter((group) => !usual.includes(group)).map(tellGroup),
+    ...(usual.length ? [`  Also: ${usual.map(({ id, targets }) => `${id}${targets.length ? `:<${targets.join('|')}>` : ''}`).join(', ')}, "move <square>" and "move next to <someone>".`] : []),
+    '"sim dm options" lists the squares it can reach and what it can ready.',
+  ];
 }
 
 const COST = { action: 'action', attack: 'attack', bonus_action: 'Bonus Action', free: 'free', none: 'free', movement: 'movement', reaction: 'Reaction', utilize: 'action' };
@@ -210,7 +222,7 @@ async function start([file], options, { folder, content }) {
   if (existsSync(fileOf(folder, 'fights', id))) refuse(`There is already a fight called "${id}". Give this one another name.`);
 
   const scene = sceneOf(plan.map, folder, content);
-  const { TABLE_SCHEMAS } = await loadEngine();
+  const { TABLE_SCHEMAS, computePlaySheet } = await loadEngine();
   const monsters = Object.fromEntries(listed(folder, 'monsters').map((name) => [name, TABLE_SCHEMAS.monsters.parse(read(fileOf(folder, 'monsters', name)))]));
   const kinds = new Map(Object.entries({ ...content.catalog.monsters, ...monsters }));
   const own = listed(folder, 'characters');
@@ -254,7 +266,10 @@ async function start([file], options, { folder, content }) {
       characters[name] = { build: made.build, state: made.state };
       const isPlayer = side === PARTY && playedBy !== 'simulator';
       if (isPlayer) players.push(name);
-      const profile = tactics ?? TACTICS[made.build.class_id] ?? 'careful-caster';
+      const usual = TACTICS[made.build.class_id] ?? 'careful-caster';
+      // Without a bow or the like, someone who keeps away like an archer would never strike anyone.
+      const shoots = () => computePlaySheet(made.build, made.state, content.catalog).attacks.some(({ kind }) => kind === 'ranged');
+      const profile = tactics ?? (usual === 'archer' && !shoots() ? 'front-line' : usual);
       return [{ use: name, id: name, at: placed([at].flat()[0], 'Medium'), profile, ...(called ? { called } : {}), ...(familiar ? { familiar } : {}) }];
     }
     if (what === undefined) return refuse('Everyone in a fight needs "who", for a character, or "what", for a creature.');
@@ -329,30 +344,63 @@ const status = withGame((words, options, game) => report(game, { note: game.note
 const optionsNow = withGame((words, options, game) => {
   const asks = asksNow(game) ?? refuse('The fight is over.');
   const { groups, moves, ready } = groupOptions(game);
-  const squares = (list) => [...new Set(list.map(({ to, altitude }) => (altitude ? `${to} (${altitude} feet up)` : to)))].join(' ');
+  // Someone who flies reaches each square at many heights. The lowest is enough to know that it can get there.
+  const lowest = (list) => [...Map.groupBy(list, ({ to }) => to).values()].map((same) => same.reduce((a, b) => (Math.abs(b.altitude ?? 0) < Math.abs(a.altitude ?? 0) ? b : a)));
+  const squares = (list) => lowest(list).map(({ to, altitude }) => (altitude ? `${to} (${altitude} feet up)` : to)).join(' ');
   const safe = moves.filter(({ provokes, crosses }) => !provokes?.length && !crosses?.length);
-  const risky = moves.filter((move) => !safe.includes(move));
+  const safeSquares = new Set(safe.map(({ to }) => to));
+  const risky = moves.filter((move) => !safe.includes(move) && !safeSquares.has(move.to));
+  const highest = Math.max(0, ...moves.map(({ altitude = 0 }) => altitude));
   const lines = ['ONLY FOR YOU', ...groups.map(tellGroup)];
   if (safe.length) lines.push(`  move <square>, or "move next to <someone>". Safe: ${squares(safe)}`);
+  if (highest) lines.push(`  It can also go up, to ${highest} feet at most: "move C4, 10 feet up".`);
   for (const [whom, list] of Map.groupBy(risky, ({ provokes = [], crosses = [] }) => [...provokes, ...crosses].join(', '))) lines.push(`  Only with --sure, because of ${whom}: ${squares(list)}`);
   if (ready.length) lines.push(`  To act later, as a Reaction (--set trigger=${[...new Set(ready.flatMap(({ choose }) => choose?.trigger?.map(({ on }) => on) ?? []))].join('|')}): ${ready.map(({ id }) => id).join(', ')}`);
   return { sentence: asks.kind === 'turn' ? `It is ${asks.name}'s turn.` : `${asks.name} has a choice: ${asks.asks}`, lines, data: { asks, groups, moves: moves.map(({ id, to, feet, altitude, provokes, crosses }) => ({ id, to, feet, altitude, provokes, crosses })), ready: ready.map(({ id, label }) => ({ id, label })) } };
 }, { saves: false });
 
-/** Does one or more things for the player whose choice it is, in order. */
-const act = withGame((words, { sure = false, always = false, level, targets, at, to, up, amount, spare, set }, game) => {
-  const changes = { level, targets, at, to, up, amount, spare, set };
-  const isChanged = Object.values(changes).some((value) => value !== undefined);
-  if (words.length > 1 && isChanged) refuse('Do one thing at a time when it has something like --level or --at with it.');
-  const who = whoDecides(game.state) ?? refuse('The fight is over.');
+const SETTINGS = DM_PARTS.do.options;
+/**
+ * One thing to do as it is written in quotes, with its own settings and with whose turn it is for:
+ * "Crann: spell:fireball --at K6 --sure".
+ */
+function readOrder(said) {
+  const [what, ...rest] = said.trim().split(/\s+--(?=[a-z])/);
+  const [, whose, words] = /^([^:]+):\s+(.+)$/s.exec(what) ?? [null, null, what];
+  const settings = {};
+  for (const part of rest) {
+    const [, name, value] = /^([a-z]+)(?:[\s=]+(.+))?$/s.exec(part.trim()) ?? [];
+    if (!name || name === 'fight' || !Object.hasOwn(SETTINGS, name)) refuse(`"${said}" has a "--${part.trim()}" that isn't known. There is ${listing(Object.keys(SETTINGS).filter((x) => x !== 'fight').map((x) => `--${x}`))}.`);
+    if ((SETTINGS[name].type === 'boolean') !== (value === undefined)) refuse(value === undefined ? `"--${name}" in "${said}" needs a value.` : `"--${name}" in "${said}" takes no value.`);
+    if (value === undefined) settings[name] = true;
+    else if (SETTINGS[name].multiple) settings[name] = [...(settings[name] ?? []), value];
+    else settings[name] = value;
+  }
+  return { said, what: words, whose, settings };
+}
+
+/** Does one or more things for the players, in order, for one turn or for several. */
+const act = withGame((words, { fight: _, game: __, json: ___, ...given }, game) => {
+  const orders = words.map(readOrder);
+  const isSetting = (name) => !['sure', 'always'].includes(name);
+  if (words.length > 1 && Object.keys(given).some((name) => isSetting(name) && given[name] !== undefined)) refuse('With more than one thing to do, put what belongs to one of them inside its quotes: "spell:fireball --at K6" "end turn".');
+  let who = whoDecides(game.state) ?? refuse('The fight is over.');
   const before = [];
-  for (const [i, said] of words.entries()) {
+  for (const [i, { what, whose, settings }] of orders.entries()) {
     try {
-      if (i > 0 && (whoDecides(game.state) !== who || asksNow(game)?.kind !== 'turn')) refuse('something came up first');
-      const found = findOption(game, said);
-      const option = isChanged ? changeOption(game, found, changes) : found;
+      const now = whoDecides(game.state);
+      if (now === null) refuse('the fight is over');
+      const { name } = memberOf(game.state, now);
+      if (i > 0 && asksNow(game).kind !== 'turn') refuse('something came up first');
+      if (whose !== null && findCreature(game.state, whose).id !== now) refuse(`it is ${name}'s turn`);
+      // Another one's turn has begun, so it has to be said that this is meant for that one.
+      if (whose === null && now !== who) refuse(`it is ${name}'s turn now. Write what ${name} does as "${name}: ..."`);
+      who = now;
+      const { sure = false, always = false, ...changes } = { ...given, ...settings };
+      const found = findOption(game, what);
+      const option = Object.values(changes).some((value) => value !== undefined) ? changeOption(game, found, changes) : found;
       const dangers = sure ? [] : dangersOf(game, option);
-      if (dangers.length) refuse(`${dangers.join(' ')} Tell the player, and add --sure if they still want to. Nothing has happened yet.`);
+      if (dangers.length) refuse(`${dangers.join(' ')} Tell the player, and add --sure if they still want to. ${i ? 'This hasn\'t happened yet.' : 'Nothing has happened yet.'}`);
       take(game, option, { always });
     } catch (error) {
       if (i === 0) throw error;

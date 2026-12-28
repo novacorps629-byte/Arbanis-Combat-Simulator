@@ -31,7 +31,7 @@ const COMMANDS = {
   ask: { usage: 'sim ask latest --count hagstone --where changed-result', words: [0, 1], options: { about: text, count: text, where: many, who: text, part: text }, act: ask },
   compare: { usage: 'sim compare <result> <result>', words: [2, 2], options: {}, act: compare },
   'import-monster': { usage: 'sim import-monster creature.txt [--save] [--name "New Name"] [--id new-name] [--replace]', words: [1, 1], options: { save: flag, replace: flag, name: text, id: text }, act: importMonster },
-  dm: { usage: 'sim dm status --game <folder>', words: [1, 13], options: DM_OPTIONS, act: dungeonMaster },
+  dm: { usage: 'sim dm status --game <folder>', words: [1, 41], options: DM_OPTIONS, act: dungeonMaster },
 };
 export const isCommand = (name) => Object.hasOwn(COMMANDS, name);
 

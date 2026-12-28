@@ -323,7 +323,7 @@ function readHero(text, catalog) {
     if (!other) return null;
     throw new Error(`There is no ready-made ${other.name}. Name a character who is one instead.`);
   }
-  const species = Object.values(catalog.species).find((x) => take([plain(x.name)]));
+  const species = Object.values(catalog.species).find((x) => take([plain(x.name), ...(x.id === 'half-lamp' ? ['dhampir'] : [])]));
   if (species) recipe.species = species.id;
   const unknown = words.filter((w) => !FILLER.includes(w)).join(' ');
   return { class: recipe.class, recipe, ...(unknown ? { unknown } : {}) };

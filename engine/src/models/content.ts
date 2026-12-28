@@ -608,6 +608,12 @@ export const FEATURE_RULES = [
   "improved_duplicity",
   "bestial_fury",
   "share_spells",
+  // The half-lamp's Bite, a way to make an Unarmed Strike, and what it can draw from the bitten.
+  "half_lamp_bite",
+  "borrowed_life",
+  // Its Half-Dead ("you can't suffocate or drown") and its Tracker of the Dead.
+  "never_suffocates",
+  "tracker_of_the_dead",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 

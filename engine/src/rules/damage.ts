@@ -29,6 +29,8 @@ export interface DamagePart {
   readonly versus?: readonly string[];
   readonly not_versus?: readonly string[];
   readonly thrown?: boolean;
+  /** Whoever deals it can regain as many Hit Points (Borrowed Life; our addition). */
+  readonly drains?: true;
 }
 
 /** Whether a part always counts, whoever is hit and however. */
@@ -197,6 +199,8 @@ export interface DamageInstance {
   readonly ignores_resistance?: boolean;
   /** Neither Resistance nor Immunity lessens it (Overchannel; our addition). */
   readonly unstoppable?: boolean;
+  /** Whoever deals it regains as many Hit Points as gets through (Borrowed Life; our addition). */
+  readonly drains?: true;
 }
 
 /** The most that damage or healing dice can come to. */

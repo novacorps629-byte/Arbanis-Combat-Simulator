@@ -32,6 +32,8 @@
 //     conditions                 ["poisoned"]
 //     concentration              a spell's name
 //     lasting                    spells that last for hours: [{ "spell": "Mage Armor", "level": 1 }]
+//     openWound                  a wound that rests don't heal: { "name": "Gray Wound", "dc": 12 }. The dc is
+//                                for the Medicine check that treats it, and then leave it out
 //     foretold                   Portent dice left, and others like them: [4, 17]
 //
 // This file only works on data. It doesn't read files, print or use the clock.
@@ -60,7 +62,7 @@ const ITEM_KEYS = new Set(['item', 'count', 'worn', 'attuned', 'chargesLeft']);
 const EXPECT_KEYS = new Set(['maxHp', 'ac', 'initiative', 'speed', 'spellSaveDc', 'spellAttack']);
 const NOW_KEYS = new Set([
   'hp', 'tempHp', 'exhaustion', 'isStable', 'isDead', 'inspiration', 'deathSaves',
-  'slots', 'pactSlots', 'hitDice', 'uses', 'conditions', 'concentration', 'lasting', 'foretold',
+  'slots', 'pactSlots', 'hitDice', 'uses', 'conditions', 'concentration', 'lasting', 'foretold', 'openWound',
 ]);
 const DEATH_SAVE_KEYS = new Set(['successes', 'failures']);
 const LASTING_KEYS = new Set(['spell', 'level', 'rolled']);
@@ -73,6 +75,7 @@ const FIGHTING_STYLE_IDS = new Set(['fighting_style', 'style']);
 const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
 
 const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const isWound = (v) => isPlainObject(v) && Object.keys(v).length === 2 && typeof v.name === 'string' && v.name.trim() !== '' && Number.isInteger(v.dc) && v.dc > 0;
 const isInt = (v) => typeof v === 'number' && Number.isInteger(v);
 
 function checkUnknownKeys(obj, allowed, where, problems) {
@@ -1174,6 +1177,9 @@ export function readSheet(sheet, content) {
         problems.push('"now.foretold" must be a list of d20 rolls from 1 to 20.');
       }
     }
+    if (nowIn.openWound !== undefined && !isWound(nowIn.openWound)) {
+      problems.push('"now.openWound" must be an object, such as { "name": "Gray Wound", "dc": 12 }.');
+    }
   }
 
   // If we cannot even start constructing a build, return all collected problems now.
@@ -1894,6 +1900,7 @@ export function readSheet(sheet, content) {
     if (Array.isArray(nowIn.foretold) && nowIn.foretold.every((d) => isInt(d) && d >= 1 && d <= 20)) {
       state = engine.parseState({ ...state, foretold: [...nowIn.foretold] });
     }
+    if (isWound(nowIn.openWound)) state = engine.parseState({ ...state, open_wound: { ...nowIn.openWound } });
   }
 
   // What the simulator knows, but found no place for. Without this it would be gone without a word.
@@ -2030,6 +2037,7 @@ export function sheetNow(build, state, catalog) {
     concentration: p.concentration ?? null,
     lasting,
     ...(state.foretold !== undefined ? { foretold: [...state.foretold] } : {}),
+    ...(state.open_wound ? { openWound: { ...state.open_wound } } : {}),
   };
 
   const items = state.inventory.map((inst) => {
@@ -2079,6 +2087,10 @@ export function tellChanges(before, after) {
   }
   if ((a.exhaustion ?? 0) !== (b.exhaustion ?? 0)) {
     changes.push(`Exhaustion: ${a.exhaustion ?? 0}, was ${b.exhaustion ?? 0}.`);
+  }
+  if (a.openWound?.name !== b.openWound?.name) {
+    const { name, dc } = a.openWound ?? b.openWound;
+    changes.push(a.openWound ? `${name}: it regains no Hit Points from Short or Long Rests until a DC ${dc} Wisdom (Medicine) check treats the wound.` : `${name}: treated.`);
   }
   if (Boolean(a.inspiration) !== Boolean(b.inspiration)) {
     changes.push(a.inspiration ? 'Heroic Inspiration: gained.' : 'Heroic Inspiration: spent.');

@@ -2,7 +2,7 @@
   "id": "grey-ghoul",
   "name": "Grey Ghoul",
   "source": "arbanis",
-  "description": "The Ghoul of the SRD, unchanged in a fight. From the sheets Allen approved on 25 December 2026 (D178).",
+  "description": "The Ghoul of the SRD, with a wound that rests don't heal. From the sheets Allen approved on 25 December 2026 (D178).",
   "size": "Medium",
   "creature_type": "Undead",
   "alignment": "Chaotic Evil",
@@ -69,6 +69,18 @@
             "bonus": 0,
             "type": "necrotic"
           }
+        ],
+        "on_hit": [
+          {
+            "save": {
+              "ability": "con",
+              "dc": 10
+            },
+            "wounds": {
+              "name": "Gray Wound",
+              "dc": 12
+            }
+          }
         ]
       }
     },
@@ -101,6 +113,16 @@
               "paralyzed"
             ],
             "until": "end_of_its"
+          },
+          {
+            "save": {
+              "ability": "con",
+              "dc": 10
+            },
+            "wounds": {
+              "name": "Gray Wound",
+              "dc": 12
+            }
           }
         ]
       }
@@ -108,8 +130,8 @@
   ],
   "traits": [
     {
-      "name": "Grey Wounds",
-      "text": "A creature the ghoul hits makes a DC 10 Constitution save, or the wound can't heal naturally until it is treated."
+      "name": "Gray Wound",
+      "text": "_Constitution Saving Throw:_ DC 10, a creature hit by the ghoul's Bite or Claw. _Failure:_ The wound turns gray, and the target regains no Hit Points from Short or Long Rests until it is treated with a DC 12 Wisdom (Medicine) check or a priest's blessing."
     }
   ]
 }

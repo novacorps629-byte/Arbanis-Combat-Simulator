@@ -12,6 +12,9 @@
 //   - a Sorcerer uses Sorcerous Restoration in the first rest where all of it helps (page 66)
 //   - a healer who has Prayer of Healing casts it when it helps at least two (page 154): 2d8 Hit
 //     Points and a Short Rest of their own for up to five, once each until a Long Rest
+//   - whoever has a wound that rests don't heal (Gray Wound; P38) is treated before the rest, with one
+//     Medicine check by whoever is best at it. If that fails, it has to wait for the next rest, and no
+//     Hit Dice are spent on nothing
 //   - during the rest everyone spends a Hit Die for as long as it wouldn't be partly wasted on average
 //   - after it, the healers cast Cure Wounds on anyone still below half their Hit Points. Not during
 //     it: casting a spell stops a rest (page 187)
@@ -151,6 +154,18 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     healed(who, who, 'Time', 0);
   }
 
+  const medicine = (id) => sheet(id).skills.find(({ skill }) => skill === 'medicine').modifier;
+  for (const who of alive().filter((id) => all[id].state.open_wound)) {
+    const { name: cause, dc } = all[who].state.open_wound;
+    const [by] = awake().sort((a, b) => medicine(b) - medicine(a));
+    const d20 = rollDie(rng, 20);
+    const total = d20 + medicine(by);
+    tell('check', by, { ability: 'wis', skill: 'medicine', dice: [d20], d20, mods: [{ source: 'medicine', value: medicine(by) }], total, dc, success: total >= dc, cause });
+    if (total < dc) continue;
+    act(who, { type: 'set_open_wound', wound: null });
+    tell('status', who, { status: 'treated', cause });
+  }
+
   /** The slots that Arcane or Natural Recovery gives back, highest first, or none when some would be wasted. */
   const recovery = (id) => {
     const { play, classes } = sheet(id);
@@ -185,7 +200,7 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     const from = play.hp.current;
     let now = from;
     const spend = [];
-    for (const { die, total, spent } of play.hit_dice) {
+    for (const { die, total, spent } of all[id].state.open_wound ? [] : play.hit_dice) {
       for (let left = total - spent; left > 0; left--) {
         // The average of the die, rounded up, with the Constitution modifier.
         if (play.hp.max - now < twice * Math.max(1, die / 2 + 1 + modifiers.con)) break;

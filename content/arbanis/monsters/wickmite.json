@@ -40,6 +40,19 @@
   "cr": "1/4",
   "xp": 50,
   "proficiency_bonus": 2,
+  "traits": [
+    {
+      "name": "Easily Tempted",
+      "text": "If a more powerful magic item is within 5 feet at the start of its turn, the wickmite makes a DC 10 Wisdom saving throw. On a failure, it comes out to look. It can't use Nestle while a cat is within 5 feet of it.",
+      "tempted": {
+        "dc": 10,
+        "feet": 5,
+        "shuns": [
+          "Cat"
+        ]
+      }
+    }
+  ],
   "actions": [
     {
       "name": "Bite",

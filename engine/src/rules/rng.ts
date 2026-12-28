@@ -271,6 +271,7 @@ export type RollNote =
         | "splits"
         | "head_dies"
         | "heads_grow"
+        | "wound"
         | "loses_limb"
         | "turns"
         | "suffocates"

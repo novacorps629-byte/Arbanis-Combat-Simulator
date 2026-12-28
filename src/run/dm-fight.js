@@ -12,6 +12,7 @@ import {
   applyOption, around, createFight, follow, intervene, introduce, isDead, isDown, legalOptions, memberOf, observe, restoreFight, viewOf, whoDecides, whyNot,
 } from '../rules/fight.js';
 import { question } from '../rules/moments.js';
+import { ridersFor } from '../rules/movement.js';
 import { listing, plainly } from './names.js';
 
 export const PARTY = 'party';
@@ -273,10 +274,24 @@ function findMove(state, options, said) {
 }
 
 /**
+ * An attack with the extra damage that it can have, such as Sneak Attack or Colossus Slayer. It is
+ * once a turn and costs nothing, so nobody has to ask for it.
+ */
+function withRiders(state, option) {
+  const { action } = option;
+  if (action.type !== 'attack') return option;
+  const riders = ridersFor(state, option.who, action.attack, (list) => !whyNot(state, { ...option, action: { ...action, riders: list } }).length);
+  return riders.length ? { ...option, action: { ...action, riders } } : option;
+}
+
+/** The option that someone means, as plainOption finds it, with the extra damage it can have. */
+export const findOption = (game, said) => withRiders(game.state, plainOption(game, said));
+
+/**
  * The option that someone means: its id, "move C6", "move next to Troll 1", "yes", "no", "end turn",
  * or words that fit only one of them, such as "shortbow at tough 1".
  */
-export function findOption({ state }, said) {
+function plainOption({ state }, said) {
   const options = legalOptions(state);
   const direct = options.find(({ id }) => id === said);
   if (direct) return direct;
@@ -319,7 +334,8 @@ export function changeOption({ state }, option, { level, targets, at, to, up, am
   const own = changed.action.type === 'ready' ? changed.action.action : changed.action;
   const needs = (name, what) => { if (!Object.hasOwn(choose, name)) refuse(`${what} can't be chosen for "${option.label}".${Object.keys(choose).length ? ` It lets you choose ${listing(Object.keys(choose))}.` : ''}`); };
   const people = (list) => list.flatMap((text) => text.split(',')).map((text) => findCreature(state, text.trim()).id);
-  if (level !== undefined) {
+  // The only slot there is may be named too.
+  if (level !== undefined && !(choose.slot_level === undefined && own.slot_level === Number(level))) {
     needs('slot_level', 'A spell slot');
     if (!choose.slot_level.includes(Number(level))) refuse(`There is no level ${level} slot for that. There are ${listing(choose.slot_level.map(String), 'and')}.`);
     own.slot_level = Number(level);

@@ -161,6 +161,92 @@ test('several things in one command stop at the first that can\'t be done', asyn
   assert.equal((await run('status')).data.creatures.find(({ id }) => id === 'knight-1').at, 'D6');
 });
 
+test('a whole round goes in one command, each thing with its own settings', async () => {
+  const { file, run, start } = newGame();
+  await run('character', file('wren.json', {
+    name: 'Wren', class: 'Wizard', level: 3, species: 'Human', background: 'Sage', scores: { str: 8, dex: 14, con: 14, int: 17, wis: 13, cha: 10 },
+    prepared: ['Magic Missile', 'Shatter'],
+  }));
+  // Enemies that can't move or strike, so that nothing comes between the turns. One is far from the other, so the fight goes on.
+  const { data: { asks: first } } = await start({ ...duel, party: [{ who: 'Wren', at: 'C6' }, ...duel.party], enemies: [{ what: 'shrieker-fungus', count: 2, at: ['J6', 'S6'] }] });
+  const isWren = first.who === 'wren';
+  const wren = [`${isWren ? '' : 'Wren: '}spell:shatter --at J6 --level 2`, 'move C7', 'end turn'];
+  const aldo = [`${isWren ? 'Aldo: ' : ''}move E6`, 'end turn'];
+  const { lines, data } = await run('do', ...(isWren ? [...wren, ...aldo] : [...aldo, ...wren]));
+  assert.ok(!lines.some((line) => /^NOT DONE/.test(line)), lines.join('\n'));
+  const at = (id) => data.creatures.find((c) => c.id === id)?.at;
+  assert.deepEqual([at('wren'), at('knight-1')], ['C7', 'E6']);
+  assert.ok(data.players.some((line) => /Shatter/.test(line)));
+});
+
+test('the only spell slot there is can be named', async () => {
+  const { file, run, start } = newGame();
+  await run('character', file('cor.json', { name: 'Cor', class: 'Cleric', level: 1, species: 'Human', background: 'Sage', scores: { str: 14, dex: 10, con: 15, int: 10, wis: 17, cha: 8 }, prepared: ['Healing Word', 'Bless'], now: { hp: 3 } }));
+  const { data: { asks } } = await start({ ...duel, party: [{ who: 'Cor', at: 'C6' }], enemies: [{ what: 'shrieker-fungus', at: 'J6' }] });
+  assert.equal(asks.who, 'cor');
+  await assert.rejects(run('do', 'spell:healing-word:cor --level 2'), /can't be chosen|no level 2/);
+  const { data } = await run('do', 'spell:healing-word:cor --level 1');
+  assert.ok(data.creatures.find(({ id }) => id === 'cor').hp > 3);
+});
+
+test('an order never goes to someone it wasn\'t meant for', async () => {
+  const { run, start } = newGame();
+  const guards = [{ what: 'guard', called: 'Ann', at: 'C5', playedBy: 'player' }, { what: 'guard', called: 'Bea', at: 'C7', playedBy: 'player' }];
+  const { data: { asks } } = await start({ ...duel, party: guards, enemies: [{ what: 'shrieker-fungus', at: 'J6' }] });
+  const other = asks.name === 'Ann' ? 'Bea' : 'Ann';
+  await assert.rejects(run('do', `${other}: end turn`), new RegExp(`it is ${asks.name}'s turn`));
+  const { lines, data } = await run('do', 'end turn', 'end turn');
+  assert.match(lines[0], new RegExp(`^NOT DONE: "end turn", because it is ${other}'s turn now\\. Write what ${other} does as "${other}: `));
+  assert.equal(data.asks.name, other);
+});
+
+test('settings that aren\'t known or don\'t fit are refused before anything happens', async () => {
+  const { run, start } = newGame();
+  await start(duel);
+  for (let i = 0; i < 10 && (await run('status')).data.asks.kind !== 'turn'; i++) await run('do', 'no');
+  await assert.rejects(run('do', 'move E6', 'end turn --bogus 3'), /"--bogus 3" that isn't known/);
+  await assert.rejects(run('do', 'move E6 --at'), /"--at" in [^]*needs a value/);
+  await assert.rejects(run('do', 'move E6 --sure yes'), /takes no value/);
+  await assert.rejects(run('do', 'move E6', 'end turn', '--at', 'E6'), /inside its quotes/);
+  assert.equal((await run('status')).data.creatures.find(({ id }) => id === 'knight-1').at, 'D6');
+});
+
+test('every report says what can be done now', async () => {
+  const { run, start } = newGame();
+  await start({ ...duel, enemies: [{ what: 'ogre', at: 'E6' }] });
+  for (let i = 0; i < 10 && (await run('status')).data.asks.kind !== 'turn'; i++) await run('do', 'no');
+  const { lines } = await run('status');
+  assert.ok(lines.some((line) => /^ {2}attack:Greatsword:<ogre-1>/.test(line)));
+  assert.ok(lines.some((line) => /^ {2}Also: .*action:dodge.*end-turn/.test(line)));
+});
+
+test('a Rogue has its Sneak Attack without being asked, and without a bow it fights up close', async () => {
+  const { folder, file, run, start } = newGame();
+  const sly = { name: 'Sly', class: 'Rogue', level: 1, species: 'Human', background: 'Criminal', scores: { str: 8, dex: 17, con: 14, int: 13, wis: 12, cha: 10 } };
+  const profiles = () => JSON.parse(readFileSync(join(folder, 'fights', `${duel.name.toLowerCase().replaceAll(' ', '-')}.json`), 'utf8')).state.profiles;
+  await run('character', file('sly.json', { ...sly, items: [{ item: 'Shortsword', worn: true }] }));
+  await start({ ...duel, party: [{ who: 'Sly', at: 'E5' }, { what: 'guard', at: 'G5', playedBy: 'player' }], enemies: [{ what: 'shrieker-fungus', at: 'F6' }] });
+  assert.equal(profiles().sly, 'front-line');
+  const told = [];
+  for (let i = 0; i < 12; i++) {
+    const { data: { asks, over } } = await run('status');
+    if (over) break;
+    if (asks.who === 'sly') told.push(...(await run('do', 'attack:Shortsword:shrieker-fungus-1')).data.numbers);
+    if ((await run('status')).data.over) break;
+    await run('do', 'end turn');
+  }
+  const hits = told.filter((line) => /piercing/.test(line));
+  assert.ok(hits.length, told.join('\n'));
+  // The guard is beside the enemy, so every hit has it: once a turn.
+  for (const line of hits) assert.match(line, /plus \d+d6/);
+
+  const again = newGame();
+  await again.run('character', file('sly.json', { ...sly, items: [{ item: 'Shortbow', worn: true }, { item: 'Arrows', count: 20 }] }));
+  await again.start({ ...duel, party: [{ who: 'Sly', at: 'E5' }] });
+  const saved = JSON.parse(readFileSync(join(again.folder, 'fights', 'duel-in-the-meadow.json'), 'utf8'));
+  assert.equal(saved.state.profiles.sly, 'archer');
+});
+
 test('a move that lets an enemy strike needs a second yes', async () => {
   const { run, start } = newGame();
   await start({ ...duel, enemies: [{ what: 'ogre', at: 'E6' }] });

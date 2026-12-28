@@ -11,7 +11,7 @@ export const DM_PARTS = {
   start: { usage: 'sim dm start fight.json', words: [1, 1], options: {} },
   status: { usage: 'sim dm status', words: [0, 0], options: { fight: text } },
   options: { usage: 'sim dm options', words: [0, 0], options: { fight: text } },
-  do: { usage: 'sim dm do "move next to Troll 1" "longsword at Troll 1" "end turn"', words: [1, 12], options: { fight: text, sure: flag, always: flag, level: text, targets: many, at: text, to: text, up: text, amount: text, spare: many, set: many } },
+  do: { usage: 'sim dm do "move next to Troll 1" "longsword at Troll 1" "end turn"', words: [1, 40], options: { fight: text, sure: flag, always: flag, level: text, targets: many, at: text, to: text, up: text, amount: text, spare: many, set: many } },
   back: { usage: 'sim dm back', words: [0, 0], options: { fight: text } },
   rule: { usage: 'sim dm rule "Troll 1" --damage 7 --type fire --why "the lamp falls on the troll"', words: [1, 1], options: { fight: text, damage: text, type: text, heal: text, temp: text, condition: text, end: text, to: text, why: text } },
   auto: { usage: 'sim dm auto --rounds 1', words: [0, 0], options: { fight: text, rounds: text } },

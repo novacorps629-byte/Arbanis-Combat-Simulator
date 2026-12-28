@@ -30,6 +30,21 @@ function assertLegalBuild(build) {
 }
 
 describe('P44 part c: characters from a dungeon master sheet', () => {
+  it('reads a level 1 dhampir with the Bite and the uses of Borrowed Life on the sheet', () => {
+    const res = readSheet({
+      name: 'Night Ferrier', class: 'Rogue', level: 1, species: 'Dhampir', background: 'Criminal',
+      scores: { str: 10, dex: 17, con: 14, int: 12, wis: 13, cha: 8 }, now: { uses: { 'Borrowed Life': 1 } },
+    }, content);
+    assert.deepEqual(res.problems, []);
+    assertLegalBuild(res.build);
+    const { attacks, play } = engine.computePlaySheet(res.build, res.state, catalog);
+    const bite = attacks.find(({ name }) => name === 'Bite');
+    assert.equal(bite.attack_bonus, 5);
+    assert.deepEqual(bite.damage_parts, [{ dice: '1d4', bonus: 3, type: 'piercing' }]);
+    const { max, spent } = play.uses.find(({ name }) => name === 'Borrowed Life');
+    assert.deepEqual([max, spent], [2, 1]);
+  });
+
   it('reads test/run/dm/tamsin.json into a legal level 3 Evoker with exact play state', () => {
     const tamsin = JSON.parse(readFileSync(TAMSIN_PATH, 'utf8'));
     const res = readSheet(tamsin, content);

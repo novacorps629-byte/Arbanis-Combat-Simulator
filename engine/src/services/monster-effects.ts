@@ -179,6 +179,8 @@ export interface MonsterTools {
   concentrate(c: C, label: string): void;
   exhaustion(c: C): number;
   breathesWater(c: C): boolean;
+  /** It "can't suffocate or drown" (a half-lamp's Half-Dead). */
+  neverSuffocates(c: C): boolean;
   /** A melee attack that it makes at once against whoever is near it. */
   lashOut(c: C, why: string): void;
   /** The nonmagical armor it wears; with `metal`, only when it's of metal. */
@@ -493,7 +495,9 @@ export function monsterEffects(tools: MonsterTools) {
       ...(x.place ? { place: x.place } : {}),
       ...(x.spits ? { spits: x.spits } : {}),
       ...(x.lets_out ? { lets_out: true } : {}),
-      ...(x.suffocates && !(x.suffocates === "air" && tools.breathesWater(t))
+      ...(x.suffocates &&
+      !tools.neverSuffocates(t) &&
+      !(x.suffocates === "air" && tools.breathesWater(t))
         ? { suffocates: true }
         : {}),
       ...(x.lures ? { lures: true } : {}),

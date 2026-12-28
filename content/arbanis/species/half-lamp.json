@@ -1,0 +1,56 @@
+{
+  "id": "half-lamp",
+  "name": "Half-Lamp",
+  "source": "arbanis",
+  "description": "A dhampir, the child of a vampire and a mortal. From Chapter 5, the Final Draft Candidate as it was on 27 December 2026. An optional choice, not yet playtested.",
+  "creature_type": "Humanoid",
+  "grants": {
+    "effects": [
+      { "target": "speed", "op": "set", "value": 30 },
+      { "target": "darkvision", "op": "max", "value": 60 }
+    ],
+    "resistances": ["necrotic"],
+    "rules": ["half_lamp_bite", "borrowed_life", "never_suffocates", "tracker_of_the_dead"],
+    "resources": [
+      { "id": "borrowed-life", "name": "Borrowed Life", "max": { "proficiency": true }, "recharge": "long" }
+    ],
+    "traits": [
+      {
+        "name": "Darkvision",
+        "text": "You have Darkvision with a range of 60 feet."
+      },
+      {
+        "name": "Food, Blood and Years",
+        "text": "You eat and drink as your mortal parent's people do, and you never need blood. You live about as long as they do."
+      },
+      {
+        "name": "Half-Dead",
+        "text": "You have Resistance to Necrotic damage, and you can't suffocate or drown. Magic that detects Undead detects you too. In every other way you count as a living Humanoid: healing works on you, and effects that target only Undead don't."
+      },
+      {
+        "name": "Tracker of the Dead",
+        "text": "You have Advantage on Wisdom (Perception or Survival) checks made to find or track Undead. Fog never gives you Disadvantage on these checks or makes them fail. This trait helps you find a creature. It doesn't tell you what a creature is."
+      },
+      {
+        "name": "Bite",
+        "text": "When you use an Unarmed Strike to deal damage, you can bite. Use Strength or Dexterity for the attack and damage rolls. On a hit, the bite deals Piercing damage equal to 1d4 plus the modifier you used, in place of the strike's normal damage."
+      },
+      {
+        "name": "Borrowed Life",
+        "text": "Once per turn, when you hit a creature with your Bite, you can draw on its life. The target takes an extra 1d6 Necrotic damage. If it is a Humanoid, you also regain Hit Points equal to the Necrotic damage dealt. You regain no Hit Points if the target is willing. This trait has no effect on Undead or Constructs. The extra damage increases to 2d6 at character level 5, 3d6 at level 11 and 4d6 at level 17. You can use this trait a number of times equal to your Proficiency Bonus, and you regain all uses when you finish a Long Rest."
+      }
+    ],
+    "choices": [
+      {
+        "id": "size",
+        "label": "Size",
+        "kind": "option",
+        "step": "species",
+        "options": [
+          { "id": "medium", "name": "Medium", "grants": { "size": "medium" } },
+          { "id": "small", "name": "Small (if your mortal parent was Small)", "grants": { "size": "small" } }
+        ]
+      }
+    ]
+  }
+}

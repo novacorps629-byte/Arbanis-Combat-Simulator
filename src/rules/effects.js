@@ -148,7 +148,18 @@ function martialChoices(state, me, action) {
     ...(choose ? { choose: { ...choose, ...(choose.cunning ? { cunning: choose.cunning.filter((id) => id !== 'poison' || kit) } : {}), dc: 8 + bonus + (choose.technique ? modifiers.wis : modifiers.dex) } } : {}),
     used: me.riders_used,
     ...assassinPart(state, me),
+    ...borrowedPart(state, me, action),
   };
+}
+
+/** Borrowed Life (half-lamp.json), as long as it can still be used this turn: what a Bite can draw. */
+function borrowedPart(state, me, { attack }) {
+  const { rules, attacks } = viewOf(state, me.id);
+  if (!rules.includes('borrowed_life') || !attacks.some(({ name, unarmed }) => unarmed && name === attack)) return {};
+  const { classes, play } = sheetOf(state, me.character);
+  const use = play.uses.find(({ key }) => key.endsWith(`:${engine.BORROWED}`));
+  if (!use || use.spent >= use.max || me.features_used.includes(engine.BORROWED)) return {};
+  return { drains: 3.5 * engine.borrowedDice(classes.reduce((sum, { level }) => sum + level, 0)) };
 }
 
 /**
@@ -1173,7 +1184,7 @@ export function ownPart(state, id) {
     strikes: c.summon?.cannot_attack ? [] : view.attacks.filter((line) => !line.granted_only).map((line) => {
       const { dice, flat, types } = damageOf(line.damage_parts);
       return {
-        name: line.name, weapon: Boolean(line.weapon), melee: line.kind === 'melee', bonus: line.attack_bonus, damage: dice + flat, types,
+        name: line.name, weapon: Boolean(line.weapon), ...(engine.isUnarmed(line) ? { unarmed: true } : {}), melee: line.kind === 'melee', bonus: line.attack_bonus, damage: dice + flat, types,
         reach: line.reach ?? 0, range: line.range?.normal ?? 0, ability: line.ability ?? null,
         ...(line.pact_weapon ? { pact: true } : {}),
       };

@@ -18,7 +18,7 @@ import {
 import { type DamagePart, rollDamage } from "../rules/damage";
 import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
-import { type AttackLine, DANCING, type FeatureActionLine } from "../rules/sheet";
+import { type AttackLine, DANCING, type FeatureActionLine, isUnarmed } from "../rules/sheet";
 import type { AttackFacts, SubclassTools } from "./subclasses";
 
 type C = EncounterCombatant;
@@ -434,7 +434,7 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
 
   // --- attacks ---------------------------------------------------------------------------------
   const attack = (c: C, aim: () => C, line: AttackLine | undefined, facts: AttackFacts) => {
-    const fist = line?.name === FIST;
+    const fist = isUnarmed(line);
     const attuned = fist && active(c, "elemental-attunement");
     let harmed = false;
     /** Unerring Strike: a miss hits after all, a natural 1 too. */

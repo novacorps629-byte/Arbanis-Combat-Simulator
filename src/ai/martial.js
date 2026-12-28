@@ -18,6 +18,8 @@ const CUNNING = {
   knock_out: { dice: 6, conditions: [{ condition: 'unconscious', repeat_save: true, ends_on_damage: true }] },
 };
 
+/** Whether an attack of its own is an Unarmed Strike, whatever it is called. */
+const isFist = ({ me }, { attack }) => me.strikes.some(({ name, unarmed }) => unarmed && name === attack);
 const pairsOf = (list) => list.flatMap((one, i) => list.slice(i + 1).map((two) => [one, two]));
 /** A creature's size is in squares: 1 for Medium, 2 for Large. */
 const fits = (x, { largest = Infinity }) => x.size <= largest;
@@ -50,7 +52,7 @@ export function formsOf(scene, does, x, mode, attacks) {
   const damage = { ...does.damage, ...does.twoHanded };
   if (change.force_damage) damage.types = ['force'];
   // The first element that isn't known to do nothing.
-  if (scene.me.attuned && does.attack === 'Unarmed Strike') {
+  if (scene.me.attuned && isFist(scene, does)) {
     change.damage_type = choose.damage_type.find((type) => getsThrough(scene, { damage: { types: [type] } }, x) >= 1) ?? choose.damage_type[0];
     damage.types = [change.damage_type];
   }
@@ -64,14 +66,19 @@ export function formsOf(scene, does, x, mode, attacks) {
     damage.types = ['radiant'];
     change.radiant = true;
   }
-  const extra = usable.reduce((sum, r) => sum + r.damage, 0);
+  // Borrowed Life: more Necrotic damage, and Hit Points back from a Humanoid.
+  const drawn = does.drains && !x.friend && !['undead', 'construct'].some((type) => x.kind.startsWith(type))
+    ? does.drains * getsThrough(scene, { damage: { types: ['necrotic'] } }, x) : 0;
+  const { me } = scene;
+  const fed = x.kind.startsWith('humanoid') ? Math.min(drawn, me.max - me.left) : 0;
+  const extra = usable.reduce((sum, r) => sum + r.damage, 0) + drawn;
   const rest = { ...does, damage };
   // The Assassin's first round: its level on top of a Sneak Attack, and then Death Strike doubles all of it.
   const sneaks = usable.some(({ needs }) => needs === 'advantage_or_ally');
   const flat = damage.flat + usable.reduce((sum, r) => sum + (r.ambush ?? 0), 0);
   const times = sneaks && does.deathStrike ? 1 + failChance(does.deathStrike, x.save ?? 1) : 1;
   const struck = (dice) => ({ ...damage, dice: dice * times, flat: flat * times });
-  const usualForm = { does: extra ? { ...rest, damage: struck(damage.dice + extra), rest } : rest, ...(Object.keys(change).length ? { change } : {}) };
+  const usualForm = { does: extra ? { ...rest, damage: struck(damage.dice + extra), rest, ...(fed ? { gains: worthOn(scene, { roll: 'none', damage: { dice: 0, flat: 0, types: [] }, heal: fed }, me) } : {}) } : rest, ...(Object.keys(change).length ? { change } : {}) };
   if (!choose || x.friend || scene.profile.cunning < 0.25) return usualForm;
 
   const forms = [usualForm];

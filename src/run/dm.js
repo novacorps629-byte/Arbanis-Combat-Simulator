@@ -19,6 +19,7 @@ import { randomInt } from 'node:crypto';
 import { parseSquare, spaceForSize, squareName } from '../core/grid.js';
 import { tellPlayers } from '../log/players.js';
 import { readableLog, tellEach } from '../log/readable.js';
+import { companionForms } from '../rules/familiars.js';
 import { whoDecides } from '../rules/fight.js';
 import { afterFight } from '../rules/rest.js';
 import { readSheet, sheetNow, tellChanges } from './dm-character.js';
@@ -197,6 +198,16 @@ function map([file], options, { folder }) {
 const PLAN_KEYS = ['name', 'map', 'party', 'allies', 'enemies', 'surprised', 'seed', 'maxRounds'];
 const MEMBER_KEYS = ['who', 'what', 'count', 'at', 'called', 'tactics', 'playedBy', 'inLair', 'carry', 'familiar'];
 
+/**
+ * The familiar of a character: what the sheet says about it, and the plan of the fight before that.
+ * Crann is Ailsa's own, so the familiar of a witch who says nothing is a raven.
+ */
+function familiarOf({ build, state }, { form, type, ...rest }, { catalog }) {
+  const isBond = companionForms(build, state, catalog).some(({ id }) => id === 'crann');
+  const familiar = { ...rest, ...(form || isBond ? { form: form ? slug(form) : 'raven' } : {}), ...(type ? { type: slug(type) } : {}) };
+  return Object.keys(familiar).length ? { familiar } : {};
+}
+
 /** Starts a fight from a plan. test/run/dm/fight.json is an example. */
 async function start([file], options, { folder, content }) {
   const plan = read(resolve(file));
@@ -249,13 +260,14 @@ async function start([file], options, { folder, content }) {
     if (who !== undefined) {
       const name = ownCalled(who) ?? refuse(`There is no character called "${who}" in this game. ${own.length ? `There are ${listing(own)}.` : ''} Make one with "sim dm character".`);
       if (characters[name]) refuse(`${who} is in this fight twice.`);
-      const made = readSheet(read(fileOf(folder, 'characters', name)), content);
+      const sheet = read(fileOf(folder, 'characters', name));
+      const made = readSheet(sheet, content);
       if (made.problems.length) refuse(`${who}'s sheet can't be used:\n  ${made.problems.join('\n  ')}`);
       characters[name] = { build: made.build, state: made.state };
       const isPlayer = side === PARTY && playedBy !== 'simulator';
       if (isPlayer) players.push(name);
       const profile = tactics ?? TACTICS[made.build.class_id] ?? 'careful-caster';
-      return [{ use: name, id: name, at: placed([at].flat()[0], 'Medium'), profile, ...(called ? { called } : {}), ...(familiar ? { familiar } : {}) }];
+      return [{ use: name, id: name, at: placed([at].flat()[0], 'Medium'), profile, ...(called ? { called } : {}), ...familiarOf(made, { ...sheet.familiar, ...familiar }, content) }];
     }
     if (what === undefined) return refuse('Everyone in a fight needs "who", for a character, or "what", for a creature.');
     const kind = findNamed(kinds, what, 'creature');

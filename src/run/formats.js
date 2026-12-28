@@ -264,8 +264,9 @@ const setupFormat = group(
                 // Whether it is in its lair, where some creatures have more uses (SRD page 255).
                 lair: yesNo,
                 // Where a familiar starts, and its own tactics. One from the Find Familiar spell also
-                // has a form, such as "owl", and is a Celestial, Fey (unless said) or Fiend.
-                familiar: group({}, { at: square, profile: id, form: id, type: oneOf('celestial', 'fey', 'fiend') }),
+                // has a form, such as "owl", and is a Celestial, Fey (unless said) or Fiend. A witch's
+                // has a form too, such as "cat". `called` is its own name.
+                familiar: group({}, { at: square, profile: id, form: id, called: text, type: oneOf('celestial', 'fey', 'fiend') }),
               },
             ),
             { min: 1 },

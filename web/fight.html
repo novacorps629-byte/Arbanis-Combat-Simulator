@@ -296,7 +296,9 @@ function drawOne() {
   const member = memberOf(c.member);
   const others = groupsOf(c.member[0]).find(({ all }) => all.some(({ i }) => i === c.member[1])).all.length > 1;
   $('one').innerHTML = `<div class="head"><b>${esc(c.name)}, at ${c.at}</b>${c.isFamiliar ? '' : '<button class="small" data-gone>Remove</button>'}</div>
-    ${c.isFamiliar ? `<p class="soft">Belongs to ${esc(now.creatures.find((x) => !x.isFamiliar && x.member.join() === c.member.join()).name)}.</p>`
+    ${c.isFamiliar ? `<p class="soft">Belongs to ${esc(now.creatures.find((x) => !x.isFamiliar && x.member.join() === c.member.join()).name)}.</p>
+      ${c.forms?.length > 1 ? `<label>What it is <select data-form>${c.forms.map((x) => `<option value="${esc(x.id)}"${x.id === c.form ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}
+      ${c.forms || member.familiar?.form ? `<label>Its name <input type="text" maxlength="40" value="${esc(member.familiar?.called ?? '')}" placeholder="${esc(c.name)}" data-called></label>` : ''}`
     : others ? `<label>Strategy for ${esc(c.name)} alone <select data-alone>${strategyOptions(member.profile)}</select></label>` : ''}`;
 }
 
@@ -316,6 +318,23 @@ function moveTo(id, x, y) {
     member.at = at;
   });
 }
+
+/** Another form or another name for the familiar that was clicked. */
+$('one').addEventListener('change', ({ target }) => {
+  const isForm = target.matches('[data-form]');
+  if (!isForm && !target.matches('[data-called]')) return;
+  const { member: [side, i] } = now.creatures.find(({ id }) => id === chosen);
+  const value = target.value.trim();
+  change((setup) => {
+    const member = setup.sides[side].members[i];
+    member.familiar = { ...member.familiar, [isForm ? 'form' : 'called']: value };
+    if (!value) delete member.familiar.called;
+  }).then(() => {
+    // Another form is another creature, and stays chosen.
+    const its = now.creatures.find((c) => c.isFamiliar && c.member[0] === side && c.member[1] === i);
+    if (its) pick(its.id);
+  });
+});
 
 let drag = null;
 const onBoard = ({ clientX, clientY }) => {

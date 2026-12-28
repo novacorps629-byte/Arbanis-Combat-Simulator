@@ -137,7 +137,7 @@ function deedWays(state, me, line, { title, base, others, can }) {
   }
   // Call the Stalkers (P38): one of them moves up to its Speed toward her.
   if (deed.do === 'command') {
-    return others.filter((x) => deed.monsters.includes(x.monster) && x.side === me.side && !isDown(state, x)).flatMap((x) => {
+    return others.filter((x) => deed.monsters.includes(x.monster) && x.side === me.side && x.position && !isDown(state, x) && can({ ...action, ally: x.id })).flatMap((x) => {
       const way = wayNearer(state, x, [me]);
       return !way ? [] : [{ id: `${title}:${x.id}`, label: `${title}: ${x.name} moves to ${way.to}`, orders: x.id, nearer: way.nearer, ...(way.provokes ? { provokes: way.provokes } : {}),
         action: { ...action, ally: x.id }, path: way.action.path }];

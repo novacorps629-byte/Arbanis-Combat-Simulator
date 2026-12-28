@@ -1001,7 +1001,7 @@ The tests are in `test/rules/arbanis-creatures.rules.js` and `test/rules/templat
 What the 19 people of the third batch (D178) and the six that Allen approved on 26 December 2026 do that nothing before them did. Their stat blocks are in `content/arbanis/monsters`.
 
 - **Traits:** `saves_from`, `sleepless`, `more_reactions`, `foresees` (dice rolled before the fight), `attuned`, `last_stand`, `fog_sight`, `save_aura`, `weak_spot`, `lucky`, `focused` and `together` (Fight as One).
-- **Deeds:** `mend` (with a pool for the day), `hallow`, `drink` and `refresh`. `command` can tell only some monsters, more than one of them, or let them move only part of their Speed.
+- **Deeds:** `mend` (with a pool for the day), `hallow`, `drink` and `refresh`. `command` can tell only some monsters, more than one of them, or let them move only part of their Speed. One that is only `called` needs no Reaction, so it still comes when that is spent.
 - **Reactions:** `ally_hit`, `guards` (also as a Shield that lasts), `passes_hit`, `ally_drops`, `wound`, `wounds`, `enters`, `bloodied` and `ally_fails`.
 - **On a hit or a failed save:** `feeds`, `once_a_turn`, `spends_reaction`, `lacks`, `next_hit`, `no_spells`, and the condition flag `no_harm`.
 - **Casting:** `spoken` words are no magic, `when_bloodied`, `pool` for uses that several abilities share, and `at_home`.

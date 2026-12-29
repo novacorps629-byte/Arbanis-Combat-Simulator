@@ -28,7 +28,7 @@ npm run test:content
 npm run test:rules
 ```
 
-`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the quick tests (the few that start `sim` need the engine built, as above), `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules, the log, the tactics and whole batches, which do. All of them run on Allen's Windows PC for each pull request, and on Linux when someone starts that run on GitHub.
+`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the quick tests (the few that start `sim` need the engine built, as above), `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules, the log, the tactics and whole batches, which do. For each pull request all of them run on GitHub's Linux computers while the repository is public, split over eight jobs, and on Allen's Windows PC while it is private, because GitHub's minutes cost money then.
 
 ## The Windows folder
 

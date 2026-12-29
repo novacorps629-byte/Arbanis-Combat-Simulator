@@ -1915,10 +1915,11 @@ function run(
       return !!held;
     },
     usedInspiration: (c, rolled) => useInspiration(c, rolled),
-    strikes: (c, t, line, more, thrown) => {
+    strikes: (c, t, line, more, thrown, sneak) => {
       const was = damager;
       damager = c;
-      const { hit } = attackOn(c, t, line.name, { thrown, more });
+      const riders = sneak && canSneak(c, t, line, thrown) ? [{ rider: "sneak-attack" }] : [];
+      const { hit } = attackOn(c, t, line.name, { thrown, more, riders });
       damager = was;
       return hit;
     },
@@ -16214,6 +16215,26 @@ function run(
     const effect = e.effects.find((x) => x.target === c.id && x.label === "Hidden");
     if (effect) endEffect(effect, why);
     else notes.push(message("hide.ends", { name: c.name, why }));
+  };
+  /** Whether `c` can add Sneak Attack to this attack: once a turn, and with what it asks for. */
+  const canSneak = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    line: AttackLine,
+    thrown = false,
+  ): boolean => {
+    if (!line.riders.some(({ id }) => id === "sneak-attack")) return false;
+    if (c.riders_used.includes("sneak-attack")) return false;
+    try {
+      const { modes, within_5ft, ally_adjacent } = attackGeometry(c, t, line, { thrown });
+      const [by, at] = [encounterCombatant(e, c.id, ctx), encounterCombatant(e, t.id, ctx)];
+      const riders = [{ rider: "sneak-attack" }];
+      checkAttack(by, line.name, at, { modes, within_5ft, ally_adjacent, riders });
+      return true;
+    } catch (error) {
+      if (error instanceof EncounterError || error instanceof RangeError) return false;
+      throw error;
+    }
   };
   /**
    * Who keeps `c` from hiding where it is: "behind Three-Quarters Cover or Total Cover … out of any

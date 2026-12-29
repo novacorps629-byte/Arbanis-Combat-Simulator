@@ -57,7 +57,7 @@ function choicesOf(state, who, moment) {
   // A summoned creature that drops is gone from the fight at once. Killed by whoever was asked first,
   // it sets off nothing more with its step, and it answers nothing itself.
   const isHere = (id) => state.encounter.combatants.some((c) => c.id === id);
-  if (!isHere(who) || (moment.mover !== undefined && !isHere(moment.mover))) return [];
+  if (![who, moment.mover, moment.who].every((id) => id === undefined || isHere(id))) return [];
   return reactions
     .filter((reaction) => reaction.moment === moment.kind)
     .flatMap((reaction) =>

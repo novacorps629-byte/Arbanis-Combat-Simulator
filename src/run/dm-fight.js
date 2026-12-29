@@ -215,7 +215,8 @@ export function groupOptions({ state }) {
     else {
       const { target, id } = option;
       const group = target && id.endsWith(`:${target}`) ? id.slice(0, -target.length - 1) : id;
-      if (!groups.has(group)) groups.set(group, { id: group, cost: option.cost, label: target ? option.label.replace(new RegExp(` (?:at|on|against)? ?${escaped(nameOf(target))}$`), '') : option.label, targets: [], choose: option.choose });
+      const types = riderTypes(state, option);
+      if (!groups.has(group)) groups.set(group, { id: group, cost: option.cost, label: target ? option.label.replace(new RegExp(` (?:at|on|against)? ?${escaped(nameOf(target))}$`), '') : option.label, targets: [], choose: types.length ? { ...option.choose, rider_type: types } : option.choose });
       if (target && group !== id) groups.get(group).targets.push(target);
     }
   }
@@ -273,6 +274,14 @@ function findMove(state, options, said) {
   return best.option;
 }
 
+/** The damage types to choose from for the extra damage of an attack, such as a Cleric's Divine Strike. */
+function riderTypes(state, { who, action }) {
+  if (action.type !== 'attack') return [];
+  const { riders_used: used } = memberOf(state, who);
+  const { riders = [] } = viewOf(state, who).attacks.find(({ name }) => name === action.attack) ?? {};
+  return [...new Set(riders.filter(({ id, type }) => Array.isArray(type) && !used.includes(id)).flatMap(({ type }) => type))];
+}
+
 /**
  * An attack with the extra damage that it can have, such as Sneak Attack or Colossus Slayer. It is
  * once a turn and costs nothing, so nobody has to ask for it.
@@ -280,8 +289,10 @@ function findMove(state, options, said) {
 function withRiders(state, option) {
   const { action } = option;
   if (action.type !== 'attack') return option;
-  const riders = ridersFor(state, option.who, action.attack, (list) => !whyNot(state, { ...option, action: { ...action, riders: list } }).length);
-  return riders.length ? { ...option, action: { ...action, riders } } : option;
+  const riders = ridersFor(state, option.who, action.attack, (list) => !whyNot(state, { ...option, action: { ...action, riders: list } }).length, action.target);
+  if (!riders.length) return option;
+  const types = riders.some(({ type }) => type) ? riderTypes(state, option) : [];
+  return { ...option, ...(types.length ? { choose: { ...option.choose, rider_type: types } } : {}), action: { ...action, riders } };
 }
 
 /** The option that someone means, as plainOption finds it, with the extra damage it can have. */
@@ -306,6 +317,8 @@ function plainOption({ state }, said) {
     if (yes.length) return refuse(`There is more than one way to say yes: ${listing(yes.map(({ id }) => id), 'or')}.`);
   }
   if (['end', 'end turn', 'end the turn', 'done', 'pass'].includes(text)) return options.find(({ kind }) => kind === 'end-turn') ?? refuse('The turn can\'t end before this choice is made.');
+  const named = options.filter(({ label }) => label.toLowerCase() === said.trim().toLowerCase());
+  if (named.length === 1) return named[0];
   const move = findMove(state, options, said);
   if (move) return move;
 
@@ -364,6 +377,12 @@ export function changeOption({ state }, option, { level, targets, at, to, up, am
   for (const text of set) {
     const [, name, value] = /^([a-z_]+)=(.+)$/s.exec(text) ?? refuse(`Write "${text}" as name=value.`);
     needs(name, `"${name}"`);
+    if (name === 'rider_type') {
+      const type = chosenOf(choose[name], name, value);
+      const { riders: lines } = viewOf(state, option.who).attacks.find((line) => line.name === own.attack);
+      own.riders = own.riders.map((x) => (lines.some(({ id, type: types }) => id === x.rider && Array.isArray(types) && types.includes(type)) ? { ...x, type } : x));
+      continue;
+    }
     own[name] = chosenOf(choose[name], name, value);
   }
   if (own.metamagic || own.sculpt || own.cunning) changed.label = option.label;

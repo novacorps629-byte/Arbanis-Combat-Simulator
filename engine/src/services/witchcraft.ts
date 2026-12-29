@@ -143,7 +143,7 @@ export function witchcraft(tools: WitchTools) {
     );
   const has = (c: C, rule: string) => rulesOf(ctx, c).includes(rule);
   const isFamiliar = (witch: C, t: C) => familiarOf(witch) === t;
-  const within = (a: C, b: C, feet: number) => (tools.feetApart(a, b) ?? 0) <= feet;
+  const within = (a: C, b: C, feet: number) => tools.rangeApart(a, b) <= feet;
   const dcOf = (witch: C): number =>
     tools.sheetOf(witch).spellcasting.find((x) => x.list === "witch")?.save_dc ?? 10;
 

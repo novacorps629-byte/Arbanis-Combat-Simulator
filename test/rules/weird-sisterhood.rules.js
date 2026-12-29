@@ -186,6 +186,16 @@ test('Weird Words are ki, not magic: Dispel Magic can\'t end them (Allen, 28 Dec
   const [way] = dispels(later(held, 'mage'));
   assert.ok(has(held, 'bandit', 'paralyzed') && way);
   assert.ok(!has(applyOption(later(held, 'mage'), way).state, 'bandit', 'paralyzed'));
+  // With both from the same caster, only the one from the slot ends.
+  const { state: spoken } = take(start, 'spell:charm-person:free:bandit', { dice: [FAIL] });
+  const twice = later(spoken, 'mage', (copy) => {
+    const words = copy.encounter.effects.find(({ target, condition }) => target === 'bandit' && condition === 'charmed');
+    const { ki, ...slotted } = words;
+    assert.equal(ki, true);
+    copy.encounter.effects.push({ ...slotted, id: 'slotted', level: 1 });
+  });
+  const { state: left } = take(twice, dispels(twice)[0]);
+  assert.deepEqual(left.encounter.effects.filter(({ condition }) => condition === 'charmed').map(({ ki }) => ki), [true]);
 });
 
 test('Mass Suggestion: a charmed target does nothing to anyone until it is hurt', () => {

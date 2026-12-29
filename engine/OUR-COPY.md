@@ -1181,3 +1181,14 @@ The tests are in `test/rules/half-lamp.rules.js` and `test/ai/half-lamp.rules.js
 - `src/rules/rng.ts`: the change `wound`, for the log. `schemas/` is regenerated.
 
 The tests are in `test/rules/arbanis-creatures.rules.js` and `test/run/dm-character.rules.js`, outside the engine.
+
+## Creatures on another plane, and three smaller mistakes (29 December 2026)
+
+Antigravity found these in its review of pull requests 105 to 112.
+
+- **`rangeApart` in `src/services/encounter.ts`** is the distance for everything that has a range. It is infinite when one of the two is on another plane (`isAway`: Banishment, Maze, Blink), where `feetApart(...) ?? 0` made it 0 feet. Without a map it is 0, as before. Reactions, auras, deeds, Dimension Door, Shield Guardians, Warding Bond and the familiar's touch use it. `highest-spells.ts`, `subclasses.ts` and `witchcraft.ts` have it as a tool, and `options.ts` no longer lists who is away as a target.
+- **Dispel Magic** doesn't reach the item of somebody on another plane, for the wickmite in it.
+- **Easily Tempted** comes after Gnaw has ended at the start of the turn. The item that the wickmite is in counts with its own rarity, also while it is gnawed.
+- **Dispel Magic and `ki`:** `endSpell` leaves what Weird Words made (`sparesKi`) when it ends the same spell from a slot.
+
+The tests are in `test/rules/other-plane.rules.js`, `test/rules/arbanis-creatures.rules.js` and `test/rules/weird-sisterhood.rules.js`, outside the engine.

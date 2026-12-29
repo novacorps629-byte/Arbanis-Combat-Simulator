@@ -234,3 +234,20 @@ test('a fight can be played out by the computer, and stopped by the story', () =
   dm.playOut(rest);
   assert.ok(rest.state.over);
 });
+
+test('extra damage with a choice of types takes one the target hasn\'t been seen to shrug off, or the one that is asked for', () => {
+  const cor = structuredClone(hero('cleric', 7, 'Cor'));
+  const { choices } = cor.build;
+  choices[Object.keys(choices).find((key) => key.endsWith('#blessed_strikes'))] = ['divine-strike'];
+  const game = until(begin({ characters: { cor }, at: { cor: 'C6' }, enemies: [['ogre', 'D6']] }), 'cor');
+  const attack = legalOptions(game.state).find(({ action, target }) => action.attack === 'Mace' && target === 'ogre-1').id;
+  const typeOf = (option) => option.action.riders.find(({ rider }) => rider === 'divine-strike').type;
+  const option = dm.findOption(game, attack);
+  assert.equal(typeOf(option), 'necrotic');
+  assert.deepEqual(option.choose.rider_type, ['necrotic', 'radiant']);
+  assert.equal(typeOf(dm.changeOption(game, option, { set: ['rider_type=radiant'] })), 'radiant');
+  assert.throws(() => dm.changeOption(game, option, { set: ['rider_type=fire'] }), /can be necrotic or radiant/);
+  assert.ok(dm.groupOptions(game).groups.some(({ choose }) => choose?.rider_type?.includes('radiant')));
+  game.state.learnt.party['ogre-1'] = { shrugs: ['necrotic'] };
+  assert.equal(typeOf(dm.findOption(game, attack)), 'radiant');
+});

@@ -775,7 +775,7 @@ export function isUnnoticed(
   t: EncounterCombatant,
 ): boolean {
   const feet = traitWith(defOf(ctx, c), "senses_moving")?.senses_moving;
-  if (feet === undefined || c.side === t.side || (feetApart(ctx, c, t) ?? 0) <= feet) return false;
+  if (feet === undefined || c.side === t.side || rangeApart(ctx, c, t) <= feet) return false;
   if (hasStirred(e, t) || ctx.settings?.humming?.includes(t.id)) return false;
   // Whoever it holds it doesn't lose.
   if (e.effects.some((x) => x.source === c.id && x.target === t.id && x.condition === "grappled"))
@@ -1602,6 +1602,7 @@ function run(
     canHear: (a, b) => canHear(a, b),
     seesSpace: (a, b) => seesSpace(e, ctx, a, b),
     feetApart: (a, b) => feetApart(ctx, a, b),
+    rangeApart: (a, b) => rangeApart(ctx, a, b),
     applyTo: (c, actions) => applyTo(c, actions),
     play: (c, action) => play(c, action),
     addEffects: (t, conditions, opts) => addEffects(t, conditions, opts),
@@ -1674,7 +1675,7 @@ function run(
           why: `${why}, which one`,
         });
       const t = near[whom - 1] as EncounterCombatant;
-      const d = feetApart(ctx, c, t) ?? 0;
+      const d = rangeApart(ctx, c, t);
       const line = encounterCombatant(e, c.id, ctx).attacks.find(
         (x) => x.kind === "melee" && (x.reach ?? 5) >= d,
       );
@@ -1851,6 +1852,7 @@ function run(
     canStrike: (c, t, line, thrown = false) => {
       if (ctx.empty_handed?.includes(c.id) && line.weapon) return false;
       if (outOfFight(ctx, t) || !canSee(e, ctx, c, t) || indifferent(c)) return false;
+      if (rangeApart(ctx, c, t) === Number.POSITIVE_INFINITY) return false;
       const d = feetApart(ctx, c, t);
       const far = line.kind === "melee" && !thrown ? (line.reach ?? 5) : (line.range?.normal ?? 0);
       if (d !== null && d > far) return false;
@@ -2325,6 +2327,7 @@ function run(
         if (a.uses && (!use || use.max - use.spent < a.cost)) return false;
         if (!subclasses.foretold(x, a.key)) return false;
         const near = struck ?? roller;
+        if (near.id !== x.id && (isAway(x) || isAway(near))) return false;
         if (m.sees && !canSee(e, ctx, x, near)) return false;
         const d = a.range === null || near.id === x.id ? null : feetApart(ctx, x, near);
         return d === null || d <= (a.range as number);
@@ -2354,7 +2357,7 @@ function run(
     if (forced?.reacts?.to === "ally_fails") {
       const { within, against: from } = forced.reacts;
       if (kind !== "save" || !against?.some((id) => from.includes(id))) return undefined;
-      if (x !== roller && (feetApart(ctx, x, roller) ?? 0) > within) return undefined;
+      if (x !== roller && rangeApart(ctx, x, roller) > within) return undefined;
       if (x !== roller && !canSee(e, ctx, x, roller)) return undefined;
       return {
         f: { name: forced.name, key: forced.name } as FeatureActionLine,
@@ -2367,7 +2370,7 @@ function run(
     if (found?.reacts?.to !== "roll") return undefined;
     const max = dailyUses(ctx, x, found.name);
     if (max !== null && (x.daily_used[found.name] ?? 0) >= max) return undefined;
-    if (x.id !== roller.id && (feetApart(ctx, x, roller) ?? 0) > found.reacts.within)
+    if (x.id !== roller.id && rangeApart(ctx, x, roller) > found.reacts.within)
       return undefined;
     const { bonus } = found.reacts;
     return {
@@ -2688,7 +2691,7 @@ function run(
       const key = dailyKey(ctx, x, found.name);
       if (most !== null && (x.daily_used[key] ?? 0) >= most) continue;
       if (lasts && (lastingSays(e, x.id, "no_spells") || !canSee(e, ctx, x, t))) continue;
-      if (within !== undefined && (feetApart(ctx, x, t) ?? 0) > within) continue;
+      if (within !== undefined && rangeApart(ctx, x, t) > within) continue;
       if (monsters) {
         if (t.monster === null || !monsters.includes(t.monster)) continue;
         if (conditionsOf(ctx, t).has("deafened")) continue;
@@ -2719,7 +2722,7 @@ function run(
       const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "ward_hit");
       if (found?.reacts?.to !== "ward_hit") continue;
       const { ac, within } = found.reacts;
-      if ((feetApart(ctx, x, t) ?? 0) > within) continue;
+      if (rangeApart(ctx, x, t) > within) continue;
       return {
         name: found.name,
         bonus: ac,
@@ -2913,7 +2916,7 @@ function run(
       if (x.id === c.id || alliesOf(e, x.id, c)) continue;
       const way = counterOf(x);
       const range = way && spellRangeFeet(way.spell);
-      if (!way || (feetApart(ctx, x, c) ?? 0) > (range || 60) || !canSee(e, ctx, x, c)) continue;
+      if (!way || rangeApart(ctx, x, c) > (range || 60) || !canSee(e, ctx, x, c)) continue;
       // Nobody is asked about a spell that turns out not to be allowed.
       if (!tested) {
         const alone = { ...settings, decisions: "auto" as const, decisions_by: {} };
@@ -3102,7 +3105,7 @@ function run(
       const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "ally_hit");
       if (found?.reacts?.to !== "ally_hit" || !hasReaction(x) || !x.position) continue;
       const { within, share } = found.reacts;
-      if ((feetApart(ctx, x, t) ?? 0) > within || !canSee(e, ctx, x, t)) continue;
+      if (rangeApart(ctx, x, t) > within || !canSee(e, ctx, x, t)) continue;
       const to = placeBeside(x, t, Math.floor((speedOf(ctx, x, e) * share) / 5) * 5);
       if (!to) continue;
       const view = encounterCombatant(e, x.id, ctx);
@@ -3233,6 +3236,7 @@ function run(
     const range = spellRangeFeet(spell);
     return e.combatants.filter((x) => {
       if (x === c || not.includes(x.id) || alliesOf(e, x.id, c) || outOfFight(ctx, x)) return false;
+      if (isAway(x) || isAway(c)) return false;
       const d = feetApart(ctx, c, x);
       if (d === null) return true;
       if (range !== null && d > range) return false;
@@ -3298,7 +3302,7 @@ function run(
       if (x.monster === null || x.id === c.id || !alliesOf(e, x.id, c)) continue;
       const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "ally_miss");
       if (found?.reacts?.to !== "ally_miss") continue;
-      if ((feetApart(ctx, x, c) ?? 0) > found.reacts.within || !canSee(e, ctx, x, c)) continue;
+      if (rangeApart(ctx, x, c) > found.reacts.within || !canSee(e, ctx, x, c)) continue;
       if (reactsWith(x, found.name, c)) return { by: x.id, feature: found.name };
     }
     return null;
@@ -4638,8 +4642,10 @@ function run(
     const rank = (rarity = "") => RARITIES.indexOf(rarity);
     const near = e.combatants.filter((x) => x.id !== c.id && (feetApart(ctx, c, x) ?? 99) <= feet);
     const items = near.flatMap((x) => magicOn(x).map((item) => ({ x, item })));
-    const own = items.find(({ x, item }) => x.id === nest.target && item.id === nest.item);
-    const least = rank(own?.item.magic?.rarity);
+    // Its own item counts as what it is, also while another wickmite's Gnaw has stopped it.
+    const holder = e.combatants.find((x) => x.id === nest.target);
+    const own = holder && carrierOf(ctx, holder).inventory.find((x) => x.id === nest.item);
+    const least = rank(own && lookup(ctx.catalog.magic_items, own.item)?.rarity);
     if (!items.some(({ item }) => rank(item.magic?.rarity) > least)) return;
     const save = rollSavingThrow(encounterCombatant(e, c.id, ctx), "wis", dc, {
       rng,
@@ -5253,7 +5259,7 @@ function run(
     which: readonly ("blindsight" | "truesight")[],
   ): boolean => {
     const senses = sensesOf(e, ctx, c);
-    const feet = feetApart(ctx, c, t) ?? 0;
+    const feet = rangeApart(ctx, c, t);
     return which.some((x) => senses[x] > 0 && senses[x] >= feet);
   };
   /**
@@ -5392,7 +5398,7 @@ function run(
     const guardian = e.combatants.find((x) => {
       const trait = bound(x);
       if (!trait || x.side !== c.side || outOfFight(ctx, x)) return false;
-      return wearerOf(x) === c.id && (feetBetween(x, c) ?? 0) <= trait.bound;
+      return wearerOf(x) === c.id && rangeApart(ctx, x, c) <= trait.bound;
     });
     if (!guardian) return a;
     const { defenses } = encounterCombatant(e, c.id, ctx);
@@ -6315,7 +6321,7 @@ function run(
     const { feet, ability, rounds } = trait.dims;
     for (const t of e.combatants) {
       if (t.id === c.id || outOfFight(ctx, t) || !traitWith(defOf(ctx, t), "attuned")) continue;
-      if ((feetApart(ctx, c, t) ?? 0) > feet) continue;
+      if (rangeApart(ctx, c, t) > feet) continue;
       const list = [
         {
           modifier: ModifierSchema.parse({ locks: ability }),
@@ -6653,7 +6659,7 @@ function run(
     const t = near.find(
       (x) => x.id === pick(decision("crown", view, question, wise, { options, about })),
     );
-    const d = t && (feetApart(ctx, c, t) ?? 0);
+    const d = t && rangeApart(ctx, c, t);
     const line = lines.find((a) => (a.reach ?? 5) >= (d ?? 0));
     if (!t || !line) return;
     notes.push(message("crown.strikes", { name: c.name, target: t.name, by: by.name }));
@@ -6798,7 +6804,6 @@ function run(
     shunsLight(c);
     itemToggles(c);
     regenerate(c);
-    tempt(c);
     delete c.aimed;
     for (const m of e.marks) delete m.spent;
     lendAuras();
@@ -6902,6 +6907,9 @@ function run(
     c.legendary_taken = [];
     delete c.free_metamagic;
     tick(c, "start");
+    // What it gnawed works again before anything tempts it.
+    settleGnawed();
+    tempt(c);
     lendAuras();
     drift(c);
     // Conjure Elemental's save as a turn starts is for whoever it holds already, and whoever gets
@@ -7252,7 +7260,7 @@ function run(
   const featherFall = (t: EncounterCombatant, feet: number): boolean => {
     if (e.round === 0) return false;
     const reaches = (x: EncounterCombatant, spell: SpellDef) =>
-      (feetApart(ctx, x, t) ?? 0) <= (spellRangeFeet(spell) ?? 60) && canSee(e, ctx, x, t);
+      rangeApart(ctx, x, t) <= (spellRangeFeet(spell) ?? 60) && canSee(e, ctx, x, t);
     for (const x of inTurnOrder()) {
       if (x.character === null || !alliesOf(e, x.id, t)) continue;
       const ref = characterRef(ctx, x);
@@ -7437,7 +7445,7 @@ function run(
       const stays = p.x === at.x && p.y === at.y;
       if (!stays && stepBlocked(ground, start, next, size)) return false;
       if (spaceTaken(x, next)) return false;
-      return (feetApart(ctx, c, { ...x, position: p, altitude }) ?? 0) <= reach;
+      return rangeApart(ctx, c, { ...x, position: p, altitude }) <= reach;
     };
     const adjacent = (p: GridPoint) => Math.max(Math.abs(p.x - at.x), Math.abs(p.y - at.y)) <= 1;
     const place = [beside, { x: left.x, y: left.y }, { x: at.x, y: at.y }, ...around]
@@ -8257,6 +8265,7 @@ function run(
     const aim = pastSanctuary(c, t, attackName, () =>
       e.combatants.filter((x) => {
         if (x === c || x === t || !line || alliesOf(e, x.id, c) || outOfFight(ctx, x)) return false;
+        if (isAway(x)) return false;
         const d = feetApart(ctx, c, x);
         const far = melee ? (line.reach ?? 5) : (line.range?.long ?? line.reach ?? 5);
         if (d !== null && d > far) return false;
@@ -8889,13 +8898,13 @@ function run(
       const inRange = (x: EncounterCombatant) =>
         !outOfFight(ctx, x) &&
         !alliesOf(e, x.id, t) &&
-        (feetApart(ctx, t, x) ?? 0) <= (save.range ?? 60) &&
+        rangeApart(ctx, t, x) <= (save.range ?? 60) &&
         canSee(e, ctx, t, x);
       const at = inRange(by)
         ? by
         : e.combatants
             .filter(inRange)
-            .sort((a, b) => (feetApart(ctx, t, a) ?? 0) - (feetApart(ctx, t, b) ?? 0))[0];
+            .sort((a, b) => rangeApart(ctx, t, a) - rangeApart(ctx, t, b))[0];
       if (at) monsterSave(t, found.name, save, at);
     }
     return left;
@@ -8920,7 +8929,7 @@ function run(
     const near = (x: EncounterCombatant) =>
       !outOfFight(ctx, x) &&
       !alliesOf(e, x.id, t) &&
-      (feetApart(ctx, t, x) ?? 0) <= (save.range ?? 5);
+      rangeApart(ctx, t, x) <= (save.range ?? 5);
     const at = near(by) ? by : e.combatants.find(near);
     if (at && reactsWith(t, found.name, by)) monsterSave(t, uses, save, at);
   };
@@ -8936,7 +8945,7 @@ function run(
       if (alliesOf(e, by.id, t) || !t.position || !by.position) continue;
       const line = encounterCombatant(e, t.id, ctx).attacks.find((x) => x.name === found.uses);
       const half = Math.floor(speedOf(ctx, t, e) / 10) * 5;
-      const close = !!line && (feetApart(ctx, t, by) ?? 0) <= (line.reach ?? 5);
+      const close = !!line && rangeApart(ctx, t, by) <= (line.reach ?? 5);
       if (!close && half < 5) continue;
       if (!reactsWith(t, found.name, by)) continue;
       if (close) ripostes(t, by, found.uses);
@@ -8948,7 +8957,7 @@ function run(
   const ripostes = (t: EncounterCombatant, by: EncounterCombatant, attack: string): void => {
     const line = encounterCombatant(e, t.id, ctx).attacks.find((x) => x.name === attack);
     if (!line || outOfFight(ctx, by)) return;
-    if ((feetApart(ctx, t, by) ?? 0) > (line.reach ?? 5)) return;
+    if (rangeApart(ctx, t, by) > (line.reach ?? 5)) return;
     const was = damager;
     damager = t;
     attackOn(t, by, attack, {});
@@ -9335,7 +9344,7 @@ function run(
     };
     if (sweeps.leap) {
       over(sweeps.costs ?? 0, own + c.extra_movement - c.moved);
-      over(feetApart(ctx, c, spaceAt(c, { ...to, altitude: to.altitude ?? 0 })) ?? 0, sweeps.leap);
+      over(rangeApart(ctx, c, spaceAt(c, { ...to, altitude: to.altitude ?? 0 })), sweeps.leap);
       c.moved += sweeps.costs ?? 0;
     } else over(path.length * 5, own);
     const met = new Set<string>();
@@ -9730,7 +9739,7 @@ function run(
     // Off the map there is nowhere to arrive. In a wall the spell fails, as in someone's space.
     else if (ctx.grid?.offMap?.(to, spaceOf(ctx, c))) checkFree(c, to);
     const there = spaceAt(c, to);
-    const d = feetApart(ctx, c, there) ?? 0;
+    const d = rangeApart(ctx, c, there);
     if (d > feet) refuse(message("refusal.point_feet_away_out_2", { d, spell: spell.name }));
     if (unseen) return;
     if (!seesPlace(e, ctx, c, there)) {
@@ -9883,12 +9892,18 @@ function run(
     return ends;
   };
   /** A spell ends for good, or on one creature (`on`). */
-  const endSpell = (by: string | null, label: string, on?: string): void => {
+  const endSpell = (
+    by: string | null,
+    label: string,
+    on?: string,
+    { sparesKi = false }: { sparesKi?: boolean } = {},
+  ): void => {
     const why = message("why.dispelled");
-    const mine = (source: string | null, name: string, target: string) =>
-      source === by && name === label && (on === undefined || target === on);
-    for (const x of e.effects.filter((y) => mine(y.source, y.label, y.target))) endEffect(x, why);
-    const over = e.marks.filter((m) => mine(m.by, m.label, m.on));
+    const mine = (source: string | null, name: string, target: string, ki = false) =>
+      source === by && name === label && (on === undefined || target === on) && !(sparesKi && ki);
+    for (const x of e.effects.filter((y) => mine(y.source, y.label, y.target, y.ki)))
+      endEffect(x, why);
+    const over = e.marks.filter((m) => mine(m.by, m.label, m.on, m.ki));
     e.marks = e.marks.filter((m) => !over.includes(m));
     modifiersEnd(over);
     if (on === undefined) {
@@ -9919,12 +9934,14 @@ function run(
     const add = (by: string | null, label: string, level: number | undefined) => {
       if (level !== undefined) found.set(`${by} ${label}`, { by, label, level });
     };
-    // Weird Words are "ki, not magic", so it can't end them (Allen, 28 December 2026).
+    // Weird Words are "ki, not magic", so it can't end them (Allen, 28 December 2026), not even
+    // along with the same spell from a slot.
     for (const x of e.effects) if (x.target === t.id && !x.ki) add(x.source, x.label, x.level);
     for (const m of e.marks) if (m.on === t.id && !m.ki) add(m.by, m.label, m.level);
     const whole = settings.dispel === "everywhere";
     for (const { by, label, level } of found.values()) {
-      if (dispels(c, label, level, slot, ability)) endSpell(by, label, whole ? undefined : t.id);
+      if (dispels(c, label, level, slot, ability))
+        endSpell(by, label, whole ? undefined : t.id, { sparesKi: true });
     }
     const { lasting = [] } = t.character === null ? {} : characterRef(ctx, t).state;
     for (const x of lasting) {
@@ -9968,7 +9985,7 @@ function run(
       fail(message("refusal.carries_too_far", { spell: spell.name, feet }));
     }
     const range = spellRangeFeet(spell);
-    if (range !== null && (feetApart(ctx, c, spaceAt(t, to)) ?? 0) > range) {
+    if (range !== null && rangeApart(ctx, c, spaceAt(t, to)) > range) {
       fail(message("refusal.carries_out_of_range", { spell: spell.name, range }));
     }
     checkFree(t, to);
@@ -10590,7 +10607,7 @@ function run(
       });
       if (!near.length) return null;
       const order = (x: EncounterCombatant) =>
-        (alliesOf(e, c.id, x) ? 1000 : 0) + (feetApart(ctx, last, x) ?? 0);
+        (alliesOf(e, c.id, x) ? 1000 : 0) + rangeApart(ctx, last, x);
       near.sort((a, b) => order(a) - order(b));
       const question = message("decision.leap", { name: c.name, spell: spell.name });
       const chosen = pick(
@@ -11375,7 +11392,7 @@ function run(
       highest.blinds(source, by, dc, m.label);
       break;
     }
-    if ((feetApart(ctx, t, by) ?? 0) > 5) return;
+    if (rangeApart(ctx, t, by) > 5) return;
     for (const { label, modifier } of modifiersOn(e, t.id)) {
       if (!modifier.strikes_back) continue;
       const before = damager;
@@ -11730,7 +11747,7 @@ function run(
         refuse(message("refusal.no_teleport", { name: c.name }));
       checkFree(c, to);
       const there = spaceAt(c, to);
-      const gap = Math.min(...targets.map((t) => feetApart(ctx, there, t) ?? 0));
+      const gap = Math.min(...targets.map((t) => rangeApart(ctx, there, t)));
       if (gap > m.arrives)
         refuse(message("refusal.point_feet_away_out_2", { d: gap, spell: spell.name }));
       if (!seesPlace(e, ctx, c, there))
@@ -11739,7 +11756,8 @@ function run(
     for (const t of m.brings ? targets.filter((x) => x !== c) : []) {
       // "one willing creature … within 5 feet of you" (Dimension Door, p. 123).
       if (!alliesOf(e, t.id, c)) fail(message("refusal.not_willing", { name: t.name }));
-      const d = feetApart(ctx, c, t) ?? 0;
+      if (isAway(t)) refuse(message("refusal.off_map", { name: t.name }));
+      const d = rangeApart(ctx, c, t);
       if (d > (m.brings as number))
         refuse(message("refusal.point_feet_away_out_2", { d, spell: spell.name }));
     }
@@ -11750,6 +11768,8 @@ function run(
       if (mite) {
         const range = spellRangeFeet(spell);
         const holder = find(mite.target);
+        if (rangeApart(ctx, c, holder) === Number.POSITIVE_INFINITY)
+          refuse(message("refusal.off_map", { name: isAway(c) ? c.name : holder.name }));
         const d = feetApart(ctx, c, holder);
         if (range !== null && d !== null && d > range)
           refuse(message("refusal.feet_away_out_range", { target: holder.name, d, spell: spell.name, range }));
@@ -11965,7 +11985,7 @@ function run(
         const to = { ...at, altitude: 0 };
         if (at.x < 0 || at.y < 0 || ctx.grid?.standBlocked(to, size) || blocked.has(squareKey(at)))
           continue;
-        if (spaceTaken(t, to) || (feetApart(ctx, c, spaceAt(t, to)) ?? 0) > within) continue;
+        if (spaceTaken(t, to) || rangeApart(ctx, c, spaceAt(t, to)) > within) continue;
         const [x, y] = [at.x - away.x, at.y - away.y].map(Math.abs) as [number, number];
         free.push({ at, far: Math.max(x, y) + Math.hypot(x, y) / 100 });
       }
@@ -13064,8 +13084,8 @@ function run(
     ) {
       fail(message("refusal.cant_deliver", names));
     }
-    const d = feetApart(ctx, c, x);
-    if (d !== null && d > (delivers?.mechanics?.summon?.delivers ?? 0)) {
+    const d = rangeApart(ctx, c, x);
+    if (d > (delivers?.mechanics?.summon?.delivers ?? 0)) {
       fail(message("refusal.cant_deliver", names));
     }
     if (outOfFight(ctx, x) || conditionsOf(ctx, x).has("incapacitated")) {
@@ -13920,7 +13940,7 @@ function run(
         continue;
       const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "turn_start");
       if (found?.reacts?.to !== "turn_start" || !found.save || !hasReaction(x)) continue;
-      if ((feetApart(ctx, x, t) ?? 0) > found.reacts.within || swallowedApart(e, x.id, t.id))
+      if (rangeApart(ctx, x, t) > found.reacts.within || swallowedApart(e, x.id, t.id))
         continue;
       if (special.misfit(x, t, { seen: true, sees: true }, found.name)) continue;
       if (reactsWith(x, found.name, t)) monsterSave(x, found.name, found.save, t);
@@ -14195,7 +14215,7 @@ function run(
       }
       checkFree(who, spot);
       const there = spaceAt(who, spot);
-      const d = feetApart(ctx, who, there) ?? 0;
+      const d = rangeApart(ctx, who, there);
       if (d > feet) refuse(message("refusal.point_feet_away_out_2", { d, spell: label }));
       if (!unseen && !seesPlace(e, ctx, c, there))
         refuse(message("refusal.cant_see_space", { name: c.name, spell: label }));
@@ -14256,7 +14276,7 @@ function run(
     // makes the move, and then this one's `owed` ability is used.
     if (reaction?.to === "miss") {
       const [x, t] = [find(action.ally ?? ""), find(action.target ?? "")];
-      const far = (a: EncounterCombatant, b: EncounterCombatant) => feetApart(ctx, a, b) ?? 0;
+      const far = (a: EncounterCombatant, b: EncounterCombatant) => rangeApart(ctx, a, b);
       const able =
         x !== c &&
         alliesOf(e, x.id, c) &&
@@ -14292,7 +14312,7 @@ function run(
     if (called) {
       delete c.owed;
       const t = find(action.target ?? "");
-      if (outOfFight(ctx, c) || (feetApart(ctx, c, t) ?? 0) > (called.range ?? 5)) {
+      if (outOfFight(ctx, c) || rangeApart(ctx, c, t) > (called.range ?? 5)) {
         no();
         return;
       }
@@ -14310,7 +14330,7 @@ function run(
       checkReaction(ctx, e, c, refuse);
       canAct(c);
       const there = spaceAt(c, spot);
-      if ((feetApart(ctx, there, t) ?? 0) > reaction.beside) {
+      if (rangeApart(ctx, there, t) > reaction.beside) {
         no();
         return;
       }
@@ -14399,7 +14419,7 @@ function run(
       const fits =
         t !== c &&
         !outOfFight(ctx, t) &&
-        (feetApart(ctx, c, t) ?? 0) <= 5 &&
+        rangeApart(ctx, c, t) <= 5 &&
         deed.sizes.includes(sizeOf(ctx, t) ?? "medium") &&
         deed.conditions.some((x) => has.has(x)) &&
         !deed.effect.conditions.some((x) => has.has(x));
@@ -14416,8 +14436,9 @@ function run(
         alliesOf(e, x.id, c) &&
         (!deed.monsters || (x.monster !== null && deed.monsters.includes(x.monster))) &&
         (deed.feet === undefined ||
-          ((feetApart(ctx, c, x) ?? 0) <= deed.feet && !conditionsOf(ctx, x).has("deafened"))) &&
+          (rangeApart(ctx, c, x) <= deed.feet && !conditionsOf(ctx, x).has("deafened"))) &&
         !outOfFight(ctx, x) &&
+        !isAway(x) &&
         !conditionsOf(ctx, x).has("incapacitated") &&
         // Call the Stalkers is only a move: it takes no Reaction, so a spent one doesn't stop it.
         (deed.called || hasReaction(x));
@@ -14493,7 +14514,7 @@ function run(
           const type = creatureTypeOf(ctx, other).toLowerCase();
           const tags = other.monster !== null ? monsterDef(ctx, other).creature_type : "";
           const fits = !!deed.or_ally && `${type} ${tags}`.toLowerCase().includes(deed.or_ally);
-          if (!fits || other.side !== c.side || (feetApart(ctx, c, other) ?? 0) > 10) {
+          if (!fits || other.side !== c.side || rangeApart(ctx, c, other) > 10) {
             no();
             return;
           }
@@ -14529,7 +14550,7 @@ function run(
       case "reel": {
         const held = mine.filter((x) => x.label === deed.label);
         const near = (x: EncounterEffect) =>
-          deed.range === undefined || (feetApart(ctx, c, find(x.target)) ?? 0) <= deed.range;
+          deed.range === undefined || rangeApart(ctx, c, find(x.target)) <= deed.range;
         const who = deed.all ? held : held.filter((x) => x.target === action.target && near(x));
         if (!who.length) {
           no();
@@ -14667,7 +14688,7 @@ function run(
       case "summon": {
         const to = action.to;
         const spot = to && { ...c, position: { x: to.x, y: to.y }, altitude: 0, size: "medium" };
-        if (!spot || (feetApart(ctx, c, spot) ?? 0) > deed.feet) {
+        if (!spot || rangeApart(ctx, c, spot) > deed.feet) {
           no();
           return;
         }
@@ -14701,7 +14722,7 @@ function run(
           x.side === c.side &&
           !outOfFight(ctx, x) &&
           !x.ethereal === !c.ethereal &&
-          (feetApart(ctx, c, x) ?? 0) <= feet;
+          rangeApart(ctx, c, x) <= feet;
         if (along.length > count || !along.every(goes)) {
           no();
           return;
@@ -14765,7 +14786,7 @@ function run(
         const trees = action.trees ?? [];
         const near = trees.every((at) => {
           const spot = { ...c, position: at, altitude: 0, size: "medium" };
-          return (feetApart(ctx, c, spot) ?? 0) <= deed.feet;
+          return rangeApart(ctx, c, spot) <= deed.feet;
         });
         const apart = new Set(trees.map(squareKey)).size === trees.length;
         if (!trees.length || trees.length > deed.count || !near || !apart)
@@ -14788,7 +14809,7 @@ function run(
         // "one creature it can see within 60 feet of itself" (P33), or one that sees or hears it.
         const far =
           deed.feet !== undefined &&
-          (!canSee(e, ctx, c, t) || (feetApart(ctx, c, t) ?? 0) > deed.feet);
+          (!canSee(e, ctx, c, t) || rangeApart(ctx, c, t) > deed.feet);
         const unaware =
           deed.feet === undefined && !canSee(e, ctx, t, c) && conditionsOf(ctx, t).has("deafened");
         if (outOfFight(ctx, t) || (t !== c && (deed.feet === 0 || far || unaware))) {
@@ -15083,7 +15104,7 @@ function run(
       const on = e.combatants.find((x) => x.id === m.on);
       if (!by || !on || outOfFight(ctx, by) || encounterCombatant(e, by.id, ctx).hp === 0)
         return true;
-      return (feetApart(ctx, by, on) ?? 0) > leash;
+      return rangeApart(ctx, by, on) > leash;
     });
     if (parted.length) {
       e.marks = e.marks.filter((m) => !parted.includes(m));
@@ -15418,7 +15439,7 @@ function run(
                 : ({} as { conceals?: undefined });
             const by = e.combatants.find((x) => x.id === m.by);
             if (!conceals || !by || by.side !== c.side) return false;
-            return (by.id === c.id ? 0 : (feetBetween(by, c) ?? 0)) <= conceals.size;
+            return rangeApart(ctx, by, c) <= conceals.size;
           })
         : undefined;
     const bonus = hush ? (spellNamed(hush.label)?.mechanics?.conceals?.bonus ?? 0) : 0;
@@ -15529,7 +15550,7 @@ function run(
     if (f.teleports) {
       const at = to ?? fail(message("refusal.give_square_move_path"));
       const space = { ...c, position: { x: at.x, y: at.y } };
-      const feet = feetApart(ctx, c, space) ?? 0;
+      const feet = rangeApart(ctx, c, space);
       if (feet > f.teleports)
         refuse(message("refusal.move_more_feet_turn", { name: c.name, left: f.teleports }));
       occupy(c, { x: at.x, y: at.y });
@@ -15564,6 +15585,7 @@ function run(
       fail(message("refusal.no_prey", { name: c.name }));
       return;
     }
+    if (isAway(t)) refuse(message("refusal.off_map", { name: t.name }));
     const d = feetApart(ctx, from, t);
     if (d !== null && d > 30) {
       const told = { other: t.name, d, feature: f.name, range: 30 };
@@ -16693,7 +16715,7 @@ function run(
         !alliesOf(e, c.id, t) &&
         !outOfFight(ctx, t) &&
         !conditionsOf(ctx, t).has("deafened") &&
-        (feetApart(ctx, c, t) ?? 0) <= rule.feet &&
+        rangeApart(ctx, c, t) <= rule.feet &&
         (t.daily_used[key] ?? 0) < rule.times;
       if (!rule || !able) return fail(message("refusal.no_weak_spot", { name: t.name }));
       takeAction(c, "weak spot");
@@ -16963,7 +16985,7 @@ function run(
       }
       const there = spaceAt(t, { ...(t.position as GridPoint), altitude });
       const range = spellRangeFeet(spell);
-      if (range !== null && (feetApart(ctx, c, there) ?? 0) > range) {
+      if (range !== null && rangeApart(ctx, c, there) > range) {
         fail(message("refusal.carries_out_of_range", { spell: spell.name, range }));
       }
       const key = `lift:${spell.id}`;
@@ -17042,7 +17064,7 @@ function run(
           fail(message("refusal.not_creature_type", { name: t.name, types: ["Humanoid"] }));
         if (kept.saved?.includes(t.id))
           fail(message("refusal.saved_already", { name: t.name, spell: spell.name }));
-        const d = feetApart(ctx, jar, t) ?? 0;
+        const d = rangeApart(ctx, jar, t);
         if (d > 100) refuse(message("refusal.point_feet_away_out_2", { d, spell: spell.name }));
         takeAction(c, "Magic", bonus);
         highest.possess(c, spell, t, kept);
@@ -20909,6 +20931,23 @@ export function feetApart(
   return gridDistance(a.position, spaceOf(ctx, a), b.position, spaceOf(ctx, b));
 }
 
+/** Whether a creature has left the plane that the fight is on (Banishment, Maze, Blink). */
+export const isAway = (c: EncounterCombatant): boolean => !c.position && !!c.away;
+
+/**
+ * The feet between two creatures for what has a range. Someone on another plane is in nobody's
+ * range, and nobody is in theirs. In a fight without a map there are no places, and everyone is in
+ * range.
+ */
+export function rangeApart(
+  ctx: EncounterContext,
+  a: EncounterCombatant,
+  b: EncounterCombatant,
+): number {
+  if (a.id !== b.id && (isAway(a) || isAway(b))) return Number.POSITIVE_INFINITY;
+  return feetApart(ctx, a, b) ?? 0;
+}
+
 /** Where a creature is as it is hit, to remember with the hit. */
 const struckAt = (ctx: EncounterContext, t: EncounterCombatant): { at?: GridSpace } =>
   t.position ? { at: { ...gridSpace(ctx, t), position: { ...t.position } } } : {};
@@ -20925,7 +20964,7 @@ export function besideStruck(
   b: EncounterCombatant,
 ): boolean {
   const first = e.combatants.find((x) => x.id === from.target);
-  if (first) return !first.position === !b.position && (feetApart(ctx, first, b) ?? 0) <= 5;
+  if (first) return !first.position === !b.position && rangeApart(ctx, first, b) <= 5;
   if (!from.at || !b.position) return false;
   const { at } = from;
   const feet = ctx.grid
@@ -21047,7 +21086,7 @@ function seesSnow(
   if (isSnowed(ctx, t) || isUnnoticed(e, ctx, c, t)) return false;
   const feels = traitWith(defOf(ctx, c), "feels")?.feels;
   if (feels === undefined || !c.position || !t.position) return null;
-  const feet = feetApart(ctx, c, t) ?? 0;
+  const feet = rangeApart(ctx, c, t);
   const { blindsight } = sensesOf(e, ctx, c);
   return feet <= blindsight || (feet <= feels && isFelt(e, ctx, t));
 }
@@ -21062,7 +21101,7 @@ export function seesSpace(
   c: EncounterCombatant,
   t: EncounterCombatant,
 ): boolean {
-  if (groundBetween(c, t, feetApart(ctx, c, t) ?? 0)) return false;
+  if (groundBetween(c, t, rangeApart(ctx, c, t))) return false;
   const snow = seesSnow(e, ctx, c, t);
   if (snow !== null) return snow;
   if (!ctx.grid || !c.position || !t.position) return true;
@@ -21083,7 +21122,7 @@ export function seesPlace(
   there: EncounterCombatant,
 ): boolean {
   if (!conditionsOf(ctx, c).has("blinded")) return seesSpace(e, ctx, c, there);
-  const feet = feetApart(ctx, c, there) ?? 0;
+  const feet = rangeApart(ctx, c, there);
   if (groundBetween(c, there, feet)) return false;
   const snow = seesSnow(e, ctx, c, there);
   if (snow !== null) return snow;
@@ -21105,7 +21144,7 @@ export function canSee(
   t: EncounterCombatant,
 ): boolean {
   if (c.id === t.id) return true;
-  if (groundBetween(c, t, feetApart(ctx, c, t) ?? 0)) return false;
+  if (groundBetween(c, t, rangeApart(ctx, c, t))) return false;
   const snow = seesSnow(e, ctx, c, t);
   if (snow !== null) return snow;
   const blinded = conditionsOf(ctx, c).has("blinded");
@@ -21116,7 +21155,7 @@ export function canSee(
     // visible". Mind Spike: "it gains no benefit from that condition against you".
     !e.marks.some(({ on, modifier }) => {
       const feet = on === c.id ? modifier?.sees_invisible : undefined;
-      return feet === true || (typeof feet === "number" && (feetApart(ctx, c, t) ?? 0) <= feet);
+      return feet === true || (typeof feet === "number" && rangeApart(ctx, c, t) <= feet);
     }) &&
     !e.marks.some(
       (m) => m.on === t.id && (m.kind === "revealed" || (m.kind === "tracked" && m.by === c.id)),
@@ -21127,7 +21166,7 @@ export function canSee(
     const walls = sightWallsOf(e, ctx, c);
     return ctx.grid.look(gridSpace(ctx, c), senses, gridSpace(ctx, t), walls).sees;
   }
-  const feet = feetApart(ctx, c, t) ?? 0;
+  const feet = rangeApart(ctx, c, t);
   const within = (range: number) => range > 0 && range >= feet;
   return within(senses.blindsight) || (!blinded && within(senses.truesight));
 }
@@ -21806,7 +21845,7 @@ export function moverOf(
   const mist = !!shift && formNow(ctx, c, shift).mist === true;
   const holdsWall = (at: AirPoint) => !at.altitude || ctx.grid?.ground?.(at, size).wall === true;
   const apart = (at: AirPoint, x: EncounterCombatant) =>
-    feetApart(ctx, { ...c, position: { x: at.x, y: at.y }, altitude: at.altitude ?? 0 }, x) ?? 0;
+    rangeApart(ctx, { ...c, position: { x: at.x, y: at.y }, altitude: at.altitude ?? 0 }, x);
   return {
     size,
     spent: c.moved,

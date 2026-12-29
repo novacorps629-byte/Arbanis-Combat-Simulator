@@ -1656,6 +1656,7 @@ function run(
     outOfFight: (c) => outOfFight(ctx, c),
     canSee: (a, b) => canSee(e, ctx, a, b),
     canHear: (a, b) => canHear(a, b),
+    hushedAt: (c, point) => hushedAt(c, point),
     seesSpace: (a, b) => seesSpace(e, ctx, a, b),
     feetApart: (a, b) => feetApart(ctx, a, b),
     rangeApart: (a, b) => rangeApart(ctx, a, b),
@@ -12850,6 +12851,21 @@ function run(
   /** Whether `t` can hear what `c` says: "no sound can be created within" a Silence (p. 162). */
   const canHear = (c: EncounterCombatant, t: EncounterCombatant): boolean =>
     hears(t) && !modifiersOn(e, c.id).some(({ modifier: m }) => m.no_verbal);
+  /** Whether a Silence, or something Hollow (P38), would cover all of `c` at this point. */
+  const hushedAt = (c: EncounterCombatant, point: GridPoint): boolean => {
+    const there = { ...c, position: { ...c.position, ...point } };
+    return (
+      e.zones.some((z) => {
+        const squares = z.aura?.modifier.no_verbal ? zoneSquares(z) : null;
+        return !!squares && standsIn(squares, there, z.aura?.entirely);
+      }) ||
+      e.combatants.some((x) => {
+        if (x.monster === null || x.defeated) return false;
+        const feet = traitWith(defOf(ctx, x), "hushed")?.hushed;
+        return !!feet && (feetApart(ctx, x, there) ?? Number.POSITIVE_INFINITY) <= feet;
+      })
+    );
+  };
   /** Whether this use casts everything with a Magic action, however long it usually takes. */
   const freeCastAs = (c: EncounterCombatant, key: string | undefined): boolean =>
     !!key &&

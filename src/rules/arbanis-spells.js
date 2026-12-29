@@ -25,8 +25,9 @@ export function arbanisPart(m, { above, dc, choice }) {
   switch (m.unique) {
     // 2d6, 4d6 and 8d6, with a save against each. The first one it makes ends the spell.
     case 'compound_interest': return { ability: 'wis', dc, festers: [2, 4, 8].map((dice) => 3.5 * (dice + above)) };
-    // A successful save still costs half as many dice, and a die more for each level.
-    case 'pins_and_needles': return { damage: { dice: 4.5 * (2 + above), flat: 0, types: ['necrotic'] }, half: true, modifiers: [pinned(choice ?? 'hand')] };
+    // A successful save still costs half as many dice, and a die more for each level. After a failed
+    // one, `pins` is what each later turn does, without another save.
+    case 'pins_and_needles': return { damage: { dice: 4.5 * (2 + above), flat: 0, types: ['necrotic'] }, half: true, pins: 4.5 * (2 + above), modifiers: [pinned(choice ?? 'hand')] };
     // The Hit Point now, and the d4 and d6 that nearly always come.
     case 'witchs_vigil': return { heal: 7 + 4 * above };
     case 'catchy_tune': return { jumps: true, modifiers: [{ on: 'failed_save', rolls: [], no_reactions: true, until: 'end_of_its_next_turn' }] };
@@ -137,7 +138,7 @@ function reclaims(state, me, { spell, slot, targets }, offer) {
   const level = levels.find((n) => n >= WALL);
   if (level) {
     const ways = wallWays(state, me, spell, 5 * (level - 3));
-    ways.slice(0, 3).some((passage) => offer(undefined, { targets: [], passage, ...higher(level) }, { way: `the wall from ${squareName(passage.from)} to ${squareName(passage.to)}`, choose: { passage: ways }, does: { ...does, level } }));
+    ways.slice(0, 3).some((passage) => offer(undefined, { targets: [], passage, ...higher(level) }, { way: `the wall from ${squareName(passage.from)} to ${squareName(passage.to)}${level === slot ? '' : `, level ${level}`}`, choose: { passage: ways }, does: { ...does, level } }));
   }
   const ids = (targets?.ids ?? []).filter((id) => id !== me.id && !isDead(state, memberOf(state, id)));
   for (const id of ids) offer(id, { targets: [id] }, { way: 'an object it is on, in or under', choose: { targets: ids }, does: { ...does, range: 60 } });

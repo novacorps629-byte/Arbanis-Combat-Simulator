@@ -205,6 +205,8 @@ export function arbanisSpells(tools: ArbanisTools) {
     const c = byId(m.by);
     const heard = m.kept?.saved ?? [];
     if (!c || !isUp(c) || heard.length >= LISTENERS) return;
+    // "Magical silence prevents transmission of the tune", also of the notes that linger somewhere.
+    if (at && tools.hushedAt(from, at.point)) return;
     const feet = (x: C): number =>
       at && x.position
         ? gridDistance(at.point, at.size, x.position, tools.spaceOf(x))

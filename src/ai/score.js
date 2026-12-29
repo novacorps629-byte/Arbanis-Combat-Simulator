@@ -840,6 +840,8 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   // A wound, a stomach or a fire goes on hurting (P31).
   if (does.later) expected += does.later * chance * dulls;
   if (does.starts) expected += does.starts * dulls;
+  // Pins and Needles: once the doll is bound, a pin on each later turn as well, as with Heat Metal.
+  if (does.pins) expected += 0.6 * (TURNS - 1) * chance * does.pins * dulls;
   // Festering Hex: again with each failed save, as long as they go on failing. Ripening needs another of her curses.
   if (does.festers) {
     const again = failChance(does.dc, save);

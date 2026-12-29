@@ -17,6 +17,7 @@ content.characters.set('lender', caster('Lender', 'warlock', 9, ['compound-inter
 content.characters.set('pinner', caster('Pinner', 'witch', 9, ['pins-and-needles', 'hold-person']));
 content.characters.set('singer', caster('Singer', 'bard', 9, ['catchy-tune', 'roots-reclaiming', 'dissonant-whispers', 'suggestion', 'invisibility', 'vicious-mockery']));
 content.characters.set('stiller', caster('Stiller', 'cleric', 9, ['stillsong', 'bless', 'sacred-flame']));
+content.characters.set('husher', caster('Husher', 'cleric', 5, ['silence', 'sacred-flame']));
 content.characters.set('rooter', caster('Rooter', 'druid', 13, ['roots-reclaiming', 'produce-flame']));
 
 const offers = (state) => legalOptions(state).map(({ id }) => id);
@@ -259,6 +260,23 @@ test('Catchy Tune: from whoever drops, it jumps at the start of the next turn of
   assert.ok(lost(dead, next, 'bandit') >= 1);
 });
 
+test('Catchy Tune: the last notes stay in a Silence that covers the space where they linger', () => {
+  const start = duel(['singer C5', 'husher C8'], ['ogre G5', 'bandit L5']);
+  const stuck = changed(take(start, `${TUNE}:ogre`, { dice: FAIL }).state, (_, find) => {
+    find('ogre').hp = 1;
+    find('singer').used.action = false;
+  });
+  const dead = take(onTurnOf(stuck, 'singer'), 'spell:vicious-mockery:ogre', { dice: FAIL }).state;
+  assert.equal(hp(dead, 'ogre'), 0);
+  const jumps = (point) => {
+    const hushed = point ? take(onTurnOf(dead, 'husher'), 'spell:silence', { change: { area: { point } } }).state : dead;
+    return until(onTurnOf(hushed, 'husher'), 'singer', { answers: { 'Catchy Tune': 'use:bandit' } }).asked.some((text) => text.includes('Bandit'));
+  };
+  assert.equal(jumps(null), true);
+  assert.equal(jumps({ x: 5, y: 5 }), false, 'over G5, and not over L5');
+  assert.equal(jumps({ x: 3, y: 11 }), true, 'a Silence somewhere else');
+});
+
 test('Catchy Tune: nothing for those who are deaf', () => {
   const deaf = crowd({ change: (_, find) => { find('ogre').conditions.push('deafened'); } });
   assert.ok(!isOffered(deaf, `${TUNE}:ogre`));
@@ -328,6 +346,7 @@ test('Roots Reclaiming: from level 5 a way through a wall, ten feet wide', () =>
   const start = roots(rooms(0));
   const ways = legalOptions(start).filter(({ id, action }) => id.startsWith(ROOTS) && action.passage);
   assert.ok(ways.length && ways.every(({ action }) => action.slot_level === 5));
+  assert.ok(ways.every(({ label }) => label.includes(', level 5')), ways[0].label);
   assert.ok(whyNot(start, { ...ways[0], action: { ...ways[0].action, slot_level: 4 } }).length);
   const passage = { from: { x: 3, y: 1 }, to: { x: 4, y: 1 } };
   const { state } = take(start, ways[0], { change: { passage } });

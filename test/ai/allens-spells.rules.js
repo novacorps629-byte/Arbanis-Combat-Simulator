@@ -56,6 +56,14 @@ test('it sings a tune where that can jump, and counts Compound Interest among it
   assert.ok(score > 5, `it is worth ${score}`);
 });
 
+test('it casts Pins and Needles for the pins that follow, into the hand or a head that concentrates', () => {
+  const { id, action } = choosing(duel(['ai-pinner C5'], ['ogre I5']));
+  assert.deepEqual([id, action.choice], ['spell:pins-and-needles:ogre', 'hand']);
+  const sung = take(onTurnOf(duel(['ai-pinner C5'], ['ai-stiller I5']), 'ai-stiller'), 'spell:stillsong').state;
+  const other = choosing(onTurnOf(sung, 'ai-pinner'));
+  assert.deepEqual([other.id, other.action.choice], ['spell:pins-and-needles:ai-stiller', 'head']);
+});
+
 test('it pushes a pin in on every later turn', () => {
   const bound = take(duel(['ai-pinner C5', 'fighter D5'], ['ogre K5']), 'spell:pins-and-needles:hand:ogre', { dice: [[20, 1]] }).state;
   let mine = take(bound, 'end-turn').state;

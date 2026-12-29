@@ -591,5 +591,6 @@ export {
   thresholdsAhead,
 } from "./services/subclasses-fallen-spire";
 export { isWarlocks } from "./services/subclasses-fifth";
+export { LOANS, lendsSpell } from "./services/subclasses-ledger";
 export { celestialResilience } from "./services/subclasses-fourth";
 export { brewDose } from "./services/witchcraft";

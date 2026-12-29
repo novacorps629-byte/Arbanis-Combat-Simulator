@@ -180,7 +180,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         automatic: result.automatic_failure ?? result.automatic_success ?? undefined,
         legendaryResistance: result.legendary_resistance || undefined,
         // A charm turned it around.
-        turned: result.undone ? "Witch's Ladder" : result.rescued ? 'Wishbone' : undefined,
+        turned: result.undone ? "Witch's Ladder" : result.rescued_by,
         cause: why ?? cause,
       });
     },
@@ -262,6 +262,11 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     foretold: ({ by, dice: rolled, why }) => add({ type: 'roll', who: by ?? actor, cause: why, dice: rolled }),
     chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: why, dice: rolled, total }),
     item_does: ({ by, item, does }) => add({ type: 'item', who: by || actor, item, does }),
+    // What the Ledger-Keeper lends, and what is paid for it.
+    ledger: ({ by, does, paid }) => {
+      add({ type: 'ledger', who: by, does });
+      for (const { id, from, to } of paid) add({ type: 'hp', who: id, change: 'paid', from, to, max: view(id).max_hp, cause: 'On Credit' });
+    },
     fizzles: ({ by, why }) => add({ type: 'spell-stopped', who: by, cause: why }),
     aims_at: ({ by, target, why }) => add({ type: 'aims-at', who: by, target, cause: why }),
     away({ by, why, to, forever }) {
@@ -444,6 +449,7 @@ function causeOf(action, nameOf) {
     case 'effects':
     case 'use':
     case 'land':
+    case 'end_combat':
     case 'next_turn': return undefined;
     case 'ready': return `Ready: ${causeOf(action.action, nameOf)}`;
     default: return action.type[0].toUpperCase() + action.type.slice(1);
@@ -495,7 +501,7 @@ function openingEvent(action, changes, nameOf, owed) {
   // What its bearer does with a lamp is told by a note of its own.
   if (type === 'lamp' && action.does !== 'smother') return null;
   if (action.from_image) return { type: 'action', who, does: 'A Blow from Elsewhere' };
-  if (['attack', 'batter', 'sever', 'effects', 'use', 'land', 'face', 'next_turn', 'place', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
+  if (['attack', 'batter', 'sever', 'effects', 'use', 'land', 'face', 'next_turn', 'place', 'remove', 'end_combat', 'roll_initiative', 'start'].includes(type)) return null;
   const does = causeOf(action, nameOf);
   const item = type === 'cast' && action.item !== undefined ? nameOf('item', action.item) : undefined;
   return {

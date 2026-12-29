@@ -27,6 +27,7 @@ import { inkedDebtSteps } from './inked-debt.js';
 import { cantSteps } from './cant.js';
 import { fallenSpireSteps } from './fallen-spire.js';
 import { lampSteps } from './lampbearer.js';
+import { ledgerSteps } from './ledger-keeper.js';
 import { atImage, mirageSteps } from './mirage.js';
 import { spellwiseSteps } from './spellwise.js';
 import { stillhandSteps } from './stillhand.js';
@@ -338,6 +339,7 @@ function takeTurn(state, scene, ahead) {
       ...inkedDebtSteps(scene, known),
       ...fallenSpireSteps(scene, known),
       ...lampSteps(scene, { options: others, bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
+      ...ledgerSteps(scene, known),
       ...mirageSteps(scene, { options: others, uses, best, plans, worthOf, main: mainHere, bound: boundFor(me, steps), bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
       ...spellwiseSteps(scene, known),
       ...cantSteps(scene, known),

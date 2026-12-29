@@ -34,6 +34,10 @@
 //     lasting                    spells that last for hours: [{ "spell": "Mage Armor", "level": 1 }]
 //     openWound                  a wound that rests don't heal: { "name": "Gray Wound", "dc": 12 }. The dc is
 //                                for the Medicine check that treats it, and then leave it out
+//     debt                       what a Ledger-Keeper warlock owes. A loan: { "loan": "blow" } (or "word", "spell",
+//                                "reprieve", with "saved": the id of whom it was for). It is called in, so its die
+//                                is 6. The balance of a closed account: { "balance": 12 }, in Hit Points.
+//                                Leave it out once it is paid or worked off
 //     foretold                   Portent dice left, and others like them: [4, 17]
 //     inkedMarks                 marks of the Path of the Inked Debt, which stay from level 14 until a Long Rest
 //
@@ -63,7 +67,7 @@ const ITEM_KEYS = new Set(['item', 'count', 'worn', 'attuned', 'chargesLeft']);
 const EXPECT_KEYS = new Set(['maxHp', 'ac', 'initiative', 'speed', 'spellSaveDc', 'spellAttack']);
 const NOW_KEYS = new Set([
   'hp', 'tempHp', 'exhaustion', 'isStable', 'isDead', 'inspiration', 'deathSaves',
-  'slots', 'pactSlots', 'hitDice', 'uses', 'conditions', 'concentration', 'lasting', 'foretold', 'openWound', 'inkedMarks',
+  'slots', 'pactSlots', 'hitDice', 'uses', 'conditions', 'concentration', 'lasting', 'foretold', 'openWound', 'debt', 'inkedMarks',
 ]);
 const DEATH_SAVE_KEYS = new Set(['successes', 'failures']);
 const LASTING_KEYS = new Set(['spell', 'level', 'rolled']);
@@ -77,6 +81,10 @@ const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 
 
 const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const isWound = (v) => isPlainObject(v) && Object.keys(v).length === 2 && typeof v.name === 'string' && v.name.trim() !== '' && Number.isInteger(v.dc) && v.dc > 0;
+/** One loan that is called in, or an outstanding balance (the Ledger-Keeper Patron). */
+const isDebt = (v) => isPlainObject(v) && (v.balance === undefined
+  ? ['blow', 'word', 'spell', 'reprieve'].includes(v.loan) && Object.keys(v).every((key) => key === 'loan' || (key === 'saved' && typeof v.saved === 'string'))
+  : Object.keys(v).length === 1 && Number.isInteger(v.balance) && v.balance > 0);
 const isInt = (v) => typeof v === 'number' && Number.isInteger(v);
 
 function checkUnknownKeys(obj, allowed, where, problems) {
@@ -1181,6 +1189,9 @@ export function readSheet(sheet, content) {
     if (nowIn.inkedMarks !== undefined && (!isInt(nowIn.inkedMarks) || nowIn.inkedMarks < 0 || nowIn.inkedMarks > 6)) {
       problems.push('"now.inkedMarks" must be a whole number from 0 to 6.');
     }
+    if (nowIn.debt !== undefined && !isDebt(nowIn.debt)) {
+      problems.push('"now.debt" must be a loan, such as { "loan": "blow" }, or a balance, such as { "balance": 12 }.');
+    }
     if (nowIn.openWound !== undefined && !isWound(nowIn.openWound)) {
       problems.push('"now.openWound" must be an object, such as { "name": "Gray Wound", "dc": 12 }.');
     }
@@ -1905,6 +1916,10 @@ export function readSheet(sheet, content) {
       state = engine.parseState({ ...state, foretold: [...nowIn.foretold] });
     }
     if (isInt(nowIn.inkedMarks) && nowIn.inkedMarks > 0 && nowIn.inkedMarks <= 6) state = engine.parseState({ ...state, inked: nowIn.inkedMarks });
+    if (isDebt(nowIn.debt)) {
+      const { balance, loan: kind, saved } = nowIn.debt;
+      state = engine.parseState({ ...state, debt: balance ? { balance } : { loan: { kind, die: 6, called: true, ...(saved ? { saved } : {}) } } });
+    }
     if (isWound(nowIn.openWound)) state = engine.parseState({ ...state, open_wound: { ...nowIn.openWound } });
   }
 
@@ -2043,6 +2058,8 @@ export function sheetNow(build, state, catalog) {
     lasting,
     ...(state.foretold !== undefined ? { foretold: [...state.foretold] } : {}),
     ...(state.inked ? { inkedMarks: state.inked } : {}),
+    ...(state.debt?.balance ? { debt: { balance: state.debt.balance } }
+      : state.debt?.loan ? { debt: { loan: state.debt.loan.kind, ...(state.debt.loan.saved ? { saved: state.debt.loan.saved } : {}) } } : {}),
     ...(state.open_wound ? { openWound: { ...state.open_wound } } : {}),
   };
 
@@ -2093,6 +2110,10 @@ export function tellChanges(before, after) {
   }
   if ((a.exhaustion ?? 0) !== (b.exhaustion ?? 0)) {
     changes.push(`Exhaustion: ${a.exhaustion ?? 0}, was ${b.exhaustion ?? 0}.`);
+  }
+  if (JSON.stringify(a.debt) !== JSON.stringify(b.debt)) {
+    const owes = ({ balance, loan }) => (balance ? `a balance of ${balance} Hit Points` : `the loan ${{ blow: 'A Blow', word: 'A Word', spell: 'A Spell', reprieve: 'A Reprieve' }[loan]}, called in at 6`);
+    changes.push(a.debt ? `Owed to the Ledger-Keeper: ${owes(a.debt)}.` : 'Owed to the Ledger-Keeper: nothing any more.');
   }
   if (a.openWound?.name !== b.openWound?.name) {
     const { name, dc } = a.openWound ?? b.openWound;

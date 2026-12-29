@@ -356,6 +356,17 @@ export const EncounterCombatantSchema = z.object({
   /** Never Relieved (Fallen Spire): its additional Reaction is spent. */
   guard_spent: z.boolean().optional(),
   /**
+   * The Ledger-Keeper Patron: the turn of its last loan, whether the Keeper has tried to collect in
+   * this fight, and its open account, with the turns that has left.
+   */
+  ledger: z
+    .object({
+      borrowed: z.string().optional(),
+      collected: z.boolean().optional(),
+      account: z.object({ total: z.int().min(0), left: z.int().min(0) }).optional(),
+    })
+    .optional(),
+  /**
    * A Mirage Walker (our addition): which enemies have seen its trick, and which effects that stay
    * have reached it already.
    */
@@ -1224,6 +1235,8 @@ export const PendingSchema = z.object({
       /** Counterspell: the spell being cast and its level, when `settings.counterspell` tells. */
       spell: z.string().optional(),
       level: z.int().optional(),
+      /** The Ledger-Keeper lends the slot for it. */
+      loan: z.boolean().optional(),
       /** P37: a save before it is rolled: its DC. */
       dc: z.int().optional(),
       /** P37: the number the d20 would be. */
@@ -1708,6 +1721,8 @@ const CastActionSchema = z.object({
   /** Part of the legendary action it has begun (P33, our addition). */
   legendary: z.boolean().optional(),
   spell: z.string(),
+  /** Borrowed from the Ledger-Keeper: no slot is expended (A Spell; our addition). */
+  loan: z.boolean().optional(),
   via: z.string().optional(),
   /** Part of a monster's Multiattack, in the place of `replaces` of its attacks (P32, our addition). */
   multiattack: z.boolean().optional(),
@@ -1976,6 +1991,8 @@ export const EncounterActionSchema = z
     /** Answer it: yes, no, or the id of one of its `options` (yes takes the first). */
     z.object({ type: z.literal("decide"), use: z.union([z.boolean(), z.string()]) }),
     z.object({ type: z.literal("remove"), id: z.string() }),
+    /** The fight is over: what comes due then does (the Ledger-Keeper Patron; our addition). */
+    z.object({ type: z.literal("end_combat") }),
     /**
      * Our addition: what a spell its caster still concentrates on does again. Levitate moves its
      * target up or down, with a Magic action unless that is the caster. Telekinesis takes hold of a

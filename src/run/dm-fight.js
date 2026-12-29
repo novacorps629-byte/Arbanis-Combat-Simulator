@@ -9,7 +9,7 @@ import { placeArea } from '../core/area.js';
 import { distance, parseSquare, spaceForSize, squareName } from '../core/grid.js';
 import { decide } from '../ai/decide.js';
 import {
-  applyOption, around, createFight, follow, intervene, introduce, isDead, isDown, legalOptions, memberOf, observe, restoreFight, viewOf, whoDecides, whyNot,
+  applyOption, around, closeBooks, createFight, follow, intervene, introduce, isDead, isDown, legalOptions, memberOf, observe, restoreFight, viewOf, whoDecides, whyNot,
 } from '../rules/fight.js';
 import { question } from '../rules/moments.js';
 import { ridersFor } from '../rules/movement.js';
@@ -518,8 +518,10 @@ export function stop(game, why) {
   const over = { winner: null, reason: 'stopped', rounds: state.encounter.round };
   const { round, turn } = record.events.at(-1);
   const hidden = hiddenOf(state);
-  const stopped = follow({ ...state, over, events: state.events + 2 }, state);
-  keep(game, { state: stopped, events: [{ n: state.events + 1, round, turn, type: 'ruling', why }, { n: state.events + 2, round, turn, type: 'end', ...over }] }, hidden);
+  const stopped = follow({ ...state, encounter: { ...state.encounter }, over }, state);
+  const told = [{ type: 'ruling', why }, ...closeBooks(stopped), { type: 'end', ...over }].map((event, i) => ({ n: state.events + 1 + i, round, turn, ...event }));
+  stopped.events += told.length;
+  keep(game, { state: stopped, events: told }, hidden);
   record.back = [];
 }
 

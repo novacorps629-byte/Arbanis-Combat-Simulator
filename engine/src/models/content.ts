@@ -655,6 +655,9 @@ export const FEATURE_RULES = [
   "come_to_the_light",
   "light_one_from_another",
   "lamp_goes_dark",
+  // The Ledger-Keeper Patron, Allen's own Warlock subclass.
+  "on_credit",
+  "stand_surety",
   // The Mirage Walker, Allen's own Ranger subclass.
   "afterimage",
   "nobody_there",
@@ -870,6 +873,11 @@ export const SUBCLASS_FEATURES = [
   "last_of_the_guard",
   "every_door_is_yours",
   "kindle_lamp",
+  "settle_up",
+  "settle_up_with_slot",
+  "sell_the_debt",
+  "open_account",
+  "close_account",
   "leave_image",
   "image_step",
 ] as const;

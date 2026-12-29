@@ -118,6 +118,48 @@
         "dc"
       ]
     },
+    "debt": {
+      "type": "object",
+      "properties": {
+        "loan": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "blow",
+                "word",
+                "spell",
+                "reprieve"
+              ]
+            },
+            "die": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+            },
+            "called": {
+              "type": "boolean"
+            },
+            "waits": {
+              "type": "boolean"
+            },
+            "saved": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "die"
+          ]
+        },
+        "balance": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      }
+    },
     "conditions": {
       "default": [],
       "type": "array",

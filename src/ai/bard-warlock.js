@@ -57,7 +57,7 @@ export function bardWarlockAnswer(scene, ways) {
         roll: 'save', ability: 'dex', dc: option.dc, half: true,
         damage: { dice: (1 + slot) * 5.5, flat: 0, types: ['fire'] },
       };
-      const value = worthOn(scene, does, target) - price(scene, { level: option.pact ? 1 : slot });
+      const value = worthOn(scene, does, target) - price(scene, option.loan ? { points: true, pays: 4 * me.ledger.each } : { level: option.pact ? 1 : slot });
       if (value > 0 && (!best || value > best.value)) best = { option, value };
     }
     return best?.option ?? null;

@@ -310,6 +310,9 @@ function offerSubclass(state, me, feature, entry, { offer, canAimAt }) {
   } else if (what === 'know_your_enemy') {
     const known = new Set(state.encounter.marks.filter(({ kind }) => kind === 'known').map(({ on: id }) => id));
     on(others(state, me, { ally: false }).filter(({ id }) => !known.has(id)));
+  } else if (what === 'study_opponent') {
+    const known = new Set(state.encounter.marks.filter(({ kind, by }) => kind === 'studied' && by === me.id).map(({ on: id }) => id));
+    on(others(state, me, { ally: false }).filter(({ id }) => !known.has(id)));
   } else if (feature.target === 'self') offer();
   else on(others(state, me, { ally: ['rally', 'bait_and_switch', 'commanders_strike'].includes(what) }));
 }

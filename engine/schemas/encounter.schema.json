@@ -2738,6 +2738,12 @@
                     "type": "string"
                   }
                 },
+                "aims": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "deals": {
                   "type": "number"
                 }
@@ -3624,7 +3630,9 @@
             "linked",
             "sly",
             "doubled",
-            "heeding"
+            "heeding",
+            "studied",
+            "anticipated"
           ]
         },
         "kept": {
@@ -3690,6 +3698,9 @@
           "type": "string"
         },
         "others": {
+          "type": "boolean"
+        },
+        "allies": {
           "type": "boolean"
         },
         "label": {
@@ -4021,6 +4032,11 @@
             "advantage",
             "disadvantage"
           ]
+        },
+        "concentration_dc": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
         },
         "speed_times": {
           "type": "number",

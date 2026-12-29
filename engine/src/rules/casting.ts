@@ -90,6 +90,8 @@ export interface CastOptions {
   modesFor?: (target: number, shot: number) => readonly ModeReason[];
   /** The reaction to a melee hit that `targets[target]` has (Parry). */
   parryFor?: (target: number) => readonly ParryReaction[];
+  /** What a warning adds to the AC of a target against its next attack roll (Guard; our addition). */
+  guardFor?: (target: number) => number;
   /**
    * What a feature does with one attack roll, asked for each roll in order (Precision Attack,
    * Combat Inspiration; ours). `aim` says whom it is at, which a reaction can change.
@@ -307,6 +309,7 @@ export function castSpell(
     modes = [],
     modesFor,
     parryFor,
+    guardFor,
     strikeFor,
     redirect,
     within_5ft,
@@ -580,6 +583,8 @@ export function castSpell(
       let target = targets[index] as Combatant;
       const more = raised.get(index);
       if (more) target = { ...target, armor_class: target.armor_class + more };
+      const called = guardFor?.(index) ?? 0;
+      if (called) target = { ...target, armor_class: target.armor_class + called };
       const what = message("roll.spell_attack_with", { spell: spell.name });
       const strike = strikeFor?.(() => index);
       const shot = shots.get(index) ?? 0;

@@ -1192,3 +1192,20 @@ Antigravity found these in its review of pull requests 105 to 112.
 - **Dispel Magic and `ki`:** `endSpell` leaves what Weird Words made (`sparesKi`) when it ends the same spell from a slot.
 
 The tests are in `test/rules/other-plane.rules.js`, `test/rules/arbanis-creatures.rules.js` and `test/rules/weird-sisterhood.rules.js`, outside the engine.
+
+## The Spellwise, a Fighter subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-spellwise.ts`** (new) has all of it. `subclasses.ts` calls it at the same moments as its own subclasses, and `src/models/content.ts` has its rule names and `study_opponent`.
+- **`src/services/arcane.ts`** (new): `isArcane`, whether a spell is arcane by where it comes from.
+- **New marks** in `src/models/encounter.ts`: `studied`, which lasts until it is replaced or its owner is Unconscious (`lifetimes.ts`), and `anticipated`, +2 AC against one creature. `allies` on `advantage_against` keeps Expose to the allies of who made it, and there are two of them, one for each attack roll.
+- **When it rolls Initiative** (`roll_initiative`), it can study somebody for free: `studiesAtOnce`, once everyone has rolled.
+- **`spellStopped`** in `src/services/encounter.ts` is told the level, the action and the targets of the spell, and asks the Spellwise first: `reactTo`. A cast spell looks at its targets again after that, because Forewarning can have moved somebody out of its area or its range. What the caster paid stays paid.
+- **`about.aims`** (`src/rules/combatant.ts`) says whom a spell is about to affect, for whoever has to answer.
+- **Unhindered Strikes.** `spellsAc` is the part of the AC that spells add. The Spellwise's weapon attacks against somebody it has studied leave it out, and a Shield in response is cast in vain. `ignores_resistance` is set for the weapon's own damage.
+- **Guard** (`callsOut`) is asked before the roll of a weapon attack and, with `guardFor` in `src/rules/casting.ts`, of a spell attack. **Brace** (`braces`) is asked before the saves of a stat block's save action and of a feature.
+- **`concentration_dc`** on a modifier adds to the DC of saves to maintain Concentration (Disrupt).
+- **Counterspell** tells the spell and its level to somebody with Arcane Education.
+- **`outrun`** on an attack (`src/rules/combatant.ts`): its target was struck down while it answered with a spell, so there is nothing left to hit.
+- `src/messages/en.ts`: `refusal.studied`. `schemas/`: regenerated.
+
+The tests are in `test/rules/spellwise.rules.js` and `test/ai/spellwise.rules.js`, outside the engine.

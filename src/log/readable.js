@@ -5,6 +5,8 @@
 //   - Bandit 2 (C4): Light Crossbow at Bandit 4, 17 + 3 = 20 against AC 12, hits, 1d8 (5) + 1 = 6
 //     piercing (Bandit 4 5/11).
 
+import { squareName } from '../core/grid.js';
+
 const ABILITIES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const STATUS = {
   dead: 'is dead',
@@ -63,7 +65,13 @@ function teller(events) {
   /** What was picked: a creature, or a curse to pass on to one (Passed Down). */
   const answered = (use) => {
     const [, curse, to] = /^pass:(.+)@(.+)$/.exec(use) ?? [];
-    return curse ? `${words(curse)} for ${name(to)}` : name(use);
+    if (curse) return `${words(curse)} for ${name(to)}`;
+    // The Spellwise: Interrupting Strike, whom it warns, and where someone gets away to.
+    const [, what, on] = /^(strike|warn|out|to):(.+)$/.exec(use) ?? [];
+    if (what === 'strike') return `Interrupting Strike, ${on}`;
+    if (what === 'warn') return `a warning for ${name(on)}`;
+    const [x, y] = what ? on.split(',').map(Number) : [];
+    return what ? `Evade to ${squareName({ x, y })}` : name(use);
   };
   /** The damage rolled last, and who has made a save against it: a creature can take half of it. */
   let rolled = null;
@@ -105,7 +113,7 @@ function teller(events) {
     attack: (e, turn) => {
       const cover = e.cover ? ` with ${COVER[e.cover.degree]}${e.cover.by ? ` from ${e.cover.by}` : ''}` : '';
       const result = e.decoy ? `hits, but only a duplicate (${e.decoy.cause}, rolls ${listing(e.decoy.dice)})`
-        : e.critical ? 'Critical Hit' : e.hit ? 'hits' : e.automaticMiss ? 'natural 1, misses' : e.thwarted ? `misses because of ${e.thwarted}` : 'misses';
+        : e.critical ? 'Critical Hit' : e.hit ? 'hits' : e.late ? `comes too late for ${name(e.target)}` : e.automaticMiss ? 'natural 1, misses' : e.thwarted ? `misses because of ${e.thwarted}` : 'misses';
       const who = e.who === turn ? '' : `${name(e.who)}: `;
       return `${who}${e.with} at ${name(e.target)}, ${test(e, [e.with])} against AC ${e.ac}${e.parry ? ` (${e.parry.ac} from ${e.parry.cause})` : ''}${cover}, ${result}`;
     },
@@ -208,6 +216,9 @@ export function readableLog(events) {
   if (starts.length) lines.push(`- Initiative: ${starts.map((e) => tell.initiative(e)).join('; ')}.`);
   const early = events.filter(({ type, round: when }) => when === 0 && ['action', 'body'].includes(type));
   if (early.length) lines.push(`- Before the fight: ${early.map((e) => tell[e.type](e, null)).join('; ')}.`);
+  // Whom a Spellwise studies for free when it rolls Initiative.
+  const studies = events.filter(({ type, round: when, use }, i) => type === 'answer' && !when && use && events[i - 1]?.question?.includes('Study Opponent'));
+  if (studies.length) lines.push(`- Study Opponent: ${studies.map(({ who, use }) => `${name(who)} studies ${name(use)}`).join('; ')}.`);
   const order = events.find(({ type }) => type === 'order');
   if (order) lines.push(`- Order: ${order.order.map(name).join(', ')}.`);
 

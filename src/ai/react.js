@@ -11,6 +11,7 @@ import { bardWarlockAnswer } from './bard-warlock.js';
 import { holyAnswer } from './holy.js';
 import { legendaryAnswer, putsBack } from './legendary.js';
 import { martialAnswer } from './martial.js';
+import { spellwiseAnswer } from './spellwise.js';
 import { wildAnswer } from './wild.js';
 import { dangerAt, failChance, hitChance, price, shareLost, wanted, worth, worthOn, returns } from './score.js';
 
@@ -26,7 +27,7 @@ export function answerFor(scene, options, ahead = false) {
   if (['turn_over', 'legendary_goes_on'].includes(scene.view.choice)) return legendaryAnswer(scene, ways) ?? no;
   const { asked } = scene.view;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
-  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, arcaneAnswer, bardWarlockAnswer]) {
+  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);
     if (own !== undefined) return own ?? no;
   }

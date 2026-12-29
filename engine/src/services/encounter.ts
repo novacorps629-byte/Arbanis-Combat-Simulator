@@ -1846,9 +1846,15 @@ function run(
     strikes: (c, t, line, more, thrown) => {
       const was = damager;
       damager = c;
-      attackOn(c, t, line.name, { thrown, more });
+      const { hit } = attackOn(c, t, line.name, { thrown, more });
       damager = was;
+      return hit;
     },
+    inTurnOrder: () => inTurnOrder(),
+    arcane: ctx.settings?.arcane ?? [],
+    notArcane: ctx.settings?.not_arcane ?? [],
+    within: (t, feet) => placesWithin(t, feet),
+    walksTo: (t, to, feet) => getsAway(t, to, feet),
     canStrike: (c, t, line, thrown = false) => {
       if (ctx.empty_handed?.includes(c.id) && line.weapon) return false;
       if (outOfFight(ctx, t) || !canSee(e, ctx, c, t) || indifferent(c)) return false;
@@ -2820,7 +2826,8 @@ function run(
         t.used.reaction = true;
         acted.add(t.id);
         const said = own ? lineComponents(t, own.line, spell) : spell.components;
-        const stopped = spellStopped(t, spell, said);
+        const at = own ? spell.level : (slot?.level ?? spell.level);
+        const stopped = spellStopped(t, spell, said, false, { level: at, action: own?.line.action });
         t.cast_this_turn = afterCast(t.cast_this_turn, {
           level: spell.level,
           slotted: !own && stopped !== "countered",
@@ -2866,6 +2873,7 @@ function run(
         slotted: false,
         slot: 0,
         failed: undefined,
+        action: own.line.action,
         dc: view.spellcasting.find((y) => y.source === own.line.action)?.save_dc ?? 0,
         // "If that spell was cast with a spell slot, the slot isn't expended": a use is.
         pay: (_countered: boolean) => own.pay(),
@@ -2884,6 +2892,7 @@ function run(
       spell,
       slotted: true,
       slot: slot?.level ?? pact?.slot_level ?? spell.level,
+      action: undefined,
       dc: spellcastingFor(view.spellcasting, spell)?.save_dc ?? 0,
       // Spell Breaker (Abjurer; P53): "the slot isn't expended" when the spell isn't stopped.
       failed: () => {
@@ -2905,25 +2914,103 @@ function run(
     };
   };
   let tested = false;
+  /** Nobody is asked about a spell that turns out not to be allowed: this refuses it first. */
+  const tryOut = (): void => {
+    if (!tested) {
+      const alone = { ...settings, decisions: "auto" as const, decisions_by: {} };
+      run(encounter, asked, { ...outer, rng: AVERAGE, trial: true, settings: alone }, [], []);
+    }
+    tested = true;
+  };
+  /** What a check says, without its refusal or its notes: `null` when it refuses. */
+  const probe = <T>(what: () => T): T | null => {
+    const said = notes.length;
+    try {
+      return what();
+    } catch (error) {
+      if (error instanceof EncounterError || error instanceof RangeError) return null;
+      throw error;
+    } finally {
+      notes.length = said;
+    }
+  };
+  /** Its way to a place with this much movement of its own, apart from its turn's. */
+  const wayTo = (t: EncounterCombatant, to: AirPoint, feet: number) => {
+    const path = straightPath(t.position as GridPoint, to).map((p) => ({
+      ...p,
+      altitude: t.altitude,
+    }));
+    const how = { left: feet, fresh: true, spent: 0 };
+    // `to` is a place on the ground.
+    const way = planMove(e, ctx, t, t.altitude ? { path } : { to }, how);
+    return way.over || way.steps.reduce((sum, x) => sum + x, 0) > feet ? null : way;
+  };
+  /** Where a creature could go with this much movement (Evade): the nearest places first. */
+  const placesWithin = (t: EncounterCombatant, feet: number): AirPoint[] => {
+    if (!t.position || t.rides || !canMove(ctx, t, e)) return [];
+    const far = Math.floor(feet / 5);
+    const out: AirPoint[] = [];
+    for (let dy = -far; dy <= far; dy++) {
+      for (let dx = -far; dx <= far; dx++) {
+        const at = { x: t.position.x + dx, y: t.position.y + dy, altitude: t.altitude };
+        if ((!dx && !dy) || wider.offMap(at) || !wider.isFree(t, at)) continue;
+        if (probe(() => wayTo(t, at, feet))) out.push(at);
+      }
+    }
+    const { x, y } = t.position;
+    const away = (p: AirPoint) => Math.hypot(p.x - x, p.y - y);
+    return out.sort((a, b) => away(a) - away(b));
+  };
+  /** Who has moved out of a spell's way while it was cast (Evade). */
+  const evaded = new Set<string>();
+  /** Moves it there, with all that the way brings except Opportunity Attacks (Evade). */
+  const getsAway = (t: EncounterCombatant, to: AirPoint, feet: number): void => {
+    const way = wayTo(t, to, feet);
+    if (!way || !t.position) return;
+    const from = { ...t.position };
+    evaded.add(t.id);
+    const steps = new Map<string, number>();
+    let before = zoneOccupants();
+    const crawls = conditionsOf(ctx, t).has("prone");
+    for (const [i, square] of way.path.entries()) {
+      const at = { ...t.position, altitude: t.altitude };
+      const last = i === way.path.length - 1;
+      if (last) occupy(t, square);
+      else putAt(t, square);
+      entersSpaces(t, at);
+      for (const z of e.zones)
+        if (z.triggers.includes("move") && inZoneNow(z, zoneSquares(z), t))
+          steps.set(z.id, (steps.get(z.id) ?? 0) + 1);
+      zoneEntries(before, t.id);
+      before = zoneOccupants();
+      const fell = !crawls && conditionsOf(ctx, t).has("prone");
+      if (!last && (fell || outOfFight(ctx, t) || !canMove(ctx, t, e))) break;
+    }
+    rng.note?.({ kind: "teleports", by: t.id, dice: [], from, to: t.position, why: "Evade" });
+    zoneMoveDamage(t, steps);
+    notice(t);
+  };
   /**
    * SRD "Counterspell" (p. 120): "when you see a creature within 60 feet of yourself casting a spell
    * with Verbal, Somatic, or Material components … The creature makes a Constitution saving throw. On
    * a failed save, the spell dissipates with no effect". Its enemies are asked, in turn order.
    */
-  const countered = (c: EncounterCombatant, spell: SpellDef, components: string): boolean => {
+  const countered = (
+    c: EncounterCombatant,
+    spell: SpellDef,
+    components: string,
+    level: number,
+  ): boolean => {
     if (ctx.trial || e.round === 0 || !/\b[VSM]\b/.test(components)) return false;
     for (const x of inTurnOrder()) {
       if (x.id === c.id || alliesOf(e, x.id, c)) continue;
       const way = counterOf(x);
       const range = way && spellRangeFeet(way.spell);
       if (!way || rangeApart(ctx, x, c) > (range || 60) || !canSee(e, ctx, x, c)) continue;
-      // Nobody is asked about a spell that turns out not to be allowed.
-      if (!tested) {
-        const alone = { ...settings, decisions: "auto" as const, decisions_by: {} };
-        run(encounter, asked, { ...outer, rng: AVERAGE, trial: true, settings: alone }, [], []);
-      }
-      tested = true;
-      const known = settings.counterspell === "known";
+      tryOut();
+      // Arcane Education (Spellwise): it knows the spell, and "the level at which it is cast".
+      const taught = subclasses.tellsSpells(x);
+      const known = settings.counterspell === "known" || taught;
       const question = message("decision.counterspell", {
         name: x.name,
         feature: way.spell.name,
@@ -2935,7 +3022,7 @@ function run(
         by: c.id,
         target: null,
         feature: way.spell.name,
-        ...(known ? { spell: spell.id, level: spell.level } : {}),
+        ...(known ? { spell: spell.id, level: taught ? level : spell.level } : {}),
       };
       const view = encounterCombatant(e, x.id, ctx);
       if (!answer(decision("counterspell", view, question, true, { about }))) continue;
@@ -2946,7 +3033,10 @@ function run(
       );
       rng.note?.({ kind: "reacts", by: x.id, target: c.id, dice: [], why: way.spell.name });
       if (way.slotted) slotting.add(x.id);
-      const stopped = spellStopped(x, way.spell, way.spell.components);
+      const stopped = spellStopped(x, way.spell, way.spell.components, false, {
+        level: way.slot || way.spell.level,
+        action: way.action,
+      });
       slotting.delete(x.id);
       way.pay(stopped === "countered");
       if (!stopped && way.slotted) subclasses.wards(x, way.spell, way.slot);
@@ -2978,10 +3068,27 @@ function run(
     components: string,
     /** Weird Words: "They are ki, not magic … Counterspell can't stop them". */
     ki = false,
+    how: {
+      level?: number;
+      /** The stat block's action that it is part of. */
+      action?: string;
+      aims?: readonly string[];
+      still?: (t: EncounterCombatant) => boolean;
+    } = {},
   ): "countered" | "failed" | null => {
-    if (!ki && countered(c, spell, components)) {
+    const { level = spell.level, action, aims = [], still = () => true } = how;
+    if (!ki && countered(c, spell, components, level)) {
       rng.note?.({ kind: "fizzles", by: c.id, dice: [], why: "Counterspell" });
       return "countered";
+    }
+    // The Spellwise (our addition). Weird Words aren't spells that it can read, and what has no
+    // components can't be perceived.
+    if (!ki && !spell.brew && !ctx.trial && e.round > 0 && /\b[VSM]\b/.test(components)) {
+      const cast = { spell, level, components, action, aims, still, allowed: tryOut };
+      if (subclasses.reactTo(c, cast)) {
+        rng.note?.({ kind: "fizzles", by: c.id, dice: [], why: "Interrupting Strike" });
+        return "failed";
+      }
     }
     const slow = modifiersOn(e, c.id).find(({ modifier: m }) => m.spell_fails);
     const chance = slow?.modifier.spell_fails;
@@ -3748,14 +3855,21 @@ function run(
           !!traitWith(defOf(ctx, c), "focused") ||
           changes.includes("advantage");
         const hindered = changes.includes("disadvantage");
+        // Disrupt (Spellwise) makes it harder as well.
+        const more = modifiersOn(e, c.id).map(({ modifier: m }) => m.concentration_dc ?? 0);
+        const harder = dc + Math.max(0, ...more);
         const mode = helped === hindered ? "normal" : helped ? "advantage" : "disadvantage";
         const save = against(null, () =>
-          rollSavingThrow(encounterCombatant(e, c.id, ctx), "con", dc, {
+          rollSavingThrow(encounterCombatant(e, c.id, ctx), "con", harder, {
             rng,
             decide,
             mode,
             why: "Concentration",
           }),
+        );
+        // Disrupt (Spellwise) is for one save.
+        e.marks = e.marks.filter(
+          (m) => !(m.on === c.id && m.modifier?.concentration_saves && m.modifier.once),
         );
         spendLegendaryResistance(c, save);
         const outcome = saveText(save);
@@ -5303,6 +5417,23 @@ function run(
     return true;
   };
   /** What changes only `c`'s next attack roll (Vicious Mockery), or the next with this item (Prank). */
+  /** Whether what someone left on a target helps `c` hit it (Distracting Strike, Expose). */
+  const onGuard = (c: EncounterCombatant, t: EncounterCombatant, view: Combatant): Combatant => {
+    const more = subclasses.wary(c, t);
+    return more ? { ...view, armor_class: view.armor_class + more } : view;
+  };
+  const opensFor = (m: SpellMark, c: EncounterCombatant): boolean =>
+    !(m.others && m.by === c.id) && !(m.allies && !alliesOf(e, m.by, c));
+  /** What spells add to the AC of `t`: not another way to work it out, such as Mage Armor's. */
+  const spellsAc = (t: EncounterCombatant): number => {
+    const names = new Set(Object.values(ctx.catalog.spells).map((x) => x.name));
+    const adds = (m: SpellMark) =>
+      m.on === t.id && !m.ki && (m.modifier?.ac ?? 0) > 0 && names.has(m.label);
+    if (!e.marks.some(adds)) return 0;
+    const without = { ...e, marks: e.marks.filter((m) => !adds(m)) };
+    const ac = (x: Encounter) => encounterCombatant(x, t.id, ctx).armor_class;
+    return Math.max(0, ac(e) - ac(without));
+  };
   const onceMarks = (c: EncounterCombatant, item?: string): SpellMark[] =>
     e.marks.filter(
       ({ on, modifier: m }) =>
@@ -8252,12 +8383,16 @@ function run(
         fail(message("refusal.used_own_turns", { rider: rider.name, name: c.name }));
       }
     }
+    /** Unhindered Strikes (Spellwise): it ignores what spells add to the target's AC. */
+    const unhindered = () => subclasses.unhindered(c, t, line);
+    /** Who was warned of this attack (Guard), and what that adds to the AC. */
+    let warned: { id: string; ac: number } | null = null;
     const targetView = () => {
       const view = withCover(encounterCombatant(e, t.id, ctx), coverFor(c, t, options.cover));
       // Arrow-Catching Shield: "+2 bonus to Armor Class against ranged attack rolls" (our addition).
-      return !melee && view.ranged_ac
-        ? { ...view, armor_class: view.armor_class + view.ranged_ac }
-        : view;
+      const ranged = melee ? 0 : (view.ranged_ac ?? 0);
+      const more = ranged + subclasses.wary(c, t) - (unhindered() ? spellsAc(t) : 0) + (warned?.id === t.id ? warned.ac : 0);
+      return more ? { ...view, armor_class: view.armor_class + more } : view;
     };
     if (line && !alliesOf(e, t.id, c) && indifferent(c)) {
       fail(message("refusal.indifferent", { name: c.name, target: t.name }));
@@ -8301,8 +8436,8 @@ function run(
       spatial = geometry();
     }
     let target = targetView();
-    // Redirect Attack, before the roll. An attack that couldn't be made is refused first.
-    if (line && t.monster !== null && monsterDef(ctx, t).reactions.some((a) => a.redirect)) {
+    /** An attack that couldn't be made is refused before anyone is asked about it. */
+    const refuseFirst = (): void => {
       try {
         checkAttack(attacker, attackName, target, {
           mode: options.mode,
@@ -8318,6 +8453,10 @@ function run(
         if (error instanceof RangeError) fail(ruleReason(error));
         throw error;
       }
+    };
+    // Redirect Attack, before the roll.
+    if (line && t.monster !== null && monsterDef(ctx, t).reactions.some((a) => a.redirect)) {
+      refuseFirst();
       t = redirectAttack(c, t, attackName, null) ?? t;
       if (t !== announced) {
         spatial = geometry();
@@ -8350,7 +8489,7 @@ function run(
     if (sap) modes.push(modeReason("disadvantage", sapReason(sap.by)));
     // Guiding Bolt: Advantage on the next attack roll against t, whoever makes it.
     const mark = e.marks.find(
-      (m) => m.on === t.id && m.kind === "advantage_against" && !(m.others && m.by === c.id),
+      (m) => m.on === t.id && m.kind === "advantage_against" && opensFor(m, c),
     );
     if (mark) modes.push(modeReason("advantage", markReason(mark)));
     modes.push(...traitModes(c, t, !!spatial.ally_adjacent, line?.kind === "melee"));
@@ -8506,6 +8645,23 @@ function run(
         current()?.id === c.id,
       more: options.more ?? [],
     });
+    // Guard (Spellwise): somebody calls the attack out, before the roll.
+    const guard = ctx.trial ? 0 : subclasses.callsOut(c, t, refuseFirst);
+    if (guard) {
+      warned = { id: t.id, ac: guard };
+      target = { ...target, armor_class: target.armor_class + guard };
+    }
+    const shield = shieldOf(t);
+    // "Even when it is granted in response": the Shield is there, but not for this attack.
+    const inVain = shield && {
+      ...shield,
+      used: () => {
+        shield.used();
+        return false as const;
+      },
+    };
+    const gone = outOfFight(ctx, t);
+    const was = striking;
     striking = true;
     let hit: AttackResult;
     try {
@@ -8539,9 +8695,10 @@ function run(
         bonus: (sundered ? 5 : 0) + versus,
         foe,
         parry: [
-          (melee ? parryOf(t) : null) ?? guardOf(t, c) ?? shieldOf(t) ?? [],
+          (melee ? parryOf(t) : null) ?? guardOf(t, c) ?? (unhindered() ? inVain : shield) ?? [],
           subclasses.guard(t),
         ].flat(),
+        outrun: () => !gone && outOfFight(ctx, t),
         boost: own.boost,
         certain: own.certain,
         on_hit: own.on_hit,
@@ -8575,7 +8732,7 @@ function run(
       if (error instanceof RangeError) fail(ruleReason(error));
       throw error;
     } finally {
-      striking = false;
+      striking = was;
     }
     extendRage(c, t); // "Make an attack roll against an enemy" (SRD p. 28)
     if (current()?.id === c.id) c.attacked = true;
@@ -8610,6 +8767,12 @@ function run(
         if (x !== c && x.monster === c.monster && alliesOf(e, x.id, c))
           x.banded = [...new Set([...(x.banded ?? []), t.id])];
       }
+    }
+    // Struck down while it answered this attack with a spell (Interrupting Strike): nothing is left to hit.
+    if (hit.outrun) {
+      if (line?.ammunition) useUp(c, line.ammunition);
+      own.done(hit);
+      return hit;
     }
     const rollMsg = message("attack.roll", {
       total: hit.total,
@@ -8648,7 +8811,9 @@ function run(
           dealt: dealtMsg(hit.instances),
         }),
       );
-      let instances = [...hit.instances];
+      let instances = hit.instances.map((d) =>
+        own.penetrates(d.type) ? { ...d, ignores_resistance: true } : d,
+      );
       // Sacred Weapon (P38): it "can deal Radiant damage", so it does when that hurts more.
       const holy = modifiersOn(e, c.id).find(
         ({ modifier: m }) => m.hallows?.attack === attackName,
@@ -9252,6 +9417,14 @@ function run(
     );
   };
   /** A saving throw effect used by `user` against targets, applied. */
+  /** Brace (Spellwise), against anything but a spell: who is ready for this ability's save. */
+  const braces = (c: EncounterCombatant, name: string, targets: readonly EncounterCombatant[]) => {
+    const ready = ctx.trial || e.round === 0 ? [] : subclasses.warnsOf(c, name, targets, tryOut);
+    const mode = { label: "Forewarning", mode: "advantage" as const, rolls: ["save" as const] };
+    const more = { ...mode, abilities: [], against: false };
+    return (t: EncounterCombatant, view: Combatant): Combatant =>
+      ready.includes(t.id) ? { ...view, roll_modes: [...(view.roll_modes ?? []), more] } : view;
+  };
   const saveEffectOn = (
     c: EncounterCombatant,
     user: Combatant,
@@ -9280,7 +9453,9 @@ function run(
           ),
         ),
       );
-      r = useSaveAction(user, name, evading(targets, combatants), { rng, decide });
+      const braced = braces(c, name, targets);
+      const ready = combatants.map((x, i) => braced(targets[i] as EncounterCombatant, x));
+      r = useSaveAction(user, name, evading(targets, ready), { rng, decide });
     } catch (error) {
       if (error instanceof RangeError) fail(ruleReason(error));
       throw error;
@@ -10438,7 +10613,7 @@ function run(
         magic &&
         encounterCombatant(e, c.id, ctx).rules.includes("spells_past_half_cover");
       const counts = (ignored && found !== "total") || past ? undefined : found;
-      const view = withCover(encounterCombatant(e, t.id, ctx), counts);
+      const view = onGuard(c, t, withCover(encounterCombatant(e, t.id, ctx), counts));
       return guardedFromSpell(c, t, throughWords(t, notTwice(t, spell, view)));
     });
     views.splice(0, views.length, ...evading(targets, views));
@@ -10507,7 +10682,8 @@ function run(
       const at = spell.mechanics?.follow_up ? index : targets.length;
       const d = feetBetween(c, ally);
       targets[at] = ally;
-      const view = withCover(encounterCombatant(e, ally.id, ctx), coverFor(c, ally, undefined));
+      const covered = withCover(encounterCombatant(e, ally.id, ctx), coverFor(c, ally, undefined));
+      const view = onGuard(c, ally, covered);
       const seen = seenThrough(c, ally, view, view)[1];
       views[at] = guard ? { ...seen, armor_class } : seen;
       within_5ft[at] = d === null ? undefined : d <= 5;
@@ -10583,7 +10759,7 @@ function run(
         (m) =>
           m.on === t.id &&
           m.kind === "advantage_against" &&
-          !(m.others && m.by === c.id) &&
+          opensFor(m, c) &&
           !used.marks.includes(m),
       );
       if (mark) {
@@ -10626,7 +10802,7 @@ function run(
       if (!next) return null;
       const at = targets.length;
       targets.push(next);
-      const view = withCover(encounterCombatant(e, next.id, ctx), undefined);
+      const view = onGuard(c, next, encounterCombatant(e, next.id, ctx));
       views[at] = seenThrough(c, next, encounterCombatant(e, c.id, ctx), view)[1];
       const d = feetBetween(c, next);
       within_5ft[at] = d === null ? undefined : d <= 5;
@@ -10701,6 +10877,9 @@ function run(
         decide,
         modes,
         modesFor,
+        // Guard (Spellwise): somebody calls the attack out, before the roll.
+        guardFor: (index) =>
+          ctx.trial ? 0 : subclasses.callsOut(c, targets[index] as EncounterCombatant, () => {}),
         within_5ft,
         nearby: nearbyViews,
         parryFor: (index) => {
@@ -15859,6 +16038,8 @@ function run(
         );
       }
       if (e.round > 0) reorder(e, ctx);
+      // Study Opponent (Spellwise): "When you roll Initiative", once everyone has.
+      if (!ctx.trial) for (const id of ids) subclasses.studiesAtOnce(find(id));
       break;
     }
     case "set_initiative": {
@@ -17586,7 +17767,8 @@ function run(
           if (!known.some((x) => x.id === spell.id))
             fail(message("refusal.cant_cast", { name: c.name, spell: spell.name }));
           if (spell.level > 0) slotting.add(c.id);
-          const stopped = spellStopped(c, spell, spell.components);
+          const level = then.slot_level ?? spell.level;
+          const stopped = spellStopped(c, spell, spell.components, false, { level });
           slotting.delete(c.id);
           if (stopped) castInVain(c, spell, spell.components);
           const slotted = thisCast.slotted && stopped !== "countered";
@@ -17622,7 +17804,7 @@ function run(
           spendDaily(c, `${line.action}#${line.spell}`, line.per_day, spell.name);
           if (line.recharge) c.expended.push(line.action);
           const components = lineComponents(c, line, spell);
-          if (spellStopped(c, spell, components)) {
+          if (spellStopped(c, spell, components, false, { action: line.action })) {
             castInVain(c, spell, components);
             break;
           }
@@ -18989,11 +19171,13 @@ function run(
               { rng },
             ).total
           : 0;
+        const braced = braces(c, f.name, targets);
         for (const x of targets) {
           const cover = f.area
             ? coverFor(c, x, undefined, { area: true, relevant: fs.ability === "dex" })
             : undefined;
-          const view = guarded(c, x, withCover(encounterCombatant(e, x.id, ctx), cover));
+          const plain = guarded(c, x, withCover(encounterCombatant(e, x.id, ctx), cover));
+          const view = braced(x, plain);
           const save = against({ by: c, what: fs.curse ? "curse" : "effect" }, () =>
             rollSavingThrow(view, fs.ability, fs.dc, {
               rng,
@@ -19550,7 +19734,7 @@ function run(
       const harmful =
         cast.mechanics?.attack || cast.mechanics?.save || cast.mechanics?.damage.length;
       const named = action.targets?.length ? action.targets : null;
-      const struckAt = caught ?? named ?? (onSelf || selfOnly ? [c.id] : []);
+      let struckAt = caught ?? named ?? (onSelf || selfOnly ? [c.id] : []);
       if (selfOnly && (struckAt.length !== 1 || struckAt[0] !== c.id)) {
         fail(message("refusal.self_only", { feature: free.name, name: c.name }));
       }
@@ -19586,7 +19770,35 @@ function run(
           notes.push(message("feature.withers", { name: c.name, amount: free.withers }));
         }
       }
+      /** Whether it would still affect someone who has moved. */
+      const stillAt = (t: EncounterCombatant): boolean =>
+        !!probe(() => {
+          if (force || smite) return true;
+          if (wall && action.wall)
+            return placeWall(c, spell, action.wall).targets.includes(t.id);
+          if (action.area)
+            return spellArea(c, spell, action.area, action.unaffected, slot_level).includes(t.id);
+          checkSpellRange(c, spell, [t]);
+          return coverBetween(e, ctx, c, t).degree !== "total";
+        });
+      const declared = {
+        level: slot_level ?? spell.level,
+        action: line?.action,
+        // A zone that only takes its place now is about to affect whoever is in it.
+        aims: placeOnly ? e.combatants.filter(stillAt).map(({ id }) => id) : struckAt,
+        still: stillAt,
+      };
+      /** Those who got out of the way are spared, unless they ran into it. */
+      const lookAgain = (): void => {
+        for (const id of evaded) {
+          const inIt = stillAt(find(id));
+          if (!inIt) struckAt = struckAt.filter((x) => x !== id);
+          else if (area !== null && !placeOnly && !struckAt.includes(id))
+            struckAt = [...struckAt, id];
+        }
+      };
       let aimed = struckAt;
+      const meant = struckAt.length;
       /** A Spell Scroll needs the spell's words and gestures, but no materials (SRD p. 245; P46). */
       const scroll = through?.item.magic?.category === "scroll" ? through : null;
       const spoken = said.replace(/,?\s*M\b.*$/, "");
@@ -19598,7 +19810,7 @@ function run(
           break;
         }
         // "If the casting is interrupted, the scroll isn't lost."
-        if (spellStopped(c, cast, spoken)) {
+        if (spellStopped(c, cast, spoken, false, declared)) {
           castInVain(c, spell, spoken);
           break;
         }
@@ -19606,7 +19818,7 @@ function run(
       if (!(released && releasing?.held) && !through) {
         const components = said;
         if (slotted) slotting.add(c.id);
-        const stopped = spellStopped(c, cast, components, free?.ki);
+        const stopped = spellStopped(c, cast, components, free?.ki, declared);
         slotting.delete(c.id);
         if (stopped) {
           castInVain(c, spell, components);
@@ -19624,13 +19836,15 @@ function run(
           break;
         }
       }
+      lookAgain();
+      aimed = struckAt;
       // Sanctuary "doesn't protect the warded creature from areas of effect".
       if (area === null) {
         aimed = spellPastSanctuary(c, cast, struckAt);
         const level = slot_level ?? spell.level;
         const magic = !through || !!through.power.spell;
         if (magic && aimed.length && absorbed(c, spell, aimed, level)) aimed = [];
-        if (struckAt.length && !aimed.length) {
+        if (meant && !aimed.length) {
           castInVain(c, spell, said);
           if (through) {
             payPower(c, through.instance.id, through.power.id, charges);

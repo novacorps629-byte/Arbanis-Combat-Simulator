@@ -21,6 +21,8 @@ export function endTurn(work) {
   const { encounter } = work.state;
   const { round } = encounter;
   const who = currentCombatant(encounter).id;
+  // Whatever else was going to take over this turn comes too late.
+  work.state.asking = work.state.asking.filter(({ then }) => then.kind !== 'turn-step');
   ask(work, { kind: 'turn_ends', who, round }, { kind: 'after-turn', round });
 }
 
@@ -64,12 +66,19 @@ const steps = [];
 
 /**
  * Adds something that happens as a creature starts to act, such as following a Command. It comes
- * once everyone has reacted to the start of the turn.
+ * once everyone has reacted to the start of the turn. The next step waits until all of this one is
+ * done, with every choice and Reaction on the way, and doesn't come at all if this one ends the turn.
  * @param {(work, who: string) => void} step
  */
 export const addTurnStep = (step) => steps.push(step);
 
 addTask('turn-goes-on', (work) => {
-  const who = currentCombatant(work.state.encounter).id;
-  for (const step of steps) step(work, who);
+  doNext(work, { kind: 'turn-step', who: currentCombatant(work.state.encounter).id, step: 0 });
+});
+
+addTask('turn-step', (work, { who, step }) => {
+  // A summoned creature that drops on the way is gone at once.
+  if (step >= steps.length || currentCombatant(work.state.encounter)?.id !== who) return;
+  doNext(work, { kind: 'turn-step', who, step: step + 1 });
+  steps[step](work, who);
 });

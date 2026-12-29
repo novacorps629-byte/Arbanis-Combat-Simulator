@@ -245,7 +245,7 @@ test('The Answering Star: +1 and 1d8 Thunder, and it rings until the end of the 
 
 test('The Answering Star: whoever it hits has Disadvantage on the save for Concentration', () => {
   const save = (item, start) => {
-    const state = carrying({ [item]: 1 }, { foe: 'mage D3', change: (_, get) => { Object.assign(get('mage'), { hp: 500, max_hp: 500, concentration: 'fly' }); } });
+    const state = carrying({ [item]: 1 }, { foe: 'priest D3', change: (_, get) => { Object.assign(get('priest'), { hp: 500, max_hp: 500, concentration: 'fly' }); } });
     return savesOf(use(state, start, [20, 15]).events)[0];
   };
   assert.equal(save('answering-star', STAR).dice.length, 2);

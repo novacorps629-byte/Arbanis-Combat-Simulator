@@ -3,15 +3,15 @@
 
 import assert from 'node:assert/strict';
 import { applyOption, legalOptions, viewOf } from '../../src/rules/fight.js';
-import { fight, onTurnOf, withDice } from './arena.js';
+import { fight, onTurnOf, optionCalled, withDice } from './arena.js';
 
 export const only = (events, type) => events.filter((event) => event.type === type);
 export const at = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 export const has = (state, id, condition) => viewOf(state, id).conditions.includes(condition);
 export const ids = (state) => legalOptions(state).map(({ id }) => id);
 export const find = (state, id) => {
-  const found = legalOptions(state).find((o) => o.id === id);
-  assert.ok(found, `${id} isn't an option. These are: ${ids(state).filter((x) => !x.startsWith('move:')).join(', ')}`);
+  const found = optionCalled(state, id);
+  if (!found) assert.fail(`${id} isn't an option. These are: ${ids(state).filter((x) => !x.startsWith('move:')).join(', ')}`);
   return found;
 };
 const FRESH = { used: { action: false, bonus_action: false, reaction: false }, moved: 0, riders_used: [], features_used: [], attacks_left: 0, extra_movement: 0, cast_this_turn: { slot: false, quickened: false, leveled: false } };

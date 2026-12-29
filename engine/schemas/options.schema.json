@@ -4997,6 +4997,19 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "end_combat"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "lift"
             },
             "force": {
@@ -6029,6 +6042,49 @@
           "required": [
             "type",
             "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "face"
+            },
+            "id": {
+              "type": "string"
+            },
+            "to": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "altitude": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "to"
           ],
           "additionalProperties": false
         },
@@ -7124,7 +7180,9 @@
                           "daze",
                           "knock_out",
                           "obscure",
-                          "stealth_attack"
+                          "stealth_attack",
+                          "point",
+                          "muffle"
                         ]
                       }
                     },
@@ -7238,6 +7296,9 @@
                     },
                     "spell": {
                       "type": "string"
+                    },
+                    "loan": {
+                      "type": "boolean"
                     },
                     "via": {
                       "type": "string"
@@ -7542,6 +7603,29 @@
                         "to"
                       ],
                       "additionalProperties": false
+                    },
+                    "door": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "y": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "element": {
                       "type": "string",
@@ -8564,6 +8648,9 @@
                   "no_reactions": {
                     "type": "boolean"
                   },
+                  "stilled": {
+                    "type": "boolean"
+                  },
                   "action_or_bonus": {
                     "type": "boolean"
                   },
@@ -9419,7 +9506,9 @@
                   "daze",
                   "knock_out",
                   "obscure",
-                  "stealth_attack"
+                  "stealth_attack",
+                  "point",
+                  "muffle"
                 ]
               }
             },
@@ -9515,6 +9604,56 @@
               "required": [
                 "x",
                 "y"
+              ],
+              "additionalProperties": false
+            },
+            "line": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "y": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                },
+                "to": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "y": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "from",
+                "to"
               ],
               "additionalProperties": false
             },
@@ -9828,6 +9967,9 @@
             "spell": {
               "type": "string"
             },
+            "loan": {
+              "type": "boolean"
+            },
             "via": {
               "type": "string"
             },
@@ -10131,6 +10273,29 @@
                 "to"
               ],
               "additionalProperties": false
+            },
+            "door": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              }
             },
             "element": {
               "type": "string",
@@ -10504,6 +10669,61 @@
             "type",
             "id",
             "zone"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "lamp"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "lamp": {
+              "type": "string"
+            },
+            "does": {
+              "type": "string",
+              "enum": [
+                "set",
+                "take",
+                "shutter",
+                "open",
+                "smother"
+              ]
+            },
+            "to": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "lamp",
+            "does"
           ],
           "additionalProperties": false
         },
@@ -11302,6 +11522,71 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "set_debt"
+            },
+            "debt": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "loan": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "blow",
+                            "word",
+                            "spell",
+                            "reprieve"
+                          ]
+                        },
+                        "die": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 6
+                        },
+                        "called": {
+                          "type": "boolean"
+                        },
+                        "waits": {
+                          "type": "boolean"
+                        },
+                        "saved": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "die"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "balance": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "debt"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "make_whole"
             },
             "what": {
@@ -11598,6 +11883,9 @@
               "type": "integer",
               "minimum": 4,
               "maximum": 12
+            },
+            "rolled": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -12074,7 +12362,9 @@
                   "daze",
                   "knock_out",
                   "obscure",
-                  "stealth_attack"
+                  "stealth_attack",
+                  "point",
+                  "muffle"
                 ]
               }
             },

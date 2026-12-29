@@ -4700,6 +4700,9 @@
         "no_reactions": {
           "type": "boolean"
         },
+        "stilled": {
+          "type": "boolean"
+        },
         "action_or_bonus": {
           "type": "boolean"
         },

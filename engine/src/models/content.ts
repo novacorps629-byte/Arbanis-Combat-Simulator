@@ -634,10 +634,34 @@ export const FEATURE_RULES = [
   "no_debt_outrun",
   "goats_iron_service",
   "unpaid_debts",
+  // The Wild Night Domain, Allen's own Cleric subclass.
+  "foxs_mask",
+  "nearly_had_me",
+  "first_snow",
   // The College of the Cant, Allen's own Bard subclass.
   "planted_verse",
   "lifted_lines",
   "earworm",
+  // The Oath of the Fallen Spire, Allen's own Paladin subclass.
+  "guards_blow",
+  "stand_between",
+  "last_of_the_guard",
+  // The Stillhand, Allen's own Rogue subclass.
+  "quiet_file",
+  "hand_signal",
+  "read_the_ground",
+  "silent_strikes",
+  "first_sign",
+  "felt_through_the_floor",
+  "the_closed_hand",
+  // The Lampbearer, Allen's own Ranger subclass.
+  "kept_lamp",
+  "come_to_the_light",
+  "light_one_from_another",
+  "lamp_goes_dark",
+  // The Ledger-Keeper Patron, Allen's own Warlock subclass.
+  "on_credit",
+  "stand_surety",
   // The half-lamp's Bite, a way to make an Unarmed Strike, and what it can draw from the bitten.
   "half_lamp_bite",
   "borrowed_life",
@@ -798,6 +822,7 @@ export const SUBCLASS_FEATURES = [
   "know_your_enemy",
   "study_opponent",
   "ear_in_every_room",
+  "read_the_ground",
   "evasive_footwork",
   "feinting_attack",
   "lunging_attack",
@@ -842,6 +867,17 @@ export const SUBCLASS_FEATURES = [
   "command_beast",
   "beast_strikes",
   "the_reckoning",
+  "hold_the_threshold",
+  "close_the_ring",
+  "last_of_the_guard",
+  "every_door_is_yours",
+  "kindle_lamp",
+  "settle_up",
+  "settle_up_with_slot",
+  "sell_the_debt",
+  "open_account",
+  "close_account",
+  "the_foxs_mask",
 ] as const;
 
 /**
@@ -1938,6 +1974,11 @@ export const ModifierSchema = z.object({
   /** One more action on each of its turns, only for these (Haste). Attack is one attack. */
   extra_action: z.array(z.enum(["attack", "dash", "disengage", "hide", "utilize"])).optional(),
   no_reactions: z.boolean().optional(),
+  /**
+   * It makes no sound and no vibration, and saves against what has to be heard succeed (Stillsong;
+   * our addition).
+   */
+  stilled: z.boolean().optional(),
   /** An action or a Bonus Action on its turn, not both (Slow). */
   action_or_bonus: z.boolean().optional(),
   /** It can't take a Bonus Action; it can move or take one action, not both (Ice Spear). */
@@ -2205,6 +2246,13 @@ export const UNIQUE_SPELLS = [
   "symbol",
   "time_stop",
   "tsunami",
+  // Allen's own spells (arbanis-spells.ts; our additions).
+  "compound_interest",
+  "pins_and_needles",
+  "witchs_vigil",
+  "catchy_tune",
+  "stillsong",
+  "roots_reclaiming",
 ] as const;
 
 /**

@@ -1,0 +1,33 @@
+{
+  "id": "pins-and-needles",
+  "name": "Pins and Needles",
+  "source": "arbanis",
+  "level": 2,
+  "school": "necromancy",
+  "lists": [
+    "witch"
+  ],
+  "casting_time": "Action",
+  "range": "60 feet",
+  "components": "V, S, M (a scrap of cloth and a handful of pins)",
+  "duration": "Concentration, up to 1 minute",
+  "concentration": true,
+  "description": "Our own summary. You make a doll of one creature you can see, which makes a Charisma save. On a successful save it takes 1d8 Necrotic damage and the spell ends. On a failed one the doll is bound to it, and you push in a pin at once. A pin deals 2d8 Necrotic damage without an attack roll or a save, and has one effect until the start of your next turn: hand (Disadvantage on its next attack roll), foot (15 feet less Speed) or head (Disadvantage on saves to keep Concentration, also on the one for this pin's damage). On each of your later turns you can push in one more pin as a Bonus Action. You need neither sight nor a clear path for that, but the spell ends when the two of you are more than 120 feet apart or on different planes, or when it dies. It isn't one of your curses. Each pin, and the damage on a successful save, is 1d8 more for each slot level above 2.",
+  "mechanics": {
+    "save": {
+      "ability": "cha",
+      "on_success": "none"
+    },
+    "targets": 1,
+    "choices": [
+      "hand",
+      "foot",
+      "head"
+    ],
+    "again": {
+      "economy": "bonus_action"
+    },
+    "unique": "pins_and_needles",
+    "ends_when_free": true
+  }
+}

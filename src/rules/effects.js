@@ -17,6 +17,7 @@ import { formOf } from './shapes.js';
 import { isHighest } from './highest-options.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
 import { highest, tricksFor, tricksOf } from './metamagic.js';
+import { arbanisPart, stillToCome } from './arbanis-spells.js';
 import { abilityEffect, hitEffect, isCase } from './monster-effects.js';
 import { isSentAway } from './senses.js';
 
@@ -31,7 +32,7 @@ function average(text) {
  * what somebody holds (spell-options.js and nature.js).
  */
 export const describesItself = (m) => Boolean(m?.force || m?.imbues || m?.heats_metal || m?.tends_plants || m?.zone?.moves_along || m?.zone?.plants || m?.zone?.bars_except || m?.summon
-  || isHighest(m) || m?.zone?.seizes || m?.zone?.bites || m?.zone?.boosts || m?.zone?.passage || m?.compels || m?.modifiers?.some(({ enclosed }) => enclosed));
+  || isHighest(m) || m?.zone?.seizes || m?.zone?.bites || m?.zone?.boosts || m?.zone?.passage || m?.compels || m?.unique === 'roots_reclaiming' || m?.modifiers?.some(({ enclosed }) => enclosed));
 export const NOTHING = { dice: 0, flat: 0, types: [] };
 
 /** One hit in this many shows a 20 on the d20, when two in three attacks hit. */
@@ -229,7 +230,7 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
  * What a spell does. Cast from an item, `from` has the item's numbers: the attack bonus, the save
  * DC and the level it is cast at.
  */
-function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, metamagic, wish }, from = null) {
+function spellEffect(state, me, { spell: id, slot_level: slot, pact, loan, via, free, metamagic, wish, choice }, from = null) {
   const { catalog } = around(state);
   const spell = catalog.spells[id];
   // Wish casts it at its own level, for a level 9 slot.
@@ -244,7 +245,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, 
   const level = from?.level ?? slot ?? spell.level;
   const above = Math.max(0, level - spell.level);
   // What needs a place, or a spell to end, comes with its options (spell-options.js).
-  if (m.wall || m.teleports || m.dispels || m.revives || m.shapes || isHighest(m) || m.forms || m.weapon_attack || m.zone?.image || m.zone?.ram) return null;
+  if (m.wall || m.teleports || m.dispels || m.revives || m.shapes || isHighest(m) || m.unique === 'roots_reclaiming' || m.forms || m.weapon_attack || m.zone?.image || m.zone?.ram) return null;
   // A smite is cast "immediately after hitting a target with a Melee weapon", so only for that hit.
   const hit = m.after_hit ? me.last_hit : null;
   // Whoever was called is gone at once when that hit takes it to 0 Hit Points.
@@ -324,7 +325,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, 
     ...tricks,
     level,
     ...(above ? { above } : {}),
-    ...(pact ? { pactSlot: true } : {}),
+    // What the Ledger-Keeper lends costs no slot, and Hit Points later on: a turn's interest comes first.
+    ...(loan ? { points: true, pays: (engine.LOANS.spell.opens + 1) * view.proficiency_bonus } : pact ? { pactSlot: true } : {}),
     // The first Command of a Mantle of Majesty is what it concentrates on from then on.
     concentration: (spell.concentration && !casts?.blessed) || Boolean(free?.endsWith(':mantle-command') && state.characters[me.character].state.concentration !== 'Mantle of Majesty'),
     ...witheringCost(state, me, free),
@@ -347,7 +349,6 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, 
     ...(m.conditions.length ? { conditions: m.zone?.on_fail.includes('no_actions') ? m.conditions.map((x) => ({ ...x, until: null, repeat_save: true, idles: true })) : m.zone?.on_fail.length ? m.conditions.map((x) => ({ ...x, repeat_save: true })) : m.conditions } : {}),
     ...(m.zone?.on_fail.includes('lose_concentration') ? { breaks: true } : {}),
     ...(m.dominates ? { dominates: true } : {}),
-    ...uniquePart(m),
     // Ascendant Step lifts nobody but the Warlock (page 72), so it takes no enemy off its feet (P28).
     ...(m.levitates ? casts?.self_only ? { useless: true } : { conditions: [{ condition: 'aloft' }] } : {}),
     ...(m.carries ? { conditions: [{ condition: 'restrained', until: true }] } : {}),
@@ -361,6 +362,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, 
     ...(m.projectiles ? { times: m.projectiles.count + above * m.projectiles.upcast } : m.cantrip_scaling === 'beams' ? { times: cantrip } : {}),
     ...(m.area && !m.force ? { area: { ...m.area, size: m.area.size + above * (m.upcast?.area ?? 0) } } : {}),
     ...(m.includes_self ? { onSelf: true } : {}),
+    ...uniquePart(m),
+    ...arbanisPart(m, { above, dc: casting.save_dc ?? 10, choice }),
     ...(m.zone ? { zone: true, ...(m.zone.halts ? { halts: true } : {}) } : {}),
     // Hunger of Hadar hurts whoever starts a turn in it, without a save.
     ...(m.zone?.starts ? { starts: average(m.zone.starts.dice).dice } : {}),
@@ -864,6 +867,18 @@ function wisePart(state, c) {
     },
   };
 }
+/** What a Stillhand goes by: whom it feels by their steps, and whether it can still close the hand. */
+function filePart(state, c) {
+  const { rules } = viewOf(state, c.id);
+  if (!rules.includes('hand_signal')) return {};
+  return {
+    file: {
+      feels: state.encounter.combatants.filter((x) => engine.feelsThroughGround(state.encounter, context(state), c, x, true)).map(({ id }) => id),
+      senses: state.encounter.marks.some(({ kind, by }) => kind === 'grounded' && by === c.id),
+      closes: (poolOf(state, c, 'rogue:closed-hand')?.left ?? 0) > 0,
+    },
+  };
+}
 /** The marks of a Barbarian of the Inked Debt, and whether one of them can still be spent on more than Blood this turn. */
 function debtPart(state, c) {
   const { rules, proficiency_bonus: most } = viewOf(state, c.id);
@@ -875,6 +890,25 @@ function debtPart(state, c) {
       most,
       level: classes.find(({ class_id: id }) => id === 'barbarian').level,
       collects: rules.includes('goats_iron_service') && !c.features_used.includes('Goats, Iron and Service'),
+    },
+  };
+}
+/**
+ * The mask of a Cleric of the Wild Night: its save DC, whether the snow would come with it,
+ * how many attacks can still backfire, and what is left of Channel Divinity.
+ */
+function nightPart(state, c) {
+  const { rules } = viewOf(state, c.id);
+  if (!rules.includes('foxs_mask')) return {};
+  const { spellcasting } = sheetOf(state, c.character);
+  return {
+    night: {
+      dc: spellcasting.find(({ list }) => list === 'cleric').save_dc,
+      snow: (poolOf(state, c, 'cleric:first-snow')?.left ?? 0) > 0,
+      // How many more attacks can backfire before its next turn.
+      spare: (state.encounter.marks.some(({ kind, by }) => kind === 'snowing' && by === c.id) ? 2 : 1)
+        - state.encounter.marks.filter(({ kind, by }) => kind === 'backfired' && by === c.id).length,
+      left: poolOf(state, c, 'cleric:channel-divinity')?.left ?? 0,
     },
   };
 }
@@ -910,6 +944,8 @@ function martialPart(state, c) {
     ...feyPart(state, c),
     ...wisePart(state, c),
     ...debtPart(state, c),
+    ...filePart(state, c),
+    ...nightPart(state, c),
     // A Warrior of the Elements, whose strikes can be of any element.
     attuned: viewOf(state, c.id).rules.includes('elemental_attunement'),
   };
@@ -1093,6 +1129,7 @@ function holdingOf(state, c) {
   const does = [
     ...combatants.filter(({ away }) => away?.by === c.id && away.spell === held).map(({ id }) => ({ on: id, condition: 'gone' })),
     ...marks.filter(({ kind, by, label }) => kind === 'shaped' && by === c.id && label === held).map(({ on }) => ({ on, condition: 'shaped' })),
+    ...stillToCome(state, c.id, held),
   ];
   for (const zone of zones.filter(({ by, label }) => by === c.id && label === held)) {
     if ((zone.unique !== 'forcecage' || zone.breached) && !zone.shields_from) continue;
@@ -1133,6 +1170,22 @@ function companionPart(state, c) {
   }
   const beast = beastOf(state, c);
   return beast ? { companion: { id: beast.id, told: heeds(state, beast) ?? null, trained: Boolean(blockOf(state, beast)?.bonus_actions.length) } } : {};
+}
+
+/** What a Warlock of the Ledger-Keeper owes, and what it could pay with. */
+function ledgerPart(state, c) {
+  if (c.character === null) return {};
+  const sheet = sheetOf(state, c.character);
+  if (!sheet.rules.includes('on_credit')) return {};
+  const { debt } = state.characters[c.character].state;
+  const { pact_magic: pact } = sheet.play;
+  return {
+    ledger: {
+      each: sheet.proficiency_bonus, slots: pact ? pact.slots - pact.spent : 0,
+      loan: debt?.loan ?? null, balance: debt?.balance ?? 0, account: c.ledger?.account ?? null,
+      dc: sheet.spellcasting.find(({ list }) => list === 'warlock')?.save_dc ?? 10,
+    },
+  };
 }
 
 /** How many more Legendary Actions a creature can take before its next turn. */
@@ -1222,6 +1275,7 @@ export function ownPart(state, id) {
     // A witch's save DC, and her familiar (P35).
     ...witchPart(state, c),
     ...companionPart(state, c),
+    ...ledgerPart(state, c),
     rules: view.rules ?? [],
     // Who its Hunter's Mark or Hex is on, and the damage that adds to each hit.
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)

@@ -25,9 +25,14 @@ import { martialSteps } from './martial.js';
 import { bloodHawkSteps } from './blood-hawk.js';
 import { inkedDebtSteps } from './inked-debt.js';
 import { cantSteps } from './cant.js';
+import { fallenSpireSteps } from './fallen-spire.js';
+import { lampSteps } from './lampbearer.js';
+import { ledgerSteps } from './ledger-keeper.js';
 import { spellwiseSteps } from './spellwise.js';
+import { stillhandSteps } from './stillhand.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
 import { wildSteps } from './wild.js';
+import { wildNightSteps } from './wild-night.js';
 import { monsterSteps } from './monsters.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward, rousedBy, undoes } from './ahead.js';
@@ -332,8 +337,13 @@ function takeTurn(state, scene, ahead) {
       ...martialSteps(scene, known),
       ...bloodHawkSteps(scene, known),
       ...inkedDebtSteps(scene, known),
+      ...fallenSpireSteps(scene, known),
+      ...lampSteps(scene, { options: others, bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
+      ...ledgerSteps(scene, known),
       ...spellwiseSteps(scene, known),
       ...cantSteps(scene, known),
+      ...stillhandSteps(scene, known),
+      ...wildNightSteps(scene, known),
       ...holySteps(scene, { options: others, wants, unsafe }),
       ...arcaneSteps(scene, { options: others, elsewhere: mainBest, wants }),
       ...arbanisSteps(scene, { options: others }),

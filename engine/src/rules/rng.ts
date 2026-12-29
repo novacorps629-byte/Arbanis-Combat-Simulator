@@ -84,6 +84,22 @@ export type RollNote =
       readonly dice: readonly [];
       readonly why: string;
     }
+  /** Not a roll: what the Ledger-Keeper lends or is paid, in words after the name (our addition). */
+  | {
+      readonly kind: "ledger";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly does: string;
+      /** The Hit Points that were paid for it. */
+      readonly paid: readonly { readonly id: string; readonly from: number; readonly to: number }[];
+    }
+  /** Not a roll: what one of Allen's own spells does, in words after its caster's name (our addition). */
+  | {
+      readonly kind: "tells";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly does: string;
+    }
   /** Not a roll: a target's cover against the roll that comes next. */
   | {
       readonly kind: "cover";
@@ -192,6 +208,26 @@ export type RollNote =
       readonly total: number;
       readonly most: number;
       readonly why: string;
+    }
+  /** What `by` does with the lamp of a Lampbearer, or what becomes of it. `second`: the flame lit from it. */
+  | {
+      readonly kind: "lamp";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly does:
+        | "kindled"
+        | "passed"
+        | "set"
+        | "drops"
+        | "taken"
+        | "shut"
+        | "opened"
+        | "out"
+        | "clings";
+      readonly on?: string;
+      readonly at?: { readonly x: number; readonly y: number };
+      readonly second?: boolean;
+      readonly why?: string;
     }
   /** `by` is somewhere else at once (Misty Step). */
   | {

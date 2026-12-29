@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { applyOption, legalOptions, viewOf, whyNot } from '../../src/rules/fight.js';
-import { calmly, changed, endTurn, fight, onTurnOf, withDice } from './arena.js';
+import { calmly, changed, endTurn, fight, onTurnOf, optionCalled, withDice } from './arena.js';
 
 const witch = 'ailsa-kit';
 const EYE = 'feature:witch:evil-eye';
@@ -25,7 +25,7 @@ const turnOf = (state, who, change = () => {}) =>
     change(copy, get);
   });
 const take = (state, id, change = {}) => {
-  const option = structuredClone(legalOptions(state).find((o) => o.id === id));
+  const option = structuredClone(optionCalled(state, id));
   assert.ok(option, `${id} is an option`);
   Object.assign(option.action, change);
   return applyOption(state, option);

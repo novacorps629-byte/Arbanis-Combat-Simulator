@@ -23,6 +23,7 @@ import { holdsWeapon } from './hands.js';
 import { always } from './more-options.js';
 
 const placeOf = ({ position, altitude }) => ({ ...position, ...(altitude ? { altitude } : {}) });
+const placeIn = ({ x, y, altitude = 0 }) => ({ x, y, altitude });
 const samePlace = (a, b) => a.x === b.x && a.y === b.y && (a.altitude ?? 0) === (b.altitude ?? 0);
 
 /** A creature's space, where it is or somewhere else. */
@@ -242,6 +243,14 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags,
 
   const costed = stepsOf(state, id, path, own);
   const steps = costed.map(({ cost, ...step }) => step);
+  // A Threshold (Fallen Spire): the save comes before the step over it, so whoever it stops hasn't
+  // left anybody's reach yet.
+  const faces = (step) => engine.thresholdsAhead(state.encounter, c, spaceOf(state, id).size, step.from, step.to).length > 0;
+  if (faces(steps[0])) {
+    doNext(work, { ...rest, ...(asked ? { asked } : {}) });
+    work.act({ type: 'face', id, to: placeIn(steps[0].to) });
+    return;
+  }
   const leaving = (step) => ({ kind: 'leaves_reach', ...step, ...(drags ? { drags } : {}) });
   if (!asked && wouldAsk(state, leaving(steps[0]))) {
     ask(work, leaving(steps[0]), { ...rest, asked: true });
@@ -252,6 +261,7 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags,
   while (length < steps.length) {
     const last = steps[length - 1];
     const next = steps[length];
+    if (faces(next)) break;
     if (wouldAsk(withPlace(state, id, last.to), { kind: 'enters_reach', ...last })) break;
     if (wouldAsk(withPlace(state, id, next.from), leaving(next))) break;
     length += 1;
@@ -371,7 +381,11 @@ export function moveOptions(state, me, extra = null, { apart = false, drags, bou
   const burnt = !trait('entering') ? [] : state.encounter.combatants
     .filter((x) => x.side === me.side && x.id !== me.id && x.position && !isDead(state, x) && !me.entered?.includes(x.id))
     .map((x) => ({ id: `burns:${x.id}`, holds: memory((at) => isWithin(state, spaceOf(state, x.id), spaceAt(at), 0)) }));
+  // A Threshold (Fallen Spire) can stop it, so a way around it is another option.
+  const thresholds = state.encounter.zones.some(({ threshold }) => threshold)
+    ? (a, b) => engine.thresholdsAhead(state.encounter, me, mover.size, a, b).map(({ zone }) => zone) : () => [];
   const dangers = (a, b, { kind }) => [
+    ...thresholds(a, b),
     ...(inWater(b) ? [{ id: 'water' }] : []),
     ...burnt.filter((x) => x.holds(b) && !x.holds(a)),
     ...((kind === 'fly' ? air : ground) ? threats.filter((x) => (x.reaches(a) > x.reaches(b) || x.guards(a, b)) && x.reacts(a)) : []),
@@ -388,8 +402,11 @@ export function moveOptions(state, me, extra = null, { apart = false, drags, bou
   const option = ({ x, y, altitude = 0 }, { path, feet, dangers: found }, short, jumps) => {
     const to = squareName({ x, y });
     const enemies = found.filter((id) => memberOf(state, id));
-    const areas = found.filter((id) => !memberOf(state, id));
+    const others = found.filter((id) => !memberOf(state, id));
+    const lines = others.filter((id) => state.encounter.zones.some((z) => z.id === id && z.threshold));
+    const areas = others.filter((id) => !lines.includes(id));
     const risk = [
+      ...(lines.length ? [`crosses ${lines.map(nameOf).join(' and ')}`] : []),
       ...(enemies.length ? [`leaves ${enemies.map(nameOf).join(' and ')}`] : []),
       ...(areas.length ? [`goes into ${areas.map(nameOf).join(' and ')}`] : []),
     ];
@@ -407,7 +424,7 @@ export function moveOptions(state, me, extra = null, { apart = false, drags, bou
       ...(jumps ? { jumps } : {}),
       ...(drags ? { drags } : {}),
       ...(enemies.length ? { provokes: enemies } : {}),
-      ...(areas.length ? { crosses: areas } : {}),
+      ...(others.length ? { crosses: others } : {}),
       action: { type: 'move', id: me.id, path, ...(extra === null ? {} : { extra }), ...(drags ? { drags } : {}) },
     };
   };

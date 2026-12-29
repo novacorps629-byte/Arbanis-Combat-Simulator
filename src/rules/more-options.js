@@ -18,6 +18,7 @@ import { inventoryOf, quickly } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
 import { offerCompanion, placesNear } from './nature.js';
 import { isHiddenFrom } from './senses.js';
+import { offerVerses } from './song.js';
 import { squaresToAppear } from './spell-options.js';
 import { offerLines, offerRings } from './threshold.js';
 
@@ -345,6 +346,12 @@ export const heeds = (state, beast) => state.encounter.marks.find(({ kind, on })
 const isLastGuard = (sheet) => sheet.toggles.some(({ key, active }) => active && key.endsWith(':last-of-the-guard'));
 
 const SECOND = {
+  first_song({ state, me, entry, offer }) {
+    offerVerses(state, me, entry, offer);
+  },
+  sing_on({ state, me, entry, offer }) {
+    offerVerses(state, me, entry, offer);
+  },
   kindle_lamp({ state, me, offer }) {
     const { play } = sheetOf(state, me);
     const left = (name) => play.uses.some(({ key: id, max, spent }) => id.endsWith(`:${name}`) && spent < max);

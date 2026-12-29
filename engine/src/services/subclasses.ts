@@ -7,7 +7,7 @@
 
 import type { Ability, FeatureRule, SpellDef } from "../models/content";
 import { ModifierSchema } from "../models/content";
-import type { EffectEnd, EncounterCombatant, SpellMark } from "../models/encounter";
+import type { EffectEnd, EncounterCombatant, SongVerse, SpellMark } from "../models/encounter";
 import type { Message } from "../models/messages";
 import type { GridPoint } from "../rules/areas";
 import {
@@ -31,6 +31,7 @@ import { type CantTools, cantSubclass } from "./subclasses-cant";
 import { duplicitySubclass } from "./subclasses-duplicity";
 import { type FallenSpireTools, fallenSpireSubclass } from "./subclasses-fallen-spire";
 import { fifthSubclasses } from "./subclasses-fifth";
+import { type FirstSongTools, firstSongSubclass } from "./subclasses-first-song";
 import { fourthSubclasses } from "./subclasses-fourth";
 import { type InkedDebtTools, inkedDebtSubclass } from "./subclasses-inked-debt";
 import { type InquisitorTools, inquisitorSubclass } from "./subclasses-inquisitor";
@@ -55,6 +56,7 @@ export interface SubclassTools
     InkedDebtTools,
     CantTools,
     FallenSpireTools,
+    FirstSongTools,
     LampTools {
   /** A Bardic Inspiration die that was added to a roll is gone. */
   usedInspiration(c: C, rolled: number | null | undefined): void;
@@ -357,6 +359,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const spire = fallenSpireSubclass(tools, kit);
   const stillhand = stillhandSubclass(tools, kit);
   const lamp = lampbearerSubclass(tools, kit);
+  const song = firstSongSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -789,6 +792,7 @@ export function subclassFeatures(tools: SubclassTools) {
     third.turnStarts(c);
     wild.turnStarts(c);
     lamp.turnStarts(c);
+    song.turnStarts(c);
   };
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
@@ -803,6 +807,7 @@ export function subclassFeatures(tools: SubclassTools) {
     stillhand.settle();
     wild.settle();
     lamp.settle();
+    song.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
       const on = e.combatants.find((x) => x.id === m.on);
@@ -873,6 +878,9 @@ export function subclassFeatures(tools: SubclassTools) {
       targets: readonly C[];
       line?: { from: GridPoint; to: GridPoint };
       point?: GridPoint;
+      verse?: SongVerse;
+      /** The one that was named, when somebody was. */
+      target?: C;
     },
   ): void => {
     if (spire.feature(c, f, more)) return;
@@ -883,7 +891,7 @@ export function subclassFeatures(tools: SubclassTools) {
     if (ink.feature(c, f)) return;
     if (cant.feature(c, t, f)) return;
     if (stillhand.feature(c, f)) return;
-    if (lamp.feature(c, f)) return;
+    if (lamp.feature(c, f) || song.feature(c, f, more)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -1089,6 +1097,7 @@ export function subclassFeatures(tools: SubclassTools) {
       ink.turnEnds(c);
       spire.turnEnds(c);
       lamp.turnEnds(c);
+      song.turnEnds(c);
     },
     saveModes: (c: C, t: C, spell: SpellDef): ModeReason[] => [
       ...third.saveModes(c, t, spell),

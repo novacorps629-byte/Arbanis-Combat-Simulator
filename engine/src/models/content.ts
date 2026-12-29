@@ -642,6 +642,11 @@ export const FEATURE_RULES = [
   "guards_blow",
   "stand_between",
   "last_of_the_guard",
+  // The Circle of the First Song, Allen's own Druid subclass.
+  "first_song",
+  "voices_join_in",
+  "thicket_closes",
+  "land_sings_back",
   // The Stillhand, Allen's own Rogue subclass.
   "quiet_file",
   "hand_signal",
@@ -865,6 +870,8 @@ export const SUBCLASS_FEATURES = [
   "last_of_the_guard",
   "every_door_is_yours",
   "kindle_lamp",
+  "first_song",
+  "sing_on",
 ] as const;
 
 /**

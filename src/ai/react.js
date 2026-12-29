@@ -11,6 +11,7 @@ import { bardWarlockAnswer } from './bard-warlock.js';
 import { bloodHawkAnswer } from './blood-hawk.js';
 import { cantAnswer } from './cant.js';
 import { fallenSpireAnswer } from './fallen-spire.js';
+import { firstSongAnswer } from './first-song.js';
 import { holyAnswer } from './holy.js';
 import { inkedDebtAnswer } from './inked-debt.js';
 import { inquisitorAnswer } from './inquisitor.js';
@@ -37,6 +38,8 @@ export function answerFor(scene, options, ahead = false) {
   if (debt !== undefined) return debt ?? no;
   const lamp = lampAnswer(scene, ways);
   if (lamp !== undefined) return lamp ?? no;
+  const song = firstSongAnswer(scene, ways);
+  if (song !== undefined) return song ?? no;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
   for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, stillhandAnswer, inquisitorAnswer, bloodHawkAnswer, cantAnswer, fallenSpireAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);

@@ -175,6 +175,9 @@ export const MESSAGES_EN = {
   "refusal.no_reaction_left": "{name} can't take a Reaction now.",
   "refusal.no_threshold":
     "{feature}: it needs a place on the ground, near enough, along the lines of the grid",
+  "refusal.no_grove": "{feature}: the Grove can't be there",
+  "refusal.no_song": "{name} can't sing now: nobody would hear it",
+  "refusal.no_verse": "{verse}: not like that, not now",
   "refusal.nobody_in_reach": "{name} has nobody to attack from there.",
   "refusal.none_left": "{name} hasn't that many left for {feature}.",
   "refusal.as_rage_starts": "{name} can only use {feature} on the turn a Rage starts.",
@@ -307,6 +310,7 @@ export const MESSAGES_EN = {
   "refusal.not_grappling": "{name} isn't grappling {target}",
   "move.not_pushed": "Something is in the way: {target} isn't moved.",
   "why.out_of_reach": "too far apart",
+  "why.last_verse": "its last verse is sung",
   "refusal.frightened_closer": "{name} is Frightened and can't willingly move closer to {source}",
   "move.stops": "{name} stops at {x},{y}.",
   "move.leaves_reach": "{name} leaves {enemy}'s reach: {enemy} can make an Opportunity Attack.",

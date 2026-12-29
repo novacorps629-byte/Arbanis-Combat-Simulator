@@ -223,6 +223,26 @@ export type RollNote =
       /** What did it, when that isn't the action itself (Straw Double). */
       readonly why?: string;
     }
+  /** Not a roll: a verse of a First Song, sung by `by` or repeated by the land. */
+  | {
+      readonly kind: "song";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly zone: string;
+      readonly verse: string;
+      /** The radius that the Grove has grown to. */
+      readonly feet: number;
+      readonly repeat: boolean;
+      readonly target?: string;
+    }
+  /** Not a roll: `by` sings along with `target` as a Reaction (Voices Join In). */
+  | {
+      readonly kind: "joins";
+      readonly by: string;
+      readonly target: string;
+      readonly dice: readonly [];
+      readonly why: string;
+    }
   /** Not a roll: something that a magic item of `by` does by itself ("is destroyed"; P46). */
   | {
       readonly kind: "item_does";

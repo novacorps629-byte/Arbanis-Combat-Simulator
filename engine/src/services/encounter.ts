@@ -155,6 +155,7 @@ import {
   spaceForSize,
   spaceSquares,
   key as squareKey,
+  hedgeCost,
   stepBlocked,
   stepCost,
   straightPath,
@@ -1993,6 +1994,26 @@ function run(
         ...(ctx.grid ? { grid: ctx.grid } : {}),
       };
       return !stepBlocked(terrain, { ...a, altitude: 0 }, { ...b, altitude: 0 }, 1);
+    },
+    mute: (c) =>
+      conditionSays(ctx, c, "no_verbal") ||
+      modifiersOn(e, c.id).some(({ modifier: m }) => m.no_verbal),
+    trees: ctx.grid?.trees ?? new Set<string>(),
+    carry: (t, to, why) => {
+      if (!t.position) return;
+      const before = zoneOccupants();
+      const from = { ...t.position };
+      t.leap = undefined;
+      putAt(t, to);
+      rng.note?.({ kind: "teleports", by: t.id, dice: [], from, to: { x: to.x, y: to.y }, why });
+      notes.push(message("move.carried", { label: why, name: t.name, x: to.x, y: to.y, altitude: 0 }));
+      // A web or tentacles hold only who is in them.
+      for (const x of e.effects.filter((y) => y.target === t.id && y.escape_dc !== null)) {
+        const zone = e.zones.find((z) => z.by === x.source && z.label === x.label);
+        if (zone && !inZone(zone).includes(t.id)) endEffect(x, message("why.left_area"));
+      }
+      zoneEntries(before);
+      notice(t);
     },
     cantTeleport: (c) => cantTeleport(c) || !!highest.deadened(c),
     standBetween: settings.stand_between ?? "not_a_target",
@@ -8068,7 +8089,11 @@ function run(
     const modes: ModeReason[] = [];
     if (!seesSpace(e, ctx, c, t) && !feelsAt(c, t))
       modes.push(modeReason("disadvantage", unseen(c, t)));
-    if (!seesSpace(e, ctx, t, c) && !feelsAt(t, c))
+    // "No attack roll has Advantage because of the thicket" (First Song).
+    const bare = e.zones.some((z) => z.grove?.thicket)
+      ? { ...e, zones: e.zones.filter((z) => !z.grove?.thicket) }
+      : e;
+    if (!seesSpace(bare, ctx, t, c) && !feelsAt(t, c))
       modes.push(modeReason("advantage", unseen(t, c)));
     return modes;
   };
@@ -19670,6 +19695,8 @@ function run(
           targets: (action.targets ?? []).map(find),
           ...(action.line ? { line: action.line } : {}),
           ...(action.area?.point ? { point: action.area.point } : {}),
+          ...(action.verse ? { verse: action.verse } : {}),
+          ...(action.target ? { target: t } : {}),
         });
       }
       subclasses.strides(c, f);
@@ -22324,8 +22351,25 @@ const sightWallsOf = (e: Encounter, ctx: EncounterContext, viewer: EncounterComb
     z.spell === "forcecage" ||
     (z.image && (z.unaffected.includes(viewer.id) || pierces(e, ctx, viewer, z)))
       ? []
-      : [...z.segments, ...veilOf(z)],
+      : [...z.segments, ...veilOf(z), ...thicketOf(e, ctx, z)],
   );
+
+/** The thicket around the Grove of a First Song: it stops sight and nothing else. */
+const thickets = new WeakMap<Zone, { at: string; veil: (GridWall & { veil: true })[] }>();
+function thicketOf(e: Encounter, ctx: EncounterContext, z: Zone): (GridWall & { veil: true })[] {
+  if (!z.grove?.thicket || !z.point) return [];
+  const at = `${squareKey(z.point)} ${z.area.size}`;
+  let found = thickets.get(z);
+  if (found?.at !== at) {
+    const squares = [...(zoneArea(e, ctx, z) ?? [])].map((sq) => {
+      const [x = 0, y = 0] = sq.split(",").map(Number);
+      return { x, y };
+    });
+    found = { at, veil: outlineOf(squares).map((w) => ({ ...w, veil: true as const })) };
+    thickets.set(z, found);
+  }
+  return found.veil;
+}
 
 /** The outline of a wall that stops sight and nothing else (Wall of Fire). */
 const veils = new WeakMap<Zone, { at: string; veil: (GridWall & { veil: true })[] }>();
@@ -22651,6 +22695,11 @@ export function terrainOf(
       for (const sq of own ?? []) difficult.add(sq);
     if (z.cost > 1) for (const sq of own ?? []) costs.set(sq, Math.max(z.cost, costs.get(sq) ?? 1));
   }
+  // The Thicket Closes (First Song): "Creatures of your choice ignore the extra 20 feet."
+  const hedges = e.zones.flatMap((z) => {
+    const squares = z.grove?.thicket && !alliesOf(e, z.by, c) ? zoneArea(e, ctx, z) : null;
+    return squares ? [squares] : [];
+  });
   // Speak with Plants: undergrowth, grown by a spell or not, lets everyone through.
   const clear = new Set(e.zones.flatMap((z) => (z.clears ? [...(zoneArea(e, ctx, z) ?? [])] : [])));
   for (const sq of clear) {
@@ -22708,6 +22757,7 @@ export function terrainOf(
     costs,
     grid: ctx.grid,
     ...(clear.size ? { clear } : {}),
+    ...(hedges.length ? { hedges } : {}),
     way: {
       crawls: conditionsOf(ctx, c).has("prone"),
       sure: sure || rulesOf(ctx, c).includes("sure_footed"),
@@ -23036,17 +23086,19 @@ export function moverOf(
         if (rise) return { why: `${c.name} can't change its own height while it levitates` };
         if (!holdsOn(from)) return { why: `${c.name} levitates with nothing in reach to push on` };
         const kind = budgets.climb ? ("climb" as const) : ("walk" as const);
-        const cost = budgets.climb ? 5 : 10;
+        const cost = (budgets.climb ? 5 : 10) + hedgeCost(ground, from, to, size);
         return { cost, kind, over: spent + cost > budgets[kind] };
       }
       // "each foot you jump costs a foot of movement", whatever is on the ground.
       if (to.bound) {
         // Jump: "that creature can jump up to 30 feet by spending 10 feet of movement".
-        const cost = to.bound === 1 ? 10 + against(from, to) : 0;
+        const cost =
+          (to.bound === 1 ? 10 + against(from, to) : 0) + hedgeCost(ground, from, to, size);
         return { cost, kind: "walk", over: spent + cost > budgets.walk };
       }
       if (to.jump) {
-        const cost = Math.max(5, rise) + against(from, to);
+        const cost =
+          Math.max(5, rise) + against(from, to) + hedgeCost(ground, from, to, size);
         return { cost, kind: "walk", over: spent + cost > budgets.walk };
       }
       const ways: { cost: number; kind: SpeedKind }[] = [];

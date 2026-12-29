@@ -76,6 +76,7 @@ export function tellPlayers(steps, creatures, ours) {
       drops: (e) => (isHidden(e.who) ? null : `${name(e.who)} drops what it holds`),
       shape: (e) => (isHidden(e.who) ? null : e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),
       'spell-stopped': (e) => (isHidden(e.who) ? null : `${name(e.who)}'s spell fails`),
+      song: (e) => (e.repeat ? `The land sings ${e.verse}` : `${isHidden(e.who) ? 'Someone' : name(e.who)} sings ${e.verse}`),
       'aims-at': (e) => (isHidden(e.who) ? null : `${name(e.who)} aims at ${name(e.target)} instead`),
       away: (e) => (e.gone ? `${name(e.who)} is gone` : `${name(e.who)} is back`),
       body: (e) => (isHidden(e.who) || !BODY[e.what] ? null : `${name(e.who)} ${BODY[e.what]}`),

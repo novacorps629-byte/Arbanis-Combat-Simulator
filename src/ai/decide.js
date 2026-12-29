@@ -26,6 +26,7 @@ import { bloodHawkSteps } from './blood-hawk.js';
 import { inkedDebtSteps } from './inked-debt.js';
 import { cantSteps } from './cant.js';
 import { fallenSpireSteps } from './fallen-spire.js';
+import { firstSongSteps } from './first-song.js';
 import { lampSteps } from './lampbearer.js';
 import { spellwiseSteps } from './spellwise.js';
 import { stillhandSteps } from './stillhand.js';
@@ -336,6 +337,7 @@ function takeTurn(state, scene, ahead) {
       ...bloodHawkSteps(scene, known),
       ...inkedDebtSteps(scene, known),
       ...fallenSpireSteps(scene, known),
+      ...firstSongSteps(scene, known),
       ...lampSteps(scene, { options: others, bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
       ...spellwiseSteps(scene, known),
       ...cantSteps(scene, known),

@@ -267,6 +267,7 @@ import {
 import type { Way } from "./subclasses-inked-debt";
 import { newLamp } from "./subclasses-lampbearer";
 import { ELEMENTS, isRooted, SMITTEN } from "./subclasses-second";
+import { lendsSpell } from "./subclasses-ledger";
 import { burnsOf } from "./subclasses-third";
 import { VERSE, verseLine } from "./verses";
 import { brewDose, hexedBy, type SaveSource, witchcraft } from "./witchcraft";
@@ -1906,6 +1907,8 @@ function run(
     magicProof: (c, t) =>
       guardedFromSpell(c, t, encounterCombatant(e, t.id, ctx)).condition_immunities,
     pick: (d) => pick(d),
+    debtOf: (c) => (c.character === null ? null : (characterRef(ctx, c).state.debt ?? null)),
+    wards: (c) => wardOf(c),
     sheetOf: (c) => {
       if (c.character === null) return null;
       const ref = characterRef(ctx, c);
@@ -3087,8 +3090,12 @@ function run(
     const slot = sheet.play.spell_slots.find((y) => y.level >= spell.level && y.spent < y.total);
     const pact = sheet.play.pact_magic;
     const magic = !slot && pact && pact.slot_level >= spell.level && pact.spent < pact.slots;
-    if (!slot && !magic) return null;
+    // Without a slot, the Ledger-Keeper can lend one (A Spell; our addition).
+    const loan =
+      !slot && !magic && lendsSpell(e, x, sheet, ref.state.debt, spell) !== null;
+    if (!slot && !magic && !loan) return null;
     return {
+      loan,
       spell,
       slotted: true,
       slot: slot?.level ?? pact?.slot_level ?? spell.level,
@@ -3096,7 +3103,7 @@ function run(
       dc: spellcastingFor(view.spellcasting, spell)?.save_dc ?? 0,
       // Spell Breaker (Abjurer; P53): "the slot isn't expended" when the spell isn't stopped.
       failed: () => {
-        if (view.rules.includes("spell_breaker") || subclasses.keepsSlot(x))
+        if (!loan && (view.rules.includes("spell_breaker") || subclasses.keepsSlot(x)))
           play(
             x,
             slot ? { type: "restore_slot", level: slot.level } : { type: "restore_pact_slot" },
@@ -3108,7 +3115,9 @@ function run(
           slotted: !countered,
           quickened: false,
         });
-        if (countered) return;
+        // "You owe the loan even if the spell is countered."
+        if (loan) subclasses.ledger.spell(x, spell, pact?.slot_level, true);
+        if (countered || loan) return;
         play(x, slot ? { type: "spend_slot", level: slot.level } : { type: "spend_pact_slot" });
       },
     };
@@ -3279,6 +3288,7 @@ function run(
         by: c.id,
         target: null,
         feature: way.spell.name,
+        ...("loan" in way && way.loan ? { loan: true } : {}),
         ...(known ? { spell: spell.id, level: taught ? level : spell.level } : {}),
       };
       const view = encounterCombatant(e, x.id, ctx);
@@ -3383,6 +3393,7 @@ function run(
   const recallSlot = (c: EncounterCombatant, spent: PlayAction): void => {
     if (c.character === null) return; // a monster has no slots
     if (spent.type !== "spend_slot" && spent.type !== "spend_pact_slot") return;
+    if (lent.has(c.id)) return;
     const { pact_magic, rules } = characterRestSheet(c);
     if (!rules.includes("free_casting")) return;
     const level = spent.type === "spend_slot" ? spent.level : (pact_magic?.slot_level ?? 9);
@@ -3735,13 +3746,19 @@ function run(
       if (how.hit && attacker.id && target.id) subclasses.ink.hit(attacker.id, target.id);
     },
     undoes: witch.undoes,
-    rescues: witch.rescues,
+    rescues: (...[roller, total, , how]: Parameters<NonNullable<Decide["rescues"]>>) =>
+      witch.rescues(roller, total) ?? subclasses.ledger.reprieve(roller, total, how),
+    lends: subclasses.ledger.blow,
+    lendsWord: subclasses.ledger.word,
     saved: (roller: Combatant, success: boolean, against: readonly string[]) => {
       witch.saved(roller, success);
       if (success) subclasses.withstood(roller, against);
     },
   });
+  /** Whose slot the Ledger-Keeper lends for the spell being cast (A Spell): none is expended. */
+  const lent = new Set<string>();
   const play = (c: EncounterCombatant, a: PlayAction): void => {
+    if (lent.has(c.id) && (a.type === "spend_pact_slot" || a.type === "restore_pact_slot")) return;
     const ref = characterRef(ctx, c);
     let r: ReturnType<typeof applyAction>;
     try {
@@ -7315,6 +7332,7 @@ function run(
     subclasses.hawk.turnBegins(c);
     subclasses.ink.turnBegins();
     subclasses.spire.turnBegins(c);
+    subclasses.ledger.turnBegins(c);
     // Blink: "You return to the other plane at the start of your next turn".
     const jar = e.marks.some((m) => m.kind === "kept" && m.on === c.id && m.label === "Magic Jar");
     if (c.away && c.away.by === c.id && !jar) comeBack(c, false);
@@ -16747,8 +16765,13 @@ function run(
       break;
     case "decide":
       return fail(message("refusal.there_no_decision_make"));
+    case "end_combat": {
+      for (const c of e.combatants) subclasses.ledger.ends(c);
+      break;
+    }
     case "remove": {
       const c = find(action.id);
+      subclasses.ledger.ends(c);
       leave(c);
       notes.push(message("combatant.leaves", { name: c.name }));
       break;
@@ -18541,6 +18564,10 @@ function run(
           const known = computePlaySheet(ref.build, ref.state, ctx.catalog).spells;
           if (!known.some((x) => x.id === spell.id))
             fail(message("refusal.cant_cast", { name: c.name, spell: spell.name }));
+          if (then.loan) {
+            subclasses.ledger.spell(c, spell, then.slot_level, then.pact === true);
+            lent.add(c.id);
+          }
           if (spell.level > 0) slotting.add(c.id);
           const level = then.slot_level ?? spell.level;
           const stopped = spellStopped(c, spell, spell.components, false, { level });
@@ -20414,6 +20441,14 @@ function run(
         !recovery &&
         !(released && releasing?.held);
       const thisCast = { level: (wish ?? spell).level, slotted, quickened };
+      // A Spell (the Ledger-Keeper; our addition): owed from now on, whatever becomes of the spell.
+      // One held since a Ready action was borrowed for then.
+      if (action.loan && !(released && releasing?.held)) {
+        if (!slotted || wish || !ofPact)
+          fail(message("refusal.no_loan", { name: c.name, loan: "A Spell" }));
+        subclasses.ledger.spell(c, spell, slot_level, action.pact === true);
+        lent.add(c.id);
+      }
       // The slot it takes: Wish's own, whatever it duplicates.
       const paid = wish ? 9 : (slot_level ?? spell.level);
       if (!outside && !through) {

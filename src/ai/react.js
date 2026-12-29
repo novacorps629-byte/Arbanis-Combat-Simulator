@@ -15,6 +15,7 @@ import { holyAnswer } from './holy.js';
 import { inkedDebtAnswer } from './inked-debt.js';
 import { inquisitorAnswer } from './inquisitor.js';
 import { lampAnswer } from './lampbearer.js';
+import { ledgerAnswer } from './ledger-keeper.js';
 import { legendaryAnswer, putsBack } from './legendary.js';
 import { martialAnswer } from './martial.js';
 import { spellwiseAnswer } from './spellwise.js';
@@ -38,7 +39,7 @@ export function answerFor(scene, options, ahead = false) {
   const lamp = lampAnswer(scene, ways);
   if (lamp !== undefined) return lamp ?? no;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
-  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, stillhandAnswer, inquisitorAnswer, bloodHawkAnswer, cantAnswer, fallenSpireAnswer, arcaneAnswer, bardWarlockAnswer]) {
+  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, stillhandAnswer, inquisitorAnswer, bloodHawkAnswer, ledgerAnswer, cantAnswer, fallenSpireAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);
     if (own !== undefined) return own ?? no;
   }
@@ -238,6 +239,8 @@ function afterRoll(scene, asked, ways, no, ahead) {
   // Resist Enchantment works once a day, so it isn't for a cantrip.
   if (kind === 'resist_enchantment') return level === 0 && !isDire(me, find(by)) ? null : yes;
   if (kind === 'reflect_enchantment') return worthCastingBack(scene, find(by), asked) ? yes : null;
+  // A borrowed slot costs Hit Points: not when that would leave few.
+  if (kind === 'counterspell' && asked.loan && me.left <= 8 * me.ledger.each) return null;
   if (kind === 'counterspell') return worthCountering(scene, find(by), level) ? yes : null;
   if (kind === 'before_roll' && asked.d20 !== undefined) return foresees(scene, asked) ? yes : null;
   // Tides of Chaos comes back with the next spell, and brings a surge (Wild Magic Sorcery, P53).

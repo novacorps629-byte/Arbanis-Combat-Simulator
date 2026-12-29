@@ -23,3 +23,11 @@ export const CREATURE_FIGHTS = {
   14: { level: 13, count: 2 }, 15: { level: 14, count: 2 }, 17: { level: 17, count: 2 }, 19: { level: 15, count: 1 },
   22: { level: 17, count: 1 }, 24: { level: 19, count: 1 }, 30: { level: 20, count: 1 },
 };
+
+/** The four fights of an adventuring day at each level, in the order they come (balance-days.js). */
+export const DAY_FIGHTS = {
+  3: [{ 'goblin-warrior': 9 }, { ogre: 2 }, { 'goblin-warrior': 7, 'goblin-boss': 1 }, { ogre: 2, 'goblin-warrior': 3 }],
+  5: [{ ogre: 4 }, { troll: 2 }, { ogre: 5 }, { troll: 2, ogre: 1 }],
+  11: [{ troll: 4 }, { 'fire-giant': 2 }, { troll: 5 }, { 'fire-giant': 2, troll: 1 }],
+  17: [{ 'fire-giant': 4 }, { 'storm-giant': 2 }, { 'fire-giant': 5 }, { 'storm-giant': 2, 'fire-giant': 1 }],
+};

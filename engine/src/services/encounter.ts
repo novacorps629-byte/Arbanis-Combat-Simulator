@@ -74,6 +74,7 @@ import {
   type SpellCastResult,
   type SpellTargetResult,
   saveAgainst,
+  threatens,
   useSaveAction,
 } from "../rules/casting";
 import {
@@ -112,6 +113,7 @@ import {
   resistsMagic,
   resolveMode,
   rollAbilityCheck,
+  stealthHindered,
   rollD20,
   rollD20Test,
   rollDeathSave,
@@ -253,6 +255,7 @@ import {
   superiorityOf,
 } from "./subclasses";
 import type { Way } from "./subclasses-inked-debt";
+import { type Aimed, thresholdsAhead } from "./subclasses-fallen-spire";
 import {
   canTurnPsychic,
   isWarlocks,
@@ -1901,7 +1904,6 @@ function run(
     magicProof: (c, t) =>
       guardedFromSpell(c, t, encounterCombatant(e, t.id, ctx)).condition_immunities,
     pick: (d) => pick(d),
-    trial: !!ctx.trial,
     debtOf: (c) => (c.character === null ? null : (characterRef(ctx, c).state.debt ?? null)),
     wards: (c) => wardOf(c),
     sheetOf: (c) => {
@@ -1929,7 +1931,16 @@ function run(
     within: (t, feet) => placesWithin(t, feet),
     walksTo: (t, to, feet, along) => getsAway(t, to, feet, along),
     waysOf: (t, feet, harmless) => waysOf(t, feet, harmless),
-
+    trial: ctx.trial === true,
+    canHide: (c) => !seesHiding(c),
+    sharedStealth: (c, others) => stealthOf(c, others),
+    hides: (c, total) => hides(c, total),
+    grounded: (c) => onGround(ctx, c),
+    cantripsAt: (c, t) => cantripsAt(c, t).map(({ spell }) => spell),
+    castsAt: (c, t, spell) => {
+      const cantrip = cantripsAt(c, t).find((x) => x.spell.id === spell.id);
+      if (cantrip) castsCantrip(c, t, cantrip);
+    },
     canStrike: (c, t, line, thrown = false) => {
       if (ctx.empty_handed?.includes(c.id) && line.weapon) return false;
       if (outOfFight(ctx, t) || !canSee(e, ctx, c, t) || indifferent(c)) return false;
@@ -1950,6 +1961,23 @@ function run(
     },
     startAttacking: (c) => startAttacking(c),
     walks: (c) => speedOf(ctx, c, e),
+    standable: (at) =>
+      !wider.offMap(at) &&
+      !ctx.grid?.standBlocked({ ...at, altitude: 0 }, 1) &&
+      !e.map.blocked.some((p) => squareKey(p) === squareKey(at)) &&
+      ctx.grid?.ground?.({ ...at, altitude: 0 }, 1).bare !== true,
+    open: (a, b) => {
+      const walls = [...mapWalls(e)];
+      const terrain: Terrain = {
+        walls,
+        blocked: new Set(e.map.blocked.map(squareKey)),
+        difficult: new Set(),
+        ...(ctx.grid ? { grid: ctx.grid } : {}),
+      };
+      return !stepBlocked(terrain, { ...a, altitude: 0 }, { ...b, altitude: 0 }, 1);
+    },
+    cantTeleport: (c) => cantTeleport(c) || !!highest.deadened(c),
+    standBetween: settings.stand_between ?? "not_a_target",
     auraOf: (c) => paladinAuras().find(({ by }) => by === c)?.squares ?? null,
     fail: (why) => fail(why),
     sees: (c, t) => canSee(e, ctx, c, t),
@@ -2171,7 +2199,10 @@ function run(
    * nobody can teleport into a Forbiddance. `to`: `null` for another place altogether.
    */
   const leavesCage = (t: EncounterCombatant, to: AirPoint | null, label: string): boolean => {
-    if (subclasses.bound(t)) {
+    // Seal the Passage (Fallen Spire): not for what somebody else does to it.
+    const actor = "id" in action ? action.id : undefined;
+    const own = !actor || actor === t.id || alliesOf(e, actor, t);
+    if (subclasses.bound(t) || (own && subclasses.spire.seals(t, to))) {
       notes.push(message("subclass.bound", { name: t.name, label }));
       return false;
     }
@@ -3169,11 +3200,12 @@ function run(
     t: EncounterCombatant,
     to: AirPoint,
     feet: number,
-    along?: { why: string; path: readonly AirPoint[] },
+    along?: { why: string; path?: readonly AirPoint[] },
   ): void => {
     const how = { left: feet, fresh: true, spent: 0 };
-    const way = along
-      ? probe(() => planMove(e, ctx, t, { path: along.path }, how))
+    const path = along?.path;
+    const way = path
+      ? probe(() => planMove(e, ctx, t, { path }, how))
       : wayTo(t, to, feet);
     if (!way || !t.position) return;
     const from = { ...t.position };
@@ -3185,6 +3217,7 @@ function run(
     for (const [i, square] of way.path.entries()) {
       const at = { ...t.position, altitude: t.altitude };
       const last = i === way.path.length - 1;
+      if (!subclasses.spire.faces(t, at, square)) break;
       if (last) occupy(t, square);
       else putAt(t, square);
       entersSpaces(t, at);
@@ -3482,6 +3515,7 @@ function run(
     if (!to || !subclasses.hawk.fliesFor(x, t, c)) return false;
     subclasses.hawk.paysToFly(x);
     const from = { ...x.position };
+    if (!subclasses.spire.faces(x, { ...from, altitude: x.altitude }, to)) return false;
     if (from.x !== to.x || from.y !== to.y) {
       const entered = zoneOccupants();
       putAt(x, to);
@@ -7256,6 +7290,7 @@ function run(
     if (c.wronged) c.wronged = { now: [], before: c.wronged.now };
     subclasses.hawk.turnBegins(c);
     subclasses.ink.turnBegins();
+    subclasses.spire.turnBegins(c);
     subclasses.ledger.turnBegins(c);
     // Blink: "You return to the other plane at the start of your next turn".
     const jar = e.marks.some((m) => m.kind === "kept" && m.on === c.id && m.label === "Magic Jar");
@@ -7993,6 +8028,13 @@ function run(
   };
   const enemiesNear = (c: EncounterCombatant): EncounterCombatant[] => enemiesWithin5(e, ctx, c);
   /**
+   * Felt Through the Floor (Stillhand; our addition): "being unable to see a creature you have
+   * detected within 30 feet doesn't impose Disadvantage on your attack rolls against it or grant it
+   * Advantage on its attack rolls against you".
+   */
+  const feelsAt = (c: EncounterCombatant, t: EncounterCombatant): boolean =>
+    feelsThroughGround(e, ctx, c, t, true);
+  /**
    * SRD "Unseen Attackers and Targets": Disadvantage against a target the attacker can't see,
    * Advantage from one the target can't see (only with the caller's `grid`).
    */
@@ -8001,8 +8043,10 @@ function run(
     const unseen = (by: EncounterCombatant, who: EncounterCombatant) =>
       message("reason.cant_see", { name: by.name, target: who.name });
     const modes: ModeReason[] = [];
-    if (!seesSpace(e, ctx, c, t)) modes.push(modeReason("disadvantage", unseen(c, t)));
-    if (!seesSpace(e, ctx, t, c)) modes.push(modeReason("advantage", unseen(t, c)));
+    if (!seesSpace(e, ctx, c, t) && !feelsAt(c, t))
+      modes.push(modeReason("disadvantage", unseen(c, t)));
+    if (!seesSpace(e, ctx, t, c) && !feelsAt(t, c))
+      modes.push(modeReason("advantage", unseen(t, c)));
     return modes;
   };
   /**
@@ -8020,11 +8064,12 @@ function run(
   ): [Combatant, Combatant] => {
     const plain = (view: Combatant, by: EncounterCombatant, who: EncounterCombatant) => {
       const gone: string[] = [];
-      if (view.conditions.includes("invisible") && canSee(e, ctx, by, who)) gone.push("invisible");
+      if (view.conditions.includes("invisible") && (canSee(e, ctx, by, who) || feelsAt(by, who)))
+        gone.push("invisible");
       if (
-        settings.blindsight === "ignores_blinded" &&
         view.conditions.includes("blinded") &&
-        canSee(e, ctx, who, by)
+        ((settings.blindsight === "ignores_blinded" && canSee(e, ctx, who, by)) ||
+          feelsAt(who, by))
       ) {
         gone.push("blinded");
       }
@@ -8677,6 +8722,7 @@ function run(
     },
   ): AttackResult => {
     let t = announced;
+    const muffled = options.cunning?.includes("muffle") === true && c.hidden !== null;
     // What Were You Saying? (P38).
     if (conditionSays(ctx, c, "no_harm")) fail(message("refusal.no_harm", { name: c.name }));
     // At Their Word (P38).
@@ -9140,7 +9186,9 @@ function run(
     if (hit.peerless_skill) spendUse(c, "bardic-inspiration", "peerless_skill");
     if (options.brutal?.length) c.riders_used.push("brutal-strike");
     if (options.cunning?.includes("stealth_attack") && c.hidden !== null) c.sneaking = true;
-    else unhide(c, message("why.attack_roll"));
+    // Muffle (Stillhand): "if the attack reduces the target to 0 Hit Points while you are hidden, the
+    // attack doesn't reveal your position". That is known once its damage is dealt.
+    else if (!(muffled && hit.hit)) unhide(c, message("why.attack_roll"));
     useInspiration(c, hit.inspiration);
     if (help) e.helps = e.helps.filter((h) => h !== help);
     e.masteries = e.masteries.filter((m) => m !== vex && m !== sap && m !== studied);
@@ -9381,8 +9429,16 @@ function run(
     }
     const root = hit.hit && line && !hit.decoy ? subclasses.roots(c, t, line) : null;
     if (root && line) applyMastery(c, t, attacker, { ...line, mastery: root }, hit, true);
+    if (muffled && hit.hit && !options.cunning?.includes("stealth_attack") && standing(t))
+      unhide(c, message("why.attack_roll"));
     if (hit.hit) applyStrikes(c, t, attacker, options);
     own.done(hit);
+    if (hit.hit && !hit.decoy && hit.riders.includes("Sneak Attack")) {
+      const pointed = options.cunning?.includes("point") === true;
+      const dealt = hit.instances.reduce((sum, d) => sum + d.amount, 0);
+      if (pointed) subclasses.stillhand.points(c, t, dealt);
+      subclasses.stillhand.closes(c, t, pointed, dealt);
+    }
     return hit;
   };
   /** Whether `t` is marked by the Hunter's Mark of `c`. */
@@ -9560,7 +9616,8 @@ function run(
     // "the DC equals 8 plus your Dexterity modifier and Proficiency Bonus"
     const dc = 8 + attacker.modifiers.dex + attacker.proficiency_bonus;
     for (const effect of options.cunning ?? []) {
-      if (effect === "stealth_attack") continue; // `sneaking`: it is looked at as the turn ends
+      // `sneaking`: it is looked at as the turn ends. Point comes after all the others.
+      if (effect === "stealth_attack" || effect === "point") continue;
       // On a map the caller makes the move itself, right after the attack (our change).
       if (effect === "withdraw" && settings.positions === "required") {
         const feet = Math.floor(speedOf(ctx, c, e) / 2);
@@ -9579,8 +9636,8 @@ function run(
         continue;
       }
       if (effect === "trip") subclasses.tripsToo(c, t, dc);
-      // Poison, Daze and Knock Out: a Constitution save; Trip and Obscure: Dexterity.
-      const ability = ["poison", "daze", "knock_out"].includes(effect) ? "con" : "dex";
+      // Poison, Daze, Knock Out and Muffle: a Constitution save; Trip and Obscure: Dexterity.
+      const ability = ["poison", "daze", "knock_out", "muffle"].includes(effect) ? "con" : "dex";
       const save = rollSavingThrow(warded(c.id, t, encounterCombatant(e, t.id, ctx)), ability, dc, {
         rng,
         decide,
@@ -9597,7 +9654,8 @@ function run(
         }),
       );
       spendLegendaryResistance(t, save);
-      if (save.success) continue;
+      // A whisper is enough for the words of a spell, so nothing else changes in a fight.
+      if (save.success || effect === "muffle") continue;
       if (effect === "poison" && attacker.rules.includes("envenom_weapons")) {
         envenom(t, c, ENVENOM);
         if (outOfFight(ctx, t) || t.defeated) return;
@@ -9804,6 +9862,31 @@ function run(
       led.has(targets[i]?.id ?? "") ? { ...view, rules: [...view.rules, "evasion"] } : view,
     );
   };
+  /**
+   * Stand Between (Fallen Spire): when one of the targets has failed, who takes its place in the
+   * list, as the combatant that saves instead. Only once for each effect.
+   */
+  const standsBetween = (
+    targets: EncounterCombatant[],
+    viewed: (t: EncounterCombatant) => Combatant,
+    aimed: Omit<Aimed, "ability" | "dc" | "targets" | "failed">,
+  ) => {
+    let done = false;
+    const all = [...targets];
+    const failed: EncounterCombatant[] = [];
+    return (index: number, save: SaveResult): Combatant | null => {
+      const t = targets[index];
+      if (done || !t || ctx.trial) return null;
+      const { ability, dc } = save;
+      const x = subclasses.spire.intercepts(t, { ...aimed, ability, dc, targets: all, failed });
+      failed.push(t);
+      if (!x) return null;
+      done = true;
+      spendLegendaryResistance(t, save);
+      targets[index] = x;
+      return viewed(x);
+    };
+  };
   /** A saving throw effect used by `user` against targets, applied. */
   /** Brace (Spellwise), against anything but a spell: who is ready for this ability's save. */
   const braces = (c: EncounterCombatant, name: string, targets: readonly EncounterCombatant[]) => {
@@ -9825,25 +9908,33 @@ function run(
     const line = user.save_actions.find((a) => a.name === name);
     const relevant = line?.ability === "dex";
     preys = preysWith(c, name);
-    let r: SaveActionResult;
-    try {
-      const combatants = targets.map((t) =>
-        guarded(
-          c,
+    const viewed = (t: EncounterCombatant): Combatant =>
+      guarded(
+        c,
+        t,
+        eased(
+          line?.eased_by,
           t,
-          eased(
-            line?.eased_by,
-            t,
-            withCover(
-              encounterCombatant(e, t.id, ctx),
-              coverFor(c, t, cover?.[t.id], { area, relevant }),
-            ),
+          withCover(
+            encounterCombatant(e, t.id, ctx),
+            coverFor(c, t, cover?.[t.id], { area, relevant }),
           ),
         ),
       );
+    let r: SaveActionResult;
+    try {
+      const combatants = targets.map(viewed);
       const braced = braces(c, name, targets);
       const ready = combatants.map((x, i) => braced(targets[i] as EncounterCombatant, x));
-      r = useSaveAction(user, name, evading(targets, ready), { rng, decide });
+      const intercept = area
+        ? undefined
+        : standsBetween(targets, viewed, {
+            by: c,
+            label: name,
+            conditions: line?.effects?.flatMap(threatens) ?? line?.conditions ?? [],
+            hurts: !!line?.damage_parts.length,
+          });
+      r = useSaveAction(user, name, evading(targets, ready), { rng, decide, intercept });
     } catch (error) {
       if (error instanceof RangeError) fail(ruleReason(error));
       throw error;
@@ -9942,6 +10033,7 @@ function run(
       const last = step === steps[steps.length - 1];
       if (last && sweeps.stops && inside.length)
         fail(message("refusal.space", { taken: inside[0]?.name ?? "" }));
+      if (!subclasses.spire.faces(c, at, next)) break;
       const before = zoneOccupants();
       putAt(c, next);
       zoneEntries(before);
@@ -11295,6 +11387,8 @@ function run(
               enchanted: { by: c.id, spell: spell.id, level: options.slot_level ?? spell.level },
             };
       }
+      // Stand Between is for effects that target creatures, not for areas.
+      const singles = !options.area && !spell.mechanics?.area && !!spell.mechanics?.save;
       r = castSpell(mine, spell, views, {
         ...cast,
         ...(m?.wielded || m?.weapon_attack ? { damage_type: undefined } : {}),
@@ -11342,6 +11436,28 @@ function run(
         decoyFor: (index) => duplicateHit(c, targets[index] as EncounterCombatant),
         leapFrom,
         saveModesFor,
+        intercept: singles
+          ? standsBetween(
+              targets,
+              (t) => {
+                const covered = withCover(
+                  encounterCombatant(e, t.id, ctx),
+                  coverFor(c, t, undefined),
+                );
+                return seenThrough(c, t, caster, guarded(c, t, covered))[1];
+              },
+              {
+                by: c,
+                label: spell.name,
+                conditions: (m?.conditions ?? []).map((x) => x.condition),
+                hurts: !!m?.damage.length,
+                fits: (x) => {
+                  const type = creatureTypeOf(ctx, x).toLowerCase();
+                  return !m?.only_types || m.only_types.some((y) => y.toLowerCase() === type);
+                },
+              },
+            )
+          : undefined,
         succeed,
         nonmagical: brew?.nonmagical,
         not_a_spell: !!brew && !brew.spell && !brew.of_spell,
@@ -16117,6 +16233,110 @@ function run(
     if (effect) endEffect(effect, why);
     else notes.push(message("hide.ends", { name: c.name, why }));
   };
+  /**
+   * Who keeps `c` from hiding where it is: "behind Three-Quarters Cover or Total Cover … out of any
+   * enemy's line of sight" (SRD "Hide").
+   */
+  const seesHiding = (c: EncounterCombatant): EncounterCombatant | undefined => {
+    if (!c.position) return undefined;
+    const enemies = e.combatants.filter(
+      (x) => x.position && !x.defeated && !outOfFight(ctx, x) && !alliesOf(e, x.id, c),
+    );
+    // Whoever is Paralyzed or Stunned still sees. Someone Unconscious doesn't, but with nobody
+    // else about it still takes cover from them, or Heavily Obscured ground, to hide (p. 183).
+    const awake = enemies.filter((x) => !conditionsOf(ctx, x).has("unconscious"));
+    return (awake.length ? awake : enemies).find((x) => {
+      const cover = coverBetween(e, ctx, x, c).degree;
+      return cover !== "three_quarters" && cover !== "total" && seesSpace(e, ctx, x, c);
+    });
+  };
+  /**
+   * The Stealth check to hide: its total, or `null` when it fails. With `others` it is shared
+   * (Stillhand): if anyone would have Disadvantage on a check of its own, so has this one, and it
+   * can't use Reliable Talent.
+   */
+  const stealthOf = (
+    c: EncounterCombatant,
+    others: readonly EncounterCombatant[] = [],
+  ): number | null => {
+    const all = others.length ? [c, ...others] : [];
+    const slow = all.filter((x) => stealthHindered(encounterCombatant(e, x.id, ctx)));
+    const worst = slow.find((x) => x !== c);
+    const why = worst && message("reason.shares_check", { name: worst.name });
+    const modes = why ? [modeReason("disadvantage", why)] : [];
+    const how = [c, { skill: "stealth" }, 15, undefined, modes, slow.length > 0] as const;
+    const check = checkRoll(...how);
+    return check.success ? check.total : null;
+  };
+  const hides = (c: EncounterCombatant, total: number): void => {
+    applyTo(c, [{ type: "add_condition", condition: "invisible" }]);
+    addEffects(c, ["invisible"], {
+      source: c.id,
+      label: "Hidden",
+      concentration: false,
+      ends: null,
+    });
+    c.hidden = total;
+    notes.push(message("hide.hidden", { name: c.name, dc: total }));
+  };
+  type Cantrip = { spell: SpellDef; said: string; action?: string };
+  /**
+   * The cantrips that `c` could cast at `t` as part of something else (The Closed Hand): with a
+   * casting time of an action, and harmful to that one creature and to nobody else.
+   */
+  const cantripsAt = (c: EncounterCombatant, t: EncounterCombatant): Cantrip[] => {
+    const view = encounterCombatant(e, c.id, ctx);
+    if (view.no_spells || highest.deadened(c) || indifferent(c)) return [];
+    if (lastingSays(e, c.id, "befuddled") || lastingSays(e, c.id, "no_spells")) return [];
+    if (conditionSays(ctx, c, "no_harm") || rangeApart(ctx, c, t) === Number.POSITIVE_INFINITY)
+      return [];
+    const mute =
+      conditionSays(ctx, c, "no_verbal") ||
+      modifiersOn(e, c.id).some(({ modifier: m }) => m.no_verbal);
+    const known: { id: string; line?: ReturnType<typeof monsterSpells>[number] }[] =
+      c.character !== null
+        ? computePlaySheet(
+            characterRef(ctx, c).build,
+            characterRef(ctx, c).state,
+            ctx.catalog,
+          ).spells.map(({ id }) => ({ id }))
+        : monsterSpells(monsterDef(ctx, c))
+            .filter((x) => x.section === "actions" && x.per_day === null && !x.recharge)
+            .filter((x) => x.action_per_day === null)
+            .map((line) => ({ id: line.spell, line }));
+    return known.flatMap(({ id, line }) => {
+      const found = lookup(ctx.catalog.spells, id);
+      const m = found?.mechanics;
+      if (!found || !m || found.level !== 0 || found.item_power) return [];
+      if (castingEconomy(found) !== "action" || !hurts(found) || /^Self/i.test(found.range))
+        return [];
+      if (m.weapon_attack || m.area || m.zone || !(m.attack || m.save) || subclasses.stolenFrom(c, id))
+        return [];
+      const spell = asCastBy(ctx, c, found);
+      const said = line
+        ? lineComponents(c, line, spell)
+        : neededComponents(spell, view.rules, isWarlocks(characterRestSheet(c), id));
+      if (mute && /V/.test(said)) return [];
+      return reachesWith(c, t, spell) ? [{ spell, said, action: line?.action }] : [];
+    });
+  };
+  /** Whether a spell still gets from `c` to `t`: within its range, seen if it asks for that, and not behind Total Cover. */
+  const reachesWith = (c: EncounterCombatant, t: EncounterCombatant, spell: SpellDef): boolean =>
+    !!probe(() => {
+      checkSpellRange(c, spell, [t]);
+      return coverBetween(e, ctx, c, t).degree !== "total";
+    });
+  /** One of those, cast now: it can be stopped like any other spell. */
+  const castsCantrip = (c: EncounterCombatant, t: EncounterCombatant, cantrip: Cantrip): void => {
+    const { spell, said, action } = cantrip;
+    becauseOf(rng, c.id, spell.name, () => {
+      const still = (x: EncounterCombatant) => reachesWith(c, x, spell);
+      const stopped = spellStopped(c, spell, said, false, { action, aims: [t.id], still });
+      const aimed = stopped || !still(t) ? [] : spellPastSanctuary(c, spell, [t.id]);
+      if (!aimed.length || outOfFight(ctx, c)) castInVain(c, spell, said);
+      else castBy(c, { ...spell, components: said }, aimed, { spellcasting: action });
+    });
+  };
   const spellNamed = (name: string) =>
     Object.values(ctx.catalog.spells).find((x) => x.name === name);
   /** An ability check, noted: `check`, and the actions that are checks (Search, Study…). */
@@ -16126,6 +16346,7 @@ function run(
     dc: number | null,
     mode?: RollMode,
     more: readonly ModeReason[] = [],
+    unreliable = false,
   ): CheckResult => {
     const skill = "skill" in what ? what.skill : null;
     const own = encounterCombatant(e, c.id, ctx);
@@ -16164,6 +16385,7 @@ function run(
       decide,
       mode,
       modes: [...helpOnCheck(c, skill), ...more],
+      unreliable,
     });
     result = check;
     useInspiration(c, check.inspiration);
@@ -16578,6 +16800,7 @@ function run(
       if (e.round > 0) reorder(e, ctx);
       // Study Opponent (Spellwise): "When you roll Initiative", once everyone has.
       if (!ctx.trial) for (const id of ids) subclasses.studiesAtOnce(find(id));
+      for (const id of ids) subclasses.stillhand.signsFirst(find(id));
       break;
     }
     case "set_initiative": {
@@ -16799,6 +17022,11 @@ function run(
             break;
           }
         }
+        // A Threshold (Fallen Spire): it "stops before crossing".
+        if (!subclasses.spire.faces(c, at, square) || (i > 0 && !canMove(ctx, c, e))) {
+          notes.push(message("move.stops", { name: c.name, x: at.x, y: at.y }));
+          break;
+        }
         // Easily Stopped (P38): it "can't roll through Difficult Terrain", so its roll starts anew.
         const stopped = (steps[i] ?? 5) > 5 && !!traitWith(defOf(ctx, c), "easily_stopped");
         c.run = stopped
@@ -16853,6 +17081,7 @@ function run(
         }
       }
       if (!action.onward) subclasses.hawk.lands(c);
+      if (walked) subclasses.stillhand.treads(c);
       if (!released) c.moved += walked;
       if (walked && traitWith(defOf(ctx, c), "under_snow")) c.snowed = true;
       if (leapt) c.bounded = true;
@@ -16982,6 +17211,7 @@ function run(
           feet: Math.max(0, speed + c.extra_movement - c.moved),
         }),
       );
+      if (action.bonus_action) subclasses.stillhand.signals(c);
       break;
     }
     case "steed": {
@@ -17153,12 +17383,20 @@ function run(
     case "land":
       land(find(action.id));
       break;
+    case "face": {
+      // Before the step that a Threshold stands against (Fallen Spire), so that whoever it stops
+      // hasn't left anybody's reach yet.
+      const c = find(action.id);
+      if (c.position) subclasses.spire.faces(c, { ...c.position, altitude: c.altitude }, action.to);
+      break;
+    }
     case "disengage": {
       const c = find(action.id);
       takeAction(c, "Disengage", action.bonus_action);
       c.disengaged = true;
       if (action.bonus_action) stoops(c);
       notes.push(message("action.disengage", { name: c.name }));
+      if (action.bonus_action) subclasses.stillhand.signals(c);
       break;
     }
     case "dodge": {
@@ -18140,35 +18378,16 @@ function run(
     case "hide": {
       const c = find(action.id);
       if (c.hidden !== null) fail(message("refusal.already_hidden", { name: c.name }));
-      // "behind Three-Quarters Cover or Total Cover … out of any enemy's line of sight"
-      if (c.position && !action.obscured) {
-        const enemies = e.combatants.filter(
-          (x) => x.position && !x.defeated && !outOfFight(ctx, x) && !alliesOf(e, x.id, c),
-        );
-        // Whoever is Paralyzed or Stunned still sees. Someone Unconscious doesn't, but with nobody
-        // else about it still takes cover from them, or Heavily Obscured ground, to hide (p. 183).
-        const awake = enemies.filter((x) => !conditionsOf(ctx, x).has("unconscious"));
-        for (const x of awake.length ? awake : enemies) {
-          const cover = coverBetween(e, ctx, x, c).degree;
-          if (cover !== "three_quarters" && cover !== "total" && seesSpace(e, ctx, x, c)) {
-            fail(message("refusal.see_hiding_needs_three", { other: x.name, name: c.name }));
-          }
-        }
-      }
+      const seen = action.obscured ? undefined : seesHiding(c);
+      if (seen) fail(message("refusal.see_hiding_needs_three", { other: seen.name, name: c.name }));
       // Prowl: "At the end of this movement, the weretiger can take the Hide action" (P31).
       if (c.owed === "Hide") delete c.owed;
       else takeAction(c, "Hide", action.bonus_action);
-      const check = checkRoll(c, { skill: "stealth" }, 15);
-      if (!check.success) break;
-      applyTo(c, [{ type: "add_condition", condition: "invisible" }]);
-      addEffects(c, ["invisible"], {
-        source: c.id,
-        label: "Hidden",
-        concentration: false,
-        ends: null,
-      });
-      c.hidden = check.total;
-      notes.push(message("hide.hidden", { name: c.name, dc: check.total }));
+      const along = action.bonus_action ? subclasses.stillhand.vanishes(c) : null;
+      const total = stealthOf(c, along ? [along] : []);
+      if (total === null) break;
+      hides(c, total);
+      if (along) hides(along, total);
       break;
     }
     case "reveal": {
@@ -19422,6 +19641,8 @@ function run(
         subclasses.feature(c, t, f, action.amount, {
           ...(to ? { to } : {}),
           targets: (action.targets ?? []).map(find),
+          ...(action.line ? { line: action.line } : {}),
+          ...(action.area?.point ? { point: action.area.point } : {}),
         });
       }
       subclasses.strides(c, f);
@@ -19727,13 +19948,14 @@ function run(
             ).total
           : 0;
         const braced = braces(c, f.name, targets);
-        for (const x of targets) {
+        const viewed = (x: EncounterCombatant): Combatant => {
           const cover = f.area
             ? coverFor(c, x, undefined, { area: true, relevant: fs.ability === "dex" })
             : undefined;
-          const plain = guarded(c, x, withCover(encounterCombatant(e, x.id, ctx), cover));
-          const view = braced(x, plain);
-          const save = against({ by: c, what: fs.curse ? "curse" : "effect" }, () =>
+          return guarded(c, x, withCover(encounterCombatant(e, x.id, ctx), cover));
+        };
+        const rolls = (x: EncounterCombatant, view: Combatant): SaveResult =>
+          against({ by: c, what: fs.curse ? "curse" : "effect" }, () =>
             rollSavingThrow(view, fs.ability, fs.dc, {
               rng,
               decide,
@@ -19741,6 +19963,27 @@ function run(
               modes: [...(fs.curse ? witch.baleful(c) : []), ...subclasses.dazzles(c, x, f)],
             }),
           );
+        const aims = [...targets];
+        const label = f.name;
+        const intercept =
+          f.area || f.emanates
+            ? null
+            : standsBetween(aims, viewed, {
+                by: c,
+                label,
+                conditions: fs.conditions,
+                hurts: !!fs.damage,
+              });
+        for (const [i, aimed] of targets.entries()) {
+          let x = aimed;
+          let view = braced(x, viewed(x));
+          let save = rolls(x, view);
+          const other = save.success ? null : intercept?.(i, save);
+          if (other) {
+            x = aims[i] as EncounterCombatant;
+            view = other;
+            save = rolls(x, view);
+          }
           result = save;
           extendRage(c, x); // "Force an enemy to make a saving throw"
           const conditions = fs.conditions.filter((y) => !view.condition_immunities.includes(y));
@@ -20652,6 +20895,12 @@ function run(
     if (releasing.held && action.type === "cast") {
       if (!lookup(ctx.catalog.spells, action.spell)?.concentration) stopHolding(c, action.spell);
     }
+  }
+  if ("id" in action && typeof action.id === "string") {
+    const c = e.combatants.find((x) => x.id === action.id);
+    const reads =
+      action.type === "feature" && /:(read-the-ground|felt-through-the-floor)$/.test(action.feature);
+    if (c) subclasses.stillhand.acts(c, action.type, reads);
   }
   // A charge is a move "immediately before the hit": anything else in between ends it (P31).
   if ("id" in action && action.type !== "move") {
@@ -22002,6 +22251,27 @@ export function canSee(
   return within(senses.blindsight) || (!blinded && within(senses.truesight));
 }
 
+/** Whether it stands on solid ground: not in the air, and not in water (our addition). */
+export const onGround = (ctx: EncounterContext, c: EncounterCombatant): boolean =>
+  !!c.position && !c.altitude && !groundUnder(ctx, c)?.water;
+
+/**
+ * Whether `c` knows exactly where `t` is by its steps (Read the Ground of the Stillhand; our
+ * addition): within 30 feet. `fights`: only as Felt Through the Floor does, for attack rolls too.
+ */
+export function feelsThroughGround(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  t: EncounterCombatant,
+  fights = false,
+): boolean {
+  const senses = e.marks.find((m) => m.kind === "grounded" && m.by === c.id);
+  if (!senses || (fights && !senses.ends)) return false;
+  if (!e.marks.some((m) => m.kind === "felt" && m.by === c.id && m.on === t.id)) return false;
+  return onGround(ctx, c) && onGround(ctx, t) && rangeApart(ctx, c, t) <= 30;
+}
+
 /** Whether `c` could take a Reaction now: conscious, not Incapacitated, and with one left. */
 export function canReact(e: Encounter, ctx: EncounterContext, id: string): boolean {
   const c = e.combatants.find((x) => x.id === id);
@@ -22640,6 +22910,20 @@ export function moverOf(
     }
     return [];
   });
+  // A Threshold (Fallen Spire) that it has failed its save against.
+  barriers.push(
+    ...e.zones.flatMap((z) =>
+      z.threshold?.held.includes(c.id)
+        ? [
+            {
+              label: z.label,
+              stops: (a: AirPoint, b: AirPoint) =>
+                thresholdsAhead(e, c, size, a, b).some(({ zone }) => zone.id === z.id),
+            },
+          ]
+        : [],
+    ),
+  );
   const winds = e.zones.flatMap((z) => {
     const source = z.wind && z.by !== c.id && e.combatants.find((x) => x.id === z.by);
     const squares = source ? zoneArea(e, ctx, z) : null;

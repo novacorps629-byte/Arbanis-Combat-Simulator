@@ -29,6 +29,7 @@ import type { computePlaySheet } from "./play";
 import { bloodHawkSubclass } from "./subclasses-blood-hawk";
 import { type CantTools, cantSubclass } from "./subclasses-cant";
 import { duplicitySubclass } from "./subclasses-duplicity";
+import { type FallenSpireTools, fallenSpireSubclass } from "./subclasses-fallen-spire";
 import { fifthSubclasses } from "./subclasses-fifth";
 import { fourthSubclasses } from "./subclasses-fourth";
 import { type InkedDebtTools, inkedDebtSubclass } from "./subclasses-inked-debt";
@@ -37,6 +38,7 @@ import { type InquisitorTools, inquisitorSubclass } from "./subclasses-inquisito
 import { secondSubclasses } from "./subclasses-second";
 import { sorcererSubclasses } from "./subclasses-sorcerers";
 import { type SpellwiseTools, spellwiseSubclass } from "./subclasses-spellwise";
+import { type StillhandTools, stillhandSubclass } from "./subclasses-stillhand";
 import { thirdSubclasses } from "./subclasses-third";
 import { wardingSubclasses } from "./subclasses-wards";
 import { wildMagic } from "./wild-magic";
@@ -49,8 +51,10 @@ export interface SubclassTools
   extends HighestTools,
     SpellwiseTools,
     InquisitorTools,
+    StillhandTools,
     InkedDebtTools,
     CantTools,
+    FallenSpireTools,
     LedgerTools {
   /** A Bardic Inspiration die that was added to a roll is gone. */
   usedInspiration(c: C, rolled: number | null | undefined): void;
@@ -350,6 +354,8 @@ export function subclassFeatures(tools: SubclassTools) {
   const hawk = bloodHawkSubclass(tools, kit);
   const ink = inkedDebtSubclass(tools, kit);
   const cant = cantSubclass(tools, kit);
+  const spire = fallenSpireSubclass(tools, kit);
+  const stillhand = stillhandSubclass(tools, kit);
   const ledger = ledgerSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
@@ -779,6 +785,7 @@ export function subclassFeatures(tools: SubclassTools) {
   };
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
+    spire.settle();
     let changed = later.settle();
     if (ledger.settle()) changed = true;
     third.settle();
@@ -787,6 +794,7 @@ export function subclassFeatures(tools: SubclassTools) {
     duplicity.settle();
     spellwise.settle();
     cant.settle();
+    stillhand.settle();
     wild.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
@@ -853,8 +861,14 @@ export function subclassFeatures(tools: SubclassTools) {
     t: C,
     f: FeatureActionLine,
     amount: number | undefined,
-    more: { to?: AirPoint; targets: readonly C[] },
+    more: {
+      to?: AirPoint;
+      targets: readonly C[];
+      line?: { from: GridPoint; to: GridPoint };
+      point?: GridPoint;
+    },
   ): void => {
+    if (spire.feature(c, f, more)) return;
     if (ledger.feature(c, t, f, amount)) return;
     if (later.feature(c, t, f, amount, more) || third.feature(c, t, f, more)) return;
     if (fourth.feature(c, t, f, amount) || wards.feature(c, t, f, amount, more)) return;
@@ -862,6 +876,7 @@ export function subclassFeatures(tools: SubclassTools) {
     if (duplicity.feature(c, t, f, more) || spellwise.feature(c, t, f)) return;
     if (ink.feature(c, f)) return;
     if (cant.feature(c, t, f)) return;
+    if (stillhand.feature(c, f)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -1065,6 +1080,7 @@ export function subclassFeatures(tools: SubclassTools) {
       later.turnEnds(c);
       wild.turnEnds(c);
       ink.turnEnds(c);
+      spire.turnEnds(c);
     },
     saveModes: (c: C, t: C, spell: SpellDef): ModeReason[] => [
       ...third.saveModes(c, t, spell),
@@ -1095,6 +1111,8 @@ export function subclassFeatures(tools: SubclassTools) {
     rescues,
     settle,
     spendDie,
+    stillhand,
+    spire,
     turnStarts,
   };
 }

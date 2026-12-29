@@ -6045,6 +6045,49 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "face"
+            },
+            "id": {
+              "type": "string"
+            },
+            "to": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "altitude": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "to"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "disengage"
             },
             "force": {
@@ -7132,7 +7175,9 @@
                           "daze",
                           "knock_out",
                           "obscure",
-                          "stealth_attack"
+                          "stealth_attack",
+                          "point",
+                          "muffle"
                         ]
                       }
                     },
@@ -9419,7 +9464,9 @@
                   "daze",
                   "knock_out",
                   "obscure",
-                  "stealth_attack"
+                  "stealth_attack",
+                  "point",
+                  "muffle"
                 ]
               }
             },
@@ -9515,6 +9562,56 @@
               "required": [
                 "x",
                 "y"
+              ],
+              "additionalProperties": false
+            },
+            "line": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "y": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                },
+                "to": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "y": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "from",
+                "to"
               ],
               "additionalProperties": false
             },
@@ -12119,7 +12216,9 @@
                   "daze",
                   "knock_out",
                   "obscure",
-                  "stealth_attack"
+                  "stealth_attack",
+                  "point",
+                  "muffle"
                 ]
               }
             },

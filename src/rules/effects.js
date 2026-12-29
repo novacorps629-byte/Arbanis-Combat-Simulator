@@ -859,6 +859,18 @@ function wisePart(state, c) {
     },
   };
 }
+/** What a Stillhand goes by: whom it feels by their steps, and whether it can still close the hand. */
+function filePart(state, c) {
+  const { rules } = viewOf(state, c.id);
+  if (!rules.includes('hand_signal')) return {};
+  return {
+    file: {
+      feels: state.encounter.combatants.filter((x) => engine.feelsThroughGround(state.encounter, context(state), c, x, true)).map(({ id }) => id),
+      senses: state.encounter.marks.some(({ kind, by }) => kind === 'grounded' && by === c.id),
+      closes: (poolOf(state, c, 'rogue:closed-hand')?.left ?? 0) > 0,
+    },
+  };
+}
 /** The marks of a Barbarian of the Inked Debt, and whether one of them can still be spent on more than Blood this turn. */
 function debtPart(state, c) {
   const { rules, proficiency_bonus: most } = viewOf(state, c.id);
@@ -905,6 +917,7 @@ function martialPart(state, c) {
     ...feyPart(state, c),
     ...wisePart(state, c),
     ...debtPart(state, c),
+    ...filePart(state, c),
     // A Warrior of the Elements, whose strikes can be of any element.
     attuned: viewOf(state, c.id).rules.includes('elemental_attunement'),
   };

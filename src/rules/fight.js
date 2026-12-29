@@ -1103,10 +1103,10 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     }
     return [
       ...(ways ? ways.map((way) => {
-        // Evade (Spellwise): the square to go to.
-        const [, x, y] = /^(?:out|to):(\d+),(\d+)$/.exec(way.id) ?? [];
+        // Evade (Spellwise) and the moves of an Inked Debt: the square to go to.
+        const [, x, y] = /^(?:out|to|go):(\d+),(\d+)$/.exec(way.id) ?? [];
         const to = x && squareName({ x: Number(x), y: Number(y) });
-        return { ...option(`use:${way.id}`, `Yes, with ${to ? `Evade to ${to}` : way.label}: ${asks}`, way.id), ...(to ? { to } : {}) };
+        return { ...option(`use:${way.id}`, `Yes, with ${to ? way.label.replace(/\d+,\d+$/, to) : way.label}: ${asks}`, way.id), ...(to ? { to } : {}) };
       }) : [option('use', `Yes: ${asks}`, true)]),
       option('decline', `No: ${asks}`, false),
     ];

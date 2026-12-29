@@ -1235,3 +1235,14 @@ The tests are in `test/rules/inquisitor.rules.js` and `test/ai/inquisitor.rules.
 - `schemas/`: regenerated.
 
 The tests are in `test/rules/blood-hawk.rules.js` and `test/ai/blood-hawk.rules.js`, outside the engine.
+
+## The Path of the Inked Debt, a Barbarian subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-inked-debt.ts`** (new) has most of it. `subclasses.ts` passes it on as `ink`, and `src/models/content.ts` has its rule names.
+- **The marks** are `inked` in a character's state (`src/models/state.ts`), set by the play action `set_inked`. `src/services/play.ts` keeps them to the Proficiency Bonus, and clears them when the Rage ends (not with Unpaid Debts) and on a Long Rest. The note `inked` in `src/rules/rng.ts` is for the log.
+- **What gives a mark**: `hit` is told of every attack roll that hits. `bySave` in `src/services/encounter.ts` goes round every place where damage comes from an effect with a saving throw, and `src/services/monster-effects.ts` has it for the monsters' own.
+- **`waysOf`** in `src/services/encounter.ts` lists the places that somebody can walk to, each with its cost and its path. `getsAway` can be told the path and the reason.
+- **Iron** is the mark `ironed` on a combatant. `halves` takes half off a weapon's hit or a spell attack's.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/inked-debt.rules.js` and `test/ai/inked-debt.rules.js`, outside the engine.

@@ -251,6 +251,7 @@ import {
   subclassFeatures,
   superiorityOf,
 } from "./subclasses";
+import type { Way } from "./subclasses-inked-debt";
 import {
   canTurnPsychic,
   isWarlocks,
@@ -1642,6 +1643,7 @@ function run(
     feetApart: (a, b) => feetApart(ctx, a, b),
     rangeApart: (a, b) => rangeApart(ctx, a, b),
     applyTo: (c, actions) => applyTo(c, actions),
+    bySave: (by, t, label, what) => bySave(by, t, label, what),
     play: (c, action) => play(c, action),
     addEffects: (t, conditions, opts) => addEffects(t, conditions, opts),
     addModifiers: (t, by, label, list, on) => addModifiers(t, by, label, list, on),
@@ -1775,10 +1777,12 @@ function run(
       notes.push(targetNote(`${label}: ${t.name}`, { ...hit, conditions: [] }));
       const was = damager;
       damager = by ?? null;
-      dealtBy(by?.id ?? "", spellNamed(label), () =>
-        applyTo(
-          t,
-          hit.actions.filter((a) => a.type !== "add_condition"),
+      bySave(by, t, label, () =>
+        dealtBy(by?.id ?? "", spellNamed(label), () =>
+          applyTo(
+            t,
+            hit.actions.filter((a) => a.type !== "add_condition"),
+          ),
         ),
       );
       damager = was;
@@ -1901,7 +1905,9 @@ function run(
     arcane: ctx.settings?.arcane ?? [],
     notArcane: ctx.settings?.not_arcane ?? [],
     within: (t, feet) => placesWithin(t, feet),
-    walksTo: (t, to, feet) => getsAway(t, to, feet),
+    walksTo: (t, to, feet, along) => getsAway(t, to, feet, along),
+    waysOf: (t, feet, harmless) => waysOf(t, feet, harmless),
+
     canStrike: (c, t, line, thrown = false) => {
       if (ctx.empty_handed?.includes(c.id) && line.weapon) return false;
       if (outOfFight(ctx, t) || !canSee(e, ctx, c, t) || indifferent(c)) return false;
@@ -3041,14 +3047,67 @@ function run(
     const away = (p: AirPoint) => Math.hypot(p.x - x, p.y - y);
     return out.sort((a, b) => away(a) - away(b));
   };
+  /**
+   * The same with what each place costs and the way there, for whoever moves outside its own turn or
+   * its own movement (the Inked Debt). A Frightened creature doesn't go closer to what it fears.
+   * `harmless`: not through an area that hurts it.
+   */
+  const waysOf = (t: EncounterCombatant, feet: number, harmless = false): Way[] => {
+    if (!t.position || t.rides || feet < 5 || !canMove(ctx, t, e)) return [];
+    const from = t.position;
+    const burns = new Set<string>();
+    if (harmless)
+      for (const z of e.zones)
+        if ((z.save || z.damage.length || z.starts) && !z.unaffected.includes(t.id))
+          for (const sq of zoneSquares(z) ?? []) burns.add(sq);
+    const size = spaceOf(ctx, t);
+    const safe = (at: GridPoint): boolean => {
+      for (let dx = 0; dx < size; dx++)
+        for (let dy = 0; dy < size; dy++) if (burns.has(`${at.x + dx},${at.y + dy}`)) return false;
+      return true;
+    };
+    const fits = (at: AirPoint) => !wider.offMap(at) && !fearedBy(e, ctx, t, at);
+    if (t.altitude) {
+      return placesWithin(t, feet).flatMap((at) => {
+        const path = straightPath(from, at).map((p) => ({ ...p, altitude: t.altitude }));
+        const cost = probe(() => wayTo(t, at, feet))?.steps.reduce((a, b) => a + b, 0);
+        return cost !== undefined && fits(at) && path.every(safe) ? [{ at, cost, path }] : [];
+      });
+    }
+    const found = reachable(terrainOf(e, ctx, t), from, { size, maxCost: feet });
+    return [...found.values()]
+      .filter(({ point }) => fits(point) && wider.isFree(t, point))
+      .map(({ point, cost }) => {
+        const path: AirPoint[] = [];
+        for (let at = point; squareKey(at) !== squareKey(from); ) {
+          path.unshift({ x: at.x, y: at.y });
+          at = found.get(squareKey(at))?.from ?? from;
+        }
+        return { at: { ...point }, cost, path };
+      })
+      .filter(({ path }) => path.every(safe))
+      .sort((a, b) => a.cost - b.cost || a.at.y - b.at.y || a.at.x - b.at.x);
+  };
   /** Who has moved out of a spell's way while it was cast (Evade). */
   const evaded = new Set<string>();
-  /** Moves it there, with all that the way brings except Opportunity Attacks (Evade). */
-  const getsAway = (t: EncounterCombatant, to: AirPoint, feet: number): void => {
-    const way = wayTo(t, to, feet);
+  /**
+   * Moves it there, with all that the way brings except Opportunity Attacks (Evade). `along`: the way
+   * it takes, for something else than Evade.
+   */
+  const getsAway = (
+    t: EncounterCombatant,
+    to: AirPoint,
+    feet: number,
+    along?: { why: string; path: readonly AirPoint[] },
+  ): void => {
+    const how = { left: feet, fresh: true, spent: 0 };
+    const way = along
+      ? probe(() => planMove(e, ctx, t, { path: along.path }, how))
+      : wayTo(t, to, feet);
     if (!way || !t.position) return;
     const from = { ...t.position };
-    evaded.add(t.id);
+    const why = along?.why ?? "Evade";
+    if (!along) evaded.add(t.id);
     const steps = new Map<string, number>();
     let before = zoneOccupants();
     const crawls = conditionsOf(ctx, t).has("prone");
@@ -3066,7 +3125,7 @@ function run(
       const fell = !crawls && conditionsOf(ctx, t).has("prone");
       if (!last && (fell || outOfFight(ctx, t) || !canMove(ctx, t, e))) break;
     }
-    rng.note?.({ kind: "teleports", by: t.id, dice: [], from, to: t.position, why: "Evade" });
+    rng.note?.({ kind: "teleports", by: t.id, dice: [], from, to: t.position, why });
     zoneMoveDamage(t, steps);
     notice(t);
   };
@@ -3542,7 +3601,10 @@ function run(
     before: beforeReactions,
     thwarts: witch.thwarts,
     dooms: witch.dooms,
-    attacked: witch.attacked,
+    attacked: (attacker: Combatant, target: Combatant, how: { hit: boolean; melee: boolean }) => {
+      witch.attacked(attacker, target, how);
+      if (how.hit && attacker.id && target.id) subclasses.ink.hit(attacker.id, target.id);
+    },
     undoes: witch.undoes,
     rescues: witch.rescues,
     saved: (roller: Combatant, success: boolean, against: readonly string[]) => {
@@ -4369,7 +4431,7 @@ function run(
     notes.push(message("cunning.envenomed", { name: t.name, dealt: dealtMsg(instances) }));
     const before = damager;
     damager = by ?? null;
-    applyTo(t, [{ type: "damage", instances }]);
+    bySave(by, t, "Envenom Weapons", () => applyTo(t, [{ type: "damage", instances }]));
     damager = before;
   };
   /** Its levels in Rogue. */
@@ -4463,8 +4525,10 @@ function run(
         notes.push(message("effect.turn_damage", hits));
         const before = damager;
         damager = by ?? null;
-        dealtBy(effect.source ?? "", spellNamed(effect.label), () =>
-          applyTo(c, [{ type: "damage", instances }]),
+        bySave(by, c, effect.label, () =>
+          dealtBy(effect.source ?? "", spellNamed(effect.label), () =>
+            applyTo(c, [{ type: "damage", instances }]),
+          ),
         );
         damager = before;
       }
@@ -6211,7 +6275,11 @@ function run(
     const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
     const told = { label: m.label, name: t.name, dealt: dealtMsg(instances) };
     notes.push(message("effect.turn_damage", told));
-    dealtBy(m.by, spellNamed(m.label), () => applyTo(t, [{ type: "damage", instances }]));
+    const deals = () =>
+      dealtBy(m.by, spellNamed(m.label), () => applyTo(t, [{ type: "damage", instances }]));
+    // Acid Arrow needs no save.
+    if (m.kind === "corroding") deals();
+    else bySave(damager, t, m.label, deals);
     damager = by;
   };
   /** Count down effects, mastery effects, marks and zones that end at the start or end of `c`'s turn. */
@@ -6431,7 +6499,7 @@ function run(
       z.saved.push(t.id);
       spendLegendaryResistance(t, hit.save);
       notes.push(targetNote(t.name, hit));
-      applyZone(z, t, hit.actions);
+      bySave(caster, t, z.label, () => applyZone(z, t, hit.actions));
       hexed(caster, t, hit.actions);
       if (z.pool !== undefined) {
         const { defenses } = encounterCombatant(e, t.id, ctx);
@@ -6574,7 +6642,10 @@ function run(
         const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
         const told = { label: z.label, name: c.name, dealt: dealtMsg(instances) };
         notes.push(message("effect.turn_damage", told));
-        applyZone(z, c, [{ type: "damage", instances }]);
+        // Hunger of Hadar has a save as well, at the end of the turn.
+        const deals = () => applyZone(z, c, [{ type: "damage", instances }]);
+        if (z.save) bySave(by, c, z.label, deals);
+        else deals();
         if (by) hexed(by, c, []);
       });
     }
@@ -7024,7 +7095,10 @@ function run(
       const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
       const told = { label: m.label, name: c.name, dealt: dealtMsg(instances) };
       notes.push(message("effect.turn_damage", told));
-      dealtBy(m.by, spellNamed(m.label), () => applyTo(c, [{ type: "damage", instances }]));
+      const from = e.combatants.find((x) => x.id === m.by);
+      bySave(from, c, m.label, () =>
+        dealtBy(m.by, spellNamed(m.label), () => applyTo(c, [{ type: "damage", instances }])),
+      );
       if (outOfFight(ctx, c)) continue;
       const { ability, dc } = m.repeat_save;
       const save = against(spellSource(m.by, m.label), () =>
@@ -7079,6 +7153,7 @@ function run(
     starting = c.id;
     if (c.wronged) c.wronged = { now: [], before: c.wronged.now };
     subclasses.hawk.turnBegins(c);
+    subclasses.ink.turnBegins();
     // Blink: "You return to the other plane at the start of your next turn".
     const jar = e.marks.some((m) => m.kind === "kept" && m.on === c.id && m.label === "Magic Jar");
     if (c.away && c.away.by === c.id && !jar) comeBack(c, false);
@@ -7243,7 +7318,8 @@ function run(
       const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
       const told = { label: effect.label, name: c.name, dealt: dealtMsg(instances) };
       notes.push(message("effect.turn_damage", told));
-      applyTo(c, [{ type: "damage", instances }]);
+      const from = e.combatants.find((x) => x.id === effect.source);
+      bySave(from, c, effect.label, () => applyTo(c, [{ type: "damage", instances }]));
     }
     const def = c.expended.length ? statBlockOf(ctx, c) : null;
     if (def) {
@@ -9043,6 +9119,7 @@ function run(
         if (!save.success) instances = instances.map((d) => ({ ...d, amount: 2 * d.amount }));
       }
       if (flown) instances = subclasses.hawk.softens(t, instances);
+      instances = subclasses.ink.halves(c, instances);
       // Uncanny Dodge: the target's reaction once it knows it's hit.
       const dodge = reactionThatHalves(t, c);
       const hits = { name: c.name, target: t.name, attack: hit.attack, roll: rollMsg };
@@ -11185,6 +11262,16 @@ function run(
       );
       r = { ...r, targets: parried };
     }
+    // Iron (Inked Debt; our addition): only the first hit.
+    if (spell.mechanics?.attack) {
+      const weaker = r.targets.map((hit) => {
+        if (!hit.attack?.hit) return hit;
+        const instances = subclasses.ink.halves(c, hit.instances);
+        const actions = hit.actions.map((a) => (a.type === "damage" ? { ...a, instances } : a));
+        return { ...hit, instances, actions };
+      });
+      r = { ...r, targets: weaker };
+    }
     // Beguiling Defenses (Archfey Patron; our addition): any attack roll.
     if (spell.mechanics?.attack) {
       const halved = r.targets.map((hit) => {
@@ -11317,14 +11404,17 @@ function run(
             : a,
         );
         const drained = m?.drains ? drainedBy(t, actions) : 0;
-        hunts(c, t, () =>
-          byIt(() =>
-            applyTo(
-              t,
-              actions.filter((a) => !(a.type === "add_condition" && needed.has(a.condition))),
+        const deals = () =>
+          hunts(c, t, () =>
+            byIt(() =>
+              applyTo(
+                t,
+                actions.filter((a) => !(a.type === "add_condition" && needed.has(a.condition))),
+              ),
             ),
-          ),
-        );
+          );
+        if (hit.save) bySave(caster === c.id ? c : null, t, spell.name, deals);
+        else deals();
         for (const a of actions) {
           // "While Charmed, the creature has the Incapacitated condition" (Hypnotic Pattern).
           const first = a.type === "add_condition" ? needed.get(a.condition) : undefined;
@@ -14084,6 +14174,19 @@ function run(
       damager = was;
     }
   };
+  /** Damage that comes with a saving throw, or from what one was made against (Inked Debts). */
+  const bySave = (
+    by: EncounterCombatant | null | undefined,
+    t: EncounterCombatant,
+    label: string,
+    what: () => void,
+  ): void => {
+    const was = { ...t.taken?.types };
+    what();
+    const now = t.taken?.types ?? {};
+    if (by && Object.keys(now).some((type) => (now[type] ?? 0) > (was[type] ?? 0)))
+      subclasses.ink.harmed(by, t, label);
+  };
   /** Damage it takes, kept for what a whole turn's damage leads to (P31). */
   const hurt = (
     c: EncounterCombatant,
@@ -14460,7 +14563,9 @@ function run(
     // maintain Concentration, so the save that this damage calls for has it already.
     const first = failed && !instead.length ? effects.filter(distracts) : [];
     if (first.length) special.apply(c, t, first, { ...known, taken: {}, dropped: false });
-    const { taken, dropped } = measured(t, () => applyTo(t, actions));
+    const { taken, dropped } = measured(t, () =>
+      bySave(c, t, label, () => applyTo(t, actions)),
+    );
     const cause = { ...known, taken, dropped };
     if (instead.length) special.apply(c, t, instead, cause);
     else if (failed) {

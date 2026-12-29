@@ -824,6 +824,8 @@ export const SpellMarkSchema = z.object({
     "weakened",
     // The Blood Hawk: `by` has taken a hit of `on`'s, and has Advantage against them (Answer in Kind).
     "answers",
+    // The Inked Debt: the next hit of `on` deals half damage (Iron).
+    "ironed",
   ]),
   /** The spells that `on` has cast since it is `weakened`, by name. */
   spells: z.array(z.string()).optional(),

@@ -1247,6 +1247,43 @@ The tests are in `test/rules/blood-hawk.rules.js` and `test/ai/blood-hawk.rules.
 
 The tests are in `test/rules/inked-debt.rules.js` and `test/ai/inked-debt.rules.js`, outside the engine.
 
+## The College of the Cant, a Bard subclass of Allen's own (29 December 2026)
+
+- **`src/services/verses.ts`** (new): a planted verse is a `verse` on its carrier, and is cast as a power of an item that isn't there (`planted-verse`), with the Bard's numbers. `items.ts` adds it to what a creature carries, and a power can have a `modifier`.
+- **`src/services/subclasses-cant.ts`** (new) has the rest. `subclasses.ts` passes it on as `cant`, and `src/models/content.ts` has its rule names.
+- **Actions**: `plant` and `lift_lines`, both only before a fight. `cast` has `spoken_by`, for whoever says the line of an Earworm.
+- **`cast` in `src/services/encounter.ts`**: a verse is a spell cast with a slot for its carrier's turn, or for the Bard's when the Bard sets off an Earworm. Rage, silence and Counterspell stop it. `released` on a combatant keeps the Bard's numbers for as long as the spell lasts. Shield, Counterspell and Feather Fall can come from a verse (`verseSpell`), and Dispel Magic can end one.
+- **Strong Delivery** is `delivery` in `src/rules/casting.ts`: it goes on the first damage or healing roll, for everyone who shares it.
+- **Lifted Lines** is asked in `spellStopped`, after Counterspell's place. It uses `isArcane` of the Spellwise.
+- New: the mark `listens`, and `verse`, `released` and `lifted` on a combatant. `schemas/`: regenerated.
+
+The tests are in `test/rules/college-of-the-cant.rules.js` and `test/ai/college-of-the-cant.rules.js`, outside the engine.
+
+## The Oath of the Fallen Spire, a Paladin subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-fallen-spire.ts`** (new) has most of it. `subclasses.ts` passes it on as `spire`, and `src/models/content.ts` has its rule names. `src/index.ts` exports `thresholdsAhead`, `feetToLine`, `gridLines` and `ringLines` for the simulator's movement.
+- **A Threshold** is a zone with `threshold` (its lines, its DC, who has passed and who is held) and no squares. It ends with its paladin's Incapacitated condition (`settle`).
+- **The action `face`** makes the save and asks for The Guard's Blow before a step that would cross. The engine's own moves (the move loop, Evade, Into the Wind, sweeps) ask the same way.
+- **Seal the Passage** goes with `leavesCage`, for teleports by the creature or its own side.
+- **Stand Between**: `Intercept` in `src/rules/casting.ts` is asked after a failed save, in spells with one target, save actions and class features. The engine setting `stand_between` says whether the paladin may be a target too.
+- **Last of the Guard**: `guard_spent` on a combatant keeps the additional Reaction apart from the usual one. The additional one is spent first.
+- `schemas/` and the list of exports in `tests/__snapshots__/api.test.ts.snap`: regenerated.
+
+The tests are in `test/rules/fallen-spire.rules.js` and `test/ai/fallen-spire.rules.js`, outside the engine.
+
+## The Stillhand, a Rogue subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-stillhand.ts`** (new) has most of it. `subclasses.ts` passes it on as `stillhand`, and `src/models/content.ts` has its rule names.
+- **Signals.** Whoever is signalled is asked what it does: `go:x,y`, `attack:<name>`, `cast:<cantrip>` or `hide`. A move goes through `getsAway`, which Evade uses too and which is now told the reason, so nobody gets an Opportunity Attack.
+- **Hiding.** The Hide action is now made of `seesHiding` (who keeps it from hiding), `stealthOf` (the check) and `hides`. A shared check has Disadvantage and no Reliable Talent (`unreliable` in `rollAbilityCheck`) if anyone in it would have Disadvantage (`stealthHindered`).
+- **Point and Muffle** are Cunning Strikes. Point comes after the others. With Muffle, a hidden attacker is revealed only once the damage is dealt, and not when the target drops.
+- **The Closed Hand** comes after an attack that dealt Sneak Attack damage. `cantripsAt` lists the cantrips that harm that one creature, and `castsCantrip` casts one: a Counterspell, an Interrupting Strike and Sanctuary can still stop it.
+- **First Sign** comes right after Initiative is rolled, as Study Opponent does.
+- **Read the Ground**: the marks `grounded` (it is feeling the ground) and `felt` (who has walked there). `feelsThroughGround` is exported. With Felt Through the Floor, `sightModes` and `seenThrough` leave out what not seeing each other does to attack rolls.
+- `src/messages/en.ts`: `refusal.no_silent_strikes`, `refusal.not_on_ground`, `refusal.reads_ground`, `reason.shares_check`, and Muffle in `cunning.save`. `schemas/`: regenerated.
+
+The tests are in `test/rules/stillhand.rules.js` and `test/ai/stillhand.rules.js`, outside the engine.
+
 ## The Lampbearer, a Ranger subclass of Allen's own (29 December 2026)
 
 - **`src/services/subclasses-lampbearer.ts`** (new) has most of it. `subclasses.ts` passes it on as `lamp`, and `src/models/content.ts` has its rule names and the feature `kindle_lamp`.

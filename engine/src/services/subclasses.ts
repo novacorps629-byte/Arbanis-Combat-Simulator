@@ -27,7 +27,9 @@ import { type AttackLine, type FeatureActionLine, isUnarmed } from "../rules/she
 import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
 import { bloodHawkSubclass } from "./subclasses-blood-hawk";
+import { type CantTools, cantSubclass } from "./subclasses-cant";
 import { duplicitySubclass } from "./subclasses-duplicity";
+import { type FallenSpireTools, fallenSpireSubclass } from "./subclasses-fallen-spire";
 import { fifthSubclasses } from "./subclasses-fifth";
 import { fourthSubclasses } from "./subclasses-fourth";
 import { type InkedDebtTools, inkedDebtSubclass } from "./subclasses-inked-debt";
@@ -36,6 +38,7 @@ import { type LampTools, lampbearerSubclass } from "./subclasses-lampbearer";
 import { secondSubclasses } from "./subclasses-second";
 import { sorcererSubclasses } from "./subclasses-sorcerers";
 import { type SpellwiseTools, spellwiseSubclass } from "./subclasses-spellwise";
+import { type StillhandTools, stillhandSubclass } from "./subclasses-stillhand";
 import { thirdSubclasses } from "./subclasses-third";
 import { wardingSubclasses } from "./subclasses-wards";
 import { wildMagic } from "./wild-magic";
@@ -48,8 +51,13 @@ export interface SubclassTools
   extends HighestTools,
     SpellwiseTools,
     InquisitorTools,
+    StillhandTools,
     InkedDebtTools,
+    CantTools,
+    FallenSpireTools,
     LampTools {
+  /** A Bardic Inspiration die that was added to a roll is gone. */
+  usedInspiration(c: C, rolled: number | null | undefined): void;
   /** Everyone, from the creature whose turn it is. */
   inTurnOrder(): C[];
   /** Whose spells the settings call arcane, and whose not. */
@@ -345,6 +353,9 @@ export function subclassFeatures(tools: SubclassTools) {
   const inquisitor = inquisitorSubclass(tools, kit);
   const hawk = bloodHawkSubclass(tools, kit);
   const ink = inkedDebtSubclass(tools, kit);
+  const cant = cantSubclass(tools, kit);
+  const spire = fallenSpireSubclass(tools, kit);
+  const stillhand = stillhandSubclass(tools, kit);
   const lamp = lampbearerSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
@@ -781,12 +792,15 @@ export function subclassFeatures(tools: SubclassTools) {
   };
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
+    spire.settle();
     const changed = later.settle();
     third.settle();
     fourth.settle();
     fifth.settle();
     duplicity.settle();
     spellwise.settle();
+    cant.settle();
+    stillhand.settle();
     wild.settle();
     lamp.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
@@ -854,13 +868,22 @@ export function subclassFeatures(tools: SubclassTools) {
     t: C,
     f: FeatureActionLine,
     amount: number | undefined,
-    more: { to?: AirPoint; targets: readonly C[] },
+    more: {
+      to?: AirPoint;
+      targets: readonly C[];
+      line?: { from: GridPoint; to: GridPoint };
+      point?: GridPoint;
+    },
   ): void => {
+    if (spire.feature(c, f, more)) return;
     if (later.feature(c, t, f, amount, more) || third.feature(c, t, f, more)) return;
     if (fourth.feature(c, t, f, amount) || wards.feature(c, t, f, amount, more)) return;
     if (sorcerers.feature(c, f, amount, more) || fifth.feature(c, t, f)) return;
     if (duplicity.feature(c, t, f, more) || spellwise.feature(c, t, f)) return;
-    if (ink.feature(c, f) || lamp.feature(c, f)) return;
+    if (ink.feature(c, f)) return;
+    if (cant.feature(c, t, f)) return;
+    if (stillhand.feature(c, f)) return;
+    if (lamp.feature(c, f)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -1064,6 +1087,7 @@ export function subclassFeatures(tools: SubclassTools) {
       later.turnEnds(c);
       wild.turnEnds(c);
       ink.turnEnds(c);
+      spire.turnEnds(c);
       lamp.turnEnds(c);
     },
     saveModes: (c: C, t: C, spell: SpellDef): ModeReason[] => [
@@ -1086,6 +1110,7 @@ export function subclassFeatures(tools: SubclassTools) {
     feature,
     guard,
     hawk,
+    cant,
     hovers,
     ink,
     lamp,
@@ -1094,6 +1119,8 @@ export function subclassFeatures(tools: SubclassTools) {
     rescues,
     settle,
     spendDie,
+    stillhand,
+    spire,
     turnStarts,
   };
 }

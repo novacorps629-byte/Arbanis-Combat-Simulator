@@ -383,7 +383,7 @@ export function credit(events, before, after) {
       if (mark) event.by = mark.by;
     } else if (event.type === 'zone-added') {
       const zone = after.zones.find(({ id }) => id === event.zone);
-      if (zone) Object.assign(event, { by: zone.by }, zone.obscures ? { obscures: zone.obscures } : {});
+      if (zone) Object.assign(event, { by: zone.by }, zone.obscures ? { obscures: zone.obscures } : {}, zone.threshold ? { lines: zone.threshold.lines } : {});
     } else if (event.type === 'attack') {
       const guards = before.marks
         .filter(({ kind, on, modifier }) => kind === 'modifier' && on === event.target && modifier.ac)
@@ -493,7 +493,7 @@ function openingEvent(action, changes, nameOf, owed) {
   }
   // What its bearer does with a lamp is told by a note of its own.
   if (type === 'lamp' && action.does !== 'smother') return null;
-  if (['attack', 'batter', 'sever', 'effects', 'use', 'land', 'next_turn', 'place', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
+  if (['attack', 'batter', 'sever', 'effects', 'use', 'land', 'face', 'next_turn', 'place', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
   const does = causeOf(action, nameOf);
   const item = type === 'cast' && action.item !== undefined ? nameOf('item', action.item) : undefined;
   return {

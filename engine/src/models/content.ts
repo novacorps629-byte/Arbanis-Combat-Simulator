@@ -634,6 +634,22 @@ export const FEATURE_RULES = [
   "no_debt_outrun",
   "goats_iron_service",
   "unpaid_debts",
+  // The College of the Cant, Allen's own Bard subclass.
+  "planted_verse",
+  "lifted_lines",
+  "earworm",
+  // The Oath of the Fallen Spire, Allen's own Paladin subclass.
+  "guards_blow",
+  "stand_between",
+  "last_of_the_guard",
+  // The Stillhand, Allen's own Rogue subclass.
+  "quiet_file",
+  "hand_signal",
+  "read_the_ground",
+  "silent_strikes",
+  "first_sign",
+  "felt_through_the_floor",
+  "the_closed_hand",
   // The Lampbearer, Allen's own Ranger subclass.
   "kept_lamp",
   "come_to_the_light",
@@ -798,6 +814,8 @@ export type Charm = (typeof CHARMS)[number];
 export const SUBCLASS_FEATURES = [
   "know_your_enemy",
   "study_opponent",
+  "ear_in_every_room",
+  "read_the_ground",
   "evasive_footwork",
   "feinting_attack",
   "lunging_attack",
@@ -842,6 +860,10 @@ export const SUBCLASS_FEATURES = [
   "command_beast",
   "beast_strikes",
   "the_reckoning",
+  "hold_the_threshold",
+  "close_the_ring",
+  "last_of_the_guard",
+  "every_door_is_yours",
   "kindle_lamp",
 ] as const;
 

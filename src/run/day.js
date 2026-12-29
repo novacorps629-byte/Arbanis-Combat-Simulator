@@ -35,7 +35,7 @@ function playDay(plan, content, seed, tactics, watch) {
     const ids = idsIn(setup);
     const sides = setup.sides.map((s) => ({
       ...s,
-      members: s.members.map((m) => ({ ...m, id: ids.get(m) })).filter(({ id }) => s.name !== side || !fallen.includes(id)),
+      members: s.members.map((m) => ({ ...m, id: ids.get(m), ...(party[ids.get(m)]?.kept ? { kept: party[ids.get(m)].kept } : {}) })).filter(({ id }) => s.name !== side || !fallen.includes(id)),
     }));
     const carried = Object.assign({}, ...Object.entries(party).map(([id, { state, familiars }]) => ({ [id]: state, ...familiars })));
     const { state, events } = playFight({ ...setup, sides }, content, partSeed, plan.settings, carried, tactics, (now) => watch(now, i + 1));

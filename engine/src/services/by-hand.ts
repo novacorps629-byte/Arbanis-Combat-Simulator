@@ -434,6 +434,10 @@ export function strikeDice(
     if (cunning.includes("stealth_attack") && !sheet.rules.includes("supreme_sneak")) {
       fail(message("refusal.no_supreme_sneak", { name }));
     }
+    const silent = cunning.some((x) => x === "point" || x === "muffle");
+    if (silent && !sheet.rules.includes("silent_strikes")) {
+      fail(message("refusal.no_silent_strikes", { name }));
+    }
     const devious = cunning.filter((x) => DEVIOUS.includes(x));
     if (devious.length && !sheet.rules.includes("devious_strikes")) {
       fail(message("refusal.devious_strikes", { name }));

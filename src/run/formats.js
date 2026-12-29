@@ -247,6 +247,8 @@ const madeCharacter = group(
   { species: id, background: id, subclass: id, wants: listOf(id), gear: table(itemName, number({ min: 0, max: 1000, whole: true })) },
 );
 
+const planted = group({ to: id, spell: id }, { level: number({ min: 1, max: 3, whole: true }) });
+
 const setupFormat = group(
   {
     id,
@@ -267,6 +269,11 @@ const setupFormat = group(
                 // has a form, such as "owl", and is a Celestial, Fey (unless said) or Fiend. A witch's
                 // has a form too, such as "cat". `called` is its own name.
                 familiar: group({}, { at: square, profile: id, form: id, called: text, type: oneOf('celestial', 'fey', 'fiend') }),
+                // For a Bard of the College of the Cant: the verses it plants and who carries them (without
+                // this the computer picks, and [] is none), the spells it has lifted, and an Earworm.
+                verses: listOf(planted),
+                lifted: listOf(id),
+                earworm: planted,
               },
             ),
             { min: 1 },

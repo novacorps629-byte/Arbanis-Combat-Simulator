@@ -515,6 +515,7 @@ export {
   inShadow,
   isUnderwater,
   isUnnoticed,
+  feelsThroughGround,
   isVoiceless,
   isWeaponAttack,
   jumpLimit,
@@ -582,6 +583,12 @@ export {
 } from "./services/previews";
 export { refusalCode } from "./services/refusals";
 export { BORROWED, borrowedDice, superiorityOf } from "./services/subclasses";
+export {
+  feetToLine,
+  gridLines,
+  ringLines,
+  thresholdsAhead,
+} from "./services/subclasses-fallen-spire";
 export { isWarlocks } from "./services/subclasses-fifth";
 export { celestialResilience } from "./services/subclasses-fourth";
 export { brewDose } from "./services/witchcraft";

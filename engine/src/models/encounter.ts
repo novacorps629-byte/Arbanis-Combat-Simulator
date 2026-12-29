@@ -62,6 +62,19 @@ const SummonedSchema = z.object({
   chain_master: z.object({ speed: z.enum(["fly", "swim"]) }).optional(),
 });
 
+/** A spell planted in a line of verse (College of the Cant; our addition). */
+const VerseSchema = z.object({
+  /** The bard. */
+  by: z.string(),
+  spell: z.string(),
+  level: z.int().min(1).max(3),
+  ability: z.enum(ABILITIES),
+  save_dc: z.int(),
+  attack_bonus: z.int(),
+  modifier: z.int(),
+  earworm: z.boolean().optional(),
+});
+
 export const EncounterCombatantSchema = z.object({
   id,
   name: z.string(),
@@ -340,6 +353,8 @@ export const EncounterCombatantSchema = z.object({
   nest_spent: z.boolean().optional(),
   nest_holds: z.boolean().optional(),
   reacted_before: z.boolean().optional(),
+  /** Never Relieved (Fallen Spire): its additional Reaction is spent. */
+  guard_spent: z.boolean().optional(),
   /** It is under the snow, as long as there is any where it is. */
   snowed: z.boolean().optional(),
   /** The spells that it has been a target of, for whoever is wary of them. */
@@ -382,6 +397,15 @@ export const EncounterCombatantSchema = z.object({
       modifier: z.int(),
     })
     .optional(),
+  /**
+   * A verse that a Bard of the College of the Cant planted with it, with that bard's numbers. An
+   * `earworm` was planted without its knowing, and somebody else's words release it.
+   */
+  verse: VerseSchema.optional(),
+  /** The verse it released last, while that spell lasts. */
+  released: VerseSchema.optional(),
+  /** The spells that it has learnt from others (Lifted Lines; College of the Cant). */
+  lifted: z.array(z.string()).optional(),
   /** What its reaction still has to do: move somewhere (Whirlwind of Sand), by the ability's name. */
   owed: z.string().optional(),
   // Our additions, for the martial classes (P21).
@@ -706,6 +730,9 @@ export const CUNNING_STRIKES = [
   "obscure",
   // The Thief's Supreme Sneak (our addition).
   "stealth_attack",
+  // The Stillhand's Silent Strikes (our addition).
+  "point",
+  "muffle",
 ] as const;
 export type CunningStrike = (typeof CUNNING_STRIKES)[number];
 export const CUNNING_STRIKE_DICE: Readonly<Record<CunningStrike, number>> = {
@@ -716,6 +743,8 @@ export const CUNNING_STRIKE_DICE: Readonly<Record<CunningStrike, number>> = {
   knock_out: 6,
   obscure: 3,
   stealth_attack: 1,
+  point: 2,
+  muffle: 1,
 };
 
 /**
@@ -754,6 +783,9 @@ export const SpellMarkSchema = z.object({
     // Our additions: `by` always knows where `on` is (Mind Spike); a phantasm of `by`'s hurts `on`
     // on each of `by`'s turns (Phantasmal Force); and `on` takes `damage` when this ends (Acid Arrow).
     "tracked",
+    // The Stillhand: `by` reads the ground, and has felt `on` walk on it.
+    "grounded",
+    "felt",
     "phantasm",
     "corroding",
     "dazed",
@@ -826,6 +858,8 @@ export const SpellMarkSchema = z.object({
     "answers",
     // The Inked Debt: the next hit of `on` deals half damage (Iron).
     "ironed",
+    // The College of the Cant: `by` hears what its carrier `on` hears (An Ear in Every Room).
+    "listens",
   ]),
   /** The spells that `on` has cast since it is `weakened`, by name. */
   spells: z.array(z.string()).optional(),
@@ -1002,6 +1036,24 @@ export const ZoneSchema = z.object({
   // the pieces of a wall that can be broken, whose lines `segments` has too.
   level: z.int().optional(),
   opaque: z.boolean().optional(),
+  /**
+   * A Threshold (Fallen Spire): the grid lines it lies on, who can cross it since a save, and who
+   * can't until the start of its next turn. It stops nothing but that, so `segments` has none of it.
+   */
+  threshold: z
+    .object({
+      ring: z.boolean(),
+      lines: z.array(
+        z.object({
+          from: z.object({ x: z.int(), y: z.int() }),
+          to: z.object({ x: z.int(), y: z.int() }),
+        }),
+      ),
+      dc: z.int(),
+      passed: z.array(z.string()).default([]),
+      held: z.array(z.string()).default([]),
+    })
+    .optional(),
   /** An illusion of its caster, who can cast from there (Invoke Duplicity; P53). */
   double: z.object({ altitude: z.int() }).optional(),
   /** An image that stops the sight of everyone but `unaffected`, and the check to see through it. */
@@ -1351,6 +1403,8 @@ export const EncounterSettingsSchema = z
     redirect: z.enum(["before_roll", "after_hit"]).optional(),
     /** Whether who could cast Counterspell is told which spell it is ("unknown" when left out; our addition). */
     counterspell: z.enum(["unknown", "known"]).optional(),
+    /** Whether Stand Between works when its paladin is a target too: never, or while not `affected` yet (ours). */
+    stand_between: z.enum(["not_a_target", "not_affected"]).optional(),
     /** Whether Dispel Magic ends a spell on its target alone, as when left out, or everywhere (our addition). */
     dispel: z.enum(["target", "everywhere"]).optional(),
     /**
@@ -1765,6 +1819,8 @@ const CastActionSchema = z.object({
   item: z.string().optional(),
   power: z.string().optional(),
   charges: n.min(0).optional(),
+  /** Who speaks the trigger line of the Earworm that is released (College of the Cant). */
+  spoken_by: z.string().optional(),
   /** The word of a Command; our addition. */
   word: z.string().optional(),
   // P22: the ability and the effect picked (Enhance Ability, Bestow Curse), the creature types a
@@ -2083,6 +2139,12 @@ export const EncounterActionSchema = z
     z.object({ type: z.literal("shift"), force, id: z.string(), form: z.string().nullable() }),
     /** It comes down from a leap that was cut short, or from a High Jump (our addition). */
     z.object({ type: z.literal("land"), id: z.string() }),
+    /** It is about to step there, over a Threshold (Fallen Spire; our addition). */
+    z.object({
+      type: z.literal("face"),
+      id: z.string(),
+      to: z.object({ x: z.int(), y: z.int(), altitude: z.int().optional() }),
+    }),
     /** The Disengage action: its movement doesn't provoke Opportunity Attacks this turn. */
     z.object({
       type: z.literal("disengage"),
@@ -2211,6 +2273,17 @@ export const EncounterActionSchema = z
       spell: z.string(),
       level: n.min(0).max(9),
     }),
+    /** Before a fight: a Bard plants a verse with an ally, or an Earworm with somebody else. */
+    z.object({
+      type: z.literal("plant"),
+      id: z.string(),
+      target: z.string(),
+      spell: z.string(),
+      level: n.min(1).max(3),
+      earworm: z.boolean().optional(),
+    }),
+    /** Before a fight: the spells that a Bard has lifted from others by then (Lifted Lines). */
+    z.object({ type: z.literal("lift_lines"), id: z.string(), spells: z.array(z.string()) }),
     /**
      * Use a carried item on itself or a creature within 5 feet (our addition): a potion or a
      * Goodberry as a Bonus Action, a Healer's Kit with the Utilize action.
@@ -2412,6 +2485,8 @@ export const EncounterActionSchema = z
       amount: n.min(1).optional(),
       /** Where it takes someone, or the middle of a spell it moves (P53; our addition). */
       to: z.object({ x: half, y: half, altitude: n.min(0).optional() }).optional(),
+      /** The straight line of a Threshold, from corner to corner (Fallen Spire; our addition). */
+      line: z.object({ from: square, to: square }).optional(),
       /** The spell slot level a slot exchange expends or creates (Font of Magic). */
       level: n.min(1).max(9).optional(),
       /** The square a feature's Cone or Line is aimed toward (Breath Weapon; our addition). */

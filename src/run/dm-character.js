@@ -39,6 +39,7 @@
 //                                is 6. The balance of a closed account: { "balance": 12 }, in Hit Points.
 //                                Leave it out once it is paid or worked off
 //     foretold                   Portent dice left, and others like them: [4, 17]
+//     inkedMarks                 marks of the Path of the Inked Debt, which stay from level 14 until a Long Rest
 //
 // This file only works on data. It doesn't read files, print or use the clock.
 
@@ -66,7 +67,7 @@ const ITEM_KEYS = new Set(['item', 'count', 'worn', 'attuned', 'chargesLeft']);
 const EXPECT_KEYS = new Set(['maxHp', 'ac', 'initiative', 'speed', 'spellSaveDc', 'spellAttack']);
 const NOW_KEYS = new Set([
   'hp', 'tempHp', 'exhaustion', 'isStable', 'isDead', 'inspiration', 'deathSaves',
-  'slots', 'pactSlots', 'hitDice', 'uses', 'conditions', 'concentration', 'lasting', 'foretold', 'openWound', 'debt',
+  'slots', 'pactSlots', 'hitDice', 'uses', 'conditions', 'concentration', 'lasting', 'foretold', 'openWound', 'debt', 'inkedMarks',
 ]);
 const DEATH_SAVE_KEYS = new Set(['successes', 'failures']);
 const LASTING_KEYS = new Set(['spell', 'level', 'rolled']);
@@ -1185,6 +1186,9 @@ export function readSheet(sheet, content) {
         problems.push('"now.foretold" must be a list of d20 rolls from 1 to 20.');
       }
     }
+    if (nowIn.inkedMarks !== undefined && (!isInt(nowIn.inkedMarks) || nowIn.inkedMarks < 0 || nowIn.inkedMarks > 6)) {
+      problems.push('"now.inkedMarks" must be a whole number from 0 to 6.');
+    }
     if (nowIn.debt !== undefined && !isDebt(nowIn.debt)) {
       problems.push('"now.debt" must be a loan, such as { "loan": "blow" }, or a balance, such as { "balance": 12 }.');
     }
@@ -1911,6 +1915,7 @@ export function readSheet(sheet, content) {
     if (Array.isArray(nowIn.foretold) && nowIn.foretold.every((d) => isInt(d) && d >= 1 && d <= 20)) {
       state = engine.parseState({ ...state, foretold: [...nowIn.foretold] });
     }
+    if (isInt(nowIn.inkedMarks) && nowIn.inkedMarks > 0 && nowIn.inkedMarks <= 6) state = engine.parseState({ ...state, inked: nowIn.inkedMarks });
     if (isDebt(nowIn.debt)) {
       const { balance, loan: kind, saved } = nowIn.debt;
       state = engine.parseState({ ...state, debt: balance ? { balance } : { loan: { kind, die: 6, called: true, ...(saved ? { saved } : {}) } } });
@@ -2052,6 +2057,7 @@ export function sheetNow(build, state, catalog) {
     concentration: p.concentration ?? null,
     lasting,
     ...(state.foretold !== undefined ? { foretold: [...state.foretold] } : {}),
+    ...(state.inked ? { inkedMarks: state.inked } : {}),
     ...(state.debt?.balance ? { debt: { balance: state.debt.balance } }
       : state.debt?.loan ? { debt: { loan: state.debt.loan.kind, ...(state.debt.loan.saved ? { saved: state.debt.loan.saved } : {}) } } : {}),
     ...(state.open_wound ? { openWound: { ...state.open_wound } } : {}),
@@ -2179,6 +2185,9 @@ export function tellChanges(before, after) {
   for (const [k, x] of aLast) {
     if (!bLast.has(k)) changes.push(`Spell active: ${x.spell} (level ${x.level}).`);
   }
+
+  // Marks of the Inked Debt
+  if ((b.inkedMarks ?? 0) !== (a.inkedMarks ?? 0)) changes.push(`Inked Debt marks: ${a.inkedMarks ?? 0}, was ${b.inkedMarks ?? 0}.`);
 
   // Foretold dice
   if (b.foretold !== undefined || a.foretold !== undefined) {

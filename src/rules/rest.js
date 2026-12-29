@@ -41,6 +41,9 @@ export function afterFight(state, side) {
     // Falling to 0 Hit Points is what makes someone Unconscious, so that one stays.
     const down = now.hp.current === 0;
     out[id] = { build, state: { ...structuredClone(now), concentration: null, shape: null, inventory: now.inventory.map(({ away: _, gnawed: __, ...item }) => item), conditions: now.conditions.filter((x) => down && x === 'unconscious') } };
+    // What is planted waits for the next fight, and so does what was lifted (College of the Cant).
+    const { verse, lifted } = members.find((c) => c.id === id);
+    if (verse || lifted) out[id].kept = { ...(verse ? { verse } : {}), ...(lifted ? { lifted } : {}) };
     const familiars = members.filter(({ summon }) => summon?.by === id).map((c) => [c.id, { daily_used: { ...c.daily_used } }]);
     if (familiars.length) out[id].familiars = Object.fromEntries(familiars);
   }

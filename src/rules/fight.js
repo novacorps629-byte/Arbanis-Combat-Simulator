@@ -23,6 +23,7 @@ import { addTask, answer, answerRefusal, ask, carryOn, doNext, lookAfter, questi
 import { fromDouble, onlyFromDouble } from './double.js';
 import { addFeature, addMore, inAttacks, recoverable, swiftly, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful, vinePoints } from './more-options.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
+import { addEarworms, plantVerses } from './verses.js';
 import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.js';
 import { addFromAfar, addHighest } from './highest-options.js';
 import { BOIL_OVER } from './cauldron.js';
@@ -153,9 +154,10 @@ export function createFight(setup, content, seed, changes = {}, carried = {}, { 
   const uses = setup.sides.flatMap(({ members }) => members.map(({ use }) => use));
   const count = {};
   const keepers = [];
+  const members = [];
   for (const side of setup.sides) {
     state.learnt[side.name] = {};
-    for (const { use, at, carry = {}, profile = side.profile, id: given, familiar, lair } of side.members) {
+    for (const { use, at, carry = {}, profile = side.profile, id: given, familiar, lair, verses, lifted, earworm, kept } of side.members) {
       count[use] = (count[use] ?? 0) + 1;
       const several = uses.filter((x) => x === use).length > 1;
       // In a later fight of a day, everyone keeps the id they had when others aren't there any more.
@@ -177,6 +179,7 @@ export function createFight(setup, content, seed, changes = {}, carried = {}, { 
       setUp(state, { type: 'place', id, ...parseSquare(at) });
       if (profile !== undefined) state.profiles[id] = profile;
       if (build) keepers.push({ id, familiar });
+      members.push({ id, verses, lifted, earworm, kept });
     }
   }
   // Once everyone has a place, so that a familiar doesn't take someone else's.
@@ -211,6 +214,14 @@ export function createFight(setup, content, seed, changes = {}, carried = {}, { 
   }));
   const prepared = setup.sides.flatMap(({ name }) => prepare(state, name, byHand));
   prepared.push(...storeSpells(state));
+  plantVerses(state, members, byHand, (action) => {
+    // Whoever hears an Earworm doesn't know what it is, and spends nothing to resist it.
+    for (let next = action; next; next = state.encounter.pending && { type: 'decide', use: false }) {
+      const done = run(state, next);
+      keep(state, done);
+      prepared.push(...done.events);
+    }
+  });
   const events = [
     {
       type: 'fight',
@@ -699,6 +710,7 @@ function redraw(state) {
 function itemNamed(state, { id: who, power }, id) {
   const { catalog } = around(state);
   const item = who && memberOf(state, who) && inventoryOf(state, who).find((x) => x.id === id)?.item;
+  if (id === 'planted-verse') return 'Planted Verse';
   const name = (catalog.magic_items[item ?? id] ?? catalog.gear[item ?? id])?.name ?? id;
   const used = power && itemPowers(state, who).find((x) => x.instance.id === id && x.power.id === power);
   return used?.toggle ? `${name} (${used.power.name} ${used.on ? 'off' : 'on'})` : name;
@@ -761,7 +773,7 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element', 'damage_type'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'loan', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'multiattack', 'replaces', 'in_attack', 'from_double'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'loan', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'spoken_by', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'multiattack', 'replaces', 'in_attack', 'from_double'],
   again: ['spell', 'area', 'target', 'word', 'condition', 'form'],
   recover: [],
   end_zone: ['zone'],
@@ -840,7 +852,10 @@ function refusal(state, action) {
   if (action.type === 'next_turn') return null;
   if (action.type === 'decide') return 'There is nothing to choose.';
   if (!Object.hasOwn(ALLOWED, action.type)) return `"${action.type}" isn't something a creature can do here.`;
-  const who = whoDecides(state);
+  const turn = whoDecides(state);
+  // The line of an Earworm: whose turn it is says it, and the carrier casts.
+  const blurts = action.type === 'cast' && action.spoken_by === turn && memberOf(state, action.id)?.verse?.earworm;
+  const who = blurts ? action.id : turn;
   if (action.id !== who) return `It's ${memberOf(state, who).name}'s turn.`;
   const allowed = ALLOWED[action.type];
   for (const key of Object.keys(action)) {
@@ -1104,10 +1119,10 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     }
     return [
       ...(ways ? ways.map((way) => {
-        // Evade (Spellwise): the square to go to.
-        const [, x, y] = /^(?:out|to):(\d+),(\d+)$/.exec(way.id) ?? [];
+        // Evade (Spellwise) and the moves of an Inked Debt: the square to go to.
+        const [, x, y] = /^(?:out|to|go):(\d+),(\d+)$/.exec(way.id) ?? [];
         const to = x && squareName({ x: Number(x), y: Number(y) });
-        return { ...option(`use:${way.id}`, `Yes, with ${to ? `Evade to ${to}` : way.label}: ${asks}`, way.id), ...(to ? { to } : {}) };
+        return { ...option(`use:${way.id}`, `Yes, with ${to ? way.label.replace(/\d+,\d+$/, to) : way.label}: ${asks}`, way.id), ...(to ? { to } : {}) };
       }) : [option('use', `Yes: ${asks}`, true)]),
       option('decline', `No: ${asks}`, false),
     ];
@@ -1220,6 +1235,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     const steps = me.fleet && !canPay.bonus_action ? listed.features.filter(({ action }) => action.feature.endsWith(':step-of-the-wind')) : [];
     for (const entry of [...payable(listed.features), ...steps]) addFeature(state, me, entry, { add, canAimAt });
     addMore(state, me, { add, canPay });
+    addEarworms(state, me, { add });
     addDoors(state, me, { add, canPay });
     addLifts(state, me, { add, canPay });
     addBatters(state, me, { add, canPay });

@@ -26,6 +26,7 @@ import { bloodHawkSteps } from './blood-hawk.js';
 import { inkedDebtSteps } from './inked-debt.js';
 import { cantSteps } from './cant.js';
 import { spellwiseSteps } from './spellwise.js';
+import { wyrmguardSteps } from './wyrmguard.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
 import { wildSteps } from './wild.js';
 import { monsterSteps } from './monsters.js';
@@ -333,6 +334,7 @@ function takeTurn(state, scene, ahead) {
       ...bloodHawkSteps(scene, known),
       ...inkedDebtSteps(scene, known),
       ...spellwiseSteps(scene, known),
+      ...wyrmguardSteps(scene, known),
       ...cantSteps(scene, known),
       ...holySteps(scene, { options: others, wants, unsafe }),
       ...arcaneSteps(scene, { options: others, elsewhere: mainBest, wants }),

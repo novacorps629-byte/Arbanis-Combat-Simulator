@@ -332,6 +332,11 @@ const clear = (state, me, at) => Math.min(60, ...others(state, me, { ally: false
   const { position: { x: left, y: top } } = spaceOf(state, x.id);
   return 5 * Math.max(Math.abs(at.x - left), Math.abs(at.y - top));
 }));
+/** Whoever is on the hook of a Wyrmguard. */
+const onHook = (state, me) => {
+  const hook = state.encounter.effects.find(({ source, condition }) => source === me.id && condition === 'hooked');
+  return hook && state.encounter.combatants.find(({ id }) => id === hook.target);
+};
 /** Whether someone stands in the square area, `side` squares wide, that starts at a point. */
 const touches = (at, side, { position: { x, y }, size }) => x < at.x + side && x + size > at.x && y < at.y + side && y + size > at.y;
 /** What a Wild Magic Surge has left going on for someone. */
@@ -341,6 +346,26 @@ export const beastOf = (state, me) => state.encounter.combatants.find((x) => x.s
 export const heeds = (state, beast) => state.encounter.marks.find(({ kind, on }) => kind === 'heeding' && on === beast.id)?.word;
 
 const SECOND = {
+  // The Wyrmguard. Its chain is 30 feet long until Ground It.
+  throw_hook({ state, me, sheet, entry, offer }) {
+    if (me.attacks_left > 0 && me.features_used.includes('wyrmhook-thrown')) return;
+    const chain = sheet.rules.includes('ground_it') ? 60 : 30;
+    for (const x of others(state, me, { ally: false })) {
+      if (x.position && feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= chain) offer({ target: x.id }, { label: `${entry.label} at ${x.name}`, target: x.id });
+    }
+  },
+  haul({ state, me, entry, offer }) {
+    const x = onHook(state, me);
+    if (x) offer({}, { label: `${entry.label}: pull ${x.name} closer` });
+  },
+  haul_down({ state, me, entry, offer }) {
+    const x = onHook(state, me);
+    if (x?.altitude > 0) offer({}, { label: `${entry.label}: pull ${x.name} straight down` });
+  },
+  let_go({ state, me, entry, offer }) {
+    const x = onHook(state, me);
+    if (x) offer({}, { label: `${entry.label} in ${x.name}` });
+  },
   the_reckoning({ state, me, sheet, offer }) {
     if (!sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':rage'))) return;
     const near = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 30;

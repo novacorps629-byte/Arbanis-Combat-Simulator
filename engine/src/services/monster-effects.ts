@@ -158,7 +158,7 @@ export interface MonsterTools {
     t: C,
     by: string,
     label: string,
-    list: readonly { modifier: Modifier; ends: EffectEnd | null }[],
+    list: readonly { modifier: Modifier; ends: EffectEnd | null; tied?: boolean }[],
     concentration: boolean,
   ): void;
   endEffect(effect: EncounterEffect, why: Message): void;

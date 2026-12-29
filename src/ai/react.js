@@ -16,6 +16,7 @@ import { inquisitorAnswer } from './inquisitor.js';
 import { legendaryAnswer, putsBack } from './legendary.js';
 import { martialAnswer } from './martial.js';
 import { spellwiseAnswer } from './spellwise.js';
+import { wyrmguardAnswer } from './wyrmguard.js';
 import { wildAnswer } from './wild.js';
 import { dangerAt, failChance, hitChance, price, shareLost, wanted, worth, worthOn, returns } from './score.js';
 
@@ -33,7 +34,7 @@ export function answerFor(scene, options, ahead = false) {
   const debt = inkedDebtAnswer(scene, ways);
   if (debt !== undefined) return debt ?? no;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
-  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, inquisitorAnswer, bloodHawkAnswer, cantAnswer, arcaneAnswer, bardWarlockAnswer]) {
+  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, wyrmguardAnswer, inquisitorAnswer, bloodHawkAnswer, cantAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);
     if (own !== undefined) return own ?? no;
   }

@@ -342,6 +342,8 @@ export interface DecisionAbout {
   readonly level?: number;
   /** Whom that spell is about to affect, as declared (Spellwise; our addition). */
   readonly aims?: readonly string[];
+  /** Whom it is about to hurt, and how much each (Hold the Line; our addition). */
+  readonly hurts?: readonly { readonly id: string; readonly amount: number }[];
   /** What the rest of a hit should do on average (our addition). */
   readonly expects?: number;
   /** The conditions a failed save would bring (our addition, P34). */

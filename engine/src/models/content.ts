@@ -615,6 +615,12 @@ export const FEATURE_RULES = [
   "interrupting_strike",
   "unraveling_technique",
   "complete_mastery",
+  // The Wyrmguard, Allen's own Fighter subclass.
+  "find_the_gap",
+  "ground_it",
+  "hold_the_line",
+  "eyes_on_me",
+  "everyone_kills_it",
   // The Inquisitor, Allen's own Wizard subclass.
   "containment_specialist",
   "investigative_counterspell",
@@ -797,6 +803,10 @@ export type Charm = (typeof CHARMS)[number];
 export const SUBCLASS_FEATURES = [
   "know_your_enemy",
   "study_opponent",
+  "throw_hook",
+  "haul",
+  "haul_down",
+  "let_go",
   "ear_in_every_room",
   "evasive_footwork",
   "feinting_attack",
@@ -1933,6 +1943,8 @@ export const ModifierSchema = z.object({
   speed_times: z.number().positive().optional(),
   /** Its Speed is 0 (the end of Haste). */
   speed_zero: z.boolean().optional(),
+  /** It can't fly any higher than this altitude, and not at all with 0 (Ground It; our addition). */
+  ceiling: z.number().int().min(0).optional(),
   /** The Temporary Hit Points that came with it are lost when it ends (Vigor Broth; P35, ours). */
   lends_temp_hp: z.boolean().optional(),
   /** One more action on each of its turns, only for these (Haste). Attack is one attack. */

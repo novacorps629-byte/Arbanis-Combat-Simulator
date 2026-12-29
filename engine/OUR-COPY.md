@@ -1258,3 +1258,15 @@ The tests are in `test/rules/inked-debt.rules.js` and `test/ai/inked-debt.rules.
 - New: the mark `listens`, and `verse`, `released` and `lifted` on a combatant. `schemas/`: regenerated.
 
 The tests are in `test/rules/college-of-the-cant.rules.js` and `test/ai/college-of-the-cant.rules.js`, outside the engine.
+
+## The Wyrmguard, a Fighter subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-wyrmguard.ts`** (new) has all of it. `subclasses.ts` calls it at the same moments as its own subclasses, and `src/models/content.ts` has its rule names and `throw_hook`, `haul`, `haul_down` and `let_go`.
+- **The hook** is an effect with the condition `hooked` (in the Arbanis content) and a `range`, the length of the chain. `moverOf` refuses a step that takes the creature, its rider or its steed farther away than that, and the sweep after each action ends the effect when the two are farther apart. It repeats its save at the end of its turns and with the action `recover`. `or` on `repeat_save` is a second ability, of which the creature uses the better one.
+- **New marks** in `src/models/encounter.ts`: `read`, which every throw of the hook sets, hit or miss, and which lasts until another creature is read (`lifetimes.ts`) and keeps the form that was read, and `gap`, more damage for the next hit. `shared` on it says who has had that already (level 18).
+- **Haul.** `displace` can pull something down as well as closer (`slopes`), and `dragDown` pulls it straight down without damage. `ceiling` on a modifier is how high a creature can fly, and with 0 its Fly Speed is 0.
+- **Hold the Line.** A `Blow` is one attack or effect while its damage is dealt. `during` sets it, `blowOn` works out what everyone is about to take, and `applyFrom` asks `subclasses.holds` before Resistance counts. Attacks, spells, zones, bursts, stat blocks' save actions and features with a save set one. Falling doesn't.
+- **`about.hurts`** (`src/rules/combatant.ts`) says whom it is about to hurt and how much, for whoever has to answer.
+- `src/messages/en.ts`: `refusal.nobody_hooked`, `refusal.not_in_the_air`, `refusal.chain_too_short`, `refusal.ceiling` and `move.dragged_down`. `schemas/`: regenerated.
+
+The tests are in `test/rules/wyrmguard.rules.js` and `test/ai/wyrmguard.rules.js`, outside the engine.

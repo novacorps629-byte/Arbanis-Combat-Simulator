@@ -174,6 +174,8 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally, t
   if (me.attackAdvantage === 'avenges' && me.wronged.includes(target.id)) up++;
   if (favors && favored(scene, favors, target)) up++;
   if (has(me, ...HINDERED)) down++;
+  // Eyes on Me: whoever is on the hook, against anyone but the Wyrmguard.
+  if (me.heldBy?.some((id) => id !== target.id)) down++;
   if ((target.dodging && !has(me, 'invisible')) || has(target, 'invisible') || target.seen === false) down++;
   if (!melee && (threatened || feet > normal)) down++;
   if (tooHeavy) down++;

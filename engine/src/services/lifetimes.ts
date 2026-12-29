@@ -134,6 +134,7 @@ export function sweepOutcome(facts: {
         "vibrations",
         "known",
         "studied",
+        "read",
         "tree_life",
         "stolen",
         "omen",

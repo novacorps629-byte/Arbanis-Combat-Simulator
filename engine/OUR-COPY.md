@@ -1209,3 +1209,52 @@ The tests are in `test/rules/other-plane.rules.js`, `test/rules/arbanis-creature
 - `src/messages/en.ts`: `refusal.studied`. `schemas/`: regenerated.
 
 The tests are in `test/rules/spellwise.rules.js` and `test/ai/spellwise.rules.js`, outside the engine.
+
+## The Inquisitor, a Wizard subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-inquisitor.ts`** (new) has all of it. `subclasses.ts` passes it on, and `src/models/content.ts` has its rule names. It uses `isArcane` of the Spellwise.
+- **`caught`** is called wherever a creature has failed a save against a spell: as it is cast, in its area, at the end of a turn, and against Counterspell. It offers Arcane Restraint and Arcane Interference.
+- **`dealing`** in `src/services/encounter.ts` is the spell whose damage is being dealt, and only for that damage itself (`dealtBy`). `applyTo` asks about Nonlethal Spellcasting when it brings somebody to 0 Hit Points.
+- **`captured`** on a combatant: `defeated`, but alive. Such a monster has no Death Burst, can't be raised or revived, and its curses don't burst. An event gives its status as `captured`.
+- **New marks** in `src/models/encounter.ts`: `unstable` and `weakened`. `spells` on the second is what its bearer has cast since, because only those spells are easier to save against (`eases`). Broken Focus is a `modifier` for one attack roll.
+- **Inescapable Binding** (`bound`): `cantTeleport`, `leavesCage` and `sendAway` ask it, so Banishment does nothing to whoever is held.
+- **Counterspell** can give its slot back once per Long Rest (`keepsSlot`).
+- `src/messages/en.ts`: `monster.captured`, `subclass.bound` and `subclass.signature`. `schemas/`: regenerated.
+
+The tests are in `test/rules/inquisitor.rules.js` and `test/ai/inquisitor.rules.js`, outside the engine.
+
+## The Warrior of the Blood Hawk, a Monk subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-blood-hawk.ts`** (new) has most of it. `subclasses.ts` passes it on as `hawk`, and `src/models/content.ts` has its rule names.
+- **Hold the Nest** (`nested` in `src/services/encounter.ts`) goes with `steadiedAgainst`, as the stat blocks' version does.
+- **Into the Wind** (`hawkFlies`) is asked where the stat blocks' version is (`takesHitFor`), for weapon attacks and spell attacks. `as_it_is` in `src/rules/combatant.ts` and `src/rules/casting.ts` keeps the hit as it was rolled, with its Critical Hit or without one. `softens` takes the reduction off the damage that hurts the monk the most.
+- **`placeBeside`** can be told which places are allowed, so that a Frightened monk doesn't go closer to what it fears (`fearedBy`).
+- **Answer in Kind**: `wronged` is now kept for these monks too. The question comes before the roll of a weapon attack or a spell attack. The mark `answers` is the Advantage after Into the Wind.
+- **Stoop**: `stoop` on a combatant remembers its run this turn, apart from `run`, which any other action ends. The strike is one of `granted_attacks`.
+- **Master of the Nest**: `nest_spent`, `nest_holds` and `reacted_before` on a combatant keep the extra Reaction apart from the usual one. The extra one is spent first.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/blood-hawk.rules.js` and `test/ai/blood-hawk.rules.js`, outside the engine.
+
+## The Path of the Inked Debt, a Barbarian subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-inked-debt.ts`** (new) has most of it. `subclasses.ts` passes it on as `ink`, and `src/models/content.ts` has its rule names.
+- **The marks** are `inked` in a character's state (`src/models/state.ts`), set by the play action `set_inked`. `src/services/play.ts` keeps them to the Proficiency Bonus, and clears them when the Rage ends (not with Unpaid Debts) and on a Long Rest. The note `inked` in `src/rules/rng.ts` is for the log.
+- **What gives a mark**: `hit` is told of every attack roll that hits. `bySave` in `src/services/encounter.ts` goes round every place where damage comes from an effect with a saving throw, and `src/services/monster-effects.ts` has it for the monsters' own.
+- **`waysOf`** in `src/services/encounter.ts` lists the places that somebody can walk to, each with its cost and its path. `getsAway` can be told the path and the reason.
+- **Iron** is the mark `ironed` on a combatant. `halves` takes half off a weapon's hit or a spell attack's.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/inked-debt.rules.js` and `test/ai/inked-debt.rules.js`, outside the engine.
+
+## The College of the Cant, a Bard subclass of Allen's own (29 December 2026)
+
+- **`src/services/verses.ts`** (new): a planted verse is a `verse` on its carrier, and is cast as a power of an item that isn't there (`planted-verse`), with the Bard's numbers. `items.ts` adds it to what a creature carries, and a power can have a `modifier`.
+- **`src/services/subclasses-cant.ts`** (new) has the rest. `subclasses.ts` passes it on as `cant`, and `src/models/content.ts` has its rule names.
+- **Actions**: `plant` and `lift_lines`, both only before a fight. `cast` has `spoken_by`, for whoever says the line of an Earworm.
+- **`cast` in `src/services/encounter.ts`**: a verse is a spell cast with a slot for its carrier's turn, or for the Bard's when the Bard sets off an Earworm. Rage, silence and Counterspell stop it. `released` on a combatant keeps the Bard's numbers for as long as the spell lasts. Shield, Counterspell and Feather Fall can come from a verse (`verseSpell`), and Dispel Magic can end one.
+- **Strong Delivery** is `delivery` in `src/rules/casting.ts`: it goes on the first damage or healing roll, for everyone who shares it.
+- **Lifted Lines** is asked in `spellStopped`, after Counterspell's place. It uses `isArcane` of the Spellwise.
+- New: the mark `listens`, and `verse`, `released` and `lifted` on a combatant. `schemas/`: regenerated.
+
+The tests are in `test/rules/college-of-the-cant.rules.js` and `test/ai/college-of-the-cant.rules.js`, outside the engine.

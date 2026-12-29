@@ -4,7 +4,7 @@
 const words = (id) => id.split('-').join(' ');
 const listing = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 const UNSEEN = 'someone unseen';
-const STATUS = { dead: 'dies', down: 'goes down', stable: 'is no longer dying', up: 'is conscious again' };
+const STATUS = { dead: 'dies', 'knocked-out': 'is knocked out, and lives', down: 'goes down', stable: 'is no longer dying', up: 'is conscious again' };
 const BODY = {
   splits: 'splits in two', head_dies: 'loses a head', heads_grow: 'grows new heads', loses_limb: 'loses a limb', suffocates: 'is suffocating',
   turns: 'turns into a monster', escapes: 'turns to mist and gets away', roots: 'takes root again',

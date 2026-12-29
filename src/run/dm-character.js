@@ -35,6 +35,7 @@
 //     openWound                  a wound that rests don't heal: { "name": "Gray Wound", "dc": 12 }. The dc is
 //                                for the Medicine check that treats it, and then leave it out
 //     foretold                   Portent dice left, and others like them: [4, 17]
+//     inkedMarks                 marks of the Path of the Inked Debt, which stay from level 14 until a Long Rest
 //
 // This file only works on data. It doesn't read files, print or use the clock.
 
@@ -62,13 +63,13 @@ const ITEM_KEYS = new Set(['item', 'count', 'worn', 'attuned', 'chargesLeft']);
 const EXPECT_KEYS = new Set(['maxHp', 'ac', 'initiative', 'speed', 'spellSaveDc', 'spellAttack']);
 const NOW_KEYS = new Set([
   'hp', 'tempHp', 'exhaustion', 'isStable', 'isDead', 'inspiration', 'deathSaves',
-  'slots', 'pactSlots', 'hitDice', 'uses', 'conditions', 'concentration', 'lasting', 'foretold', 'openWound',
+  'slots', 'pactSlots', 'hitDice', 'uses', 'conditions', 'concentration', 'lasting', 'foretold', 'openWound', 'inkedMarks',
 ]);
 const DEATH_SAVE_KEYS = new Set(['successes', 'failures']);
 const LASTING_KEYS = new Set(['spell', 'level', 'rolled']);
 
 const STRING_LIST_KEYS = ['skills', 'expertise', 'feats', 'cantrips', 'spellbook', 'prepared', 'masteries', 'forms', 'chose'];
-const SPELLBOOK_CHOICE_IDS = new Set(['spellbook', 'abjuration_savant', 'divination_savant', 'evocation_savant', 'illusion_savant']);
+const SPELLBOOK_CHOICE_IDS = new Set(['spellbook', 'abjuration_savant', 'arcane_forensics', 'divination_savant', 'evocation_savant', 'illusion_savant']);
 const CANTRIP_CHOICE_IDS = new Set(['cantrips', 'cantrip', 'cantrip_4', 'cantrip_10']);
 const PREPARED_CHOICE_IDS = new Set(['prepared', 'spell', 'rituals', 'magical_discoveries', 'mystic_arcanum', 'mastery_1', 'mastery_2', 'signature']);
 const FIGHTING_STYLE_IDS = new Set(['fighting_style', 'style']);
@@ -1177,6 +1178,9 @@ export function readSheet(sheet, content) {
         problems.push('"now.foretold" must be a list of d20 rolls from 1 to 20.');
       }
     }
+    if (nowIn.inkedMarks !== undefined && (!isInt(nowIn.inkedMarks) || nowIn.inkedMarks < 0 || nowIn.inkedMarks > 6)) {
+      problems.push('"now.inkedMarks" must be a whole number from 0 to 6.');
+    }
     if (nowIn.openWound !== undefined && !isWound(nowIn.openWound)) {
       problems.push('"now.openWound" must be an object, such as { "name": "Gray Wound", "dc": 12 }.');
     }
@@ -1900,6 +1904,7 @@ export function readSheet(sheet, content) {
     if (Array.isArray(nowIn.foretold) && nowIn.foretold.every((d) => isInt(d) && d >= 1 && d <= 20)) {
       state = engine.parseState({ ...state, foretold: [...nowIn.foretold] });
     }
+    if (isInt(nowIn.inkedMarks) && nowIn.inkedMarks > 0 && nowIn.inkedMarks <= 6) state = engine.parseState({ ...state, inked: nowIn.inkedMarks });
     if (isWound(nowIn.openWound)) state = engine.parseState({ ...state, open_wound: { ...nowIn.openWound } });
   }
 
@@ -2037,6 +2042,7 @@ export function sheetNow(build, state, catalog) {
     concentration: p.concentration ?? null,
     lasting,
     ...(state.foretold !== undefined ? { foretold: [...state.foretold] } : {}),
+    ...(state.inked ? { inkedMarks: state.inked } : {}),
     ...(state.open_wound ? { openWound: { ...state.open_wound } } : {}),
   };
 
@@ -2158,6 +2164,9 @@ export function tellChanges(before, after) {
   for (const [k, x] of aLast) {
     if (!bLast.has(k)) changes.push(`Spell active: ${x.spell} (level ${x.level}).`);
   }
+
+  // Marks of the Inked Debt
+  if ((b.inkedMarks ?? 0) !== (a.inkedMarks ?? 0)) changes.push(`Inked Debt marks: ${a.inkedMarks ?? 0}, was ${b.inkedMarks ?? 0}.`);
 
   // Foretold dice
   if (b.foretold !== undefined || a.foretold !== undefined) {

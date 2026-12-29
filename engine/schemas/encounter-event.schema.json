@@ -290,6 +290,7 @@
               "type": "string",
               "enum": [
                 "defeated",
+                "captured",
                 "dead",
                 "down",
                 "stable",

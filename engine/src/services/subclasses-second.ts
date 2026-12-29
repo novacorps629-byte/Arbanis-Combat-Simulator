@@ -41,7 +41,7 @@ export interface SubclassKit {
     wise: boolean,
     options?: readonly Option[],
     moment?: "attack_hits" | "initiative_declared",
-    known?: { expects?: number; amount?: number },
+    known?: { expects?: number; amount?: number; aims?: readonly string[] },
   ): string | null;
   says(c: C, feature: string, on?: C | null): void;
   until(c: C, at: "start" | "end"): EffectEnd;

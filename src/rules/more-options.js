@@ -132,8 +132,10 @@ export function cubesBeside(state, me, side, at) {
 export function addFeature(state, me, entry, { add, canAimAt }) {
   const { action, cost } = entry;
   const feature = sheetOf(state, me)?.actions.find(({ key }) => key === action.feature);
+  // Stoop (Blood Hawk): a strike comes with Step of the Wind, after a run.
+  const stoops = feature.key === 'monk:step-of-the-wind' && viewOf(state, me.id).rules.includes('stoop') ? { stoops: { attack: 'Unarmed Strike', feet: 20 } } : {};
   const offer = (change = {}, { label = entry.label, ...more } = {}) =>
-    add({ kind: 'feature', cost, label, ...more, action: { ...action, ...change } });
+    add({ kind: 'feature', cost, label, ...stoops, ...more, action: { ...action, ...change } });
   const enemies = () => others(state, me, { ally: false });
   const types = feature.save?.damage?.types ?? [];
 
@@ -305,6 +307,8 @@ function offerSubclass(state, me, feature, entry, { offer, canAimAt }) {
     if (amount > 0) offer({ amount }, { choose: { amount: max - spent }, does: doing({ heal: Math.min(6.5 * amount, most - hp), range: 0, limited: true, share: amount / (max - spent) }) });
   } else if (what === 'rage_of_the_gods') {
     if (me.toggled_on.some((key) => key.endsWith(':rage'))) offer();
+  } else if (what === 'ear_in_every_room') {
+    on(state.encounter.combatants.filter((x) => x.verse?.by === me.id && x.id !== me.id));
   } else if (what === 'battle_magic') {
     if (me.features_used.includes('cast-with-an-action')) offer();
   } else if (what === 'know_your_enemy') {
@@ -337,6 +341,11 @@ export const beastOf = (state, me) => state.encounter.combatants.find((x) => x.s
 export const heeds = (state, beast) => state.encounter.marks.find(({ kind, on }) => kind === 'heeding' && on === beast.id)?.word;
 
 const SECOND = {
+  the_reckoning({ state, me, sheet, offer }) {
+    if (!sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':rage'))) return;
+    const near = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 30;
+    if (others(state, me, { ally: false }).some((x) => x.position && near(x) && engine.canSee(state.encounter, context(state), me, x))) offer();
+  },
   surge_teleport({ state, me, offer }) {
     if (!surging(state, me, 'hops')) return;
     const squares = squaresToAppear(state, me, 20);

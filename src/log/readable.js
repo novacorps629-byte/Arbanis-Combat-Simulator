@@ -11,6 +11,7 @@ const ABILITIES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int:
 const STATUS = {
   dead: 'is dead',
   down: 'drops to 0 HP',
+  'knocked-out': 'is knocked out, and lives',
   stable: 'is Stable',
   up: 'is conscious again',
   treated: 'has the wound treated',
@@ -26,6 +27,7 @@ const BODY = {
   roots: () => 'takes root again',
   wound: (_, name) => `has a ${name}, and regains no Hit Points from rests until it is treated`,
   stores: (_, spell) => `has ${spell} stored in it`,
+  carries: (_, spell) => `now carries ${spell} in a planted verse`,
 };
 const COVER = { half: 'Half Cover', three_quarters: 'Three-Quarters Cover' };
 /** The name of a condition: "hag-ridden" reads "Hag Ridden". */
@@ -66,11 +68,19 @@ function teller(events) {
   const answered = (use) => {
     const [, curse, to] = /^pass:(.+)@(.+)$/.exec(use) ?? [];
     if (curse) return `${words(curse)} for ${name(to)}`;
+    // The Inquisitor: which Arcane Interference, and on whom.
+    const [, kind, whom] = /^(broken|weakened|unstable):(.+)$/.exec(use) ?? [];
+    if (kind) return `${{ broken: 'Broken Focus', weakened: 'Weakened Casting', unstable: 'Unstable Casting' }[kind]} on ${name(whom)}`;
     // The Spellwise: Interrupting Strike, whom it warns, and where someone gets away to.
     const [, what, on] = /^(strike|warn|out|to):(.+)$/.exec(use) ?? [];
     if (what === 'strike') return `Interrupting Strike, ${on}`;
     if (what === 'warn') return `a warning for ${name(on)}`;
     const [x, y] = what ? on.split(',').map(Number) : [];
+    // The Inked Debt: how many marks, and whose Goats.
+    const [, goes, atX, atY, count, who] = /^(?:(go):(\d+),(\d+)|marks-(\d+)|goats:(.+))$/.exec(use) ?? [];
+    if (goes) return `a move to ${squareName({ x: Number(atX), y: Number(atY) })}`;
+    if (count) return `${count} ${count === '1' ? 'mark' : 'marks'}`;
+    if (who) return `Goats for ${name(who)}`;
     return what ? `Evade to ${squareName({ x, y })}` : name(use);
   };
   /** The damage rolled last, and who has made a save against it: a creature can take half of it. */
@@ -166,7 +176,7 @@ function teller(events) {
     status: (e) => `${name(e.who)} ${e.status === 'dead' && escaped.has(e.who) ? 'is out of the fight' : STATUS[e.status]}`,
     concentration: (e) => `${name(e.who)} ${e.on ? `concentrates on ${e.on}` : `stops concentrating on ${e.ended}`}`,
     choice: (e) => `${name(e.who)} has a choice: ${e.question}`,
-    answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' ? `yes, with ${e.with ?? answered(e.use)}` : e.use ? 'yes' : 'no'}`,
+    answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' && e.use !== 'yes' ? `yes, with ${e.with ?? answered(e.use)}` : e.use ? 'yes' : 'no'}`,
     reaction: (e) => {
       if (e.moment === 'turn_over') return e.used === null ? `${name(e.who)} takes no Legendary Action` : `${name(e.who)} takes a Legendary Action: ${e.label}`;
       // The attack or the move that comes next says it all.
@@ -175,6 +185,7 @@ function teller(events) {
     },
     door: (e, turn) => `${e.who === turn ? '' : `${name(e.who)} `}opens the door ${e.where}`,
     drops: (e) => `${name(e.who)} drops what it holds`,
+    marks: (e) => `${name(e.who)} gains ${e.gained} ${e.gained === 1 ? 'mark' : 'marks'}, ${e.marks} of ${e.most} now (${e.cause})`,
     shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),
     item: (e) => `${name(e.who)}'s ${e.item} ${e.does}`,
     'spell-stopped': (e) => `${name(e.who)}'s spell fails because of ${e.cause}`,

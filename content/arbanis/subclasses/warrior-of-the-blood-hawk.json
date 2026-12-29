@@ -1,0 +1,57 @@
+{
+  "id": "warrior-of-the-blood-hawk",
+  "name": "Warrior of the Blood Hawk",
+  "source": "arbanis",
+  "class": "monk",
+  "description": "A Monk who guards allies like a nest and strikes like a diving hawk. From the rules in Allen's outline, revised on 29 December 2026. Its powers are ki, not magic.",
+  "features": {
+    "3": {
+      "rules": ["hold_the_nest", "into_the_wind", "answer_in_kind"],
+      "traits": [
+        {
+          "name": "Hold the Nest",
+          "text": "While at least one ally is within 5 feet of you, you and each ally within 5 feet of you have Advantage on saving throws to avoid or end the Frightened, Grappled, or Prone condition."
+        },
+        {
+          "name": "Into the Wind",
+          "text": "When an ally you can see within 20 feet of you is hit by an attack roll, you can take a Reaction to move up to half your Speed toward that ally without provoking Opportunity Attacks. If you end within 5 feet of the ally, you take the hit instead, with your own defenses, and reduce its damage by one roll of your Martial Arts die plus your Wisdom modifier and your Monk level."
+        },
+        {
+          "name": "Answer in Kind",
+          "text": "Once per turn, you can give yourself Advantage on one attack roll against a creature that has dealt damage to you or an ally since the start of your last turn. When you take a hit with Into the Wind, you have Advantage on all attack rolls against that attacker until the end of your next turn."
+        }
+      ]
+    },
+    "6": {
+      "rules": ["stoop", "talon_strike"],
+      "traits": [
+        {
+          "name": "Stoop",
+          "text": "When you spend a Focus Point on Step of the Wind, you can also make one Unarmed Strike as part of that Bonus Action if you move at least 20 feet in a straight line toward a creature on the same turn and end that movement with it within your reach. You strike right after the movement, or right after you use Step of the Wind if you had already moved."
+        },
+        {
+          "name": "Talon Strike",
+          "text": "Once per turn, when you hit a creature with an Unarmed Strike of your Flurry of Blows, you can force it to make a Constitution saving throw against your Focus save DC. On a failed save, its Speed is 0 and it can't take Reactions until the start of your next turn."
+        }
+      ]
+    },
+    "11": {
+      "rules": ["advanced_into_the_wind"],
+      "traits": [
+        {
+          "name": "Advanced Into the Wind",
+          "text": "You can use Into the Wind for an ally within 30 feet of you, and move up to your full Speed with it."
+        }
+      ]
+    },
+    "17": {
+      "rules": ["master_of_the_nest"],
+      "traits": [
+        {
+          "name": "Master of the Nest",
+          "text": "Hold the Nest reaches 10 feet. You have one extra Reaction that you can use only for Into the Wind, and you regain it at the start of each of your turns. You can't take more than one Reaction on the same turn."
+        }
+      ]
+    }
+  }
+}

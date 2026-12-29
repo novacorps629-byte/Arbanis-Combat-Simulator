@@ -118,8 +118,8 @@ function report(game, { before = [], after = [], note } = {}) {
 }
 
 function tellStandings(game) {
-  return standings(game).filter(({ dead, side }) => !dead || side === PARTY).map((c) => {
-    const notes = [c.dead ? 'dead' : c.down ? 'at 0 HP' : null, c.temp ? `${c.temp} temporary HP` : null, ...c.conditions, c.concentrating ? `concentrating on ${c.concentrating}` : null, c.unseen ? 'the party can\'t see it' : null].filter(Boolean);
+  return standings(game).filter(({ dead, captured, side }) => !dead || captured || side === PARTY).map((c) => {
+    const notes = [c.captured ? 'knocked out, alive and Stable' : c.dead ? 'dead' : c.down ? 'at 0 HP' : null, c.temp ? `${c.temp} temporary HP` : null, ...c.conditions, c.concentrating ? `concentrating on ${c.concentrating}` : null, c.unseen ? 'the party can\'t see it' : null].filter(Boolean);
     return `${c.isTurn ? '> ' : '  '}${c.name} [${c.id}] ${c.side === PARTY ? '' : 'enemy, '}${c.at ? `at ${c.at}${c.altitude ? ` (${c.altitude} feet up)` : ''}` : 'not on the map'}, ${c.hp}/${c.max} HP, AC ${c.ac}${notes.length ? `; ${notes.join(', ')}` : ''}`;
   });
 }
@@ -208,7 +208,7 @@ function map([file], options, { folder }) {
 }
 
 const PLAN_KEYS = ['name', 'map', 'party', 'allies', 'enemies', 'surprised', 'seed', 'maxRounds'];
-const MEMBER_KEYS = ['who', 'what', 'count', 'at', 'called', 'tactics', 'playedBy', 'inLair', 'carry', 'familiar'];
+const MEMBER_KEYS = ['who', 'what', 'count', 'at', 'called', 'tactics', 'playedBy', 'inLair', 'carry', 'familiar', 'verses', 'lifted', 'earworm'];
 
 /**
  * The familiar of a character: what the sheet says about it, and the plan of the fight before that.
@@ -268,7 +268,7 @@ async function start([file], options, { folder, content }) {
   const members = (entries, side) => entries.flatMap((entry) => {
     const unknown = Object.keys(entry).filter((key) => !MEMBER_KEYS.includes(key));
     if (unknown.length) refuse(`"${unknown[0]}" can't be said about someone in a fight. There is ${listing(MEMBER_KEYS)}.`);
-    const { who, what, count: many = 1, at, called, tactics, playedBy, inLair, carry, familiar } = entry;
+    const { who, what, count: many = 1, at, called, tactics, playedBy, inLair, carry, familiar, verses, lifted, earworm } = entry;
     if (who !== undefined) {
       const name = ownCalled(who) ?? refuse(`There is no character called "${who}" in this game. ${own.length ? `There are ${listing(own)}.` : ''} Make one with "sim dm character".`);
       if (characters[name]) refuse(`${who} is in this fight twice.`);
@@ -282,7 +282,7 @@ async function start([file], options, { folder, content }) {
       // Without a bow or the like, someone who keeps away like an archer would never strike anyone.
       const shoots = () => computePlaySheet(made.build, made.state, content.catalog).attacks.some(({ kind }) => kind === 'ranged');
       const profile = tactics ?? (usual === 'archer' && !shoots() ? 'front-line' : usual);
-      return [{ use: name, id: name, at: placed([at].flat()[0], 'Medium'), profile, ...(called ? { called } : {}), ...familiarOf(made, { ...sheet.familiar, ...familiar }, content) }];
+      return [{ use: name, id: name, at: placed([at].flat()[0], 'Medium'), profile, ...(called ? { called } : {}), ...familiarOf(made, { ...sheet.familiar, ...familiar }, content), ...(verses ? { verses } : {}), ...(lifted ? { lifted } : {}), ...(earworm ? { earworm } : {}) }];
     }
     if (what === undefined) return refuse('Everyone in a fight needs "who", for a character, or "what", for a creature.');
     const kind = findNamed(kinds, what, 'creature');

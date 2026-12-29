@@ -62,6 +62,19 @@ const SummonedSchema = z.object({
   chain_master: z.object({ speed: z.enum(["fly", "swim"]) }).optional(),
 });
 
+/** A spell planted in a line of verse (College of the Cant; our addition). */
+const VerseSchema = z.object({
+  /** The bard. */
+  by: z.string(),
+  spell: z.string(),
+  level: z.int().min(1).max(3),
+  ability: z.enum(ABILITIES),
+  save_dc: z.int(),
+  attack_bonus: z.int(),
+  modifier: z.int(),
+  earworm: z.boolean().optional(),
+});
+
 export const EncounterCombatantSchema = z.object({
   id,
   name: z.string(),
@@ -79,6 +92,8 @@ export const EncounterCombatantSchema = z.object({
   conditions: z.array(z.string()).default([]),
   /** A monster at 0 Hit Points (SRD "Monster Death"): skipped in the turn order. */
   defeated: z.boolean().default(false),
+  /** It is `defeated`, but it lives: Unconscious and Stable (Nonlethal Spellcasting; our addition). */
+  captured: z.boolean().optional(),
   /** Regeneration doesn't work at the start of its next turn (it took Acid or Fire damage). */
   regeneration_blocked: z.boolean().default(false),
   /** Spent this turn (the reaction until the start of its next turn). */
@@ -320,6 +335,24 @@ export const EncounterCombatantSchema = z.object({
   /** Whom others of its band have hit since the end of its last turn (Fight as One; P38). */
   banded: z.array(z.string()).optional(),
   wronged: z.object({ now: z.array(z.string()), before: z.array(z.string()) }).optional(),
+  /**
+   * Stoop (Blood Hawk): the squares it has moved over this turn, whom it has come straight at from 20
+   * feet, and whom of them it can strike right now.
+   */
+  stoop: z
+    .object({
+      run: z.array(z.object({ x: z.int(), y: z.int() })),
+      did: z.array(z.string()),
+      now: z.array(z.string()),
+    })
+    .optional(),
+  /**
+   * Master of the Nest (Blood Hawk): the extra Reaction is spent; the usual one is only held back
+   * until this turn is over; and the usual one was used on an earlier turn.
+   */
+  nest_spent: z.boolean().optional(),
+  nest_holds: z.boolean().optional(),
+  reacted_before: z.boolean().optional(),
   /** It is under the snow, as long as there is any where it is. */
   snowed: z.boolean().optional(),
   /** The spells that it has been a target of, for whoever is wary of them. */
@@ -362,6 +395,15 @@ export const EncounterCombatantSchema = z.object({
       modifier: z.int(),
     })
     .optional(),
+  /**
+   * A verse that a Bard of the College of the Cant planted with it, with that bard's numbers. An
+   * `earworm` was planted without its knowing, and somebody else's words release it.
+   */
+  verse: VerseSchema.optional(),
+  /** The verse it released last, while that spell lasts. */
+  released: VerseSchema.optional(),
+  /** The spells that it has learnt from others (Lifted Lines; College of the Cant). */
+  lifted: z.array(z.string()).optional(),
   /** What its reaction still has to do: move somewhere (Whirlwind of Sand), by the ability's name. */
   owed: z.string().optional(),
   // Our additions, for the martial classes (P21).
@@ -799,7 +841,18 @@ export const SpellMarkSchema = z.object({
     // The Spellwise: `by` has studied `on`; and `by` has +2 AC against the attacks of `on` (Anticipate).
     "studied",
     "anticipated",
+    // The Inquisitor: Unstable Casting and Weakened Casting, on `on`.
+    "unstable",
+    "weakened",
+    // The Blood Hawk: `by` has taken a hit of `on`'s, and has Advantage against them (Answer in Kind).
+    "answers",
+    // The Inked Debt: the next hit of `on` deals half damage (Iron).
+    "ironed",
+    // The College of the Cant: `by` hears what its carrier `on` hears (An Ear in Every Room).
+    "listens",
   ]),
+  /** The spells that `on` has cast since it is `weakened`, by name. */
+  spells: z.array(z.string()).optional(),
   /** What a `kept` spell needs to do the same again. */
   kept: z
     .object({
@@ -1705,6 +1758,8 @@ const CastActionSchema = z.object({
   item: z.string().optional(),
   power: z.string().optional(),
   charges: n.min(0).optional(),
+  /** Who speaks the trigger line of the Earworm that is released (College of the Cant). */
+  spoken_by: z.string().optional(),
   /** The word of a Command; our addition. */
   word: z.string().optional(),
   // P22: the ability and the effect picked (Enhance Ability, Bestow Curse), the creature types a
@@ -2151,6 +2206,17 @@ export const EncounterActionSchema = z
       spell: z.string(),
       level: n.min(0).max(9),
     }),
+    /** Before a fight: a Bard plants a verse with an ally, or an Earworm with somebody else. */
+    z.object({
+      type: z.literal("plant"),
+      id: z.string(),
+      target: z.string(),
+      spell: z.string(),
+      level: n.min(1).max(3),
+      earworm: z.boolean().optional(),
+    }),
+    /** Before a fight: the spells that a Bard has lifted from others by then (Lifted Lines). */
+    z.object({ type: z.literal("lift_lines"), id: z.string(), spells: z.array(z.string()) }),
     /**
      * Use a carried item on itself or a creature within 5 feet (our addition): a potion or a
      * Goodberry as a Bonus Action, a Healer's Kit with the Utilize action.

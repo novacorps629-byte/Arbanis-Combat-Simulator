@@ -250,6 +250,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     },
     // A Beast's form, or its own again when there is no `form`.
     drops: ({ who, why }) => add({ type: 'drops', who, cause: why }),
+    inked: ({ by, amount, total, most, why }) => add({ type: 'marks', who: by, gained: amount, marks: total, most, cause: why }),
     shape: ({ who, form, why }) => add({ type: 'shape', who, form, cause: why }),
     reacts: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'casts', used: why, target, label: `${why} at ${view(target).name}'s spell` }),
     duplicates: (note) => {
@@ -269,7 +270,9 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       placed.add(by);
       // Whoever was away before it, or is after it, has no place at one end: the note knows both.
       const moved = changes.find(({ type, id }) => type === 'moved' && id === by);
-      const change = moved?.from && moved.to ? moved : { from, to };
+      // Someone who moves more than once in one go (The Reckoning) is told each part by itself.
+      const parts = notes.filter((note) => note.kind === 'teleports' && note.by === by).length;
+      const change = parts < 2 && moved?.from && moved.to ? moved : { from, to };
       add({ type: 'move', who: by, ...places(change), feet: 0, cause: why ?? cause });
     },
     batters: ({ by, dice: rolled, why, zone, section, d20, mode, bonus, total, hit, critical, ac }) =>
@@ -518,7 +521,7 @@ function writeChange(change, add, nameOf, changes, cause) {
       add({ type: 'condition', who: change.id, condition, gained: false });
       break;
     case 'status':
-      add({ type: 'status', who: change.id, status: change.status === 'defeated' ? 'dead' : change.status, cause });
+      add({ type: 'status', who: change.id, status: { defeated: 'dead', captured: 'knocked-out' }[change.status] ?? change.status, cause });
       break;
     case 'concentration':
       add({ type: 'concentration', who: change.id, on: change.spell, ended: change.previous });

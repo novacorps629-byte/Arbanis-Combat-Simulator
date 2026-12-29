@@ -545,7 +545,7 @@ export function standings({ state }) {
       id: c.id, name: c.name, side: c.side, at: c.position ? squareName(c.position) : null, ...(c.altitude ? { altitude: c.altitude } : {}),
       size: spaceForSize(view.size ?? 'medium'), hp, max, temp: view.temp_hp, ac, conditions: [...view.conditions],
       concentrating: c.character === null ? c.concentration ?? null : state.characters[c.character].state.concentration,
-      down: isDown(state, c), dead: isDead(state, c), unseen: hidden.has(c.id), isTurn: order[state.encounter.turn] === c.id,
+      down: isDown(state, c), dead: isDead(state, c), ...(c.captured ? { captured: true } : {}), unseen: hidden.has(c.id), isTurn: order[state.encounter.turn] === c.id,
     };
   });
 }

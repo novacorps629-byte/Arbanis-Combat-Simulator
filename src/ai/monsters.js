@@ -97,8 +97,8 @@ export function monsterSteps(scene, { options, here, acted, moves }) {
     const more = (scene.profile.priorities.kill / 3) * 0.05 * bonus * damage * me.attacksPerAction * TURNS;
     if (!acted && near) add(more - 0.3 * price(scene, { limited: true }), option, 'to hit more often', true);
   }
-  // Stoop (P38): Dash, or Disengage when it is near enough, for a strike more after a straight run.
-  for (const option of options.filter(({ stoops }) => stoops)) {
+  // Stoop (P38), but not a Blood Hawk's, which costs a Focus Point (blood-hawk.js): Dash, or Disengage when it is near enough, for a strike more after a straight run.
+  for (const option of options.filter(({ stoops, kind }) => stoops && kind !== 'feature')) {
     const { attack, feet } = option.stoops;
     const dashes = option.action.type === 'dash';
     const far = me.speed * (dashes ? 2 : 1) + 5;

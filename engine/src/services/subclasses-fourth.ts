@@ -129,7 +129,7 @@ export function fourthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     if (level < 2 || !/^divination$/i.test(spell.school)) return;
     if (!knows(c, "expert_divination")) return;
     const spent = (tools.sheetOf(c)?.play.spell_slots ?? [])
-      .filter((x) => x.spent > 0 && x.level < level && x.level <= 5)
+      .filter((x) => x.spent > (x.committed ?? 0) && x.level < level && x.level <= 5)
       .sort((a, b) => b.level - a.level)[0];
     if (!spent) return;
     tools.play(c, { type: "restore_slot", level: spent.level });

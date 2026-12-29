@@ -172,6 +172,9 @@
         },
         {
           "$ref": "#/$defs/__schema54"
+        },
+        {
+          "$ref": "#/$defs/__schema55"
         }
       ]
     },
@@ -645,6 +648,28 @@
       "properties": {
         "type": {
           "type": "string",
+          "const": "commit_slots"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9,
+            "$ref": "#/$defs/__schema1"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "levels"
+      ]
+    },
+    "__schema23": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
           "const": "set_inked"
         },
         "amount": {
@@ -657,7 +682,7 @@
         "amount"
       ]
     },
-    "__schema23": {
+    "__schema24": {
       "type": "object",
       "properties": {
         "type": {
@@ -677,7 +702,7 @@
         "what"
       ]
     },
-    "__schema24": {
+    "__schema25": {
       "type": "object",
       "properties": {
         "type": {
@@ -706,7 +731,7 @@
         "amount"
       ]
     },
-    "__schema25": {
+    "__schema26": {
       "type": "object",
       "properties": {
         "type": {
@@ -725,7 +750,7 @@
         "spell"
       ]
     },
-    "__schema26": {
+    "__schema27": {
       "type": "object",
       "properties": {
         "type": {
@@ -741,7 +766,7 @@
         "value"
       ]
     },
-    "__schema27": {
+    "__schema28": {
       "type": "object",
       "properties": {
         "type": {
@@ -771,7 +796,7 @@
         "slot_level"
       ]
     },
-    "__schema28": {
+    "__schema29": {
       "type": "object",
       "properties": {
         "type": {
@@ -787,7 +812,7 @@
         "spell"
       ]
     },
-    "__schema29": {
+    "__schema30": {
       "type": "object",
       "properties": {
         "type": {
@@ -799,7 +824,7 @@
         "type"
       ]
     },
-    "__schema30": {
+    "__schema31": {
       "type": "object",
       "properties": {
         "type": {
@@ -816,7 +841,7 @@
         "amount"
       ]
     },
-    "__schema31": {
+    "__schema32": {
       "type": "object",
       "properties": {
         "type": {
@@ -828,7 +853,7 @@
         "type"
       ]
     },
-    "__schema32": {
+    "__schema33": {
       "type": "object",
       "properties": {
         "type": {
@@ -847,7 +872,7 @@
         "d20"
       ]
     },
-    "__schema33": {
+    "__schema34": {
       "type": "object",
       "properties": {
         "type": {
@@ -877,7 +902,7 @@
         "source"
       ]
     },
-    "__schema34": {
+    "__schema35": {
       "type": "object",
       "properties": {
         "type": {
@@ -889,7 +914,7 @@
         "type"
       ]
     },
-    "__schema35": {
+    "__schema36": {
       "type": "object",
       "properties": {
         "type": {
@@ -906,7 +931,7 @@
         "hp"
       ]
     },
-    "__schema36": {
+    "__schema37": {
       "type": "object",
       "properties": {
         "type": {
@@ -939,7 +964,7 @@
         "weapon"
       ]
     },
-    "__schema37": {
+    "__schema38": {
       "type": "object",
       "properties": {
         "type": {
@@ -957,7 +982,7 @@
         "type"
       ]
     },
-    "__schema38": {
+    "__schema39": {
       "type": "object",
       "properties": {
         "type": {
@@ -973,7 +998,7 @@
         "key"
       ]
     },
-    "__schema39": {
+    "__schema40": {
       "type": "object",
       "properties": {
         "type": {
@@ -989,7 +1014,7 @@
         "key"
       ]
     },
-    "__schema40": {
+    "__schema41": {
       "type": "object",
       "properties": {
         "type": {
@@ -1012,7 +1037,7 @@
         "values"
       ]
     },
-    "__schema41": {
+    "__schema42": {
       "type": "object",
       "properties": {
         "type": {
@@ -1028,7 +1053,7 @@
         "key"
       ]
     },
-    "__schema42": {
+    "__schema43": {
       "type": "object",
       "properties": {
         "type": {
@@ -1057,7 +1082,7 @@
         "item"
       ]
     },
-    "__schema43": {
+    "__schema44": {
       "type": "object",
       "properties": {
         "type": {
@@ -1077,7 +1102,7 @@
         "id"
       ]
     },
-    "__schema44": {
+    "__schema45": {
       "type": "object",
       "properties": {
         "type": {
@@ -1089,7 +1114,7 @@
         "type"
       ]
     },
-    "__schema45": {
+    "__schema46": {
       "type": "object",
       "properties": {
         "type": {
@@ -1109,7 +1134,7 @@
         "equipped"
       ]
     },
-    "__schema46": {
+    "__schema47": {
       "type": "object",
       "properties": {
         "type": {
@@ -1129,7 +1154,7 @@
         "attuned"
       ]
     },
-    "__schema47": {
+    "__schema48": {
       "type": "object",
       "properties": {
         "type": {
@@ -1152,7 +1177,7 @@
         "id"
       ]
     },
-    "__schema48": {
+    "__schema49": {
       "type": "object",
       "properties": {
         "type": {
@@ -1173,7 +1198,7 @@
         "spent"
       ]
     },
-    "__schema49": {
+    "__schema50": {
       "type": "object",
       "properties": {
         "type": {
@@ -1193,7 +1218,7 @@
         "away"
       ]
     },
-    "__schema50": {
+    "__schema51": {
       "type": "object",
       "properties": {
         "type": {
@@ -1213,7 +1238,7 @@
         "gnawed"
       ]
     },
-    "__schema51": {
+    "__schema52": {
       "type": "object",
       "properties": {
         "type": {
@@ -1236,7 +1261,7 @@
         "id"
       ]
     },
-    "__schema52": {
+    "__schema53": {
       "type": "object",
       "properties": {
         "type": {
@@ -1265,7 +1290,7 @@
         "item"
       ]
     },
-    "__schema53": {
+    "__schema54": {
       "type": "object",
       "properties": {
         "type": {
@@ -1288,7 +1313,7 @@
         "id"
       ]
     },
-    "__schema54": {
+    "__schema55": {
       "type": "object",
       "properties": {
         "type": {

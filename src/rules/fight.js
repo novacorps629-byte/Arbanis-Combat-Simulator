@@ -1653,7 +1653,8 @@ export function isOver(state) {
  * `damage` is what it has lost, `whole` the most it had lost without being Bloodied and
  * `bloodiedAt` what it had lost when it was. `dealt` is the damage it has done to this side,
  * `deals` how much of each type, `spells` whether it has been seen casting, `shrugs` the damage types it takes less of and
- * `stops` those that do nothing at all to it.
+ * `stops` those that do nothing at all to it. `rays` and `blasts` are how many spell attacks and spells with a save
+ * it has cast, and `wards` says that it has spoiled an attack or a spell with its Reaction.
  * `regrows`, once it has been seen: what stops its wounds from closing, how many Hit Points come
  * back on each of its turns, whether they are stopped for its next one, and how many it has in
  * all, once it has dropped (P28). `saves` counts what it made of its saves with each ability: up by
@@ -1676,11 +1677,22 @@ function learn(state, events, action) {
   if (action.type === 'cast') {
     // Whoever has seen it cast a spell that needs "a creature you can see" knows that smoke would stop the next.
     const aims = /you can see/.test(around(state).catalog.spells[action.spell]?.description ?? '');
-    for (const side of foes(action.id)) update(side, action.id, (old) => ({ ...old, spells: true, ...(aims ? { aims: true } : {}) }));
+    const m = around(state).catalog.spells[action.spell]?.mechanics;
+    // How many of its spells were spell attacks, and how many asked for a save.
+    // An action that waits for an answer comes by here again.
+    const count = (old) => (state.encounter.pending ? {} : m?.attack ? { rays: (old.rays ?? 0) + 1 } : m?.save ? { blasts: (old.blasts ?? 0) + 1 } : {});
+    for (const side of foes(action.id)) update(side, action.id, (old) => ({ ...old, spells: true, ...(aims ? { aims: true } : {}), ...count(old) }));
   }
   for (const event of events) {
     if (!isHere(event.who) || !isHere(event.target)) continue;
     if (event.type === 'damage') dealer = event.who ?? null;
+    // It has spoiled an attack or a spell with its Reaction, and could do that again.
+    if (event.type === 'answer' && event.use && ['parry', 'counterspell'].includes(event.kind)) {
+      for (const side of foes(event.who)) update(side, event.who, (old) => ({ ...old, wards: true, ...(event.kind === 'counterspell' ? { spells: true } : {}) }));
+    }
+    if (event.type === 'attack' && event.parry?.cause === 'Shield') {
+      for (const side of foes(event.target)) update(side, event.target, (old) => ({ ...old, spells: true }));
+    }
     if (event.type === 'attack' && sideOf(event.who) !== sideOf(event.target)) {
       // A natural 1 or 20 says nothing about AC. Cover is seen, so it is taken off.
       if (event.d20 === 1 || event.critical || event.parry || event.thwarted || event.decoy || event.late) continue;

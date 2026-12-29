@@ -20,9 +20,9 @@ import {
   rollSavingThrow,
 } from "../rules/combatant";
 import { type DamageInstance, type DamagePart, type Defenses, rollDamage } from "../rules/damage";
-import { parseDiceExpression } from "../rules/dice";
 import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
+import { averageDamage } from "../rules/odds";
 import { type AttackLine, type FeatureActionLine, isUnarmed } from "../rules/sheet";
 import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
@@ -177,12 +177,8 @@ export function maneuverSkills(rules: readonly string[]): string[] {
   ];
 }
 
-const averageOf = (dice: string): number => {
-  const { count, sides } = parseDiceExpression(dice);
-  return (count * (sides + 1)) / 2;
-};
-const worthOf = (line: AttackLine): number =>
-  line.damage_parts.reduce((sum, p) => sum + (p.dice ? averageOf(p.dice) : 0) + p.bonus, 0);
+const averageOf = (dice: string): number => averageDamage([{ dice, bonus: 0, type: "none" }]);
+const worthOf = (line: AttackLine): number => averageDamage(line.damage_parts);
 
 export function subclassFeatures(tools: SubclassTools) {
   const { e, rng, notes } = tools;
@@ -206,7 +202,7 @@ export function subclassFeatures(tools: SubclassTools) {
     options?: readonly Option[],
     moment: "attack_hits" | "initiative_declared" = "attack_hits",
     /** What the rest of the attack should do, the sides of a die that would come on top, and for whom it is best. */
-    known: { expects?: number; amount?: number; aims?: readonly string[] } = {},
+    known: { expects?: number; amount?: number; aims?: readonly string[]; spell?: string } = {},
   ): string | null =>
     tools.pick(
       decision(

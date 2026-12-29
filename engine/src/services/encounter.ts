@@ -125,6 +125,7 @@ import {
   type DamageInstance,
   type DamagePart,
   formatDamage,
+  isPlain,
   lessDamage,
   lowDice,
   mostOf,
@@ -159,6 +160,7 @@ import {
 } from "../rules/grid";
 import { withBonus } from "../rules/items";
 import { message, plainMessage, ruleReason, texts, toMessage } from "../rules/messages";
+import { averageDamage } from "../rules/odds";
 import { becauseOf, mathRng, passNotes, type Rng } from "../rules/rng";
 import {
   challenge,
@@ -252,7 +254,6 @@ import {
   subclassFeatures,
   superiorityOf,
 } from "./subclasses";
-import type { Way } from "./subclasses-inked-debt";
 import {
   canTurnPsychic,
   isWarlocks,
@@ -261,6 +262,7 @@ import {
   schoolOf,
   UNBOUND,
 } from "./subclasses-fifth";
+import type { Way } from "./subclasses-inked-debt";
 import { ELEMENTS, isRooted, SMITTEN } from "./subclasses-second";
 import { burnsOf } from "./subclasses-third";
 import { VERSE, verseLine } from "./verses";
@@ -1925,7 +1927,14 @@ function run(
     within: (t, feet) => placesWithin(t, feet),
     walksTo: (t, to, feet, along) => getsAway(t, to, feet, along),
     waysOf: (t, feet, harmless) => waysOf(t, feet, harmless),
-
+    // In the air it flies. On the ground it walks, or if it hardly can, it goes by whatever else it has.
+    moves: (t) => {
+      const by = (kind: SpeedKind) => speedOf(ctx, t, e, kind);
+      if (t.altitude) return by("fly");
+      const walk = by("walk");
+      return walk >= 10 ? walk : Math.max(walk, by("fly"), by("swim"), by("burrow"));
+    },
+    languagesOf: (c) => (c.monster === null ? null : monsterDef(ctx, c).languages),
     canStrike: (c, t, line, thrown = false) => {
       if (ctx.empty_handed?.includes(c.id) && line.weapon) return false;
       if (outOfFight(ctx, t) || !canSee(e, ctx, c, t) || indifferent(c)) return false;
@@ -3136,18 +3145,26 @@ function run(
       });
     }
     const found = reachable(terrainOf(e, ctx, t), from, { size, maxCost: feet });
-    return [...found.values()]
-      .filter(({ point }) => fits(point) && wider.isFree(t, point))
-      .map(({ point, cost }) => {
-        const path: AirPoint[] = [];
-        for (let at = point; squareKey(at) !== squareKey(from); ) {
-          path.unshift({ x: at.x, y: at.y });
-          at = found.get(squareKey(at))?.from ?? from;
-        }
-        return { at: { ...point }, cost, path };
-      })
-      .filter(({ path }) => path.every(safe))
-      .sort((a, b) => a.cost - b.cost || a.at.y - b.at.y || a.at.x - b.at.x);
+    return (
+      [...found.values()]
+        .filter(({ point }) => fits(point) && wider.isFree(t, point))
+        .map(({ point, cost }) => {
+          const path: AirPoint[] = [];
+          for (let at = point; squareKey(at) !== squareKey(from); ) {
+            path.unshift({ x: at.x, y: at.y });
+            at = found.get(squareKey(at))?.from ?? from;
+          }
+          return { at: { ...point }, cost, path };
+        })
+        .filter(({ path }) => path.every(safe))
+        // Whoever doesn't walk has to be able to take that way: a swimmer needs water.
+        .filter(
+          ({ path }) =>
+            speedOf(ctx, t, e) >= feet ||
+            !!probe(() => planMove(e, ctx, t, { path }, { left: feet, fresh: true, spent: 0 })),
+        )
+        .sort((a, b) => a.cost - b.cost || a.at.y - b.at.y || a.at.x - b.at.x)
+    );
   };
   /** Who has moved out of a spell's way while it was cast (Evade). */
   const evaded = new Set<string>();
@@ -3416,14 +3433,18 @@ function run(
    * Into the Wind (P38): someone on `t`'s side that sees it, near enough, moves up to a part of its
    * Speed there without provoking anyone, and takes the hit. Returns who does.
    */
-  const takesHitFor = (c: EncounterCombatant, t: EncounterCombatant): EncounterCombatant | null => {
+  const takesHitFor = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    expects?: number,
+  ): EncounterCombatant | null => {
     if (e.round === 0 || !t.position) return null;
     const pushed = passesHit(c, t);
     if (pushed) return pushed;
     for (const x of inTurnOrder()) {
       if (x.id === t.id || x.id === c.id || !alliesOf(e, x.id, t)) continue;
       if (x.monster === null) {
-        if (hawkFlies(x, c, t)) return x;
+        if (hawkFlies(x, c, t, expects)) return x;
         continue;
       }
       const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "ally_hit");
@@ -3461,13 +3482,15 @@ function run(
     x: EncounterCombatant,
     c: EncounterCombatant,
     t: EncounterCombatant,
+    /** What the hit should do on average. */
+    expects?: number,
   ): boolean => {
     const way = subclasses.hawk.wind(x);
     if (!way || !x.position || !subclasses.hawk.canFly(x)) return false;
     if (rangeApart(ctx, x, t) > way.within || !canSee(e, ctx, x, t)) return false;
     const feet = Math.floor((speedOf(ctx, x, e) * way.share) / 5) * 5;
     const to = placeBeside(x, t, feet, (at) => !fearedBy(e, ctx, x, at));
-    if (!to || !subclasses.hawk.fliesFor(x, t, c)) return false;
+    if (!to || !subclasses.hawk.fliesFor(x, t, c, expects)) return false;
     subclasses.hawk.paysToFly(x);
     const from = { ...x.position };
     if (from.x !== to.x || from.y !== to.y) {
@@ -9080,7 +9103,11 @@ function run(
             return target;
           }
           const { armor_class } = target;
-          const guard = takesHitFor(c, t);
+          const guard = takesHitFor(
+            c,
+            t,
+            line && Math.round(averageDamage(line.damage_parts.filter(isPlain))),
+          );
           if (!guard) return null;
           // It "takes the hit instead", so its own AC makes no difference.
           t = guard;
@@ -10826,7 +10853,7 @@ function run(
       seek?: CastOptions["seek"];
       maximized?: boolean;
       radiance?: number;
-      delivery?: number;
+      delivery?: CastOptions["delivery"];
       /** Cast through a feature that spends its own uses: no spell slot. */
       no_slot?: boolean;
       /** Metamagic: Careful Spell's and Heightened Spell's creatures; Twinned Spell's level. */
@@ -11067,11 +11094,11 @@ function run(
      * Redirect Attack: the ally takes the target's place for this roll. It's added to the targets,
      * except that a spell with a save after the attack (Ice Knife) centers on the new target.
      */
-    const redirect = (index: number, total: number | null): number | null => {
+    const redirect = (index: number, total: number | null, expects?: number): number | null => {
       const t = targets[index] as EncounterCombatant;
       const swapped = redirectAttack(c, t, spell.name, total);
       // Behind Me and the like (P38): a spell attack that hits is a hit as well.
-      const guard = swapped || total === null ? null : takesHitFor(c, t);
+      const guard = swapped || total === null ? null : takesHitFor(c, t, expects);
       const ally = swapped ?? guard;
       if (!ally) return null;
       // It "takes the hit instead", so its own AC makes no difference.
@@ -13217,8 +13244,10 @@ function run(
       }
     } else if (m.arrives && options.to) teleport(c, options.to);
     if (m.restores_slot && c.character !== null) {
-      const { spell_slots_spent: spent } = characterRef(ctx, c).state;
-      const best = [...spent.slice(0, m.restores_slot).keys()].reverse().find((i) => spent[i]);
+      const { spell_slots_spent: spent, spell_slots_committed: held } = characterRef(ctx, c).state;
+      const best = [...spent.slice(0, m.restores_slot).keys()]
+        .reverse()
+        .find((i) => (spent[i] ?? 0) > (held?.[i] ?? 0));
       if (best === undefined)
         fail(message("refusal.no_spent_level_slot", { level: m.restores_slot }));
       play(c, { type: "restore_slot", level: (best as number) + 1 });
@@ -13226,7 +13255,8 @@ function run(
     if (m.makes_slot && c.character !== null) {
       // Rod of Absorption (p. 241; P46): stored levels "in place of your slots".
       const level = r.slot_level ?? 1;
-      if (!characterRef(ctx, c).state.spell_slots_spent[level - 1])
+      const { spell_slots_spent: spent, spell_slots_committed: held } = characterRef(ctx, c).state;
+      if ((spent[level - 1] ?? 0) <= (held?.[level - 1] ?? 0))
         fail(message("refusal.no_spent_level_slot", { level }));
       play(c, { type: "restore_slot", level });
     }
@@ -14688,9 +14718,7 @@ function run(
     // maintain Concentration, so the save that this damage calls for has it already.
     const first = failed && !instead.length ? effects.filter(distracts) : [];
     if (first.length) special.apply(c, t, first, { ...known, taken: {}, dropped: false });
-    const { taken, dropped } = measured(t, () =>
-      bySave(c, t, label, () => applyTo(t, actions)),
-    );
+    const { taken, dropped } = measured(t, () => bySave(c, t, label, () => applyTo(t, actions)));
     const cause = { ...known, taken, dropped };
     if (instead.length) special.apply(c, t, instead, cause);
     else if (failed) {
@@ -19852,6 +19880,9 @@ function run(
           e.combatants.find((x) => x.id === speaker),
           { targets: action.targets, point: action.area?.point },
         );
+      // "a creature that can't speak can't release a verse".
+      if (verse && !subclasses.cant.speaks(c))
+        refuse(message("refusal.no_verbal", { name: c.name, spell: spell.name }));
       // Rage and the like stop a verse as they stop any other spell.
       if (verse && encounterCombatant(e, c.id, ctx).no_spells)
         fail(message("rule.cant_cast_spells_right", { name: c.name }));
@@ -19874,7 +19905,8 @@ function run(
             encounterCombatant(e, c.id, ctx).rules.includes("improved_illusions")) ||
           // "spells with a casting time of an action have one of a Bonus Action" (P53).
           subclasses.surging(c, "quick"));
-      if (action.bonus_action && !through && !swift)
+      // A verse takes "the spell's normal casting time", and it is no magic item for Fast Hands.
+      if (action.bonus_action && (!through || verse) && !swift)
         fail(message("refusal.not_an_action", { power: spell.name }));
       const charges = through ? (action.charges ?? through.power.cost) : 0;
       if (through && !through.charges.includes(charges)) {
@@ -20361,7 +20393,7 @@ function run(
           break;
         }
       }
-      let delivery = 0;
+      let delivery: CastOptions["delivery"];
       if (verse) {
         // "If you speak the trigger line, the release counts as you expending a spell slot on that
         // turn, instead of the creature".

@@ -118,7 +118,7 @@
             "maxItems": 20,
             "type": "array",
             "items": {
-              "$ref": "#/$defs/__schema55"
+              "$ref": "#/$defs/__schema56"
             }
           }
         },
@@ -3243,6 +3243,9 @@
         },
         "unless_proficient": {
           "$ref": "#/$defs/__schema54"
+        },
+        "unless_known": {
+          "$ref": "#/$defs/__schema55"
         }
       },
       "required": [
@@ -3593,6 +3596,13 @@
       ]
     },
     "__schema55": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "__schema56": {
       "anyOf": [
         {
           "type": "integer",

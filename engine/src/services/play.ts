@@ -104,7 +104,13 @@ export interface PlaySheet extends DerivedSheet {
     }[];
     readonly concentration: string | null;
     readonly heroic_inspiration: boolean;
-    readonly spell_slots: readonly { level: number; total: number; spent: number }[];
+    /** `committed`: how many of the spent ones can't be regained yet (Planted Verse; our addition). */
+    readonly spell_slots: readonly {
+      level: number;
+      total: number;
+      spent: number;
+      committed?: number;
+    }[];
     readonly pact_magic: {
       readonly slots: number;
       readonly slot_level: number;
@@ -463,6 +469,7 @@ function makePlaySheet(
       level: i + 1,
       total,
       spent: state.spell_slots_spent[i] ?? 0,
+      ...(state.spell_slots_committed?.[i] ? { committed: state.spell_slots_committed[i] } : {}),
     })),
     pact_magic: sheet.pact_magic ? { ...sheet.pact_magic, spent: state.pact_slots_spent } : null,
     uses: sheet.limited_uses.map((u) => ({
@@ -1283,7 +1290,8 @@ export function applyAction(
       s.hit_dice_spent = {};
       s.death_saves = { successes: 0, failures: 0 };
       s.stable = false;
-      s.spell_slots_spent = [];
+      // "you can't regain a committed slot" (Planted Verse).
+      s.spell_slots_spent = [...(s.spell_slots_committed ?? [])];
       s.spell_slots_created = []; // "Any spell slot you create … vanishes when you finish a Long Rest"
       s.pact_slots_spent = 0;
       // A Wish keeps Divine Intervention away for 2d4 Long Rests, this one included (P22).
@@ -1323,7 +1331,7 @@ export function applyAction(
       break;
     }
     case "restore_slot": {
-      if (!(s.spell_slots_spent[action.level - 1] ?? 0))
+      if (!regainable(s, action.level))
         fail(message("refusal.no_spent_level_slot", { level: action.level }));
       s.spell_slots_spent[action.level - 1] = (s.spell_slots_spent[action.level - 1] ?? 1) - 1;
       break;
@@ -1471,6 +1479,13 @@ export function applyAction(
     case "set_open_wound": {
       if (action.wound) s.open_wound = action.wound;
       else delete s.open_wound;
+      break;
+    }
+    case "commit_slots": {
+      const held: number[] = [];
+      for (const level of action.levels) held[level - 1] = (held[level - 1] ?? 0) + 1;
+      if (held.length) s.spell_slots_committed = Array.from(held, (x) => x ?? 0);
+      else delete s.spell_slots_committed;
       break;
     }
     case "set_inked": {
@@ -1902,6 +1917,10 @@ function exchangeSlot(
   notes.push(message("play.uses_to_slot", { feature: feature.name, level, uses: use.name, cost }));
 }
 
+/** How many spent slots of a level can come back: not those that hold a planted verse. */
+const regainable = (s: CharacterState, level: number): number =>
+  Math.max(0, (s.spell_slots_spent[level - 1] ?? 0) - (s.spell_slots_committed?.[level - 1] ?? 0));
+
 /**
  * Arcane Recovery: "you can choose expended spell slots to recover … a combined level equal to no
  * more than half your Wizard level (round up), and none of the slots can be level 6 or higher",
@@ -1924,7 +1943,8 @@ function recoverSlots(
     throw new PlayError([message("refusal.recover_too_much", { most })]);
   for (const level of levels) {
     const spent = s.spell_slots_spent[level - 1] ?? 0;
-    if (!spent) throw new PlayError([message("refusal.no_spent_level_slot", { level })]);
+    if (!regainable(s, level))
+      throw new PlayError([message("refusal.no_spent_level_slot", { level })]);
     s.spell_slots_spent[level - 1] = spent - 1;
   }
   s.uses_spent[use.key] = use.spent + 1;

@@ -420,7 +420,7 @@ function itemPart(state, me, m, above) {
   // A Potion of Giant Strength adds to the attack rolls and the damage of whoever drinks it.
   const stronger = Math.max(0, Math.floor((strong - 10) / 2) - viewOf(state, me.id).modifiers.str);
   const { slots = [] } = m.restores_slot ? { slots: sheetOf(state, me.character)?.play.spell_slots } : {};
-  const spent = m.makes_slot ? 1 + above : Math.max(0, ...slots.filter((slot) => slot.spent > 0 && slot.level <= m.restores_slot).map(({ level }) => level));
+  const spent = m.makes_slot ? 1 + above : Math.max(0, ...slots.filter((slot) => slot.spent > (slot.committed ?? 0) && slot.level <= m.restores_slot).map(({ level }) => level));
   return {
     ...(m.cures || m.rests ? { cures: [...(m.cures ?? []), ...(m.rests ? ['exhaustion'] : [])] } : {}),
     ...(m.slays ? { slays: true, damage: { ...NOTHING, dice: average(m.slays.dice).dice } } : {}),
@@ -855,12 +855,13 @@ function wisePart(state, c) {
       warns: rules.includes('forewarning'),
       interrupts: (uses?.left ?? 0) > 0,
       left: uses?.left ?? 0,
+      evades: poolOf(state, c, 'fighter:evade')?.left ?? 0,
     },
   };
 }
 /** The marks of a Barbarian of the Inked Debt, and whether one of them can still be spent on more than Blood this turn. */
 function debtPart(state, c) {
-  const { rules, proficiency_bonus: most } = viewOf(state, c.id);
+  const { rules, proficiency_bonus: most, modifiers } = viewOf(state, c.id);
   if (!rules.includes('inked_debts')) return {};
   const { play, classes } = sheetOf(state, c.character);
   return {
@@ -868,9 +869,16 @@ function debtPart(state, c) {
       marks: play.inked,
       most,
       level: classes.find(({ class_id: id }) => id === 'barbarian').level,
+      // The save DC of Service.
+      dc: 8 + modifiers.str + most,
       collects: rules.includes('goats_iron_service') && !c.features_used.includes('Goats, Iron and Service'),
     },
   };
+}
+/** Whose verse it carries, when that deals damage or heals: Strong Delivery is for those (College of the Cant). */
+function versePart(state, { verse }) {
+  const m = verse && !verse.earworm ? around(state).catalog.spells[verse.spell]?.mechanics : null;
+  return m && (m.heal || m.damage?.length) ? { carries: verse.by } : {};
 }
 /** What a member of a martial class has going for it on its turn, for the tactics. */
 function martialPart(state, c) {
@@ -904,6 +912,7 @@ function martialPart(state, c) {
     ...feyPart(state, c),
     ...wisePart(state, c),
     ...debtPart(state, c),
+    ...versePart(state, c),
     // A Warrior of the Elements, whose strikes can be of any element.
     attuned: viewOf(state, c.id).rules.includes('elemental_attunement'),
   };

@@ -1258,3 +1258,19 @@ The tests are in `test/rules/inked-debt.rules.js` and `test/ai/inked-debt.rules.
 - New: the mark `listens`, and `verse`, `released` and `lifted` on a combatant. `schemas/`: regenerated.
 
 The tests are in `test/rules/college-of-the-cant.rules.js` and `test/ai/college-of-the-cant.rules.js`, outside the engine.
+
+## Corrections after the review of the Spellwise, the Inquisitor, the Blood Hawk, the Inked Debt and the College of the Cant (29 December 2026)
+
+- **`src/rules/languages.ts`** (new): which languages somebody can speak, and whether two creatures share one. Planting a verse needs it. `sharesLanguage` is exported for the tactics.
+- **Verses**: a planted verse can't be cast as a Bonus Action with Fast Hands. An Earworm's area is centred on its carrier by its size. A slot that is committed to a verse can't be regained before the verse is gone.
+- **Strong Delivery**: `delivery` in `src/rules/casting.ts` is now a function. With an attack roll, the die is rolled and spent only once a hit deals damage.
+- **Answer in Kind** counts what was done before only on the monk's own turn.
+- **Into the Wind**: the question has `expects`, the average damage of the hit.
+- **The Reckoning** stands the barbarian up first, if its Speed isn't 0. **Service** moves the enemy with the Speed it has: flying in the air, and otherwise walking, or its best Speed when it hardly walks.
+- **Forewarning**: a warning can also come from hearing an enemy that isn't hidden.
+- **Exploit** asks for its damage type.
+- **Arcane Interference**: its question has `aims` (who doesn't attack with Disadvantage already) and `spell`.
+- **`unless_known`** in `src/models/content.ts` and `src/rules/build-resolution.ts`: a choice is fixed to one spell unless the character already has it. Arcane Forensics uses it for Detect Magic.
+- `schemas/` and `src/content/data/srd-5.2.1.json`: regenerated.
+
+The tests are in `test/rules/sixth-corrections.rules.js` and `test/ai/sixth-corrections.rules.js`, outside the engine.

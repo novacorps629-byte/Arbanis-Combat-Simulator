@@ -41,6 +41,8 @@ export interface InkedDebtTools {
    * `harmless`: by no way through an area that hurts it.
    */
   waysOf(t: C, feet: number, harmless?: boolean): Way[];
+  /** The Speed it can move with where it is now: a flyer in the air flies. */
+  moves(t: C): number;
 }
 
 export function inkedDebtSubclass(tools: SubclassTools & InkedDebtTools, kit: SubclassKit) {
@@ -169,7 +171,7 @@ export function inkedDebtSubclass(tools: SubclassTools & InkedDebtTools, kit: Su
       const ways = [
         ...goats,
         ...(here ? [{ id: "iron", label: "Iron" }] : []),
-        ...(here && tools.walks(t) >= 10 ? [{ id: "service", label: "Service" }] : []),
+        ...(here && tools.moves(t) >= 10 ? [{ id: "service", label: "Service" }] : []),
       ];
       const picked = ways.length ? ask(c, COLLECT, t, true, ways) : null;
       const way = ways.find(({ id }) => id === picked);
@@ -193,7 +195,7 @@ export function inkedDebtSubclass(tools: SubclassTools & InkedDebtTools, kit: Su
   const serves = (c: C, t: C): void => {
     const { modifiers, proficiency_bonus: bonus } = tools.view(c.id);
     if (!fails(c, t, "wis", 8 + modifiers.str + bonus, "Service")) return;
-    const half = Math.floor(tools.walks(t) / 2);
+    const half = Math.floor(tools.moves(t) / 2);
     // On the ground every foot costs an extra one.
     const feet = tools.conditionsOf(t).has("prone") ? Math.floor(half / 2) : half;
     const others = friends(c);
@@ -233,9 +235,12 @@ export function inkedDebtSubclass(tools: SubclassTools & InkedDebtTools, kit: Su
     const speed = tools.walks(c);
     return tools.conditionsOf(c).has("prone") ? speed - Math.floor(speed / 2) : speed;
   };
-  const walks = (c: C, way: Way, feet: number, why: string): void => {
+  const stands = (c: C): void => {
     if (tools.conditionsOf(c).has("prone"))
       tools.applyTo(c, [{ type: "remove_condition", condition: "prone" }]);
+  };
+  const walks = (c: C, way: Way, feet: number, why: string): void => {
+    stands(c);
     tools.walksTo(c, way.at, feet, { why, path: way.path });
   };
   const standing = (c: C, at: AirPoint): C => ({
@@ -311,6 +316,8 @@ export function inkedDebtSubclass(tools: SubclassTools & InkedDebtTools, kit: Su
     gains(c, most, "they refuse to kneel");
     const done = new Set<string>();
     let feet = feetOf(c);
+    // Its move begins with standing up, also when an enemy is within reach already. It can't at Speed 0.
+    if (feet > 0) stands(c);
     const here = (): Way => ({
       at: { ...(c.position ?? { x: 0, y: 0 }), altitude: c.altitude },
       cost: 0,

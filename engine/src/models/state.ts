@@ -96,6 +96,11 @@ export const CharacterStateSchema = z.object({
    * slots until a Long Rest, when they vanish.
    */
   spell_slots_created: z.array(z.int().min(0)).default([]),
+  /**
+   * How many of the spent slots per level are committed to a Planted Verse (College of the Cant, our
+   * addition): "you can't regain a committed slot".
+   */
+  spell_slots_committed: z.array(z.int().min(0)).optional(),
   pact_slots_spent: z.int().min(0).default(0),
   /** Spent uses of limited features by key (`barbarian:rage`). */
   uses_spent: z.record(z.string(), z.int().min(0)).default({}),
@@ -256,6 +261,8 @@ export const PlayActionSchema = z
       type: z.literal("set_open_wound"),
       wound: z.object({ name: z.string(), dc: n.min(1) }).nullable(),
     }),
+    /** The levels of the spent slots that its planted verses hold now (College of the Cant). */
+    z.object({ type: z.literal("commit_slots"), levels: z.array(n.min(1).max(9)) }),
     /** The marks it has now (Path of the Inked Debt). */
     z.object({ type: z.literal("set_inked"), amount: n.min(0) }),
     z.object({ type: z.literal("make_whole"), what: z.enum(["max_hp", "ability_score"]) }),

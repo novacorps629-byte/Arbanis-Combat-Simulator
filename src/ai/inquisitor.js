@@ -37,16 +37,22 @@ function restraint(scene, ways) {
 
 /** Arcane Interference is free once a turn, so somebody always gets the one that does the most. */
 function interference(scene, ways) {
+  // Broken Focus is no use on whoever attacks with Disadvantage already (engine, `aims`).
+  const { aims, spell } = scene.view.asked;
   const value = ({ id }) => {
     const [, kind, on] = /^use:(broken|weakened|unstable):(.+)$/.exec(id) ?? [];
     const x = scene.foes.find((y) => y.id === on);
     if (!x || x.down) return 0;
     // An enemy that can't act for now has less use of its next attack, but the mark can wait for that.
     const soon = has(x, ...IDLE) ? 0.5 : 1;
-    // Nobody knows which spells an enemy will cast. A save is what most of them ask for.
-    if (kind === 'weakened') return soon * worth(x) * (casts(x) ? 0.9 : 0);
-    if (kind === 'unstable') return soon * worth(x) * (casts(x) ? 0.4 : 0);
-    return soon * worth(x) * (casts(x) ? 0.5 : 1);
+    // Whoever fails its save against a Counterspell has just cast something.
+    const caster = casts(x) || spell === 'counterspell';
+    // Nobody knows which spells an enemy will cast. A save is what most of them ask for, unless it has
+    // been seen to use spell attacks more.
+    const aimed = (x.rays ?? 0) > (x.blasts ?? 0);
+    if (kind === 'weakened') return soon * worth(x) * (caster ? (aimed ? 0.4 : 0.9) : 0);
+    if (kind === 'unstable') return soon * worth(x) * (caster ? (aimed ? 0.9 : 0.4) : 0);
+    return soon * worth(x) * (caster ? 0.5 : 1) * (aims && !aims.includes(on) ? 0.1 : 1);
   };
   const best = ways.reduce((a, b) => (value(b) > value(a) ? b : a));
   return value(best) > 0 ? best : null;

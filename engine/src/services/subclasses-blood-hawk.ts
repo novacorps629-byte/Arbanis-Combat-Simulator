@@ -77,10 +77,14 @@ export function bloodHawkSubclass(tools: SubclassTools, kit: SubclassKit) {
     }
   };
   /** Whether it takes the hit of `c` on `t`. `aims` says whose hit it is, for those who judge that. */
-  const fliesFor = (x: C, t: C, c: C): boolean => {
+  const fliesFor = (x: C, t: C, c: C, expects?: number): boolean => {
     const level = levelOf(x);
     const amount = Math.floor((martialDie(level) + 1) / 2) + tools.view(x.id).modifiers.wis + level;
-    const known = { aims: [c.id], amount };
+    const known = {
+      aims: [c.id],
+      amount,
+      ...(expects === undefined ? {} : { expects: Math.round(expects) }),
+    };
     return !!ask(x, WIND, t, !tools.allied(x.id, c), undefined, "attack_hits", known);
   };
   /** It has taken a hit of `c`'s: Advantage against that one until the end of its next turn. */
@@ -127,7 +131,10 @@ export function bloodHawkSubclass(tools: SubclassTools, kit: SubclassKit) {
   /** Before an attack roll against somebody who has hurt its side: Advantage, once per turn. */
   const answers = (c: C, t: C, has: boolean, first: () => void): ModeReason[] => {
     if (e.round === 0 || c === t || !remembers(c) || c.features_used.includes(ANSWER)) return [];
-    if (!c.wronged?.now.includes(t.id) && !c.wronged?.before.includes(t.id)) return [];
+    // "since the start of your last turn": during its own turn, that was the turn before this one.
+    const { now = [], before = [] } = c.wronged ?? {};
+    const own = tools.current()?.id === c.id;
+    if (!now.includes(t.id) && !(own && before.includes(t.id))) return [];
     first();
     if (!ask(c, ANSWER, t, !has)) return [];
     c.features_used.push(ANSWER);

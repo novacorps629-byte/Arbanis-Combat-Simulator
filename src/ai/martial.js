@@ -136,7 +136,7 @@ const isTucked = ({ standing, tucked }) => standing.length > 0 && tucked === tru
  * @returns {{ first?: boolean, value: number, option: object, why: string }[]} with `first`, `value`
  *   is what it adds to everything after it
  */
-export function martialSteps(scene, { options, strikes, elsewhere, main, acted, reached, stay }) {
+export function martialSteps(scene, { options, strikes, elsewhere, main, acted, reached, stay, casts = false }) {
   const { me, standing, profile } = scene;
   const steps = [];
   if (!standing.length) return steps;
@@ -160,7 +160,7 @@ export function martialSteps(scene, { options, strikes, elsewhere, main, acted, 
   }
 
   const aim = find('rogue:steady-aim');
-  if (aim && !acted) {
+  if (aim && !acted && !casts) {
     // It can't move afterwards, so all of the turn has to be worth it from here.
     const steady = strikes({ steady: true });
     // Unless it has Roving Aim: then it aims for whatever it can get to.

@@ -740,12 +740,12 @@ export const MESSAGES_EN = {
   "refusal.no_trees": "{name} needs one or two trees it can see within {feet} feet",
   "refusal.only_with": "{name} can only cast {spell} now",
   "refusal.cant_plant":
-    "{name} can't plant {spell}: {why, select, no_feature {it has no feature for that} in_fight {that takes a minute, so it comes before a fight} unknown {it isn't a level 1 to 3 Bard spell it has prepared, nor one it has lifted} level {it takes a spell slot of the spell's level or higher, up to level 3} time {the casting time is too long, or a Reaction for an Earworm} carrier {that creature can't carry it} concentration {only one verse at a time can hold a spell with Concentration} earworm_concentration {an Earworm with Concentration isn't built} too_many {it has as many verses planted as its Proficiency Bonus} slot {it has no spell slot of that level left} material {it doesn't have the material} other {its Earworm is used until a Long Rest}}",
+    "{name} can't plant {spell}: {why, select, no_feature {it has no feature for that} in_fight {that takes a minute, so it comes before a fight} unknown {it isn't a level 1 to 3 Bard spell it has prepared, nor one it has lifted} level {it takes a spell slot of the spell's level or higher, up to level 3} time {the casting time is too long, or a Reaction for an Earworm} carrier {that creature can't carry it} language {that creature doesn't speak a language it knows} concentration {only one verse at a time can hold a spell with Concentration} earworm_concentration {an Earworm with Concentration isn't built} too_many {it has as many verses planted as its Proficiency Bonus} slot {it has no spell slot of that level left} material {it doesn't have the material} other {its Earworm is used until a Long Rest}}",
   "refusal.cant_lift":
     "{name} can't have lifted these: two level 1 to 3 arcane spells at most, from Bard level 6",
   "refusal.not_a_carrier": "{target} isn't a carrier of {name}'s within 1 mile",
   "refusal.earworm":
-    "{name} doesn't blurt out its verse: {why, select, nobody_speaks {nobody else speaks the line on their own turn} unheard {it doesn't hear the line} one_a_turn {one Earworm has been released this turn already} default_target {the bard neither sees it nor listens through it, so the target is the nearest creature} other {it can't}}",
+    "{name} doesn't blurt out its verse: {why, select, nobody_speaks {nobody else speaks the line on their own turn} unheard {it doesn't hear the line} mute {it can't speak} one_a_turn {one Earworm has been released this turn already} default_target {the bard neither sees it nor listens through it, so the target is the nearest creature} other {it can't}}",
   "refusal.cant_store": "{name} can't store {spell} in {target}",
   "refusal.vapor": "{name} is a cloud of mist, and can't do that",
   "refusal.nothing_to_wake": "{name} isn't under a spell that shaking would end",

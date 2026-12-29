@@ -8,7 +8,7 @@ import type { SpellDef } from "../models/content";
 import { ModifierSchema } from "../models/content";
 import type { EncounterCombatant, SpellMark } from "../models/encounter";
 import { type DecisionOption, decision, type ModeReason, modeReason } from "../rules/combatant";
-import type { DamagePart } from "../rules/damage";
+import { countsAgainst, type DamagePart } from "../rules/damage";
 import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
 import { becauseOf } from "../rules/rng";
@@ -151,8 +151,10 @@ export function spellwiseSubclass(tools: SubclassTools & SpellwiseTools, kit: Su
 
     const apply = (t: C, id: string): DamagePart[] => {
       const int = Math.max(1, cunning(c));
-      if (id === "exploit")
-        return [{ dice: exploit(c), bonus: int, type: line?.damage_type ?? "none" }];
+      if (id.startsWith("exploit")) {
+        const type = id.split(":")[1] ?? line?.damage_type ?? "none";
+        return [{ dice: exploit(c), bonus: int, type }];
+      }
       const ends = until(c, "start");
       if (id === "disrupt") {
         const how = { concentration_saves: "disadvantage", concentration_dc: int, once: true };
@@ -185,22 +187,32 @@ export function spellwiseSubclass(tools: SubclassTools & SpellwiseTools, kit: Su
       if (!can()) return [];
       const t = aim();
       const parts: DamagePart[] = [];
+      // "If the weapon deals more than one type, choose one of them."
+      const kind = tools.typeOf(t) ?? "";
+      const magic = (line?.damage_parts ?? []).filter((p) => p.extra && !p.when);
+      const others = magic.filter((p) => countsAgainst(p, kind, false)).map(({ type }) => type);
+      const types = [...new Set(others)].filter((type) => type !== line?.damage_type);
       const all: [string, string, boolean][] = [
         ["disrupt", "Disrupt", !!tools.concentrationOf(t)],
-        ["exploit", "Exploit", true],
+        ["exploit", types.length ? `Exploit (${line?.damage_type})` : "Exploit", true],
+        ...types.map((type): [string, string, boolean] => [
+          `exploit:${type}`,
+          `Exploit (${type})`,
+          true,
+        ]),
         ["anticipate", ANTICIPATE, true],
       ];
       if (more) all.push(["expose", "Expose", friends(c).length > 0], ["stagger", "Stagger", true]);
       const order = [...all.filter(([, , fits]) => fits), ...all.filter(([, , fits]) => !fits)];
       const chosen: string[] = [];
       while (chosen.length < most) {
-        const ways = order.filter(([id]) => !chosen.includes(id));
+        const ways = order.filter(([id]) => !chosen.includes(id.split(":")[0] ?? id));
         const options = ways.map(([id, label]) => ({ id, label }));
         const picked = ask(c, TECHNIQUES, t, true, options, "attack_hits", known);
         const way = ways.find(([id]) => id === picked);
         if (!way) break;
         if (!chosen.length) c.features_used.push(USED);
-        chosen.push(way[0]);
+        chosen.push(way[0].split(":")[0] ?? way[0]);
         says(c, way[1], t);
         parts.push(...apply(t, way[0]));
       }
@@ -238,7 +250,10 @@ export function spellwiseSubclass(tools: SubclassTools & SpellwiseTools, kit: Su
     friends(x).filter(
       (t) => apart(x, t) <= 30 && tools.canHear(x, t) && !tools.conditionsOf(t).has("unconscious"),
     );
-  /** The ones who can warn somebody about `c`, which they have studied and see. */
+  /**
+   * The ones who can warn somebody about `c`, which they have studied and "perceive": they see it, or
+   * they hear it while it isn't hidden.
+   */
   const watchers = (c: C): C[] =>
     tools
       .inTurnOrder()
@@ -250,7 +265,7 @@ export function spellwiseSubclass(tools: SubclassTools & SpellwiseTools, kit: Su
           knows(x, "forewarning") &&
           hasStudied(x, c) &&
           tools.hasReaction(x) &&
-          tools.sees(x, c),
+          (tools.sees(x, c) || (c.hidden === null && tools.canHear(c, x))),
       );
   const reacts = (x: C, c: C, what: string): void => {
     x.used.reaction = true;

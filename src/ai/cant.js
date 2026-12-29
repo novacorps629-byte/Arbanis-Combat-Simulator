@@ -2,6 +2,9 @@
 // verses. A verse itself is weighed like a spell from an item (score.js), and which ones are planted is
 // in src/rules/verses.js.
 
+import { placeArea } from '../core/area.js';
+import { key, spaceSquares } from '../core/grid.js';
+import { regret } from './options.js';
 import { worthOn } from './score.js';
 
 /** Speaking the line costs the Bard its spell slot for the turn, but no action. */
@@ -20,12 +23,22 @@ export function cantAnswer({ view: { asked } }, ways) {
   return undefined;
 }
 
-/** The line that sets off an Earworm: at whoever it hurts the most, with everyone else who stands near enough. */
+/** What an Earworm does to everyone it reaches: enemies count for it, and friends against it. */
+function blurted(scene, { does, action }, target) {
+  if (!does.area) return worthOn(scene, does, target);
+  const { friends, grid, standing } = scene;
+  const carrier = standing.find(({ id }) => id === action.id) ?? target;
+  const { squares } = placeArea(grid, does.area, carrier.space, action.area);
+  const isIn = ({ space }) => space && spaceSquares(space).some(({ x, y }) => squares.has(key(x, y)));
+  return standing.filter(isIn).reduce((sum, x) => sum + worthOn(scene, does, x), 0) - friends.filter(isIn).reduce((sum, x) => sum + regret(scene, does, x), 0);
+}
+
+/** The line that sets off an Earworm: where it hurts the enemies the most, and its own side the least. */
 export function cantSteps(scene, { options }) {
   const { standing } = scene;
   const ways = options.filter(({ kind }) => kind === 'earworm').flatMap((option) => {
     const target = standing.find(({ id }) => id === option.target);
-    return target ? [{ option, value: worthOn(scene, option.does, target) - SLOT }] : [];
+    return target ? [{ option, value: blurted(scene, option, target) - SLOT }] : [];
   }).sort((a, b) => b.value - a.value);
   const [best] = ways;
   return best?.value > 0 ? [{ first: true, value: best.value, option: best.option, why: 'while the tune is in its head' }] : [];

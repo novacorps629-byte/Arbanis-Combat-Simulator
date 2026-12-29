@@ -23,6 +23,7 @@ import { itemSteps } from './items.js';
 import { martialSteps } from './martial.js';
 import { bloodHawkSteps } from './blood-hawk.js';
 import { spellwiseSteps } from './spellwise.js';
+import { stillhandSteps } from './stillhand.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
 import { wildSteps } from './wild.js';
 import { monsterSteps } from './monsters.js';
@@ -328,6 +329,7 @@ function takeTurn(state, scene, ahead) {
       ...martialSteps(scene, known),
       ...bloodHawkSteps(scene, known),
       ...spellwiseSteps(scene, known),
+      ...stillhandSteps(scene, known),
       ...holySteps(scene, { options: others, wants, unsafe }),
       ...arcaneSteps(scene, { options: others, elsewhere: mainBest, wants }),
       ...arbanisSteps(scene, { options: others }),

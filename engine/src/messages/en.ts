@@ -143,7 +143,7 @@ export const MESSAGES_EN = {
     "Cunning Strike (Withdraw): {name} can move {feet} feet without provoking Opportunity Attacks.",
   "cunning.too_large": "Cunning Strike (Trip): {name} is too large to trip.",
   "cunning.save":
-    "Cunning Strike ({effect, select, poison {Poison} daze {Daze} knock_out {Knock Out} obscure {Obscure} other {Trip}}): {name} {success, select, true {succeeds} other {fails}} ({save}).",
+    "Cunning Strike ({effect, select, poison {Poison} daze {Daze} knock_out {Knock Out} obscure {Obscure} muffle {Muffle} other {Trip}}): {name} {success, select, true {succeeds} other {fails}} ({save}).",
   "cunning.envenomed": "Envenom Weapons: {name} takes {dealt}.",
   "subclass.bound": "{name} is held fast: {label} can't take it away.",
   "subclass.signature": "{name} learns the magical signature of {target}.",
@@ -584,6 +584,9 @@ export const MESSAGES_EN = {
     "Open Hand Technique is used with a Flurry of Blows attack (`granted`)",
   "refusal.no_tactical_master": "{name} can't change this attack's mastery property",
   "refusal.no_empowered_strikes": "{name} can't deal Force damage with this attack",
+  "refusal.no_silent_strikes": "{name} doesn't have Silent Strikes",
+  "refusal.not_on_ground": "{name} isn't touching solid ground",
+  "refusal.reads_ground": "{name} is reading the ground already",
   "refusal.no_supreme_sneak": "{name} doesn't have Supreme Sneak",
   "refusal.not_an_action": "{power} can't be used as a Bonus Action",
   "refusal.no_fast_hands": "{name} doesn't have Fast Hands",
@@ -1003,6 +1006,7 @@ export const MESSAGES_EN = {
   "reason.fighting": "{name} is in a fight with the caster",
   "reason.reaction": "{name}'s {feature}",
   "reason.balanced": "A normal roll: {why}",
+  "reason.shares_check": "{name} shares the check, and would have Disadvantage",
   "reason.lasting": "{label} on {name}",
   // The effects that many spells share (our additions).
   "decision.counterspell": "{name}: cast {feature} on {what} that {caster} is casting?",

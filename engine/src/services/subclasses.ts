@@ -34,6 +34,7 @@ import { type InquisitorTools, inquisitorSubclass } from "./subclasses-inquisito
 import { secondSubclasses } from "./subclasses-second";
 import { sorcererSubclasses } from "./subclasses-sorcerers";
 import { type SpellwiseTools, spellwiseSubclass } from "./subclasses-spellwise";
+import { type StillhandTools, stillhandSubclass } from "./subclasses-stillhand";
 import { thirdSubclasses } from "./subclasses-third";
 import { wardingSubclasses } from "./subclasses-wards";
 import { wildMagic } from "./wild-magic";
@@ -42,7 +43,11 @@ type C = EncounterCombatant;
 type Sheet = ReturnType<typeof computePlaySheet>;
 type Option = { id: string; label: string };
 
-export interface SubclassTools extends HighestTools, SpellwiseTools, InquisitorTools {
+export interface SubclassTools
+  extends HighestTools,
+    SpellwiseTools,
+    InquisitorTools,
+    StillhandTools {
   /** Everyone, from the creature whose turn it is. */
   inTurnOrder(): C[];
   /** Whose spells the settings call arcane, and whose not. */
@@ -337,6 +342,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const spellwise = spellwiseSubclass(tools, kit);
   const inquisitor = inquisitorSubclass(tools, kit);
   const hawk = bloodHawkSubclass(tools, kit);
+  const stillhand = stillhandSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -768,6 +774,7 @@ export function subclassFeatures(tools: SubclassTools) {
     fifth.settle();
     duplicity.settle();
     spellwise.settle();
+    stillhand.settle();
     wild.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
@@ -840,6 +847,7 @@ export function subclassFeatures(tools: SubclassTools) {
     if (fourth.feature(c, t, f, amount) || wards.feature(c, t, f, amount, more)) return;
     if (sorcerers.feature(c, f, amount, more) || fifth.feature(c, t, f)) return;
     if (duplicity.feature(c, t, f, more) || spellwise.feature(c, t, f)) return;
+    if (stillhand.feature(c, f)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -1065,6 +1073,7 @@ export function subclassFeatures(tools: SubclassTools) {
     rescues,
     settle,
     spendDie,
+    stillhand,
     turnStarts,
   };
 }

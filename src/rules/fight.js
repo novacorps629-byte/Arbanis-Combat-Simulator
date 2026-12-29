@@ -18,7 +18,7 @@ import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } 
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
 import { abilitiesOf, castBack, cursersOf, effectOf, failedSave, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart, turnsPsychic, witheringCost } from './effects.js';
-import { isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
+import { feels, isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
 import { addTask, answer, answerRefusal, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
 import { fromDouble, onlyFromDouble } from './double.js';
 import { addFeature, addMore, inAttacks, recoverable, swiftly, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful, vinePoints } from './more-options.js';
@@ -1106,6 +1106,9 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         // Evade (Spellwise): the square to go to.
         const [, x, y] = /^(?:out|to):(\d+),(\d+)$/.exec(way.id) ?? [];
         const to = x && squareName({ x: Number(x), y: Number(y) });
+        // The Stillhand's signals: a square to go to, a weapon, a cantrip or the Hide action.
+        const goes = goesTo(way.id);
+        if (goes) return { ...option(`use:${way.id}`, `Yes, move to ${goes}: ${asks}`, way.id), to: goes };
         return { ...option(`use:${way.id}`, `Yes, with ${to ? `Evade to ${to}` : way.label}: ${asks}`, way.id), ...(to ? { to } : {}) };
       }) : [option('use', `Yes: ${asks}`, true)]),
       option('decline', `No: ${asks}`, false),
@@ -1417,7 +1420,10 @@ export function applyOption(state, option) {
   } else if (action.type === 'decide') {
     const { combatant: who, kind, options: ways } = pendingOf(state);
     // A power of an item goes by its name: "Striking (2 charges)".
-    const used = kind === 'item_hit' ? ways?.find(({ id }) => id === action.use)?.label : undefined;
+    // So does what an ally does on a sign of the Stillhand.
+    const goes = goesTo(action.use);
+    const signed = /^(attack:.+|cast:.+|hide)$/.test(action.use);
+    const used = goes ? `a move to ${goes}` : kind === 'item_hit' || signed ? ways?.find(({ id }) => id === action.use)?.label : undefined;
     work.events.push({ type: 'answer', who, kind, use: action.use, ...(used ? { with: used } : {}) });
     work.act(action);
   } else if (action.type === 'next_turn') endTurn(work);
@@ -1767,7 +1773,7 @@ const isInBody = (state, id) => state.encounter.effects.some(({ source, place })
  * What a side is asked in the middle of a roll. It knows the DC of a save that an enemy makes, which
  * is its own side's, and what its own spell would do. It doesn't know an enemy's DC.
  */
-function askedOf(state, side, { kind, recommended, about, action }) {
+function askedOf(state, side, { kind, recommended, about, action, options: ways, combatant: who }) {
   const { dc, ...known } = about ?? {};
   const isOwn = (id) => memberOf(state, id)?.side === side;
   const does = about?.d20 !== undefined && action.type === 'cast' && isOwn(action.id) ? effectOf(state, action)
@@ -1779,7 +1785,19 @@ function askedOf(state, side, { kind, recommended, about, action }) {
   const read = about?.aims && action.type === 'cast' && action.id === about.by ? effectOf(state, action) : null;
   const { dc: _, bonus: __, ...stake } = against ?? failed ?? read ?? {};
   const powers = kind === 'item_hit' ? hitPowers(state, about.by, about.target) : null;
-  return { kind, recommended, ...(powers ? { powers } : {}), ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}), ...(against ?? failed ?? read ? { stake } : {}) };
+  // The cantrips that a member of the Stillhand's file could cast on its sign.
+  const cantrips = Object.fromEntries((ways ?? []).flatMap(({ id }) => {
+    const [, spell] = /^cast:(.+)$/.exec(id) ?? [];
+    const cast = spell && effectOf(state, { type: 'cast', id: who, spell, targets: [about.target] });
+    return cast ? [[id, cast]] : [];
+  }));
+  return { kind, recommended, ...(powers ? { powers } : {}), ...(Object.keys(cantrips).length ? { cantrips } : {}), ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}), ...(against ?? failed ?? read ? { stake } : {}) };
+}
+
+/** "go:3,4": the square that someone goes to on a sign of the Stillhand, such as "D5". */
+function goesTo(id) {
+  const [, x, y] = /^go:(\d+),(\d+)$/.exec(id) ?? [];
+  return x && squareName({ x: Number(x), y: Number(y) });
 }
 
 /** The smoke and fog that stands in this creature's way: not the insects of its own staff (page 246). */
@@ -1797,10 +1815,11 @@ export function observe(state, side) {
   // Blindsight and Truesight count too (pages 177 and 190).
   const sees = (target) => eyes.some((c) => engine.canSee(encounter, context(state), c, target));
 
+  const decider = whoDecides(state);
   const shut = hasShutDoors(state);
   const creatures = encounter.combatants.map((c) => {
     const view = viewOf(state, c.id);
-    const lost = c.side !== side && c.hidden !== null && !sees(c);
+    const lost = c.side !== side && c.hidden !== null && !sees(c) && !(eyes.some(({ id }) => id === decider) && feels(state, decider, c.id));
     const shared = {
       id: c.id,
       name: c.name,
@@ -1863,7 +1882,7 @@ export function observe(state, side) {
     if (lost) shared.conditions = [];
     return { ...shared, own: false, seen: sees(c), ...known };
   });
-  const who = whoDecides(state);
+  const who = decider;
   const mine = who !== null && memberOf(state, who).side === side;
   const pending = mine ? pendingOf(state) : null;
   const onTurn = mine && !pending && !question(state) && isConscious(state, memberOf(state, who)) && memberOf(state, who).position !== null;

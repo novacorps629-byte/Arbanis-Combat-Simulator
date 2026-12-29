@@ -628,6 +628,14 @@ export const FEATURE_RULES = [
   "talon_strike",
   "advanced_into_the_wind",
   "master_of_the_nest",
+  // The Stillhand, Allen's own Rogue subclass.
+  "quiet_file",
+  "hand_signal",
+  "read_the_ground",
+  "silent_strikes",
+  "first_sign",
+  "felt_through_the_floor",
+  "the_closed_hand",
   // The half-lamp's Bite, a way to make an Unarmed Strike, and what it can draw from the bitten.
   "half_lamp_bite",
   "borrowed_life",
@@ -787,6 +795,7 @@ export type Charm = (typeof CHARMS)[number];
 export const SUBCLASS_FEATURES = [
   "know_your_enemy",
   "study_opponent",
+  "read_the_ground",
   "evasive_footwork",
   "feinting_attack",
   "lunging_attack",

@@ -2509,7 +2509,9 @@
           "daze",
           "knock_out",
           "obscure",
-          "stealth_attack"
+          "stealth_attack",
+          "point",
+          "muffle"
         ]
       }
     },
@@ -6190,7 +6192,9 @@
               "daze",
               "knock_out",
               "obscure",
-              "stealth_attack"
+              "stealth_attack",
+              "point",
+              "muffle"
             ]
           }
         },

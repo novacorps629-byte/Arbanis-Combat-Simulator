@@ -706,6 +706,9 @@ export const CUNNING_STRIKES = [
   "obscure",
   // The Thief's Supreme Sneak (our addition).
   "stealth_attack",
+  // The Stillhand's Silent Strikes (our addition).
+  "point",
+  "muffle",
 ] as const;
 export type CunningStrike = (typeof CUNNING_STRIKES)[number];
 export const CUNNING_STRIKE_DICE: Readonly<Record<CunningStrike, number>> = {
@@ -716,6 +719,8 @@ export const CUNNING_STRIKE_DICE: Readonly<Record<CunningStrike, number>> = {
   knock_out: 6,
   obscure: 3,
   stealth_attack: 1,
+  point: 2,
+  muffle: 1,
 };
 
 /**
@@ -754,6 +759,9 @@ export const SpellMarkSchema = z.object({
     // Our additions: `by` always knows where `on` is (Mind Spike); a phantasm of `by`'s hurts `on`
     // on each of `by`'s turns (Phantasmal Force); and `on` takes `damage` when this ends (Acid Arrow).
     "tracked",
+    // The Stillhand: `by` reads the ground, and has felt `on` walk on it.
+    "grounded",
+    "felt",
     "phantasm",
     "corroding",
     "dazed",

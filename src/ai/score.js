@@ -11,6 +11,7 @@
 import { createGrid, distance, groundIn, key, parseSquare, spaceSquares, stepBlocked, stepCost } from '../core/grid.js';
 import { doorState } from '../core/doors.js';
 import { lightAt } from '../core/sight.js';
+import { hasteWorth } from './brews.js';
 import { CONDITIONS } from './profile.js';
 
 /** How many more turns a creature that is up is expected to have. */
@@ -794,6 +795,8 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
     if (helps.length && !target.down && does.roll === 'none') {
       const guard = (target === me ? priorities.survive : priorities.protect * (0.5 + teamwork)) / 3;
       sum += guard * modifierWorth(target, helps, dangerAt(scene, target, target.space) * 1.5, scene.standing);
+      // A Fleetfoot Tonic, and not a spell that costs a slot and an action.
+      if (!does.level) for (const { speed } of helps) if (speed > 0) sum += hasteWorth(scene, target, speed);
     }
     return sum;
   }

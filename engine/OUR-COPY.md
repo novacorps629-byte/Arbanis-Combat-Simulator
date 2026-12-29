@@ -1281,6 +1281,7 @@ Compound Interest, Pins and Needles, Witch's Vigil, Catchy Tune, Stillsong and R
 - **`stilled`** on a modifier is Stillsong: neither hearing nor Tremorsense notices its target, and `sure_saves` on a combatant makes its saves against what has to be heard succeed. `isHeard` lists the spells that count, and `isHeardAbility` reads the text of a stat block's ability.
 - **Whoever hums** can't hide. The Hide action is refused.
 - **Roots Reclaiming** has `passage` on its `cast` action, like Passwall, and `door` for the squares beside a door. A door's size and state are for the caller's map. In a wall, `ruinsOf` in `src/services/encounter.ts` finds the rows of the Cube. The pieces are lasting zones of Difficult Terrain.
+- **`hushedAt`** (`MonsterTools`, in `src/services/monster-effects.ts` and `src/services/encounter.ts`) says whether a Silence, or something Hollow, covers a place. The last notes of a Catchy Tune don't leave one.
 - **`tells`** is a new note for the log, with the line `spell.tells`. `src/messages/en.ts` also has `why.hums`, `refusal.hums` and `refusal.needs_level`. `schemas/`: regenerated.
 
 The tests are in `test/rules/allens-spells.rules.js` and `test/ai/allens-spells.rules.js`, outside the engine.

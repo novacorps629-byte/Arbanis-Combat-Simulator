@@ -26,8 +26,9 @@ export function arbanisPart(m, { above, dc, choice }) {
     // 2d6, 4d6 and 8d6, with a save against each. The first one it makes ends the spell.
     case 'compound_interest': return { ability: 'wis', dc, festers: [2, 4, 8].map((dice) => 3.5 * (dice + above)) };
     // A successful save still costs half as many dice, and a die more for each level. After a failed
-    // one, `pins` is what each later turn does, without another save.
-    case 'pins_and_needles': return { damage: { dice: 4.5 * (2 + above), flat: 0, types: ['necrotic'] }, half: true, pins: 4.5 * (2 + above), modifiers: [pinned(choice ?? 'hand')] };
+    // one, `pins` is what each later turn does, without another save. It takes the place of `keeps`,
+    // which counts the later turns whether the save fails or not.
+    case 'pins_and_needles': return { damage: { dice: 4.5 * (2 + above), flat: 0, types: ['necrotic'] }, half: true, keeps: undefined, pins: 4.5 * (2 + above), modifiers: [pinned(choice ?? 'hand')] };
     // The Hit Point now, and the d4 and d6 that nearly always come.
     case 'witchs_vigil': return { heal: 7 + 4 * above };
     case 'catchy_tune': return { jumps: true, modifiers: [{ on: 'failed_save', rolls: [], no_reactions: true, until: 'end_of_its_next_turn' }] };
@@ -160,7 +161,7 @@ export function addPins(state, me, { spell, kept, does }, add) {
   for (const word of spell.mechanics.choices) {
     add({
       id: `spell:again:${spell.id}:${word}:${x.id}`, kind: 'spell', cost: 'bonus_action', label: `Another pin in the ${word} of the doll of ${x.name}`, target: x.id,
-      does: { ...does, roll: 'none', half: false, conditions: undefined, range: 500, sight: false, modifiers: [{ ...pinned(word), on: 'hit' }] },
+      does: { ...does, roll: 'none', half: false, conditions: undefined, pins: undefined, range: 500, sight: false, modifiers: [{ ...pinned(word), on: 'hit' }] },
       action: { type: 'again', id: me.id, spell: spell.id, target: x.id, word },
     });
   }

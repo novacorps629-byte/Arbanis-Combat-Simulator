@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decide } from '../../src/ai/decide.js';
+import { effectOf } from '../../src/rules/effects.js';
 import { applyOption, legalOptions } from '../../src/rules/fight.js';
 import { changed, content, onTurnOf, withDice } from '../rules/arena.js';
 import { caster } from '../rules/casters.js';
@@ -56,12 +57,27 @@ test('it sings a tune where that can jump, and counts Compound Interest among it
   assert.ok(score > 5, `it is worth ${score}`);
 });
 
-test('it casts Pins and Needles for the pins that follow, into the hand or a head that concentrates', () => {
-  const { id, action } = choosing(duel(['ai-pinner C5'], ['ogre I5']));
+test('a witch who spends freely casts Pins and Needles, into the hand or a head that concentrates', () => {
+  const freely = { profiles: [{ aggression: 0.6, cunning: 0.6, spending: 1 }] };
+  const ogre = scene(['ai-pinner C5'], ['ogre I5'], freely);
+  const { id, action } = decide(ogre.state, ogre.profiles);
   assert.deepEqual([id, action.choice], ['spell:pins-and-needles:ogre', 'hand']);
-  const sung = take(onTurnOf(duel(['ai-pinner C5'], ['ai-stiller I5']), 'ai-stiller'), 'spell:stillsong').state;
-  const other = choosing(onTurnOf(sung, 'ai-pinner'));
+  const priest = scene(['ai-pinner C5'], ['ai-stiller I5'], freely);
+  const turnFor = (state, who) => onTurnOf(state, who, undefined, priest.from);
+  const sung = take(turnFor(priest.state, 'ai-stiller'), 'spell:stillsong').state;
+  const other = decide(turnFor(sung, 'ai-pinner'), priest.profiles);
   assert.deepEqual([other.id, other.action.choice], ['spell:pins-and-needles:ai-stiller', 'head']);
+});
+
+test('the later pins are counted once, and a later pin doesn\'t promise more of them', () => {
+  const start = duel(['ai-pinner C5'], ['ogre I5']);
+  const cast = legalOptions(start).find(({ id }) => id === 'spell:pins-and-needles:hand:ogre');
+  const does = effectOf(start, cast.action);
+  assert.deepEqual([does.keeps, does.pins], [undefined, 9]);
+  let { state } = take(start, cast, { dice: [[20, 1]] });
+  do ({ state } = take(state, 'end-turn')); while (legalOptions(state)[0].who !== 'ai-pinner');
+  const pin = legalOptions(state).find(({ id }) => id.startsWith('spell:again:pins-and-needles:'));
+  assert.deepEqual([pin.does.damage.dice, pin.does.keeps, pin.does.pins], [9, undefined, undefined]);
 });
 
 test('it pushes a pin in on every later turn', () => {

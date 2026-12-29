@@ -11,6 +11,8 @@ import { addReaction, addTask, ask, wouldAsk } from '../rules/moments.js';
 
 function places(state, { who, from }) {
   const me = memberOf(state, who);
+  // Someone called who died of its own hit is gone, and someone banished is nowhere on the map.
+  if (!me?.position) return [];
   // Once it has moved, there is nothing more to choose.
   if (me.position.x !== from.x || me.position.y !== from.y) return [];
   const view = engine.encounterCombatant(state.encounter, who, context(state));
@@ -38,7 +40,7 @@ export function afterCritical(work, events) {
   const { state } = work;
   for (const { who } of events.filter(({ type, critical }) => type === 'attack' && critical)) {
     const me = memberOf(state, who);
-    if (!me.position || !engine.encounterCombatant(state.encounter, who, context(state)).rules?.includes('critical_move')) continue;
+    if (!me?.position || !engine.encounterCombatant(state.encounter, who, context(state)).rules?.includes('critical_move')) continue;
     const moment = { kind: 'critical_hit', who, from: { ...me.position } };
     if (wouldAsk(state, moment)) ask(work, moment, { kind: 'moved-after-critical' });
   }

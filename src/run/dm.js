@@ -20,7 +20,7 @@ import { parseSquare, spaceForSize, squareName } from '../core/grid.js';
 import { tellPlayers } from '../log/players.js';
 import { readableLog, tellEach } from '../log/readable.js';
 import { companionForms } from '../rules/familiars.js';
-import { memberOf, whoDecides } from '../rules/fight.js';
+import { legalOptions, memberOf, whoDecides } from '../rules/fight.js';
 import { afterFight } from '../rules/rest.js';
 import { readSheet, sheetNow, tellChanges } from './dm-character.js';
 import {
@@ -388,7 +388,18 @@ function readOrder(said) {
     else if (SETTINGS[name].multiple) settings[name] = [...(settings[name] ?? []), value];
     else settings[name] = value;
   }
-  return { said, what: words, whose, settings };
+  return { said, what: words, whose, whole: what, settings };
+}
+
+/**
+ * What comes before a colon is whose turn it is for, unless it begins the name of something that can
+ * be done now, such as "Ready: Shortsword, when an enemy comes where it can be reached".
+ */
+function whoseTurn(state, { what, whose, whole }) {
+  if (whose === null) return { what, whose };
+  const start = `${whose.trim().toLowerCase()}:`;
+  const isOption = legalOptions(state).some(({ id, label }) => [id, label].some((text) => text.toLowerCase().startsWith(start)));
+  return isOption ? { what: whole, whose: null } : { what, whose };
 }
 
 /** Does one or more things for the players, in order, for one turn or for several. */
@@ -398,8 +409,10 @@ const act = withGame((words, { fight: _, game: __, json: ___, ...given }, game) 
   if (words.length > 1 && Object.keys(given).some((name) => isSetting(name) && given[name] !== undefined)) refuse('With more than one thing to do, put what belongs to one of them inside its quotes: "spell:fireball --at K6" "end turn".');
   let who = whoDecides(game.state) ?? refuse('The fight is over.');
   const before = [];
-  for (const [i, { what, whose, settings }] of orders.entries()) {
+  for (const [i, order] of orders.entries()) {
+    const { settings } = order;
     try {
+      const { what, whose } = whoseTurn(game.state, order);
       const now = whoDecides(game.state);
       if (now === null) refuse('the fight is over');
       const { name } = memberOf(game.state, now);

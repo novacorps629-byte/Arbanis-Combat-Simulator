@@ -213,7 +213,7 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
     ...chosen,
     ...(usable.length ? {
       riders: usable.map((r) => ({
-        id: r.id, damage: average(r.dice).dice + average(r.dice).flat + r.bonus, needs: r.requires, type: typeof r.type === 'string' ? null : r.type[0],
+        id: r.id, damage: average(r.dice).dice + average(r.dice).flat + r.bonus, needs: r.requires, types: typeof r.type === 'string' ? [] : r.type,
         ...(ambush && r.id === 'sneak-attack' ? { ambush } : {}),
       })),
     } : {}),

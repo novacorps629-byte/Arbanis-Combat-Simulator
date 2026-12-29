@@ -61,7 +61,7 @@ sim dm do "spell:entangle --at K6" "feature:witch:evil-eye:orc-1" "end turn" "Br
 - When another one's turn has begun, write whose it is first: `"Bromley: ..."`.
 - It stops at the first thing that can't be done, or when someone has a choice, such as a Reaction. What wasn't done is named after "NOT DONE". Sort that out before "end turn", because a turn that has ended doesn't come back. So never put several `sim dm do` after each other with `;`.
 - After a choice, go on in the same command: `sim dm do no "end turn" "Bromley: ..."`. Ask the player whether the answer holds from now on, such as never spending Heroic Inspiration on a miss, and then add `--always`: `"no --always"`. `sim dm ask` ends that.
-- Extra damage that costs nothing, such as Sneak Attack, is added by itself.
+- Extra damage that costs nothing, such as Sneak Attack, is added by itself. When it has a choice of damage types, as a Cleric's Divine Strike has, it takes the first that the party hasn't seen the target shrug off. `--set rider_type=radiant` chooses another.
 
 | The player says | You run |
 | --- | --- |

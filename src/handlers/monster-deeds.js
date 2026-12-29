@@ -17,7 +17,7 @@ import { feetBetween, moveOptions, spaceOf, startMove } from '../rules/movement.
 import { canReact, canSee } from '../rules/senses.js';
 import { squaresToAppear } from '../rules/spell-options.js';
 import { addTurnStep } from '../rules/turns.js';
-import { goFor, standUp } from './command.js';
+import { areOnMap, goFor, standUp } from './command.js';
 
 /** Does a deed, and the move that belongs to it. */
 export function startDeed(work, action) {
@@ -50,6 +50,8 @@ export function startDeed(work, action) {
 }
 
 addTask('told', (work, { id, attack, target, path }) => {
+  // Whoever was told can be gone by now, or on another plane.
+  if (!areOnMap(work.state, id)) return;
   if (path) return void startMove(work, { type: 'move', id, path }, 0);
   const strike = { type: 'attack', id, attack, target, reaction: true };
   if (!engineCheck(work.state, strike).length) work.act(strike);
@@ -98,6 +100,7 @@ addReaction({
 function inks(state, who, when, by) {
   const me = memberOf(state, who);
   if (!me || me.monster === null || !me.position || isDown(state, me) || !canReact(state, who)) return [];
+  if (by && !areOnMap(state, by)) return [];
   const line = blockOf(state, me)?.reactions.find(({ reacts }) => reacts?.to === 'inks' && reacts.when === when);
   if (!line || (by && feetBetween(state, spaceOf(state, who), spaceOf(state, by)) > line.reacts.within)) return [];
   const action = { type: 'deed', id: who, ability: line.name };
@@ -176,7 +179,7 @@ addTurnStep((work, who) => {
   const { state } = work;
   const song = state.encounter.effects.find(({ target, lures }) => target === who && lures);
   const by = song && memberOf(state, song.source);
-  if (!by?.position || isDown(state, memberOf(state, who)) || feetBetween(state, spaceOf(state, who), spaceOf(state, by.id)) <= 5) return;
+  if (!by || !areOnMap(state, who, by.id) || isDown(state, memberOf(state, who)) || feetBetween(state, spaceOf(state, who), spaceOf(state, by.id)) <= 5) return;
   work.events.push({ type: 'action', who, does: `walks toward ${by.name}`, cause: song.label, by: by.id });
   // "The target doesn't avoid Opportunity Attacks" (page 302).
   standUp(work, who);

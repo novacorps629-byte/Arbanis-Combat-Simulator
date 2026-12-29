@@ -15,6 +15,9 @@ import { addTask, doNext } from '../rules/moments.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, startMove } from '../rules/movement.js';
 import { addTurnStep, endTurn } from '../rules/turns.js';
 
+/** Whether these are all still in the fight, and on its map. */
+export const areOnMap = (state, ...ids) => ids.every((id) => memberOf(state, id)?.position);
+
 const tell = (work, who, does, by) => work.events.push({ type: 'action', who, does, cause: 'Command', by });
 
 addTurnStep((work, who) => {
@@ -24,6 +27,8 @@ addTurnStep((work, who) => {
   const able = !isDown(state, memberOf(state, who)) && !viewOf(state, who).conditions.includes('incapacitated');
   reachForWeapons(state, who, able && !STOPS.includes(mark?.word));
   if (!mark || !able) return;
+  // With the caster gone, or one of them on another plane, there is nobody to approach or to flee from.
+  if (['approach', 'flee'].includes(mark.word) && !areOnMap(state, who, mark.by)) return;
   tell(work, who, `obeys the Command "${mark.word}"`, mark.by);
   obey[mark.word](work, who, mark.by);
 });
@@ -58,7 +63,7 @@ const obey = {
 };
 
 addTask('approached', (work, { who, by }) => {
-  if (isCurrent(work, who) && feet(work.state, who, by) <= 5) endTurn(work);
+  if (isCurrent(work, who) && areOnMap(work.state, who, by) && feet(work.state, who, by) <= 5) endTurn(work);
 });
 addTask('fled', (work, { who }) => {
   if (isCurrent(work, who)) endTurn(work);
@@ -84,6 +89,7 @@ export function dash(work, who, action) {
 /** Moves to the place it can reach where `score` of the feet to the caster is the least. */
 export function goFor(work, who, by, score, turned = false) {
   const { state } = work;
+  if (!areOnMap(state, who, by)) return;
   const now = score(feet(state, who, by));
   const { position: goal } = spaceOf(state, by);
   const straight = ({ x, y }) => Math.hypot(x - goal.x, y - goal.y);

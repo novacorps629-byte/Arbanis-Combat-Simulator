@@ -56,6 +56,29 @@ test('a Zealot turns to Necrotic damage against someone known to resist Radiant'
   assert.ok(types('ogre').every((type) => type === 'radiant') && types('ogre').length);
 });
 
+test('a Cleric and a Druid choose a type for their strike that the target is not known to shrug off', () => {
+  const cleric = hero('cleric', 7, { wanted: ['divine-strike', 'mace'], name: 'ai-strike-7' });
+  const druid = hero('druid', 7, { wanted: ['primal-strike'], name: 'ai-primal-7' });
+  for (const [me, rider, shrugs, type] of [
+    [cleric, 'divine-strike', [], 'necrotic'],
+    [cleric, 'divine-strike', ['necrotic'], 'radiant'],
+    [cleric, 'divine-strike', ['necrotic', 'radiant'], 'necrotic'],
+    [druid, 'primal-strike', [], 'cold'],
+    [druid, 'primal-strike', ['cold', 'fire'], 'lightning'],
+  ]) {
+    // Without spell slots or a way to get one back, so that no spell is the better choice.
+    const made = position(me, ['C5'], ['ogre D5'], (copy, mine) => {
+      mine.spell_slots_spent = [4, 3, 3, 3, 2, 1, 1, 1, 1];
+      mine.uses_spent = { 'druid:natural-recovery-spell': 1, 'druid:wild-shape': 3 };
+      copy.learnt.left.ogre = { damage: 0, acAbove: null, acAtMost: null, whole: 0, bloodiedAt: null, dealt: 0, deals: {}, spells: false, shrugs, stops: [], takes: [], saves: {} };
+    });
+    both(made, ({ done, ids }, tactics) => {
+      const riders = done.filter(({ kind }) => kind === 'attack').flatMap(({ action }) => action.riders ?? []).filter((r) => r.rider === rider);
+      assert.deepEqual(riders.map((r) => r.type), [type], `${tactics}, shrugs ${shrugs}: ${ids}`);
+    });
+  }
+});
+
 test('a Battle Master with attacks and no movement left keeps its target in reach', () => {
   const me = master(5, 'pushing-attack', 'disarming-attack', 'maneuvering-attack');
   const { state } = position(me, ['C5'], ['ogre D5'], (copy, mine, get) => { get(me).moved = 30; });

@@ -38,17 +38,15 @@ export function formsOf(scene, does, x, mode, attacks) {
   const usable = (does.riders ?? []).filter(({ needs }) =>
     needs === null || (needs === 'target_damaged' ? x.damage > 0
       : mode > 0 || (mode === 0 && scene.friends.some((y) => y !== scene.me && !y.down && beside(y)))));
+  // "Necrotic or Radiant", as Divine Strike and Divine Fury say: the first that isn't known to do less.
+  const through = (type) => getsThrough(scene, { damage: { types: [type] } }, x);
+  const bestOf = (types) => types.reduce((best, type) => (through(type) > through(best) ? type : best));
   const { choose, usual } = does;
   const change = {
     ...usual,
-    ...(usable.length ? { riders: usable.map(({ id, type }) => ({ rider: id, ...(type ? { type } : {}) })) } : {}),
+    ...(usable.length ? { riders: usable.map(({ id, types }) => ({ rider: id, ...(types.length ? { type: bestOf(types) } : {}) })) } : {}),
     ...(does.twoHanded ? { two_handed: true } : {}),
   };
-  // Divine Fury: "Necrotic or Radiant", whichever isn't known to do less.
-  const through = (type) => getsThrough(scene, { damage: { types: [type] } }, x);
-  if (change.riders && through('necrotic') > through('radiant')) {
-    change.riders = change.riders.map((r) => (r.rider === 'divine-fury' ? { ...r, type: 'necrotic' } : r));
-  }
   const damage = { ...does.damage, ...does.twoHanded };
   if (change.force_damage) damage.types = ['force'];
   // The first element that isn't known to do nothing.

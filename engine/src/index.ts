@@ -515,6 +515,7 @@ export {
   inShadow,
   isUnderwater,
   isUnnoticed,
+  feelsThroughGround,
   isVoiceless,
   isWeaponAttack,
   jumpLimit,

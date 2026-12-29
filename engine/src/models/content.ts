@@ -642,6 +642,14 @@ export const FEATURE_RULES = [
   "guards_blow",
   "stand_between",
   "last_of_the_guard",
+  // The Stillhand, Allen's own Rogue subclass.
+  "quiet_file",
+  "hand_signal",
+  "read_the_ground",
+  "silent_strikes",
+  "first_sign",
+  "felt_through_the_floor",
+  "the_closed_hand",
   // The half-lamp's Bite, a way to make an Unarmed Strike, and what it can draw from the bitten.
   "half_lamp_bite",
   "borrowed_life",
@@ -802,6 +810,7 @@ export const SUBCLASS_FEATURES = [
   "know_your_enemy",
   "study_opponent",
   "ear_in_every_room",
+  "read_the_ground",
   "evasive_footwork",
   "feinting_attack",
   "lunging_attack",

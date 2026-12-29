@@ -173,8 +173,10 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally, t
   if (me.attackAdvantage === 'target_damaged' && target.damage > 0) up++;
   if (me.attackAdvantage === 'avenges' && me.wronged.includes(target.id)) up++;
   if (favors && favored(scene, favors, target)) up++;
-  if (has(me, ...HINDERED)) down++;
-  if ((target.dodging && !has(me, 'invisible')) || has(target, 'invisible') || target.seen === false) down++;
+  // A Stillhand who feels its steps strikes at it as if it saw it.
+  const felt = me.file?.feels.includes(target.id);
+  if (has(me, ...(felt ? HINDERED.filter((id) => id !== 'blinded') : HINDERED))) down++;
+  if ((target.dodging && !has(me, 'invisible')) || (!felt && (has(target, 'invisible') || target.seen === false))) down++;
   if (!melee && (threatened || feet > normal)) down++;
   if (tooHeavy) down++;
   if (impeded) down++;

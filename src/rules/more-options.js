@@ -613,7 +613,7 @@ export function featureRefusal(state, me, { feature }) {
 
 /** What a Warrior of the Elements can strike with (warrior-of-the-elements.json). */
 const ELEMENTS = ['fire', 'cold', 'lightning', 'acid', 'thunder'];
-const CUNNING = { poison: 'cunning_strike', trip: 'cunning_strike', withdraw: 'cunning_strike', stealth_attack: 'supreme_sneak', daze: 'devious_strikes', knock_out: 'devious_strikes', obscure: 'devious_strikes' };
+const CUNNING = { poison: 'cunning_strike', trip: 'cunning_strike', withdraw: 'cunning_strike', stealth_attack: 'supreme_sneak', daze: 'devious_strikes', knock_out: 'devious_strikes', obscure: 'devious_strikes', point: 'silent_strikes', muffle: 'silent_strikes' };
 const BRUTAL = { forceful: 'brutal_strike', hamstring: 'brutal_strike', staggering: 'improved_brutal_strike', sundering: 'improved_brutal_strike' };
 
 /**

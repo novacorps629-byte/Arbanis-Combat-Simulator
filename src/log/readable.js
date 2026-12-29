@@ -230,6 +230,12 @@ export function readableLog(events) {
   // Whom a Spellwise studies for free when it rolls Initiative.
   const studies = events.filter(({ type, round: when, use }, i) => type === 'answer' && !when && use && events[i - 1]?.question?.includes('Study Opponent'));
   if (studies.length) lines.push(`- Study Opponent: ${studies.map(({ who, use }) => `${name(who)} studies ${name(use)}`).join('; ')}.`);
+  // What a Stillhand and its file do before the first turn (First Sign).
+  const before = events.filter(({ round: when }) => !when);
+  const hides = before.flatMap(({ type, use, who }, i) => (type === 'answer' && use === 'hide' && before[i - 1]?.question?.includes('First Sign') ? [`${name(who)} tries to hide`] : []));
+  const signs = [...before.filter(({ type, cause }) => type === 'move' && cause === 'First Sign').map((e) => tell.move(e)), ...hides];
+  const checks = hides.length ? before.filter(({ type, cause }) => type === 'check' || (type === 'condition' && cause === 'Hidden')) : [];
+  if (signs.length) lines.push(`- First Sign: ${[...signs, ...checks.map((e) => tell[e.type](e, null))].join('; ')}.`);
   const order = events.find(({ type }) => type === 'order');
   if (order) lines.push(`- Order: ${order.order.map(name).join(', ')}.`);
 

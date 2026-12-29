@@ -37,6 +37,7 @@ import { type InquisitorTools, inquisitorSubclass } from "./subclasses-inquisito
 import { secondSubclasses } from "./subclasses-second";
 import { sorcererSubclasses } from "./subclasses-sorcerers";
 import { type SpellwiseTools, spellwiseSubclass } from "./subclasses-spellwise";
+import { type StillhandTools, stillhandSubclass } from "./subclasses-stillhand";
 import { thirdSubclasses } from "./subclasses-third";
 import { wardingSubclasses } from "./subclasses-wards";
 import { wildMagic } from "./wild-magic";
@@ -49,6 +50,7 @@ export interface SubclassTools
   extends HighestTools,
     SpellwiseTools,
     InquisitorTools,
+    StillhandTools,
     InkedDebtTools,
     CantTools,
     FallenSpireTools {
@@ -351,6 +353,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const ink = inkedDebtSubclass(tools, kit);
   const cant = cantSubclass(tools, kit);
   const spire = fallenSpireSubclass(tools, kit);
+  const stillhand = stillhandSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -787,6 +790,7 @@ export function subclassFeatures(tools: SubclassTools) {
     duplicity.settle();
     spellwise.settle();
     cant.settle();
+    stillhand.settle();
     wild.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
@@ -867,6 +871,7 @@ export function subclassFeatures(tools: SubclassTools) {
     if (duplicity.feature(c, t, f, more) || spellwise.feature(c, t, f)) return;
     if (ink.feature(c, f)) return;
     if (cant.feature(c, t, f)) return;
+    if (stillhand.feature(c, f)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -1100,6 +1105,7 @@ export function subclassFeatures(tools: SubclassTools) {
     rescues,
     settle,
     spendDie,
+    stillhand,
     spire,
     turnStarts,
   };

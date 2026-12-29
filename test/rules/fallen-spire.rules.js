@@ -346,11 +346,11 @@ test('Close the Ring: an enemy on its edge goes in or out, and an ally there pre
 });
 
 test('Close the Ring: whoever teleports out of it saves too, and a slot is lost on a failure', () => {
-  const hop = (d20, passed = []) => {
+  const hop = (d20, passed = [], held = []) => {
     const me = guard(15);
     const lines = [...upright(5, 3, 7), ...upright(9, 3, 7)];
-    const before = duel([`${me} C5`], ['hexer G5'], { turn: 'hexer', map: 'open-field-20x12', change: drawn(me, lines, { ring: true, point: { x: 7, y: 5 }, passed }) });
-    return { before, done: take(before, 'spell:misty-step', { change: { to: { x: 11, y: 4 } }, dice: passed.length ? [] : [[20, d20]] }) };
+    const before = duel([`${me} C5`], ['hexer G5'], { turn: 'hexer', map: 'open-field-20x12', change: drawn(me, lines, { ring: true, point: { x: 7, y: 5 }, passed, held }) });
+    return { before, done: take(before, 'spell:misty-step', { change: { to: { x: 11, y: 4 } }, dice: passed.length || held.length ? [] : [[20, d20]] }) };
   };
   const sealed = hop(1);
   assert.equal(spot(sealed.done.state, 'hexer'), 'G5');
@@ -358,6 +358,10 @@ test('Close the Ring: whoever teleports out of it saves too, and a slot is lost 
   assert.equal(slots(sealed.done.state), slots(sealed.before) + 1);
   assert.equal(spot(hop(20).done.state, 'hexer'), 'L5');
   assert.equal(saves(hop(1, ['hexer']).done, 'hexer').length, 0);
+  // Allen, 29 December 2026: one that failed by walking gets no new save to teleport out that turn.
+  const stuck = hop(20, [], ['hexer']).done;
+  assert.equal(saves(stuck, 'hexer').length, 0);
+  assert.equal(spot(stuck.state, 'hexer'), 'G5');
 });
 
 test('Close the Ring: it lasts while its paladin ends the turn within 60 feet of its middle', () => {

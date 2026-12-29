@@ -263,13 +263,13 @@ const isDire = (me, roller) => !roller || me.left <= 1.5 * hitOf(roller);
 const worthCastingBack = (scene, caster, { does, level }) =>
   Boolean(does && caster && !caster.down) && !(level === 0 && does.charge.last) && worthOn(scene, does, caster) > price(scene, does);
 
-/** The power of a weapon that is worth the most for this hit, and more than it costs (Staff of Striking). */
+/** The power of a weapon that is worth the most for this hit, and more than it costs (Staff of Striking). One that costs nothing is always used. */
 function hitWith(scene, ways, target) {
   if (!target) return null;
   const { powers } = scene.view.asked;
   const valued = ways.map((option) => {
     const { effects, cost } = powers[option.id.slice('use:'.length)];
-    return { option, value: effects.reduce((sum, does) => sum + worthOn(scene, does, target), 0) - price(scene, cost) };
+    return { option, value: effects.reduce((sum, does) => sum + worthOn(scene, does, target), 0) - price(scene, cost) + (cost.free ? 0.01 : 0) };
   });
   const best = valued.reduce((a, b) => (b.value > a.value ? b : a));
   return best.value > 0 ? best.option : null;

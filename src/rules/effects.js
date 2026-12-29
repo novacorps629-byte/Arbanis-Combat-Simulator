@@ -110,7 +110,7 @@ export function effectOf(state, action) {
   const who = action.id;
   const me = memberOf(state, who);
   if (action.type === 'attack') {
-    const does = attackEffect(viewOf(readyHands(state, action), who), action, () => ({ ...martialChoices(state, me, action), ...besideFirst(state, me, action) }), around(state).catalog);
+    const does = attackEffect(viewOf(readyHands(state, action), who), action, () => ({ bitten: me.features_used, ...martialChoices(state, me, action), ...besideFirst(state, me, action) }), around(state).catalog);
     const attack = does && blockOf(state, me)?.actions.find(({ name, attack: strikes }) => strikes && name === action.attack)?.attack;
     return attack ? { ...does, ...hitEffect({ ...attack, name: action.attack }) } : does;
   }
@@ -196,7 +196,8 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
   const parts = (light && line.light_extra_damage_parts) || (cleave && line.cleave_damage_parts)
     || (twoHanded && line.two_handed_damage_parts) || line.damage_parts;
   const melee = line.kind === 'melee' && !thrown;
-  const { used = [], ambush = 0, ...chosen } = choices();
+  const { used = [], ambush = 0, bitten = [], ...chosen } = choices();
+  const bites = (line.on_hit ?? []).filter(({ name, sunders }) => sunders && !bitten.includes(`hit:${name}`));
   const usable = line.riders.filter(({ id }) => !used.includes(id));
   const damage = damageOf([...parts, ...line.riders.filter(({ id }) => riders.some(({ rider }) => rider === id)).map(({ dice, bonus: flat }) => ({ dice, bonus: flat }))], thrown);
   return {
@@ -219,6 +220,8 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
     } : {}),
     ...(line.two_handed_damage_parts && melee && !twoHanded ? { twoHanded: damageOf(line.two_handed_damage_parts) } : {}),
     ...(line.mastery ? { mastery: line.mastery.toLowerCase() } : {}),
+    // Bite Through: once on each of its turns, and best on someone who will be attacked again.
+    ...(bites.length ? { also: bites.map(({ name }) => ({ id: name, modifiers: [{ ac: -1 }] })) } : {}),
   };
 }
 
@@ -358,7 +361,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, 
     ...(m.projectiles ? { times: m.projectiles.count + above * m.projectiles.upcast } : m.cantrip_scaling === 'beams' ? { times: cantrip } : {}),
     ...(m.area && !m.force ? { area: { ...m.area, size: m.area.size + above * (m.upcast?.area ?? 0) } } : {}),
     ...(m.includes_self ? { onSelf: true } : {}),
-    ...(m.zone ? { zone: true } : {}),
+    ...(m.zone ? { zone: true, ...(m.zone.halts ? { halts: true } : {}) } : {}),
     // Hunger of Hadar hurts whoever starts a turn in it, without a save.
     ...(m.zone?.starts ? { starts: average(m.zone.starts.dice).dice } : {}),
     // A smite comes right after the hit it is for.
@@ -547,18 +550,21 @@ export function castBack(state, who, { spell, level }) {
 export function hitPowers(state, who, target) {
   const me = memberOf(state, who);
   const isCritical = me.last_hit?.target === target && me.last_hit.critical;
+  const { altitude = 0 } = memberOf(state, target);
   const found = {};
   for (const { power, item, charges } of itemPowers(state, who).filter((x) => x.power.reacts === 'hit' && !x.blocked)) {
     for (const n of charges) {
-      const effects = item.magic.on_hit.filter((hit) => hit.power === power.id).flatMap(({ dice, bonus, type, save }) => [
+      const effects = item.magic.on_hit.filter((hit) => hit.power === power.id).flatMap(({ dice, bonus, type, save, flying }) => [
         ...(dice ? [{ roll: 'none', range: 10_000, damage: { dice: average(dice).dice * Math.max(1, n) * (isCritical ? 2 : 1), flat: bonus, types: [type] } }] : []),
         ...(save ? [{
           roll: 'save', ability: save.ability, dc: save.dc, range: 10_000, half: Boolean(save.damage?.half),
           damage: save.damage ? { dice: average(save.damage.dice).dice, flat: 0, types: [save.damage.type] } : { ...NOTHING },
+          // Whoever is brought down takes 1d6 for each 10 feet, and lands Prone (Bring It Down).
+          ...(flying && altitude >= 10 ? { damage: { dice: 3.5 * Math.min(20, Math.floor(altitude / 10)), flat: 0, types: ['bludgeoning'] }, conditions: [{ condition: 'prone' }] } : {}),
           ...(save.conditions.length ? { conditions: save.conditions.map((condition) => ({ condition, repeat_save: save.repeats, ...(save.rounds ? {} : { until: 'end_of_your_next_turn' }) })) } : {}),
         }] : []),
       ]);
-      const cost = n > 0 && item.magic.regains ? { charge: { level: n, share: n / item.charges_left } } : { limited: true };
+      const cost = n > 0 && item.magic.regains ? { charge: { level: n, share: n / item.charges_left } } : power.uses === undefined && power.cost === 0 && power.economy === 'free' ? { free: true } : { limited: true };
       found[power.cost ? `${power.id}:${n}` : power.id] = { effects, cost };
     }
   }

@@ -1128,7 +1128,9 @@ const lastingSays = (
     | "vapor"
     | "befuddled"
     | "upended"
-    | "hover",
+    | "hover"
+    | "no_fly"
+    | "rings",
 ): boolean => e.marks.some((m) => m.on === id && m.modifier?.[rule] !== undefined);
 
 /** What a spell lets it do with an action more on its turn, while it still has it (Haste). */
@@ -1290,7 +1292,8 @@ function withModifiers(e: Encounter, c: EncounterCombatant, view: Combatant): Co
       const holy = on.find(({ modifier: m }) => m.hallowed?.attack === a.name)?.modifier.hallowed;
       return holy && a.weapon ? { ...a, attack_bonus: a.attack_bonus + holy.bonus } : a;
     }),
-    armor_class: Math.max(floor, ac),
+    // Bite Through: "regardless of the source of its Armor Class", so after Barkskin's 17 as well.
+    armor_class: Math.max(floor, ac) - Math.max(0, ...on.map(({ modifier: m }) => m.sundered ?? 0)),
     roll_dice: on
       .filter(({ modifier: m }) => m.rolls.length && (m.dice || m.bonus))
       .map(({ label, modifier: m }) => ({
@@ -4644,6 +4647,7 @@ function run(
             rng,
             decide,
             why: mark.label,
+            ...(mark.modifier?.confused ? { against: ["confused"] } : {}),
             modes: heightened ? [modeReason("disadvantage", message("reason.heightened"))] : [],
           },
         ),
@@ -4939,7 +4943,11 @@ function run(
       onTurn(c, "act");
       canAct(c);
     } else if (power.economy === "bonus_action") takeAction(c, name, true);
-    else {
+    else if (power.economy === "attack") {
+      // Cut a Furrow: "When you take the Attack action, you can replace one of your attacks".
+      canAct(c);
+      spendAttack(c, false);
+    } else {
       // SRD p. 205: activating a magic item takes the Magic action, unless it says Utilize.
       const magic = power.economy === "action";
       if (magic && !bonus && c.surged) fail(message("refusal.action_surge_additional_action"));
@@ -5456,6 +5464,7 @@ function run(
         continue;
       }
       if (outOfFight(ctx, t)) continue;
+      if (h.sunders) sunder(c, t, h.name, h.sunders);
       const view = encounterCombatant(e, t.id, ctx);
       if (h.hp_at_most !== undefined && view.hp > h.hp_at_most) continue;
       if (h.exhaustion) tire(t, h.exhaustion);
@@ -5463,6 +5472,90 @@ function run(
       if (h.beheads) behead(t, h.name, h.beheads, line);
     }
   };
+  /**
+   * Bite Through (the Gate-Biter): "Once on each of your turns … reduce its Armor Class by 1 … to a
+   * maximum reduction of 3. … The entire reduction ends when 1 minute has passed since you last hit".
+   */
+  const sunder = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    label: string,
+    { most, rounds }: { most: number; rounds: number },
+  ): void => {
+    const had =
+      e.marks.find((m) => m.on === t.id && m.by === c.id && m.label === label)?.modifier
+        ?.sundered ?? 0;
+    const used = `hit:${label}`;
+    const deeper = had < most && current()?.id === c.id && !c.features_used.includes(used);
+    const now = had + (deeper ? 1 : 0);
+    if (!now) return;
+    const modifier = ModifierSchema.parse({ sundered: now });
+    const ends = { at: "start" as const, of: c.id, count: rounds, skip_current: false };
+    addModifiers(t, c.id, label, [{ modifier, ends }], false);
+    if (!deeper) return;
+    c.features_used.push(used);
+    notes.push(message("item.sunders", { item: label, name: t.name, count: now }));
+  };
+  /**
+   * Whether it is in the air by flying: not on a mount, in a leap or on a wall, nor held up by
+   * Levitate or by whoever carries it.
+   */
+  const flies = (t: EncounterCombatant): boolean => {
+    if (t.altitude <= 0 || t.rides || t.leap) return false;
+    if (e.effects.some((x) => x.target === t.id && x.suspended)) return false;
+    if (lastingSays(e, t.id, "aloft") || lastingSays(e, t.id, "upended")) return false;
+    if (e.combatants.some((x) => x.altitude > 0 && e.effects.some((y) => carriedBy(x, y) === t)))
+      return false;
+    return (
+      speedOf(ctx, t, e, "fly") > 0 ||
+      (t.monster !== null && !!monsterDef(ctx, t).hover) ||
+      subclasses.hovers(t) ||
+      lastingSays(e, t.id, "hover")
+    );
+  };
+  /** The magic weapon an attack is made with, while its magic works. */
+  const wielded = (c: EncounterCombatant, line: AttackLine | undefined) =>
+    line?.item ? magicOn(c).find((x) => x.id === line.item) : undefined;
+  /** What a hit with one of Allen's own weapons leaves behind on whoever made it. */
+  const afterItsHit = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    line: AttackLine | undefined,
+    hpBefore: number,
+  ): void => {
+    const item = wielded(c, line);
+    const { rings, knots } = item?.magic ?? {};
+    if (rings) {
+      // Never Quiet (the Answering Star): "it rings until the end of your next turn".
+      const ends = {
+        at: "end" as const,
+        of: c.id,
+        count: 1,
+        skip_current: current()?.id === c.id,
+      };
+      const modifier = ModifierSchema.parse({ rings: true });
+      addModifiers(c, c.id, rings, [{ modifier, ends }], false);
+      if (!silenced(c)) unhide(c, message("why.revealed"));
+    }
+    // Tie a Knot (the Warden's Knotted Spear). A creature without a Challenge Rating doesn't count,
+    // nor one of its own side, whoever called it.
+    if (!item || !knots || t.monster === null || t.knotted || alliesOf(e, t.id, c)) return;
+    if (hpBefore <= 0 || encounterCombatant(e, t.id, ctx).hp > 0) return;
+    if (t.summon?.by && alliesOf(e, t.summon.by, c)) return;
+    const { cr } = ownMonsterDef(ctx, t);
+    const rating = cr.includes("/") ? 0 : Number(cr);
+    if (rating < knots.cr || !["large", "huge", "gargantuan"].includes(sizeOf(ctx, t) ?? ""))
+      return;
+    t.knotted = true;
+    const tied = (item.knots ?? 0) + 1;
+    if (c.character !== null) play(c, { type: "set_knots", id: item.id, knots: tied });
+    else c.items = c.items?.map((x) => (x.id === item.id ? { ...x, knots: tied } : x));
+    notes.push(message("item.knot", { name: c.name, item: item.name, count: tied }));
+    tellItem(c, item.name, `has ${tied === 1 ? "1 knot" : `${tied} knots`} now`);
+  };
+  /** In the Silence spell, or whatever else keeps every sound in. */
+  const silenced = (c: EncounterCombatant): boolean =>
+    e.marks.some((m) => m.on === c.id && m.modifier?.no_verbal && m.modifier.immune);
   /**
    * "When you hit with a melee attack using it, you can expend up to 3 charges" (Staff of Striking,
    * SRD p. 246; P46): the attacker is asked which of the weapon's powers to use for this hit.
@@ -5475,10 +5568,21 @@ function run(
   ): { power: string; charges: number } | null => {
     const ids = new Set((line.on_hit ?? []).flatMap((h) => (h.power ? [h.power] : [])));
     if (!ids.size || line.kind !== "melee" || outOfFight(ctx, t)) return null;
-    const ways = powersOf(c).filter(
-      (x) =>
-        x.instance.id === line.item && ids.has(x.power.id) && !asked.has(x.power.id) && !x.blocked,
-    );
+    const ways = powersOf(c)
+      .filter(
+        (x) =>
+          x.instance.id === line.item &&
+          ids.has(x.power.id) &&
+          !asked.has(x.power.id) &&
+          !x.blocked,
+      )
+      .filter(({ power }) => {
+        const does = (line.on_hit ?? []).filter((h) => h.power === power.id);
+        // Bring It Down: "Once per turn, when you hit a creature that is flying".
+        if (does.some((h) => h.once_per_turn) && c.features_used.includes(`hit:${power.id}`))
+          return false;
+        return !does.some((h) => h.flying) || flies(t);
+      });
     const options = ways.flatMap(({ power, charges }) => {
       // "Immediately after you hit … you can take a Bonus Action" (Thunder and Lightning).
       const late = power.economy === "bonus_action";
@@ -5492,7 +5596,11 @@ function run(
     });
     if (!options.length) return null;
     const item = ways[0]?.item.name ?? line.name;
-    const question = message("decision.item_hit", { name: c.name, target: t.name, item });
+    const question = message("decision.item_hit", {
+      name: c.name,
+      target: t.name,
+      item: item.replace(/^The /, ""),
+    });
     const about = { moment: "item_hits", by: c.id, target: t.id, feature: item } as const;
     const said = pick(
       decision("item_hit", encounterCombatant(e, c.id, ctx), question, true, {
@@ -5503,6 +5611,8 @@ function run(
     const way = options.find(({ id }) => id === said);
     if (!way) return null;
     if (way.power.economy === "bonus_action") c.used.bonus_action = true;
+    if (line.on_hit?.some((h) => h.power === way.power.id && h.once_per_turn))
+      c.features_used.push(`hit:${way.power.id}`);
     payPower(c, line.item as string, way.power.id, way.charges);
     notes.push(message("item.power", { name: c.name, power: way.power.name }));
     return { power: way.power.id, charges: way.charges };
@@ -6246,7 +6356,16 @@ function run(
         c.monster === null || c.defeated ? 0 : traitWith(defOf(ctx, c), "hushed")?.hushed;
       return feet ? [{ c, feet }] : [];
     });
-    if (!paladins.length && !zones.length && !hushed.length && !e.marks.some((m) => m.aura)) return;
+    // Steady Note (the Answering Star): "While you are holding this weapon and don't have the
+    // Incapacitated condition, you and your allies within 10 feet".
+    const steady = e.combatants.flatMap((c) => {
+      if (outOfFight(ctx, c) || conditionsOf(ctx, c).has("incapacitated")) return [];
+      return magicOn(c).flatMap(({ magic }) =>
+        magic?.steadies ? [{ c, steadies: magic.steadies }] : [],
+      );
+    });
+    const others = zones.length + hushed.length + steady.length;
+    if (!paladins.length && !others && !e.marks.some((m) => m.aura)) return;
     e.marks = e.marks.filter((m) => !m.aura);
     const lend = (on: string, by: string, label: string, modifier: Modifier): void => {
       const what = { kind: "modifier" as const, label, by, on, ends: null, damage: null };
@@ -6275,6 +6394,14 @@ function run(
       });
       for (const x of [c, ...(emanationAround(c, feet) ?? [])])
         lend(x.id, c.id, "Hollow", modifier);
+    }
+    for (const { c, steadies } of steady) {
+      const modifier = ModifierSchema.parse({ save_against: steadies.against });
+      for (const x of e.combatants) {
+        const near =
+          x === c || (alliesOf(e, x.id, c) && (feetApart(ctx, c, x) ?? 999) <= steadies.feet);
+        if (near && !outOfFight(ctx, x)) lend(x.id, c.id, steadies.name, modifier);
+      }
     }
     if (!paladins.length) return;
     for (const x of e.combatants) {
@@ -6622,6 +6749,13 @@ function run(
         t.used.bonus_action = true;
         notes.push(message("zone.no_actions", { name: t.name }));
       }
+      if (z.halts) {
+        // "On a failed save, it stops there, and its Speed is 0 until the end of the current turn."
+        const now = current();
+        const ends = now && { at: "end" as const, of: now.id, count: 1, skip_current: false };
+        const modifier = ModifierSchema.parse({ speed_zero: true });
+        if (ends) addModifiers(t, z.by, z.label, [{ modifier, ends }], false);
+      }
       const spell = z.on_fail.includes("lose_concentration") ? concentrationOf(t) : null;
       if (spell) {
         notes.push(message("zone.lose_concentration", { name: t.name, spell, label: z.label }));
@@ -6709,7 +6843,8 @@ function run(
       }
       if (!z.triggers.includes("enter")) continue;
       const was = before.get(z.id) ?? new Set<string>();
-      const entered = inEntrance(z).filter((id) => !was.has(id));
+      // Cut a Furrow: "only when it enters the furrow using its own movement".
+      const entered = inEntrance(z).filter((id) => !was.has(id) && (!z.halts || id === mover));
       if (entered.length)
         zoneSave(z, entered, message("why.enters_zone", { count: entered.length }));
     }
@@ -7823,12 +7958,15 @@ function run(
         !has.has("prone") &&
         !!traitWith(defOf(ctx, c), "clings") &&
         groundUnder(ctx, c)?.wall === true;
+      // Bring It Down: "the creature falls, even if it can hover".
+      const brought = lastingSays(e, c.id, "no_fly");
       const hovers =
-        (c.monster !== null && monsterDef(ctx, c).hover) ||
-        clings ||
-        subclasses.hovers(c) ||
-        lastingSays(e, c.id, "hover") ||
-        lastingSays(e, c.id, "vapor");
+        !brought &&
+        ((c.monster !== null && monsterDef(ctx, c).hover) ||
+          clings ||
+          subclasses.hovers(c) ||
+          lastingSays(e, c.id, "hover") ||
+          lastingSays(e, c.id, "vapor"));
       if (!gone && (!stopped || hovers)) continue;
       // Levitate and Telekinesis hold it up.
       const up = e.effects.some((x) => x.target === c.id && x.suspended);
@@ -9301,6 +9439,18 @@ function run(
       const shot = line?.kind === "ranged" && withWeapon(line);
       const halved = shot && target.rules.includes("missile_resistance");
       const resistances = halved ? { resistances: ["all"] } : {};
+      // Break Focus (the Answering Star): only for the save that this attack's damage calls for.
+      const jars = wielded(c, line)?.magic?.breaks_focus;
+      const jarring: SpellMark = {
+        kind: "modifier",
+        label: "Break Focus",
+        by: c.id,
+        on: t.id,
+        ends: null,
+        damage: null,
+        modifier: ModifierSchema.parse({ concentration_saves: "disadvantage" }),
+      };
+      if (jars) e.marks.push(jarring);
       const { taken, dropped } = measured(t, () => {
         const plain = instances.map(({ drains: _, ...d }) => d);
         if (plain.length)
@@ -9308,6 +9458,7 @@ function run(
             { type: "damage", instances: plain, critical: hit.critical_hit, ...resistances },
           ]);
       });
+      if (jars) e.marks = e.marks.filter((m) => m !== jarring);
       // Borrowed Life (our addition): "Hit Points equal to the Necrotic damage dealt" by it.
       const drunk = instances.reduce(
         (sum, d) => sum + (d.drains ? adjustDamage(d, defenses).amount : 0),
@@ -9329,6 +9480,7 @@ function run(
       if (melee) strikesBack(t, c);
       if (options.by_reaction) stopsShort(c, t, options.by_reaction);
       if (line?.on_hit) itemHits(c, t, line, hit, target.hp, thrown);
+      afterItsHit(c, t, line, target.hp);
       // Superior Hunter's Prey: "when you deal damage to a creature marked by your Hunter's Mark".
       if (isPrey(c, t) && Object.keys(taken).length) c.prey = t.id;
       if (line?.brings?.length) {
@@ -11935,7 +12087,17 @@ function run(
         saved: r.targets.map((x) => (targets[x.target] as EncounterCombatant).id),
         ...lastingArea(zone, options),
       });
-      highest.zoneMade(c, spell, e.zones.at(-1) as Zone, r.slot_level ?? spell.level, options);
+      const made = e.zones.at(-1) as Zone;
+      if (zone?.halts) made.halts = true;
+      // A furrow stays in the ground when whoever cut it walks on.
+      if (zone?.stays && made.toward) {
+        made.squares = [...(zoneSquares(made) ?? [])].map((sq) => {
+          const [x, y] = sq.split(",").map(Number) as [number, number];
+          return { x, y };
+        });
+        delete made.toward;
+      }
+      highest.zoneMade(c, spell, made, r.slot_level ?? spell.level, options);
       const when = triggers
         .filter((t) => t !== "move")
         .map((t) => message(`zone.when.${t as "enter" | "start_turn" | "end_turn"}`));
@@ -18019,8 +18181,10 @@ function run(
         vulnerabilities: breaks.vulnerable,
         immunities: breaks.immune,
       };
+      // Gate-Breaker (the Gate-Biter): "double the damage you deal to it".
+      const twice = wielded(c, line)?.magic?.breaks_objects ? 2 : 1;
       const dealt = (damage?.parts ?? []).reduce(
-        (sum, p) => sum + adjustDamage({ amount: p.total, type: p.type }, defenses).amount,
+        (sum, p) => sum + twice * adjustDamage({ amount: p.total, type: p.type }, defenses).amount,
         0,
       );
       const left = Math.max(0, section.hp - dealt);
@@ -18116,6 +18280,8 @@ function run(
     case "hide": {
       const c = find(action.id);
       if (c.hidden !== null) fail(message("refusal.already_hidden", { name: c.name }));
+      if (lastingSays(e, c.id, "rings") && !silenced(c))
+        fail(message("refusal.rings", { name: c.name }));
       // "behind Three-Quarters Cover or Total Cover … out of any enemy's line of sight"
       if (c.position && !action.obscured) {
         const enemies = e.combatants.filter(
@@ -21181,6 +21347,8 @@ export function speedOf(
     if (walk > 0) speed = Math.max(speed, ...lent.map((x) => (x === "speed" ? walk : x)));
   }
   if (lastingSays(e, c.id, "speed_zero")) return 0;
+  // Bring It Down (the Ploughwife's Share).
+  if (kind === "fly" && lastingSays(e, c.id, "no_fly")) return 0;
   // It goes where the creature it hangs on to goes (P31).
   if (attachedTo(e, c.id)) return 0;
   if (lastingSays(e, c.id, "speed_zero") || enclosedBy(e, c.id)) return 0;

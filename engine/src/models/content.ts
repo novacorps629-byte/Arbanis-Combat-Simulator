@@ -1949,6 +1949,13 @@ export const ModifierSchema = z.object({
     .optional(),
   /** It can't cast spells (Weak Spot; P38). */
   no_spells: z.boolean().optional(),
+  // For Allen's own magic weapons.
+  /** Its AC is this much lower, whatever its AC comes from (Bite Through). */
+  sundered: z.int().min(1).optional(),
+  /** It can't fly, whatever lets it, and falls even if it can hover (Bring It Down). */
+  no_fly: z.boolean().optional(),
+  /** Its weapon rings, so that it can't hide, except where magic silences it (Never Quiet). */
+  rings: z.boolean().optional(),
   /** One attack when it takes the Attack action (Slow). */
   one_attack: z.boolean().optional(),
   /** It can't take Legendary Actions (Coffin Nail; P35). */
@@ -2923,8 +2930,13 @@ export const SpellMechanicsSchema = z
           .strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES), upcast: Dice.optional() })
           .optional(),
         // For the spells of levels 6 to 9 (P27).
-        /** It stays where its caster was when it was cast (Globe of Invulnerability). */
+        /** It stays where its caster was when it was cast (Globe of Invulnerability), a Line too. */
         stays: z.boolean().optional(),
+        /**
+         * Only creatures that move into it by themselves save, and a failure stops them there: their
+         * Speed is 0 until the end of the turn (Cut a Furrow; ours).
+         */
+        halts: z.boolean().optional(),
         /** Spells of this level or lower from outside don't affect what is in it, 1 more per level. */
         shields_from: z.int().min(1).optional(),
         /** No magic works in it (Antimagic Field). */
@@ -3140,7 +3152,8 @@ export const ItemPowerSchema = z
     id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
     name: z.string(),
     /** `utilize`: an action that isn't the Magic action. `free`: no action, on its turn. */
-    economy: z.enum(["action", "utilize", "bonus_action", "free"]).default("action"),
+    /** `attack`: in place of one attack of the Attack action (Cut a Furrow; ours). */
+    economy: z.enum(["action", "utilize", "bonus_action", "free", "attack"]).default("action"),
     /** A spell, cast without a slot or components, at `level` if that is higher than its own. */
     spell: z.string().optional(),
     level: z.int().min(1).max(9).optional(),
@@ -3229,6 +3242,17 @@ export const ItemHitSchema = z.strictObject({
   not_versus: z.array(z.string()).default([]),
   /** Only when the d20 shows a 20. Its damage isn't doubled when it has no dice. */
   on_20: z.boolean().default(false),
+  // For Allen's own magic weapons.
+  /** Only against a creature that is flying, and with a `power`, only once per turn. */
+  flying: z.boolean().optional(),
+  once_per_turn: z.boolean().optional(),
+  /** The knots tied in the item's cord add to its bonus (Tie a Knot). */
+  knotted: z.boolean().optional(),
+  /**
+   * Once on each of the wielder's turns, the target's AC is 1 lower, down to `most`. It ends when
+   * nothing has hit it with the weapon for this many rounds (Bite Through).
+   */
+  sunders: z.strictObject({ most: z.int().min(1), rounds: z.int().min(1) }).optional(),
   /** Only while a toggle of the item is active, or only when the weapon is thrown. */
   while_active: z.string().optional(),
   thrown: z.boolean().default(false),
@@ -3359,6 +3383,25 @@ export const MagicItemSchema = z.strictObject({
    * (strong brews at 9, deep-steeped ones at 15; P35, our addition).
    */
   brew: z.array(BrewSchema).min(1).optional(),
+  // For Allen's own magic weapons.
+  /** It deals double damage to objects and structures, such as a Wall of Stone (Gate-Breaker). */
+  breaks_objects: z.boolean().optional(),
+  /** A creature it hits has Disadvantage on the save to keep Concentration (Break Focus). */
+  breaks_focus: z.boolean().optional(),
+  /** After a hit its wielder can't hide until the end of their next turn (this property's name). */
+  rings: z.string().optional(),
+  /**
+   * While it is held, its holder and their allies this near have Advantage on saves against these:
+   * conditions, or `confused` for the Confusion spell (Steady Note).
+   */
+  steadies: z
+    .strictObject({ name: z.string(), feet: z.int().min(5), against: z.array(z.string()) })
+    .optional(),
+  /**
+   * It ties a knot for each enemy of this Challenge Rating or higher, Large or bigger, that a hit
+   * with it brings to 0 Hit Points. So many of them count (Tie a Knot).
+   */
+  knots: z.strictObject({ most: z.int().min(1), cr: z.int().min(0) }).optional(),
   /** What its holder can do with it, and what its hits do more (our additions, P45). */
   powers: z.array(ItemPowerSchema).optional(),
   on_hit: z.array(ItemHitSchema).optional(),
@@ -3405,6 +3448,8 @@ export const MagicItemSchema = z.strictObject({
       ignores_resistance: z.boolean().optional(),
       /** Each throw takes a charge (Hammer of Thunderbolts). */
       throw_charge: z.boolean().optional(),
+      /** It is back in hand right after a throw (Returning; ours). */
+      returns: z.boolean().optional(),
       /** One attack with it can be a Bonus Action, at this range in feet (Scimitar of Speed: 5). */
       bonus_attack: z.int().min(5).optional(),
     })

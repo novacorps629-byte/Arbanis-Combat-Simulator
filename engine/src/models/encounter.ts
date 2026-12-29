@@ -443,6 +443,8 @@ export const EncounterCombatantSchema = z.object({
     .default(null),
   /** Once-per-turn features used this turn. */
   features_used: z.array(z.string()).default([]),
+  /** It has given a knot to the Warden's Knotted Spear, and gives no other (our addition). */
+  knotted: z.boolean().optional(),
   // Our additions, for P50 to P53: a failed save was rerolled in this Rage (Fanatical Focus); a
   // move it may make at once, up to half its Speed, without Opportunity Attacks (until the next
   // action).
@@ -1038,6 +1040,8 @@ export const ZoneSchema = z.object({
   pushes: z.int().optional(),
   wind: z.boolean().optional(),
   gas: z.boolean().optional(),
+  /** Only who moves into it by itself saves, and stops there on a failure (Cut a Furrow). */
+  halts: z.boolean().optional(),
   /** A strong wind blows in it, which disperses gas and vapor (Storm of Vengeance, from turn 5). */
   gusts: z.boolean().optional(),
   /** Disintegrate has made a hole in it: it keeps nobody in (a Forcecage's cage). */

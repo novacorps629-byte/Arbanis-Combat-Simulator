@@ -112,6 +112,8 @@ export const MESSAGES_EN = {
     "{name} gains {count, plural, one {an Exhaustion level} other {# Exhaustion levels}}",
   "item.slays": "{name} dies ({item})",
   "item.save": "{name} against {item}: {save}",
+  "item.sunders": "{name}'s Armor Class is {count} lower now ({item}).",
+  "item.knot": "{name} ties a knot in the cord of {item} ({count} now).",
   "item.used": "{name} uses {item}{on, select, none {} other { on {on}}}.",
   "heroic_inspiration.used": "{name} spends Heroic Inspiration.",
   "effect.repeat_save": "{name} repeats the save against {label} ({save}).",
@@ -707,6 +709,8 @@ export const MESSAGES_EN = {
   "refusal.cant_right_itself_speed": "{name} can't right itself at Speed 0",
   "refusal.needs_feet_movement_stand": "{name} needs {cost} feet of movement to stand up",
   "refusal.already_hidden": "{name} is already hidden",
+  "refusal.rings": "{name} can't hide while the weapon is ringing",
+  "refusal.no_knots": "'{item}' has no cord for knots",
   "refusal.see_hiding_needs_three":
     "{other} can see {name}: hiding needs Three-Quarters or Total Cover from every enemy, or being Heavily Obscured (obscured: true)",
   "refusal.isnt_hidden": "{name} isn't hidden",

@@ -115,7 +115,7 @@ function drink(item, options) {
   const [id, kind] = item.split(':');
   const state = carrying({ [item]: 1 }, options);
   const start = `item:${id}`;
-  assert.ok(optionsOf(state, start).length, `${item}: ${legalOptions(state).map((o) => o.id).join()}`);
+  if (!optionsOf(state, start).length) assert.fail(`${item}: ${legalOptions(state).map((o) => o.id).join()}`);
   assert.equal(optionsOf(state, start)[0].cost, 'bonus_action');
   const done = use(state, start);
   assert.deepEqual(optionsOf(nextTurn(done.state, options?.who), start), [], `${kind ?? id} is still there`);

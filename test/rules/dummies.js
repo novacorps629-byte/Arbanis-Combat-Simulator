@@ -4,7 +4,7 @@
 import { spaceForSize } from '../../engine/dist/index.js';
 import { applyOption, legalOptions, viewOf } from '../../src/rules/fight.js';
 import { feetBetween, spaceOf } from '../../src/rules/movement.js';
-import { changed, content, fight as arenaFight, onTurnOf, withDiceIn } from './arena.js';
+import { answersTo, changed, content, fight as arenaFight, onTurnOf, withDiceIn } from './arena.js';
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const TYPES = ['acid', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'poison', 'psychic', 'radiant', 'thunder', 'slashing'];
@@ -74,7 +74,7 @@ export const attackWith = (id, name, target, more = {}) => ({
 export function taking(state, option, answer = () => undefined) {
   let done = applyOption(state, option);
   const events = [...done.events];
-  for (let answers; ['choice', 'reaction'].includes((answers = legalOptions(done.state))[0]?.kind);) {
+  for (let answers; (answers = answersTo(done.state)).length;) {
     done = applyOption(done.state, answer(answers, done.state) ?? answers.at(-1));
     events.push(...done.events);
   }

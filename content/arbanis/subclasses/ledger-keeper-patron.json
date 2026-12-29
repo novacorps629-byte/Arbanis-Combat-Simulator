@@ -93,10 +93,20 @@
       "rules": [
         "stand_surety"
       ],
+      "resources": [
+        {
+          "id": "a-reprieve",
+          "name": "A Reprieve",
+          "max": {
+            "value": 1
+          },
+          "recharge": "short"
+        }
+      ],
       "traits": [
         {
           "name": "Stand Surety",
-          "text": "You gain the loan A Reprieve (opens at 4). When you or a willing creature you can see within 60 feet of you fails a saving throw, you can take a Reaction to turn the failure into a success. When you pay for it, the creature you saved can pay any part of the price if it is within 60 feet of you. Neither of you can go below 1 Hit Point."
+          "text": "You gain the loan A Reprieve (opens at 4). When you or a willing creature you can see within 60 feet of you fails a saving throw, you can take a Reaction to turn the failure into a success. Once you take this loan, you can't take it again until you finish a Short or Long Rest. When you pay for it, the creature you saved can pay any part of the price if it is within 60 feet of you. Neither of you can go below 1 Hit Point."
         }
       ]
     },

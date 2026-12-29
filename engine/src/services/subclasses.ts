@@ -29,6 +29,7 @@ import type { computePlaySheet } from "./play";
 import { duplicitySubclass } from "./subclasses-duplicity";
 import { fifthSubclasses } from "./subclasses-fifth";
 import { fourthSubclasses } from "./subclasses-fourth";
+import { type InquisitorTools, inquisitorSubclass } from "./subclasses-inquisitor";
 import { secondSubclasses } from "./subclasses-second";
 import { sorcererSubclasses } from "./subclasses-sorcerers";
 import { type SpellwiseTools, spellwiseSubclass } from "./subclasses-spellwise";
@@ -40,7 +41,7 @@ type C = EncounterCombatant;
 type Sheet = ReturnType<typeof computePlaySheet>;
 type Option = { id: string; label: string };
 
-export interface SubclassTools extends HighestTools, SpellwiseTools {
+export interface SubclassTools extends HighestTools, SpellwiseTools, InquisitorTools {
   /** Everyone, from the creature whose turn it is. */
   inTurnOrder(): C[];
   /** Whose spells the settings call arcane, and whose not. */
@@ -194,8 +195,8 @@ export function subclassFeatures(tools: SubclassTools) {
     wise: boolean,
     options?: readonly Option[],
     moment: "attack_hits" | "initiative_declared" = "attack_hits",
-    /** What the rest of the attack should do, and the sides of a die that would come on top. */
-    known: { expects?: number; amount?: number } = {},
+    /** What the rest of the attack should do, the sides of a die that would come on top, and for whom it is best. */
+    known: { expects?: number; amount?: number; aims?: readonly string[] } = {},
   ): string | null =>
     tools.pick(
       decision(
@@ -333,6 +334,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const fifth = fifthSubclasses(tools, kit);
   const duplicity = duplicitySubclass(tools, kit);
   const spellwise = spellwiseSubclass(tools, kit);
+  const inquisitor = inquisitorSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -1010,6 +1012,14 @@ export function subclassFeatures(tools: SubclassTools) {
       callsOut: spellwise.callsOut,
       warnsOf: spellwise.warnsOf,
       studiesAtOnce: spellwise.studiesAtOnce,
+      begins: inquisitor.begins,
+      bound: inquisitor.bound,
+      caught: inquisitor.caught,
+      eases: inquisitor.eases,
+      keepsSlot: inquisitor.keepsSlot,
+      learns: inquisitor.learns,
+      spares: inquisitor.spares,
+      unstable: inquisitor.unstable,
     } as const),
     /** An attack roll of `c` that hits, and misses after all. */
     majestic: (c: C, t: C): boolean => third.majestic(c, t) || fifth.duped(c, t),

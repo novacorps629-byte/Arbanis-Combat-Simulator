@@ -302,7 +302,7 @@ export function witchcraft(tools: WitchTools) {
   };
   const isDead = (c: C): boolean =>
     c.monster !== null
-      ? c.defeated
+      ? c.defeated && !c.captured
       : c.character !== null && ctx.characters?.[c.character]?.state.dead === true;
   const cursesNow = (t: C) =>
     e.effects.filter((x) => x.target === t.id && lookup(ctx.catalog.conditions, x.condition)?.curse);

@@ -1,0 +1,70 @@
+{
+  "id": "inquisitor",
+  "name": "Inquisitor",
+  "source": "arbanis",
+  "class": "wizard",
+  "description": "A Wizard who investigates unlawful magic, and stops and holds the ones who cast it. Allen's own subclass, from the text approved on 29 December 2026.",
+  "features": {
+    "3": {
+      "skills": ["arcana"],
+      "rules": ["containment_specialist"],
+      "resources": [
+        { "id": "arcane-restraint", "name": "Arcane Restraint", "max": { "ability": "int", "min": 1 }, "recharge": "long" }
+      ],
+      "choices": [
+        { "id": "expertise", "label": "Arcane Forensics (Expertise)", "kind": "expertise", "count": 1, "allowed": ["arcana"] },
+        {
+          "id": "arcane_forensics",
+          "label": "Arcane Forensics (Detect Magic for free)",
+          "hint": "Detect Magic. If it is in your spellbook already, another level 1 Wizard spell.",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 1,
+          "spell_list": ["wizard"],
+          "tag": "wizard-spellbook"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Arcane Forensics",
+          "text": "You have proficiency and Expertise in Arcana, and Detect Magic is in your spellbook. While Detect Magic is active, you can spend 1 minute examining the trace of a spell. A spell that is still active, or was cast in the last 24 hours, needs no check. An older trace takes an Intelligence (Arcana) check: DC 15 up to 3 days, DC 20 after that. You learn its tradition, its age, the spell and its caster's signature, which you can record. The result stands until you finish a Long Rest. It takes too long to matter in a fight."
+        },
+        {
+          "name": "Containment Specialist",
+          "text": "Nonlethal Spellcasting: when damage from a Wizard spell you cast brings a creature from 1 Hit Point or more to 0, you can have it be Unconscious and Stable instead of dying of that damage. Arcane Restraint: when a creature fails a saving throw against a Wizard spell you cast, you can expend one use to give it the Restrained condition until the start of your next turn. It takes no action and no Concentration, each creature takes a use of its own, and Immunity to the condition still applies. You have as many uses as your Intelligence modifier (at least 1) per Long Rest."
+        }
+      ]
+    },
+    "6": {
+      "rules": ["investigative_counterspell"],
+      "spells": ["counterspell"],
+      "resources": [
+        { "id": "investigative-counterspell", "name": "Investigative Counterspell", "max": { "value": 1 }, "recharge": "long" }
+      ],
+      "traits": [
+        {
+          "name": "Investigative Counterspell",
+          "text": "You always have Counterspell prepared. When it interrupts an arcane spell, you learn the caster's signature. When a creature succeeds on its save against your Counterspell, you can choose not to expend the spell slot, once per Long Rest."
+        }
+      ]
+    },
+    "10": {
+      "rules": ["arcane_interference"],
+      "traits": [
+        {
+          "name": "Arcane Interference",
+          "text": "Once per turn, when a creature fails a saving throw against a Wizard spell you cast, you put one of these on it until the end of your next turn. A new one takes the place of an old one. Unstable Casting: Disadvantage on its spell attack rolls for arcane spells. Weakened Casting: creatures have Advantage on saving throws against the arcane spells it casts meanwhile. Broken Focus: Disadvantage on its next attack roll of any kind."
+        }
+      ]
+    },
+    "14": {
+      "rules": ["inescapable_binding"],
+      "traits": [
+        {
+          "name": "Signature Mastery",
+          "text": "Inescapable Binding: a creature can't teleport or travel between planes while a Wizard spell you cast, or your Arcane Restraint, gives it the Restrained condition. Ley Pursuit: as a Magic action once per Long Rest, you sense for 1 hour the direction of a caster whose signature you have recorded, whenever it casts an arcane spell within 1 mile. Ley Pursuit has no effect in a fight."
+        }
+      ]
+    }
+  }
+}

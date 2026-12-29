@@ -29,7 +29,7 @@ function vitals(
       temp: c.temp_hp,
       conditions: c.conditions,
       concentration: c.concentration,
-      status: c.defeated ? "defeated" : "up",
+      status: c.defeated ? (c.captured ? "captured" : "defeated") : "up",
       resources: {} as Record<string, number>,
     };
   }

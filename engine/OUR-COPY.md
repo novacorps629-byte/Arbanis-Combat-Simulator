@@ -1209,3 +1209,16 @@ The tests are in `test/rules/other-plane.rules.js`, `test/rules/arbanis-creature
 - `src/messages/en.ts`: `refusal.studied`. `schemas/`: regenerated.
 
 The tests are in `test/rules/spellwise.rules.js` and `test/ai/spellwise.rules.js`, outside the engine.
+
+## The Inquisitor, a Wizard subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-inquisitor.ts`** (new) has all of it. `subclasses.ts` passes it on, and `src/models/content.ts` has its rule names. It uses `isArcane` of the Spellwise.
+- **`caught`** is called wherever a creature has failed a save against a spell: as it is cast, in its area, at the end of a turn, and against Counterspell. It offers Arcane Restraint and Arcane Interference.
+- **`dealing`** in `src/services/encounter.ts` is the spell whose damage is being dealt, and only for that damage itself (`dealtBy`). `applyTo` asks about Nonlethal Spellcasting when it brings somebody to 0 Hit Points.
+- **`captured`** on a combatant: `defeated`, but alive. Such a monster has no Death Burst, can't be raised or revived, and its curses don't burst. An event gives its status as `captured`.
+- **New marks** in `src/models/encounter.ts`: `unstable` and `weakened`. `spells` on the second is what its bearer has cast since, because only those spells are easier to save against (`eases`). Broken Focus is a `modifier` for one attack roll.
+- **Inescapable Binding** (`bound`): `cantTeleport`, `leavesCage` and `sendAway` ask it, so Banishment does nothing to whoever is held.
+- **Counterspell** can give its slot back once per Long Rest (`keepsSlot`).
+- `src/messages/en.ts`: `monster.captured`, `subclass.bound` and `subclass.signature`. `schemas/`: regenerated.
+
+The tests are in `test/rules/inquisitor.rules.js` and `test/ai/inquisitor.rules.js`, outside the engine.

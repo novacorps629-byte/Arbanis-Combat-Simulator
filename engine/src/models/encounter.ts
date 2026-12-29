@@ -79,6 +79,8 @@ export const EncounterCombatantSchema = z.object({
   conditions: z.array(z.string()).default([]),
   /** A monster at 0 Hit Points (SRD "Monster Death"): skipped in the turn order. */
   defeated: z.boolean().default(false),
+  /** It is `defeated`, but it lives: Unconscious and Stable (Nonlethal Spellcasting; our addition). */
+  captured: z.boolean().optional(),
   /** Regeneration doesn't work at the start of its next turn (it took Acid or Fire damage). */
   regeneration_blocked: z.boolean().default(false),
   /** Spent this turn (the reaction until the start of its next turn). */
@@ -799,7 +801,12 @@ export const SpellMarkSchema = z.object({
     // The Spellwise: `by` has studied `on`; and `by` has +2 AC against the attacks of `on` (Anticipate).
     "studied",
     "anticipated",
+    // The Inquisitor: Unstable Casting and Weakened Casting, on `on`.
+    "unstable",
+    "weakened",
   ]),
+  /** The spells that `on` has cast since it is `weakened`, by name. */
+  spells: z.array(z.string()).optional(),
   /** What a `kept` spell needs to do the same again. */
   kept: z
     .object({

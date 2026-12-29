@@ -68,7 +68,7 @@ const DEATH_SAVE_KEYS = new Set(['successes', 'failures']);
 const LASTING_KEYS = new Set(['spell', 'level', 'rolled']);
 
 const STRING_LIST_KEYS = ['skills', 'expertise', 'feats', 'cantrips', 'spellbook', 'prepared', 'masteries', 'forms', 'chose'];
-const SPELLBOOK_CHOICE_IDS = new Set(['spellbook', 'abjuration_savant', 'divination_savant', 'evocation_savant', 'illusion_savant']);
+const SPELLBOOK_CHOICE_IDS = new Set(['spellbook', 'abjuration_savant', 'arcane_forensics', 'divination_savant', 'evocation_savant', 'illusion_savant']);
 const CANTRIP_CHOICE_IDS = new Set(['cantrips', 'cantrip', 'cantrip_4', 'cantrip_10']);
 const PREPARED_CHOICE_IDS = new Set(['prepared', 'spell', 'rituals', 'magical_discoveries', 'mystic_arcanum', 'mastery_1', 'mastery_2', 'signature']);
 const FIGHTING_STYLE_IDS = new Set(['fighting_style', 'style']);

@@ -40,7 +40,7 @@ export const EncounterEventSchema = z
     z.object({
       type: z.literal("status"),
       id: z.string(),
-      status: z.enum(["defeated", "dead", "down", "stable", "up"]),
+      status: z.enum(["defeated", "captured", "dead", "down", "stable", "up"]),
     }),
     z.object({
       type: z.literal("concentration"),

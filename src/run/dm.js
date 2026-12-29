@@ -118,8 +118,8 @@ function report(game, { before = [], after = [], note } = {}) {
 }
 
 function tellStandings(game) {
-  return standings(game).filter(({ dead, side }) => !dead || side === PARTY).map((c) => {
-    const notes = [c.dead ? 'dead' : c.down ? 'at 0 HP' : null, c.temp ? `${c.temp} temporary HP` : null, ...c.conditions, c.concentrating ? `concentrating on ${c.concentrating}` : null, c.unseen ? 'the party can\'t see it' : null].filter(Boolean);
+  return standings(game).filter(({ dead, captured, side }) => !dead || captured || side === PARTY).map((c) => {
+    const notes = [c.captured ? 'knocked out, alive and Stable' : c.dead ? 'dead' : c.down ? 'at 0 HP' : null, c.temp ? `${c.temp} temporary HP` : null, ...c.conditions, c.concentrating ? `concentrating on ${c.concentrating}` : null, c.unseen ? 'the party can\'t see it' : null].filter(Boolean);
     return `${c.isTurn ? '> ' : '  '}${c.name} [${c.id}] ${c.side === PARTY ? '' : 'enemy, '}${c.at ? `at ${c.at}${c.altitude ? ` (${c.altitude} feet up)` : ''}` : 'not on the map'}, ${c.hp}/${c.max} HP, AC ${c.ac}${notes.length ? `; ${notes.join(', ')}` : ''}`;
   });
 }

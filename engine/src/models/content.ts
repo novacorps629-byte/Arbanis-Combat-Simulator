@@ -615,6 +615,11 @@ export const FEATURE_RULES = [
   "interrupting_strike",
   "unraveling_technique",
   "complete_mastery",
+  // The Inquisitor, Allen's own Wizard subclass.
+  "containment_specialist",
+  "investigative_counterspell",
+  "arcane_interference",
+  "inescapable_binding",
   // The half-lamp's Bite, a way to make an Unarmed Strike, and what it can draw from the bitten.
   "half_lamp_bite",
   "borrowed_life",

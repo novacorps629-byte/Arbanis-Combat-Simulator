@@ -68,7 +68,7 @@ export function applyEvent(frame, event) {
       c.temporary = event.to;
       break;
     case 'status':
-      c.dead = event.status === 'dead';
+      c.dead = ['dead', 'knocked-out'].includes(event.status);
       c.stable = event.status === 'stable';
       break;
     case 'condition':

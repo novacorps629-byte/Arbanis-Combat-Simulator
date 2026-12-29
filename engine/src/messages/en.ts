@@ -145,6 +145,8 @@ export const MESSAGES_EN = {
   "cunning.save":
     "Cunning Strike ({effect, select, poison {Poison} daze {Daze} knock_out {Knock Out} obscure {Obscure} other {Trip}}): {name} {success, select, true {succeeds} other {fails}} ({save}).",
   "cunning.envenomed": "Envenom Weapons: {name} takes {dealt}.",
+  "subclass.bound": "{name} is held fast: {label} can't take it away.",
+  "subclass.signature": "{name} learns the magical signature of {target}.",
   "subclass.uses": "{name} uses {feature}{target, select, none {} other { ({target})}}.",
   "subclass.ward": "{name}'s {feature} has {left} Hit Points",
   "subclass.absorbs": "{name}'s {feature} takes {amount} of the damage",
@@ -198,6 +200,7 @@ export const MESSAGES_EN = {
   "target.conditions": "{conditions}",
   "monster.down_regenerating":
     "{name} drops to 0 Hit Points (it dies if it starts its turn there and doesn't regenerate).",
+  "monster.captured": "{name} drops to 0 Hit Points, and is Unconscious and Stable.",
   "monster.dies": "{name} drops to 0 Hit Points and dies.",
   "monster.immune": "{name} is immune to {condition}.",
   "concentration.ends": "Concentration on {spell} ends.",

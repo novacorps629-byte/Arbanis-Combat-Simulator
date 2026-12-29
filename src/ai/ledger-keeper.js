@@ -110,7 +110,7 @@ export function ledgerSteps(scene, { options }) {
       const value = saves - 0.4 * harm(scene, cost) - extra;
       for (const option of all(id)) steps.push({ value, option, why: 'to pay the Ledger-Keeper before it costs more' });
     }
-  } else if (balance && !goesOn && me.left > 0.7 * me.max) {
+  } else if (balance && !goesOn && balance < 0.4 * me.left) {
     // Without a balance it can borrow again. That can wait until the fight is nearly won.
     for (const option of all('settle-up')) steps.push({ value: 0.2, option, why: 'to pay toward the balance' });
   }

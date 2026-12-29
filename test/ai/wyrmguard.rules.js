@@ -26,7 +26,7 @@ const hook = (copy, by, on, range) => {
   });
   copy.encounter.marks.push({ kind: 'read', label: 'Read the Beast', by, on, ends: null, damage: null, word: '' });
 };
-const chosen = (state) => decide(state, new Map(content.profiles));
+const chosen = (state, tactics) => decide(state, new Map(content.profiles), tactics);
 
 test('it throws the hook at something big before it strikes, and not again while that hangs on it', () => {
   for (const tactics of ['fast', 'full']) {
@@ -58,4 +58,19 @@ test('a monster on the hook fights on when it can reach someone', () => {
   const state = duel([`${me} C3`], ['ogre D3'], { map: 'open-field-20x12', turn: 'ogre', change: (copy) => hook(copy, me, 'ogre', 30) });
   assert.ok(legalOptions(state).some(({ id }) => id.startsWith('action:recover')));
   assert.ok(chosen(state).id.startsWith('attack:'), chosen(state).id);
+});
+
+test('it doesn\'t swap one read for another, or throw at someone who falls to the next blow', () => {
+  const me = guard(3);
+  const state = duel([`${me} C3`], ['goblin-boss E3', 'goblin-warrior F4'], { map: 'open-field-20x12', change: (copy) => {
+    copy.encounter.marks.push({ kind: 'read', label: 'Read the Beast', by: me, on: 'goblin-boss', ends: null, damage: null, word: '' });
+  } });
+  for (const tactics of ['fast', 'full']) assert.ok(!chosen(state, tactics).id.includes('throw-hook'), `${tactics}: ${chosen(state, tactics).id}`);
+  // With Action Surge it doesn't throw a second time at someone else either.
+  for (const seed of [1, 2, 3, 4]) {
+    const all = doings([`${me} C5`], ['goblin-boss H3', 'goblin-warrior I8'], { seed });
+    const mine = of(all, me);
+    const surge = mine.findIndex((id) => id.includes('action-surge'));
+    assert.ok(surge < 0 || !mine[surge + 1]?.includes('throw-hook'), mine.join());
+  }
 });

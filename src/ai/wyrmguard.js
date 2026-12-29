@@ -16,11 +16,18 @@ function holding({ me }, x) {
   return ((isUp(x) ? (grounds ? 0.3 : 0.08) : 0.02) + (grounds ? 0.05 : 0) + (eyes ? 0.1 : 0)) * worth(x);
 }
 
+/** What it is worth to have read this enemy: a die more every turn, until everyone together has it down. */
+function readWorth(scene, x, types) {
+  const ours = scene.friends.reduce((sum, y) => sum + (y.down ? 0 : y.power), 0);
+  const turns = Math.max(0, Math.min(TURNS, x.left / Math.max(1, ours)) - 0.5);
+  return 0.7 * turns * extra(scene, x, scene.me.wyrm.die, types);
+}
+
 /** What to do in a turn: throw the hook instead of an attack, and haul on it. See martialSteps for what is given back. */
-export function wyrmguardSteps(scene, { options, main, reached }) {
+export function wyrmguardSteps(scene, { options, main, elsewhere, reached }) {
   const { me, standing, grid } = scene;
   if (!me.wyrm) return [];
-  const { hooked, read, die, dc, mod, grounds } = me.wyrm;
+  const { hooked, read, dc, mod, grounds } = me.wyrm;
   const steps = [];
   const strike = me.strikes.filter(({ melee }) => melee).sort((a, b) => b.damage - a.damage)[0] ?? me.strikes[0];
   const types = strike?.types ?? [];
@@ -28,14 +35,19 @@ export function wyrmguardSteps(scene, { options, main, reached }) {
   // One hook, and it stays where it is while whoever is on it fights on.
   if (!standing.some(({ id }) => id === hooked)) {
     const left = me.attacksLeft || me.attacksPerAction;
-    const instead = main / Math.max(1, left);
+    // Instead of an attack from here, or from where it can still walk to.
+    const instead = Math.max(main, elsewhere) / Math.max(1, left);
+    // Only one creature is read at a time, so another throw gives up what it knows already. It is
+    // among whoever it fights now, so the new one has to be worth clearly more.
+    const known = standing.find(({ id }) => id === read);
+    const loses = known ? 1.5 * readWorth(scene, known, types) : 0;
     const best = options.filter(({ action }) => action.feature?.endsWith(':throw-hook')).map((option) => {
       const x = standing.find(({ id }) => id === option.target);
       if (!x) return { value: 0 };
       const lands = failChance(dc, Math.max(saveOf(x, 'str'), saveOf(x, 'dex')));
       const hurts = extra(scene, x, 4.5 + mod, ['piercing']);
-      // The throw reads it even when it misses. Everyone who can get to it makes use of the gap, for as long as the fight should last.
-      const gap = x.id === read ? 0 : 0.7 * (TURNS - 0.5) * extra(scene, x, die, types);
+      // The throw reads it even when it misses.
+      const gap = x === known ? 0 : readWorth(scene, x, types) - loses;
       return { option, x, value: lands * (hurts + holding(scene, x)) + gap - instead };
     }).sort((a, b) => b.value - a.value)[0];
     if (best?.value > 0.02) steps.push({ first: true, value: best.value, option: best.option, why: `to get a hook in ${best.x.name}` });

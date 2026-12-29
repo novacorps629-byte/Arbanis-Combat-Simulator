@@ -300,14 +300,16 @@ export function wildMagic(tools: SubclassTools, kit: SubclassKit) {
         const [dice, type] =
           row === 21 ? (["1d10", "necrotic"] as const) : (["4d10", "lightning"] as const);
         let gained = 0;
-        for (const x of chosen(c, row, seen, 3)) {
-          rng.note?.({ kind: "because", by: c.id, dice: [], why: label });
-          const { total } = rollDamage([{ dice, bonus: 0, type }], { rng });
-          const before = tools.view(x.id);
-          tools.hurt(c, x, [{ amount: total, type }], label);
-          const after = tools.view(x.id);
-          gained += Math.max(0, before.hp + before.temp_hp - after.hp - after.temp_hp);
-        }
+        tools.together(() => {
+          for (const x of chosen(c, row, seen, 3)) {
+            rng.note?.({ kind: "because", by: c.id, dice: [], why: label });
+            const { total } = rollDamage([{ dice, bonus: 0, type }], { rng });
+            const before = tools.view(x.id);
+            tools.hurt(c, x, [{ amount: total, type }], label);
+            const after = tools.view(x.id);
+            gained += Math.max(0, before.hp + before.temp_hp - after.hp - after.temp_hp);
+          }
+        });
         if (row === 21 && gained) {
           tools.mends(c, gained);
           notes.push(message("feature.heals", { name: c.name, amount: gained }));

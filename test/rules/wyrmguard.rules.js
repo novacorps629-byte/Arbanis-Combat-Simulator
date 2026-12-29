@@ -294,3 +294,34 @@ test('its side learns what the creature it has read resists', () => {
   const other = duel([`${me} C3`], [`${DRAGON} F3`], { ...OPEN, change: (copy) => copy.encounter.marks.push({ ...readBy(me, DRAGON), word: 'wolf' }) });
   assert.ok(!seen(other).stops.includes('cold'), 'not of a form it has not read');
 });
+
+test('Hold the Line covers everyone whom an aura, the burst of an Ice Knife or a spell\'s other damage reaches', () => {
+  const me = guard(10);
+  content.characters.set('icer', caster('Icer', 'wizard', 13, ['ice-knife', 'delayed-blast-fireball']));
+  const covers = (before, option, given = {}) => {
+    const plain = take(before, option, given);
+    const held = take(before, option, { ...given, answers: { [HOLD]: 'yes' } });
+    assert.equal(held.asked.filter((x) => x.includes(HOLD)).length, 1, `${option}: one question`);
+    const [roll] = only(held.events, 'roll').filter(({ cause }) => cause === 'Hold the Line');
+    const total = roll.dice[0] + 10;
+    for (const id of [me, 'friend']) {
+      assert.ok(lost(before, plain, id) > 0, `${option} hurts ${id}`);
+      assert.equal(lost(before, held, id), Math.max(0, lost(before, plain, id) - total), `${option}: ${id}`);
+    }
+  };
+  covers(duel([`${me} D3`, 'friend F3'], ['balor E4'], { ...OPEN, turn: 'balor' }), 'end-turn');
+  const burst = duel([`${me} D3`, 'friend E3'], ['icer H3'], { ...OPEN, turn: 'icer', change: (copy) => { copy.characters.friend.state.conditions.push('restrained'); } });
+  covers(burst, `spell:ice-knife:${me}`, { dice: [[20, 1], [20, 1], [20, 1], [20, 1], [6, 6], [6, 6]] });
+});
+
+test('hauled down, a creature stops above whoever flies below it, and lands on whoever stands there', () => {
+  const me = guard(7);
+  const at = (below, up) => take(duel([`${me} C3`], ['young-red-dragon F3', `${below} K8`], { ...OPEN, change: (copy, find) => {
+    hooked(copy, me, 'young-red-dragon', 60);
+    find('young-red-dragon').altitude = 20;
+    Object.assign(find(below), { position: { ...find('young-red-dragon').position }, altitude: up });
+  } }), DOWN).state;
+  const stopped = at('imp', 10);
+  assert.equal(get(stopped, 'young-red-dragon').altitude, 15);
+  assert.equal(get(at('ogre', 0), 'young-red-dragon').altitude, 0);
+});

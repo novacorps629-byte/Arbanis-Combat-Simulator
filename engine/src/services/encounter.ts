@@ -1655,6 +1655,7 @@ function run(
     feetApart: (a, b) => feetApart(ctx, a, b),
     rangeApart: (a, b) => rangeApart(ctx, a, b),
     applyTo: (c, actions) => applyTo(c, actions),
+    together: (run) => together(run),
     bySave: (by, t, label, what) => bySave(by, t, label, what),
     play: (c, action) => play(c, action),
     addEffects: (t, conditions, opts) => addEffects(t, conditions, opts),
@@ -3860,6 +3861,20 @@ function run(
       blow = was;
     }
   };
+  /** One effect that reaches one creature after another, when not all of its damage is known yet. */
+  const together = <T>(run: () => T): T => during({ asked: new Set(), held: [] }, run);
+  /** The same damage to each of these. */
+  const eachTakes = (
+    who: readonly EncounterCombatant[],
+    instances: readonly DamageInstance[],
+  ): Blow | null =>
+    blowOn(
+      who.map((_, target) => ({
+        target,
+        actions: [{ type: "damage", instances: [...instances] }],
+      })),
+      who,
+    );
   /** One effect on several creatures at once: how much each is about to take. */
   const blowOn = (
     hits: readonly { target: number; actions: readonly PlayAction[] }[],
@@ -5165,15 +5180,17 @@ function run(
       if (amount) applyTo(t, [{ type: "damage", instances: [{ amount, type: "force" }] }]);
     };
     const ids = hits.targets.flatMap(({ id, save }) => (id && save ? [{ id, save }] : []));
-    for (const { id, save } of ids) {
-      const t = find(id);
-      if (outOfFight(ctx, t)) continue;
-      const evades =
-        encounterCombatant(e, t.id, ctx).rules.includes("evasion") &&
-        !conditionsOf(ctx, t).has("incapacitated");
-      const half = Math.floor(whole / 2);
-      force(t, save.success ? (evades ? 0 : half) : evades ? half : whole);
-    }
+    together(() => {
+      for (const { id, save } of ids) {
+        const t = find(id);
+        if (outOfFight(ctx, t)) continue;
+        const evades =
+          encounterCombatant(e, t.id, ctx).rules.includes("evasion") &&
+          !conditionsOf(ctx, t).has("incapacitated");
+        const half = Math.floor(whole / 2);
+        force(t, save.success ? (evades ? 0 : half) : evades ? half : whole);
+      }
+    });
     const d100 = ctx.trial ? 100 : rng.int(1, 100);
     if (!ctx.trial)
       rng.note?.({
@@ -5359,8 +5376,9 @@ function run(
     if (effect.gems) {
       const each = hit.length ? Math.floor((die(4, `${name}, tens of gems`) * 10) / hit.length) : 0;
       const done = nothing();
-      for (const x of hit)
-        applyTo(find(x), [{ type: "damage", instances: [{ amount: each, type: "bludgeoning" }] }]);
+      const instances = [{ amount: each, type: "bludgeoning" }];
+      const whole = eachTakes(hit.map(find), instances);
+      for (const x of hit) during(whole, () => applyTo(find(x), [{ type: "damage", instances }]));
       return done;
     }
     return castBy(c, spell, hit, { ...cast, ...aim, brew: itself });
@@ -6022,7 +6040,9 @@ function run(
             ((h.source === c.id && h.target === x.id) || (h.source === x.id && h.target === c.id)),
         ),
       );
-      for (const x of holding) traitDamage(x, barbed.name, barbed.barbed);
+      together(() => {
+        for (const x of holding) traitDamage(x, barbed.name, barbed.barbed);
+      });
     }
     const wild = traitWith(def, "berserk");
     if (!wild || outOfFight(ctx, c)) return;
@@ -6933,6 +6953,7 @@ function run(
       if (!who.length) continue;
       const rolled = rollDamage(dice, { rng });
       const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
+      const whole = eachTakes(who, instances);
       for (const t of who) {
         notes.push(
           message("trait.aura_damage", {
@@ -6941,7 +6962,7 @@ function run(
             dealt: dealtMsg(instances),
           }),
         );
-        applyTo(t, [{ type: "damage", instances }]);
+        during(whole, () => applyTo(t, [{ type: "damage", instances }]));
         if (aura.effects) special.apply(c, t, aura.effects, { label: trait.name });
       }
     }
@@ -7738,7 +7759,8 @@ function run(
   };
   /**
    * Straight down, while it stays within `chain` feet of whoever pulls (Ground It; the Wyrmguard).
-   * Someone below it stops it in the air, but not on the ground, as after a fall. It takes no damage.
+   * Someone in the air below stops it. Someone on the ground doesn't, as after a fall (Rulings, D235).
+   * It takes no damage.
    */
   const dragDown = (
     t: EncounterCombatant,
@@ -7750,6 +7772,13 @@ function run(
     const start = t.altitude;
     const size = spaceOf(ctx, t);
     const before = zoneOccupants();
+    const grounded = e.combatants.filter((x) => x.altitude <= 0).map((x) => x.id);
+    /** Whether nobody in the air is between here and the ground. */
+    const openBelow = (from: AirPoint): boolean => {
+      for (let altitude = from.altitude ?? 0; altitude >= 0; altitude -= 5)
+        if (spaceTakenBy(e, ctx, t, { ...from, altitude }, grounded)) return false;
+      return true;
+    };
     while (t.altitude > 0 && start - t.altitude < feet) {
       const here: AirPoint = { ...t.position, altitude: t.altitude };
       const to: AirPoint = { ...here, altitude: Math.max(0, t.altitude - 5) };
@@ -7758,7 +7787,12 @@ function run(
       const empty = { ...terrainOf(e, ctx, t, t.altitude), creatures: new Map() };
       if (stepBlocked(empty, here, to, size)) break;
       if (!spaceTaken(t, to)) putAt(t, to);
-      else if (start <= feet && rangeApart(ctx, by, { ...t, altitude: 0 }) <= chain) comeDown(t);
+      else if (
+        start <= feet &&
+        openBelow(to) &&
+        rangeApart(ctx, by, { ...t, altitude: 0 }) <= chain
+      )
+        comeDown(t);
       else break;
     }
     zoneEntries(before);
@@ -10485,12 +10519,14 @@ function run(
     }
     if (filled || (other && !beside)) {
       notes.push(message("move.door_fails", { spell: spell.name, name: c.name }));
-      for (const t of other ? [c, other] : [c]) {
-        rng.note?.({ kind: "because", by: t.id, dice: [], why: spell.name });
-        const rolled = rollDamage([{ dice: "4d6", bonus: 0, type: "force" }], { rng });
-        const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
-        applyTo(t, [{ type: "damage", instances }]);
-      }
+      together(() => {
+        for (const t of other ? [c, other] : [c]) {
+          rng.note?.({ kind: "because", by: t.id, dice: [], why: spell.name });
+          const rolled = rollDamage([{ dice: "4d6", bonus: 0, type: "force" }], { rng });
+          const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
+          applyTo(t, [{ type: "damage", instances }]);
+        }
+      });
       return;
     }
     teleport(c, to);
@@ -11852,13 +11888,14 @@ function run(
           count: r.follow_up.targets.length,
         }),
       );
+      const burst = blowOn(r.follow_up.targets, all);
       for (const hit of r.follow_up.targets) {
         const t = all[hit.target] as EncounterCombatant;
         // The attack itself has defeated it already, so the burst does nothing more to it.
         if (outOfFight(ctx, t)) continue;
         spendLegendaryResistance(t, hit.save);
         notes.push(targetNote(t.name, hit));
-        hunts(c, t, () => byIt(() => applyTo(t, hit.actions)));
+        during(burst, () => hunts(c, t, () => byIt(() => applyTo(t, hit.actions))));
       }
     }
     // A hold that an action's check ends (Black Tentacles, Web).
@@ -14975,6 +15012,7 @@ function run(
           { rng },
         ).parts.map((p) => ({ amount: p.total, type: p.type }))
       : [];
+    const whole = eachTakes(ids.map(find), instances);
     for (const id of ids) {
       const t = find(id);
       const spell = concentrationOf(t);
@@ -14986,7 +15024,7 @@ function run(
       if (instances.length) {
         const told = { label, name: t.name, dealt: dealtMsg(instances) };
         notes.push(message("effect.turn_damage", told));
-        applyTo(t, [{ type: "damage", instances }]);
+        during(whole, () => applyTo(t, [{ type: "damage", instances }]));
       }
       if (wave.effects.length) special.apply(c, t, wave.effects, { label });
     }

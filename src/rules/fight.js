@@ -1827,7 +1827,9 @@ function askedOf(state, side, { kind, recommended, about, action, options: ways,
     : kind === 'reflect_enchantment' ? castBack(state, about.target, about) : null;
   // A charm that turns a save round is told which spell that was against. Everyone saw it cast (P35).
   const against = kind === 'charm' && /^save_/.test(about?.moment ?? '') && action.type === 'cast' ? effectOf(state, action) : null;
-  const failed = kind === 'legendary_resistance' ? failedSave(state, about, action) : null;
+  // Nearly Had Me: everyone saw which spell it was, and what it does to a friend.
+  const failed = kind === 'legendary_resistance' ? failedSave(state, about, action)
+    : about?.feature === 'Nearly Had Me' && about.moment === 'save_rolled' ? failedSave(state, { ...about, feature: about.spell }, action) : null;
   // The Spellwise, and whom one warns, know the spell. It is the one of this action, or an answer to it.
   const read = about?.aims && action.type === 'cast' && action.id === about.by ? effectOf(state, action) : null;
   const { dc: _, bonus: __, ...stake } = against ?? failed ?? read ?? {};

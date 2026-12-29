@@ -3033,6 +3033,20 @@
                             },
                             "deals": {
                               "type": "number"
+                            },
+                            "rolled": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "types": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "melee": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -4327,6 +4341,8 @@
             "weakened",
             "answers",
             "ironed",
+            "snowing",
+            "backfired",
             "listens"
           ]
         },

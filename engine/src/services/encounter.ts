@@ -1999,6 +1999,12 @@ function run(
     },
     cantTeleport: (c) => cantTeleport(c) || !!highest.deadened(c),
     standBetween: settings.stand_between ?? "not_a_target",
+    emanation: (c, size) => {
+      const aura = { area: { shape: "emanation", size, width: 5 }, point: null, by: c.id };
+      return c.position ? zoneArea(e, ctx, aura as unknown as Zone) : null;
+    },
+    covered: (c, t) => coverBetween(e, ctx, c, t).degree === "total",
+    saving: () => savingFrom(),
     auraOf: (c) => paladinAuras().find(({ by }) => by === c)?.squares ?? null,
     fail: (why) => fail(why),
     sees: (c, t) => canSee(e, ctx, c, t),
@@ -3313,14 +3319,16 @@ function run(
       const plain = warded(x.id, c, encounterCombatant(e, c.id, ctx));
       subclasses.begins(x, way.spell, way.action);
       const target = subclasses.eases(x.id, way.spell.name, plain);
-      const save = rollSavingThrow(target, "con", way.dc, {
-        rng,
-        decide,
-        modes: resistsMagic(target, true)
-          ? [modeReason("advantage", message("reason.magic_resistance", { name: c.name }))]
-          : [],
-        why: way.spell.name,
-      });
+      const save = against({ by: x, what: "spell" }, () =>
+        rollSavingThrow(target, "con", way.dc, {
+          rng,
+          decide,
+          modes: resistsMagic(target, true)
+            ? [modeReason("advantage", message("reason.magic_resistance", { name: c.name }))]
+            : [],
+          why: way.spell.name,
+        }),
+      );
       spendLegendaryResistance(c, save);
       const told = { name: c.name, spell: way.spell.name, save: saveText(save) };
       notes.push(message(save.success ? "spell.goes_on" : "spell.countered", told));
@@ -3719,7 +3727,9 @@ function run(
       }
       return { by: x.id, feature: found.name };
     }
-    return null;
+    // Nearly Had Me (the Wild Night Domain; our addition).
+    const t = kind === "attack" ? e.combatants.find((x) => x.id === hits?.id) : undefined;
+    return t ? subclasses.night.again(c, t) : null;
   };
   /** Rally the Corps (P38): someone who sees `roller`, an ally, miss lets it roll again. */
   const rallies = (roller: Combatant): { by: string; feature: string } | null => {
@@ -3743,9 +3753,12 @@ function run(
     dooms: witch.dooms,
     attacked: (attacker: Combatant, target: Combatant, how: { hit: boolean; melee: boolean }) => {
       witch.attacked(attacker, target, how);
+      subclasses.night.rolled(attacker.id);
       if (how.hit && attacker.id && target.id) subclasses.ink.hit(attacker.id, target.id);
     },
     undoes: witch.undoes,
+    retries: (roller: Combatant, failed: Parameters<NonNullable<Decide["retries"]>>[1]) =>
+      subclasses.night.retries(roller.id, failed),
     rescues: (...[roller, total, , how]: Parameters<NonNullable<Decide["rescues"]>>) =>
       witch.rescues(roller, total) ?? subclasses.ledger.reprieve(roller, total, how),
     lends: subclasses.ledger.blow,
@@ -9129,6 +9142,8 @@ function run(
     let flown = false;
     const was = striking;
     striking = true;
+    /** What a hit would have dealt, once it has missed (The Fox's Mask). */
+    let would: (() => readonly DamageInstance[]) | null = null;
     let hit: AttackResult;
     try {
       // The attacker's conditions caused by this target (Grappled by it), from the effects.
@@ -9157,6 +9172,9 @@ function run(
           ...larger,
         ],
         decoy: () => duplicateHit(c, t),
+        missed: (damage) => {
+          would = damage;
+        },
         forgo_advantage: strikes.forgo_advantage,
         bonus: (sundered ? 5 : 0) + versus,
         foe,
@@ -9474,6 +9492,12 @@ function run(
       unhide(c, message("why.attack_roll"));
     if (hit.hit) applyStrikes(c, t, attacker, options);
     own.done(hit);
+    if (would && !ctx.trial) {
+      const feet = melee ? (line?.reach ?? 5) : (line?.range?.long ?? line?.range?.normal ?? 5);
+      const chosen = options.damage_type ? [options.damage_type] : null;
+      const types = chosen ?? (line?.damage_parts ?? []).flatMap((x) => (x.type ? [x.type] : []));
+      subclasses.night.missed(c, t, { melee, feet, damage: would, types });
+    }
     if (hit.hit && !hit.decoy && hit.riders.includes("Sneak Attack")) {
       const pointed = options.cunning?.includes("point") === true;
       const dealt = hit.instances.reduce((sum, d) => sum + d.amount, 0);
@@ -10459,11 +10483,9 @@ function run(
         continue;
       const dc = z.save?.dc ?? 10;
       const view = subclasses.eases(z.by, z.label, encounterCombatant(e, c.id, ctx));
-      const save = rollSavingThrow(view, "cha", dc, {
-        rng,
-        decide,
-        why: z.label,
-      });
+      const save = against(spellSource(z.by, z.label), () =>
+        rollSavingThrow(view, "cha", dc, { rng, decide, why: z.label }),
+      );
       spendLegendaryResistance(c, save);
       notes.push(
         message("effect.repeat_save", { name: c.name, label: z.label, save: saveText(save) }),
@@ -11380,6 +11402,8 @@ function run(
       }
     }
     let r: SpellCastResult;
+    /** A ray of its own that backfired has taken its caster out. */
+    let felled = false;
     try {
       const caster = encounterCombatant(e, c.id, ctx);
       // The Invisible condition doesn't count between creatures that see each other. The caster's
@@ -11469,7 +11493,41 @@ function run(
           return { ...own, rolled: (attack) => spellStrikes.push(() => own.done(attack)) };
         },
         redirect,
-        missed: (index) => study(c, targets[index] as EncounterCombatant),
+        missed: (index, damage, before) => {
+          const t = targets[index] as EncounterCombatant;
+          study(c, t);
+          if (!damage || ctx.trial) return null;
+          const melee = spell.mechanics?.attack === "melee";
+          // What a spell has conjured strikes from where it is, not from its caster.
+          const view = encounterCombatant(e, c.id, ctx);
+          const far = spellTargetRange(spell, view.level, reachesFar(view, spell)) ?? 5;
+          const feet = force ? null : far >= 10 ? far + spellRangeBonus(ctx, c, spell) : far;
+          const chosen = cast.damage_type ? [cast.damage_type] : null;
+          const types =
+            chosen ?? (spell.mechanics?.damage ?? []).flatMap((x) => (x.type ? [x.type] : []));
+          const miss = { melee, feet, damage, types };
+          // The last attack roll's miss waits until the spell is done.
+          if (!before) {
+            spellStrikes.push(() => subclasses.night.missed(c, t, miss));
+            return null;
+          }
+          // "If a spell makes several attack rolls, each one is a separate attack": what comes of
+          // this one comes before the next. The hits before it haven't done their damage yet.
+          const out = (x: EncounterCombatant): boolean => {
+            const { hp, temp_hp, defenses } = encounterCombatant(e, x.id, ctx);
+            const taken = before
+              .filter((hit) => targets[hit.target] === x)
+              .flatMap((hit) => hit.instances)
+              .reduce((sum, d) => sum + adjustDamage(d, defenses).amount, 0);
+            return taken > 0 && taken >= hp + temp_hp;
+          };
+          subclasses.night.missed(c, t, { ...miss, out });
+          const now = encounterCombatant(e, c.id, ctx);
+          felled = outOfFight(ctx, c) || now.hp <= 0;
+          if (felled) return "stops";
+          const rolls = withoutCondition(now.condition_rolls, "invisible");
+          return { ...now, condition_rolls: withoutFirstOnly(ctx, rolls) };
+        },
         landed: (index) => {
           const t = targets[index] as EncounterCombatant;
           t.hit_by = [...(t.hit_by ?? []), c.id];
@@ -11534,6 +11592,10 @@ function run(
     } catch (error) {
       if (error instanceof RangeError) fail(ruleReason(error));
       throw error;
+    }
+    if (felled) {
+      const caster_actions = r.caster_actions.filter((a) => a.type !== "set_concentration");
+      r = { ...r, caster_actions };
     }
     // Into the Wind (Blood Hawk; our addition): only the hits it has taken.
     if (flown.size) {
@@ -18840,11 +18902,9 @@ function run(
       const view = by
         ? guarded(by, c, encounterCombatant(e, c.id, ctx))
         : encounterCombatant(e, c.id, ctx);
-      const save = rollSavingThrow(view, "wis", mark.dc ?? 10, {
-        rng,
-        decide,
-        against: ["charmed"],
-      });
+      const save = against(spellSource(mark.by, mark.label), () =>
+        rollSavingThrow(view, "wis", mark.dc ?? 10, { rng, decide, against: ["charmed"] }),
+      );
       result = save;
       notes.push(
         message("spell.compulsion_save", {

@@ -19,7 +19,7 @@ import { type DamagePart, rollDamage } from "../rules/damage";
 import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
 import { type AttackLine, DANCING, type FeatureActionLine, isUnarmed } from "../rules/sheet";
-import type { AttackFacts, SubclassTools } from "./subclasses";
+import type { AskedAbout, AttackFacts, SubclassTools } from "./subclasses";
 
 type C = EncounterCombatant;
 type Option = { id: string; label: string };
@@ -40,8 +40,8 @@ export interface SubclassKit {
     on: C | null,
     wise: boolean,
     options?: readonly Option[],
-    moment?: "attack_hits" | "initiative_declared",
-    known?: { expects?: number; amount?: number; aims?: readonly string[] },
+    moment?: "attack_hits" | "initiative_declared" | "save_rolled",
+    known?: AskedAbout,
   ): string | null;
   says(c: C, feature: string, on?: C | null): void;
   until(c: C, at: "start" | "end"): EffectEnd;

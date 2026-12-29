@@ -83,6 +83,12 @@ function teller(events) {
     if (goes) return `a move to ${squareName({ x: Number(atX), y: Number(atY) })}`;
     if (count) return `${count} ${count === '1' ? 'mark' : 'marks'}`;
     if (who) return `Goats for ${name(who)}`;
+    // The Wild Night: where a blow that backfires lands, and the slot for the snow.
+    const [, victim, level] = /^(?:friend:(.+)|slot-(\d))$/.exec(use) ?? [];
+    if (victim) return `Into a Friend, ${name(victim)}`;
+    if (level) return `a level ${level} spell slot`;
+    if (use === 'ground') return 'Into the Ground';
+    if (use === 'snow') return 'the snow';
     return what ? `Evade to ${squareName({ x, y })}` : name(use);
   };
   /** The damage rolled last, and who has made a save against it: a creature can take half of it. */

@@ -634,6 +634,10 @@ export const FEATURE_RULES = [
   "no_debt_outrun",
   "goats_iron_service",
   "unpaid_debts",
+  // The Wild Night Domain, Allen's own Cleric subclass.
+  "foxs_mask",
+  "nearly_had_me",
+  "first_snow",
   // The College of the Cant, Allen's own Bard subclass.
   "planted_verse",
   "lifted_lines",
@@ -873,6 +877,7 @@ export const SUBCLASS_FEATURES = [
   "sell_the_debt",
   "open_account",
   "close_account",
+  "the_foxs_mask",
 ] as const;
 
 /**

@@ -337,6 +337,11 @@ export interface DecisionAbout {
   readonly total?: number;
   readonly amount?: number;
   readonly die?: boolean;
+  /** The d20 of a save that failed (Nearly Had Me; our addition). */
+  readonly rolled?: number;
+  /** An attack that missed: its damage types, and whether it was a melee attack (The Fox's Mask). */
+  readonly types?: readonly string[];
+  readonly melee?: boolean;
   /** The spell being cast and its level, when the one who reacts may know them (our addition). */
   readonly spell?: string;
   readonly level?: number;
@@ -508,7 +513,8 @@ export type Decide = ((decision: Decision) => boolean) & {
     roller: Combatant,
     kind: ReactableRoll["kind"],
     hits?: Combatant,
-  ) => { by: string; feature: string } | null;
+    /** `alone`: with one new d20, whatever the mode of the roll was (Nearly Had Me). */
+  ) => { by: string; feature: string; alone?: true } | null;
   /** How an attack roll came out. */
   readonly attacked?: (
     attacker: Combatant,
@@ -517,6 +523,17 @@ export type Decide = ((decision: Decision) => boolean) & {
   ) => void;
   /** A save that succeeds is made to fail, or is rolled again (Witch's Ladder). */
   readonly undoes?: (roller: Combatant, total: number, dc: number) => "fail" | "reroll" | null;
+  /** A save that fails is made again with one new d20: who has it so (Nearly Had Me; our addition). */
+  readonly retries?: (
+    roller: Combatant,
+    failed: {
+      total: number;
+      rolled: number;
+      why?: string;
+      against: readonly string[];
+      deals?: number;
+    },
+  ) => { by: string; feature: string } | null;
   /** A save that fails is made to succeed (Wishbone). */
   readonly rescues?: (
     roller: Combatant,
@@ -1340,6 +1357,11 @@ export interface AttackOptions {
   /** Asked once the attack is known to hit: a duplicate takes the hit instead (Mirror Image). */
   decoy?: () => boolean;
   /**
+   * Told that it missed, before the result is given: `damage` rolls what a hit would have dealt,
+   * without what is only chosen on a hit (The Fox's Mask; our addition).
+   */
+  missed?: (damage: () => readonly DamageInstance[]) => void;
+  /**
    * Asked once the attack is known to hit: someone else it hits instead, or `null` (Redirect
    * Attack, read as coming after the roll). The same roll counts against the new target.
    */
@@ -1424,6 +1446,19 @@ export function rollAgain(
         ? Math.max(...rolls)
         : Math.min(...rolls);
   return { roll: { ...roll, rolls, d20 }, total: total - roll.d20 + d20, again, from: roll.d20 };
+}
+
+/** The new roll that someone else makes it take, `alone` or as `rollAgain` has it (our addition). */
+export function rollDoubted(
+  { alone, ...doubted }: { by: string; feature: string; alone?: true },
+  roll: D20Roll,
+  total: number,
+  rng: Rng,
+): HitReroll {
+  const fresh = alone ? rng.int(1, 20) : null;
+  if (fresh !== null) return { ...doubted, from: roll.d20, again: fresh, d20: fresh };
+  const { again, from, roll: now } = rollAgain(roll, total, rng);
+  return { ...doubted, from, again, d20: now.d20 };
 }
 
 /** Rolls the lower die again: with Advantage "you can reroll only one" of the two (SRD p. 8). */
@@ -1743,10 +1778,7 @@ export function makeAttack(
     ? rerollHit(attacker, target, { d20: roll.d20, total }, what, decide, rng)
     : null;
   const doubted = hit && !reroll ? (decide.again?.(attacker, "attack", target) ?? null) : null;
-  if (doubted) {
-    const { again, from, ...now } = rollAgain(roll, total, rng);
-    reroll = { ...doubted, from, again, d20: now.roll.d20 };
-  }
+  if (doubted) reroll = rollDoubted(doubted, roll, total, rng);
   if (reroll) {
     total += reroll.d20 - roll.d20;
     roll = { ...roll, d20: reroll.d20 };
@@ -1850,7 +1882,6 @@ export function makeAttack(
     ...(reroll ? [reroll.again] : []),
   ];
   rng.note?.({ kind: "attack", by: attacker.id, target: target.id, dice, result: base });
-  if (!hit) return { ...base, damage: null, riders: [], instances: [], outcome: null };
   let base_parts = line.damage_parts;
   if (light_extra && line.light_extra_damage_parts) base_parts = line.light_extra_damage_parts;
   else if (cleave && line.cleave_damage_parts) base_parts = line.cleave_damage_parts;
@@ -1880,10 +1911,10 @@ export function makeAttack(
   const counts = (p: DamagePart) =>
     isSo(p) && countsAgainst(p, options.foe ?? "", options.thrown ?? false);
   const parts = [...base_parts, ...extra].filter(counts);
-  parts.push(...(options.on_hit?.(total, critical_hit) ?? []));
+  if (hit) parts.push(...(options.on_hit?.(total, critical_hit) ?? []));
   const own = base_parts.filter((p) => !p.extra && counts(p)).length;
   // Overwhelming Strike (p. 88; our addition): "When you roll a 20 on the d20 for an attack roll".
-  if (attacker.overwhelming_strike && roll.d20 === 20) {
+  if (hit && attacker.overwhelming_strike && roll.d20 === 20) {
     parts.push({ dice: null, bonus: attacker.overwhelming_strike, type: line.damage_type });
   }
   // Great Weapon Fighting (p. 87; our addition): "When you roll damage for an attack you make with a
@@ -1896,18 +1927,24 @@ export function makeAttack(
     line.kind === "melee" &&
     both;
   const least = great && !options.thrown ? 3 : 1;
-  const damage = options.savage
-    ? rollDamageTwice(parts, own, { critical: critical_hit, rng, least })
-    : rollDamage(parts, { critical: critical_hit, rng, least });
   // The Boon of Irresistible Offense, and a magic weapon whose own damage ignores Resistance.
   const ignores = (type: string) =>
     overcomes(attacker, type) || (line.ignores_resistance && type === line.damage_type);
-  const instances = damage.parts.map((p) => ({
-    amount: p.total,
-    type: p.type,
-    ...(ignores(p.type) ? { ignores_resistance: true } : {}),
-    ...(p.drains ? { drains: true as const } : {}),
-  }));
+  const deals = (rolled: RolledDamage): DamageInstance[] =>
+    rolled.parts.map((p) => ({
+      amount: p.total,
+      type: p.type,
+      ...(ignores(p.type) ? { ignores_resistance: true } : {}),
+      ...(p.drains ? { drains: true as const } : {}),
+    }));
+  if (!hit) {
+    if (!decoy && !outrun) options.missed?.(() => deals(rollDamage(parts, { rng, least })));
+    return { ...base, damage: null, riders: [], instances: [], outcome: null };
+  }
+  const damage = options.savage
+    ? rollDamageTwice(parts, own, { critical: critical_hit, rng, least })
+    : rollDamage(parts, { critical: critical_hit, rng, least });
+  const instances = deals(damage);
   const outcome = takeDamage(
     { hp: target.hp, temp: target.temp_hp, max: target.max_hp },
     instances,
@@ -2029,6 +2066,8 @@ export interface SaveResult {
   readonly rewritten?: boolean;
   /** The d20 rolled again with Heroic Inspiration: the die it replaced, and the new one. */
   readonly heroic?: { readonly from: number; readonly again: number };
+  /** Someone else had it rolled again with one new d20 (Nearly Had Me; our addition). */
+  readonly reroll?: HitReroll;
   /** Dark One's Own Luck (SRD p. 76; P26): 1d10 added to the saving throw. */
   readonly dark_ones_own_luck?: number;
   /** Countercharm (SRD p. 33; P26): the failed save was rerolled with Advantage. */
@@ -2279,6 +2318,17 @@ export function rollSavingThrow(
     ({ roll, total } = now);
     dice.push(now.again);
   }
+  // Nearly Had Me (the Wild Night Domain; our addition): "roll one new d20, ignoring Advantage and
+  // Disadvantage, and add the same modifiers as before. The new roll must be used."
+  const failed = { total, rolled: roll.d20, why, against, deals };
+  const retried = total < dc && !undone ? (decide.retries?.(combatant, failed) ?? null) : null;
+  let remade: HitReroll | null = null;
+  if (retried) {
+    remade = rollDoubted({ ...retried, alone: true }, roll, total, rng);
+    total += remade.d20 - roll.d20;
+    roll = { ...roll, d20: remade.d20 };
+    dice.push(remade.again);
+  }
   const fails = total < dc || undone;
   const legendary = fails && resist(total);
   // Ring of Evasion (our addition): "When you fail a Dexterity saving throw while wearing the ring,
@@ -2330,6 +2380,7 @@ export function rollSavingThrow(
     reason_messages: resolved.reason_messages,
     inspiration,
     ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
+    ...(remade ? { reroll: remade } : {}),
   };
   return noted(saved, dice);
 }

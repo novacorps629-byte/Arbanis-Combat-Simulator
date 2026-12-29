@@ -869,6 +869,9 @@ export const SpellMarkSchema = z.object({
     "answers",
     // The Inked Debt: the next hit of `on` deals half damage (Iron).
     "ironed",
+    // The Wild Night Domain (ours): snow falls around `by`; an attack has backfired for `by`.
+    "snowing",
+    "backfired",
     // The College of the Cant: `by` hears what its carrier `on` hears (An Ear in Every Room).
     "listens",
   ]),
@@ -1242,6 +1245,11 @@ export const PendingSchema = z.object({
       aims: z.array(z.string()).optional(),
       /** And the damage it would do on average. */
       deals: z.number().optional(),
+      /** The d20 of a save that failed (Nearly Had Me; our addition). */
+      rolled: z.int().optional(),
+      /** An attack that missed: its damage types, and whether it was a melee attack (The Fox's Mask). */
+      types: z.array(z.string()).optional(),
+      melee: z.boolean().optional(),
     })
     .optional(),
 });

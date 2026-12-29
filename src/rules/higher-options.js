@@ -4,6 +4,7 @@
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { distance, key, spaceSquares, squareName, standBlocked, stepBlocked } from '../core/grid.js';
+import { offerArbanis } from './arbanis-spells.js';
 import { effectOf } from './effects.js';
 import { around, castingFor, context, isDead, isDown, memberOf, viewOf } from './fight.js';
 import { forcePoints } from './more-options.js';
@@ -109,10 +110,9 @@ export function handWords(state, me, zone, spell, target) {
 }
 
 /** The ways that Passwall can open: through a wall that its caster sees within 30 feet (page 151). */
-function passages(state, me, spell) {
+function passages(state, me, spell, passage = spell.mechanics.zone.passage) {
   const { map } = around(state);
   const range = feetOf(spell) / 5;
-  const { passage } = spell.mechanics.zone;
   const isFree = ({ x, y }) => x >= 0 && y >= 0 && x < map.width && y < map.height && !standBlocked(map, { x, y }, 1);
   // Furniture and windows aren't walls.
   const shut = (from, to) => stepBlocked(map, { ...from, altitude: 0 }, { ...to, altitude: 0 }, 1)
@@ -135,12 +135,17 @@ function passages(state, me, spell) {
   return found.filter(({ from }) => engine.seesPlace(state.encounter, context(state), me, { ...me, position: from, altitude: 0 }));
 }
 
-/** Passwall: first the way that comes out nearest to an enemy, from where its caster stands. */
-function opens(state, me, spell, offer) {
-  const ways = passages(state, me, spell);
+/** The ways through a wall, up to so many feet deep: first the one that comes out nearest to an enemy, from where its caster stands. */
+export function wallWays(state, me, spell, deep) {
+  const ways = passages(state, me, spell, deep);
   const goal = enemiesOf(state, me)[0]?.position ?? me.position;
   const feet = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-  ways.sort((a, b) => feet(a.to, goal) + feet(a.from, me.position) - feet(b.to, goal) - feet(b.from, me.position));
+  return ways.sort((a, b) => feet(a.to, goal) + feet(a.from, me.position) - feet(b.to, goal) - feet(b.from, me.position));
+}
+
+/** Passwall, through one of those. */
+function opens(state, me, spell, offer) {
+  const ways = wallWays(state, me, spell);
   ways.slice(0, 3).some((passage) => offer(undefined, { targets: [], area: {}, passage }, {
     way: `from ${squareName(passage.from)} to ${squareName(passage.to)}`, choose: { passage: ways },
     does: { roll: 'none', damage: nothing, range: 0, level: spell.level },
@@ -180,6 +185,7 @@ export function elementsFor(state, me, { type }, target) {
  */
 export function offerHigher(state, me, { spell, slot, targets }, offer) {
   const m = spell.mechanics;
+  if (offerArbanis(state, me, { spell, slot, targets }, offer)) return true;
   if (m.zone?.seizes || m.zone?.bites) spirits(state, me, { spell, slot }, offer);
   else if (m.acts) hands(state, me, { spell, slot }, offer);
   else if (m.zone?.passage) opens(state, me, spell, offer);

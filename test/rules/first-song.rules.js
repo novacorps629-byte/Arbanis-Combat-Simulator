@@ -313,7 +313,7 @@ test('the song lasts a minute', () => {
 
 test('its spells are always prepared', () => {
   const names = sheet(field(9), singer(9)).spells.map(({ id }) => id);
-  for (const id of ['entangle', 'shatter', 'spike-growth', 'plant-growth', 'conjure-woodland-beings', 'stone-shape', 'commune-with-nature', 'tree-stride']) assert.ok(names.includes(id), id);
+  for (const id of ['entangle', 'shatter', 'spike-growth', 'plant-growth', 'roots-reclaiming', 'conjure-woodland-beings', 'stone-shape', 'commune-with-nature', 'tree-stride']) assert.ok(names.includes(id), id);
 });
 
 test('When your voice fails: the land remembers a target that is out of the Grove for a while', () => {

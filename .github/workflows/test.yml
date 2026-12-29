@@ -1,8 +1,13 @@
 name: Tests
 
-# Pull requests and main are checked on Allen's Windows PC (runner label "arbanis-pc"), which uses no GitHub minutes.
-# If the PC is off, checks wait in the queue. GitHub gives up on them after 24 hours.
-# The Linux run is started by hand, from Actions > Tests > Run workflow. It runs on GitHub's computers and uses minutes.
+# While the repository is public, the checks run on GitHub's computers, which are free then, split over eight jobs.
+# While it is private, those minutes cost money, so the checks run on Allen's Windows PC (runner label "arbanis-pc").
+# If the PC is off, they wait in the queue there. GitHub gives up on them after 24 hours.
+# A run started by hand, from Actions > Tests > Run workflow, always uses GitHub's computers, so it uses minutes when private.
+#
+# Nothing here goes to the PC while the repository is public. That isn't enough on its own: a pull request brings its own
+# copy of this file, so a stranger could change it. Keep "Require approval for all external contributors" on in the
+# repository's Actions settings, or stop the runner on the PC, for as long as the repository is public.
 on:
   pull_request:
   push:
@@ -12,19 +17,75 @@ on:
 permissions:
   contents: read
 
-# The PC runs one job at a time, so a new push to a pull request replaces the older run.
+# A new push to a pull request replaces the older run.
 concurrency:
   group: tests-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
-# The PC has no bash or PowerShell 7, and Windows PowerShell may refuse to run scripts, so its steps use cmd.
 jobs:
+  # ---- On GitHub's computers: public repository, or started by hand ----
+
+  # Our copy of srd-rules-engine: its own tests.
+  github-engine:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm run engine:install
+      - run: npm run engine:test -- -- --testTimeout=5000
+        env:
+          VITEST_MAX_WORKERS: 4
+
+  # The quick tests, our content, and the P02 trial. All of them need the built engine.
+  github-other:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm run engine:install
+      - run: npm run engine:build
+      - run: npm test
+      - run: npm run test:content
+      - run: npm run trial
+
+  # The rules tests take the longest, so each of six jobs runs a sixth of the files.
+  github-rules:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm run engine:install
+      - run: npm run engine:build
+      - run: npm run test:rules
+        env:
+          NODE_OPTIONS: --test-shard=${{ matrix.part }}/6
+
+  # ---- On Allen's PC: private repository only, and never for a pull request from another copy of it ----
+  # The PC has no bash or PowerShell 7, and Windows PowerShell may refuse to run scripts, so its steps use cmd.
+
   test:
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'ubuntu-latest' || 'arbanis-pc' }}
+    if: ${{ github.event.repository.private && github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: arbanis-pc
     timeout-minutes: 60
     defaults:
       run:
-        shell: ${{ github.event_name == 'workflow_dispatch' && 'bash' || 'cmd' }}
+        shell: cmd
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -35,13 +96,13 @@ jobs:
       - run: npm run engine:build
       - run: npm test
 
-  # Our copy of srd-rules-engine: its own tests, then our content and the P02 trial on top of it.
   engine:
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'ubuntu-latest' || 'arbanis-pc' }}
+    if: ${{ github.event.repository.private && github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: arbanis-pc
     timeout-minutes: 60
     defaults:
       run:
-        shell: ${{ github.event_name == 'workflow_dispatch' && 'bash' || 'cmd' }}
+        shell: cmd
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -50,7 +111,7 @@ jobs:
       - run: npm run engine:install
       # The PC takes longer for each test, so there each gets 30 seconds instead of Vitest's usual 5 (Allen allowed this on
       # 25 December 2026), and four test files run at a time so that they don't slow each other down. The tests are unchanged.
-      - run: npm run engine:test -- -- --testTimeout=${{ github.event_name == 'workflow_dispatch' && 5000 || 30000 }}
+      - run: npm run engine:test -- -- --testTimeout=30000
         env:
           VITEST_MAX_WORKERS: 4
       - run: npm run engine:build

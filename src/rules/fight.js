@@ -35,6 +35,7 @@ import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startLift, startMove } from './movement.js';
 import { carriesShield, dropWeapons, holdsWeapon, readyHands, useWeapon } from './hands.js';
+import { doorsBroken, doorsLeft, rootsRefusal } from './arbanis-spells.js';
 import { addDoors, hasShutDoors, openDoor, openRefusal, opensDoors } from './doors.js';
 import { changesTo, farther, quickened } from './metamagic.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
@@ -640,13 +641,16 @@ function suppliesSpent(state, result, events) {
 
 /** Adds the squares of an area to the events about it, so that a replay can show it from the log alone. */
 function sayWhere(events, state, encounter) {
+  const broken = [];
   for (const event of events) {
     const zone = ['zone-added', 'zone-moved'].includes(event.type) && encounter.zones.find(({ id }) => id === event.zone);
     if (!zone) continue;
     event.squares = (engine.zoneSquares(encounter, zone.id, context(state)) ?? []).map(squareName);
     // An Emanation goes along with whoever it surrounds.
     if (zone.area.shape === 'emanation' && !zone.point) event.around = zone.by;
+    if (event.type === 'zone-added') broken.push(...doorsBroken(state, zone));
   }
+  events.push(...broken);
 }
 
 /** Whom a Simulacrum was made after: it is built the same way (page 162). */
@@ -691,12 +695,13 @@ function spreadClouds(state) {
     // Whoever it is clear to looks through this one alone: Hallow, and a Warrior of Shadow's Darkness.
     ...(clear || obscures === 'darkness' ? { zone: id } : {}),
   }));
-  const { id, doors, clouds: were, ...rest } = state.map;
+  const { id, doors: shut, clouds: were, ...rest } = state.map;
+  const doors = doorsLeft(state, shut);
   const glows = glowsOf(state);
   // Passwall's ways through the walls (page 151).
   const openings = state.encounter.zones.filter(({ passage }) => passage).map(({ squares }) => squares);
   const now = { ...lightsOf(state), ...floodOf(state), ...(glows.length ? { glows } : {}), ...(openings.length ? { openings } : {}) };
-  if (JSON.stringify([clouds, now]) === JSON.stringify([were, rest])) return;
+  if (doors === shut && JSON.stringify([clouds, now]) === JSON.stringify([were, rest])) return;
   state.map = { id, doors, clouds, ...now };
   const { content } = around(state);
   attach(state, content, content.maps.get(state.map.id));
@@ -776,7 +781,7 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element', 'damage_type'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'loan', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'spoken_by', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'multiattack', 'replaces', 'in_attack', 'from_double'],
+  cast: ['spell', 'door', 'via', 'targets', 'area', 'slot_level', 'pact', 'loan', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'spoken_by', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'multiattack', 'replaces', 'in_attack', 'from_double'],
   again: ['spell', 'area', 'target', 'word', 'condition', 'form'],
   recover: [],
   end_zone: ['zone'],
@@ -906,6 +911,8 @@ function refusal(state, action) {
     if (why) return why;
   }
   const { mechanics } = (action.type === 'cast' && around(state).catalog.spells[action.spell]) || {};
+  const roots = action.type === 'cast' && rootsRefusal(state, me, action);
+  if (roots) return roots;
   const { shape } = mechanics?.area ?? {};
   const { point } = action.area ?? {};
   if (shape === 'cube' && point && !(Number.isInteger(point.x) && Number.isInteger(point.y))) return 'A Cube is placed by a square, not by a point inside one.';
@@ -921,7 +928,7 @@ export function targetRefusal(state, who, action) {
   const me = memberOf(state, who);
   const attacks = ['attack', 'unarmed', 'batter'].includes(action.type);
   const { mechanics } = (['cast', 'lift', 'again'].includes(action.type) && around(state).catalog.spells[action.spell]) || {};
-  const harms = attacks || ['save_action', 'strike', 'again'].includes(action.type) || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack || mechanics?.mark || mechanics?.power_word || mechanics?.unique === 'maze');
+  const harms = attacks || ['save_action', 'strike', 'again'].includes(action.type) || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack || mechanics?.mark || mechanics?.power_word || ['maze', 'compound_interest'].includes(mechanics?.unique));
   for (const id of [action.target, ...(action.targets ?? [])]) {
     if (id === undefined) continue;
     const target = memberOf(state, id);
@@ -1278,7 +1285,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     /** A spell, a monster's ability or an item's power: one option for each first target, or one for an area. */
     function addAimed({ action, named, cost, label, targets, slot_levels: levels = [], charges = [] }, kind) {
       const { mechanics } = (kind !== 'ability' && around(state).catalog.spells[action.spell]) || {};
-      const harms = kind === 'ability' || mechanics?.attack || mechanics?.save || mechanics?.projectiles || mechanics?.mark || mechanics?.power_word || mechanics?.unique === 'maze';
+      const harms = kind === 'ability' || mechanics?.attack || mechanics?.save || mechanics?.projectiles || mechanics?.mark || mechanics?.power_word || ['maze', 'compound_interest'].includes(mechanics?.unique);
       const more = { ...(kind === 'spell' && action.pact && !action.loan && lendsFor(state, me, action.spell) ? { loan: [false, true] } : {}), ...(levels.length > 1 ? { slot_level: levels } : {}), ...(charges.length > 1 ? { charges } : {}), ...(kind === 'spell' ? { ...changesTo(state, me, action), ...(turnsPsychic(state, me, around(state).catalog.spells[action.spell]) ? { damage_type: ['psychic'] } : {}), ...vitalityFrom(state, me, action) } : {}) };
       const offer = (target, change, choose, way, does) =>
         add({
@@ -1828,7 +1835,9 @@ function askedOf(state, side, { kind, recommended, about, action, options: ways,
     : kind === 'reflect_enchantment' ? castBack(state, about.target, about) : null;
   // A charm that turns a save round is told which spell that was against. Everyone saw it cast (P35).
   const against = kind === 'charm' && /^save_/.test(about?.moment ?? '') && action.type === 'cast' ? effectOf(state, action) : null;
-  const failed = kind === 'legendary_resistance' ? failedSave(state, about, action) : null;
+  // Nearly Had Me: everyone saw which spell it was, and what it does to a friend.
+  const failed = kind === 'legendary_resistance' ? failedSave(state, about, action)
+    : about?.feature === 'Nearly Had Me' && about.moment === 'save_rolled' ? failedSave(state, { ...about, feature: about.spell }, action) : null;
   // The Spellwise, and whom one warns, know the spell. It is the one of this action, or an answer to it.
   const read = about?.aims && action.type === 'cast' && action.id === about.by ? effectOf(state, action) : null;
   const { dc: _, bonus: __, ...stake } = against ?? failed ?? read ?? {};

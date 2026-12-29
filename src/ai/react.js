@@ -22,6 +22,7 @@ import { martialAnswer } from './martial.js';
 import { spellwiseAnswer } from './spellwise.js';
 import { stillhandAnswer } from './stillhand.js';
 import { wildAnswer } from './wild.js';
+import { wildNightAnswer } from './wild-night.js';
 import { dangerAt, failChance, hitChance, price, shareLost, wanted, worth, worthOn, returns } from './score.js';
 
 const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated'];
@@ -42,12 +43,20 @@ export function answerFor(scene, options, ahead = false) {
   const song = firstSongAnswer(scene, ways);
   if (song !== undefined) return song ?? no;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
-  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, stillhandAnswer, inquisitorAnswer, bloodHawkAnswer, ledgerAnswer, cantAnswer, fallenSpireAnswer, arcaneAnswer, bardWarlockAnswer]) {
+  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, stillhandAnswer, inquisitorAnswer, bloodHawkAnswer, ledgerAnswer, cantAnswer, wildNightAnswer, fallenSpireAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);
     if (own !== undefined) return own ?? no;
   }
+  if (asked?.kind === 'feature_choice' && ['Next of Kin', 'Catchy Tune'].includes(asked.feature)) return nextFoe(scene, ways) ?? no;
   const chosen = asked ? afterRoll(scene, asked, ways, no, ahead) : strikeBack(scene, ways);
   return chosen ?? no;
+}
+
+/** Chromatic Orb, a debt of Compound Interest and a Catchy Tune go on to the enemy it wants most, and never to a friend. */
+function nextFoe(scene, ways) {
+  const next = ways.map((option) => ({ option, x: scene.foes.find(({ id }) => option.id === `use:${id}`) })).filter(({ x }) => x && !x.down);
+  next.sort((a, b) => wanted(scene, b.x) * worth(b.x) - wanted(scene, a.x) * worth(a.x));
+  return next[0]?.option;
 }
 
 /** A free move, such as the Champion's after a Critical Hit: to a better place, if there is one.
@@ -137,7 +146,7 @@ function worseToCome(scene, roller) {
  * friend, or takes it below half, is not.
  * @returns {{ gain: number, cost: number }} it is worth it when the gain is more than the cost
  */
-function weighCharge(scene, roller, aimed, ahead) {
+export function weighCharge(scene, roller, aimed, ahead) {
   const { profile } = scene;
   const misses = 1 - hitChance(roller.hit, aimed.ac);
   const damage = hitOf(roller);
@@ -226,10 +235,7 @@ function afterRoll(scene, asked, ways, no, ahead) {
     return yes;
   }
   if (kind === 'leap') {
-    // Chromatic Orb goes on to the enemy it wants most, and never to a friend.
-    const next = ways.map((option) => ({ option, x: foes.find(({ id }) => option.id === `use:${id}`) })).filter(({ x }) => x && !x.down);
-    next.sort((a, b) => wanted(scene, b.x) * worth(b.x) - wanted(scene, a.x) * worth(a.x));
-    return next[0]?.option ?? null;
+    return nextFoe(scene, ways) ?? null;
   }
   // Magic Missile always hits: three darts, and Shield stops them all.
   if (kind === 'parry' && moment === 'missiles') {

@@ -17,6 +17,7 @@ import { formOf } from './shapes.js';
 import { isHighest } from './highest-options.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
 import { highest, tricksFor, tricksOf } from './metamagic.js';
+import { arbanisPart, stillToCome } from './arbanis-spells.js';
 import { abilityEffect, hitEffect, isCase } from './monster-effects.js';
 import { isSentAway } from './senses.js';
 
@@ -31,7 +32,7 @@ function average(text) {
  * what somebody holds (spell-options.js and nature.js).
  */
 export const describesItself = (m) => Boolean(m?.force || m?.imbues || m?.heats_metal || m?.tends_plants || m?.zone?.moves_along || m?.zone?.plants || m?.zone?.bars_except || m?.summon
-  || isHighest(m) || m?.zone?.seizes || m?.zone?.bites || m?.zone?.boosts || m?.zone?.passage || m?.compels || m?.modifiers?.some(({ enclosed }) => enclosed));
+  || isHighest(m) || m?.zone?.seizes || m?.zone?.bites || m?.zone?.boosts || m?.zone?.passage || m?.compels || m?.unique === 'roots_reclaiming' || m?.modifiers?.some(({ enclosed }) => enclosed));
 export const NOTHING = { dice: 0, flat: 0, types: [] };
 
 /** One hit in this many shows a 20 on the d20, when two in three attacks hit. */
@@ -226,7 +227,7 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
  * What a spell does. Cast from an item, `from` has the item's numbers: the attack bonus, the save
  * DC and the level it is cast at.
  */
-function spellEffect(state, me, { spell: id, slot_level: slot, pact, loan, via, free, metamagic, wish }, from = null) {
+function spellEffect(state, me, { spell: id, slot_level: slot, pact, loan, via, free, metamagic, wish, choice }, from = null) {
   const { catalog } = around(state);
   const spell = catalog.spells[id];
   // Wish casts it at its own level, for a level 9 slot.
@@ -241,7 +242,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, loan, via, 
   const level = from?.level ?? slot ?? spell.level;
   const above = Math.max(0, level - spell.level);
   // What needs a place, or a spell to end, comes with its options (spell-options.js).
-  if (m.wall || m.teleports || m.dispels || m.revives || m.shapes || isHighest(m) || m.forms || m.weapon_attack || m.zone?.image || m.zone?.ram) return null;
+  if (m.wall || m.teleports || m.dispels || m.revives || m.shapes || isHighest(m) || m.unique === 'roots_reclaiming' || m.forms || m.weapon_attack || m.zone?.image || m.zone?.ram) return null;
   // A smite is cast "immediately after hitting a target with a Melee weapon", so only for that hit.
   const hit = m.after_hit ? me.last_hit : null;
   // Whoever was called is gone at once when that hit takes it to 0 Hit Points.
@@ -345,7 +346,6 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, loan, via, 
     ...(m.conditions.length ? { conditions: m.zone?.on_fail.includes('no_actions') ? m.conditions.map((x) => ({ ...x, until: null, repeat_save: true, idles: true })) : m.zone?.on_fail.length ? m.conditions.map((x) => ({ ...x, repeat_save: true })) : m.conditions } : {}),
     ...(m.zone?.on_fail.includes('lose_concentration') ? { breaks: true } : {}),
     ...(m.dominates ? { dominates: true } : {}),
-    ...uniquePart(m),
     // Ascendant Step lifts nobody but the Warlock (page 72), so it takes no enemy off its feet (P28).
     ...(m.levitates ? casts?.self_only ? { useless: true } : { conditions: [{ condition: 'aloft' }] } : {}),
     ...(m.carries ? { conditions: [{ condition: 'restrained', until: true }] } : {}),
@@ -359,6 +359,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, loan, via, 
     ...(m.projectiles ? { times: m.projectiles.count + above * m.projectiles.upcast } : m.cantrip_scaling === 'beams' ? { times: cantrip } : {}),
     ...(m.area && !m.force ? { area: { ...m.area, size: m.area.size + above * (m.upcast?.area ?? 0) } } : {}),
     ...(m.includes_self ? { onSelf: true } : {}),
+    ...uniquePart(m),
+    ...arbanisPart(m, { above, dc: casting.save_dc ?? 10, choice }),
     ...(m.zone ? { zone: true } : {}),
     // Hunger of Hadar hurts whoever starts a turn in it, without a save.
     ...(m.zone?.starts ? { starts: average(m.zone.starts.dice).dice } : {}),
@@ -885,6 +887,25 @@ function debtPart(state, c) {
     },
   };
 }
+/**
+ * The mask of a Cleric of the Wild Night: its save DC, whether the snow would come with it,
+ * how many attacks can still backfire, and what is left of Channel Divinity.
+ */
+function nightPart(state, c) {
+  const { rules } = viewOf(state, c.id);
+  if (!rules.includes('foxs_mask')) return {};
+  const { spellcasting } = sheetOf(state, c.character);
+  return {
+    night: {
+      dc: spellcasting.find(({ list }) => list === 'cleric').save_dc,
+      snow: (poolOf(state, c, 'cleric:first-snow')?.left ?? 0) > 0,
+      // How many more attacks can backfire before its next turn.
+      spare: (state.encounter.marks.some(({ kind, by }) => kind === 'snowing' && by === c.id) ? 2 : 1)
+        - state.encounter.marks.filter(({ kind, by }) => kind === 'backfired' && by === c.id).length,
+      left: poolOf(state, c, 'cleric:channel-divinity')?.left ?? 0,
+    },
+  };
+}
 /** What a member of a martial class has going for it on its turn, for the tactics. */
 function martialPart(state, c) {
   if (c.character === null) return {};
@@ -918,6 +939,7 @@ function martialPart(state, c) {
     ...wisePart(state, c),
     ...debtPart(state, c),
     ...filePart(state, c),
+    ...nightPart(state, c),
     // A Warrior of the Elements, whose strikes can be of any element.
     attuned: viewOf(state, c.id).rules.includes('elemental_attunement'),
   };
@@ -1101,6 +1123,7 @@ function holdingOf(state, c) {
   const does = [
     ...combatants.filter(({ away }) => away?.by === c.id && away.spell === held).map(({ id }) => ({ on: id, condition: 'gone' })),
     ...marks.filter(({ kind, by, label }) => kind === 'shaped' && by === c.id && label === held).map(({ on }) => ({ on, condition: 'shaped' })),
+    ...stillToCome(state, c.id, held),
   ];
   for (const zone of zones.filter(({ by, label }) => by === c.id && label === held)) {
     if ((zone.unique !== 'forcecage' || zone.breached) && !zone.shields_from) continue;

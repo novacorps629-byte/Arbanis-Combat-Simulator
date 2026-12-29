@@ -75,6 +75,8 @@ function chosenFor(scene, { does }, x) {
   if (does.weaponBonus) return { weapon: bestWeapon(x)?.name };
   // The damage type, ability or curse that goes with it (holy.js in src/rules).
   if (does.picks) return does.picks;
+  // Pins and Needles: the first pin goes into the hand, or into the head of whoever is concentrating.
+  if (does.pins) return { choice: x.concentrating ? 'head' : 'hand' };
   if (does.removes) return { condition: does.removes.find((id) => suffers(x, id)) };
   // Dragon's Breath is given to a friend, for the enemy who is nearest.
   if (does.choices) return { damage_type: typeFor(does, x.friend ? scene.standing.reduce((a, b) => (a && a.near <= b.near ? a : b), null) ?? {} : x) };

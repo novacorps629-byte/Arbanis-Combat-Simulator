@@ -93,6 +93,13 @@ export type RollNote =
       /** The Hit Points that were paid for it. */
       readonly paid: readonly { readonly id: string; readonly from: number; readonly to: number }[];
     }
+  /** Not a roll: what one of Allen's own spells does, in words after its caster's name (our addition). */
+  | {
+      readonly kind: "tells";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly does: string;
+    }
   /** Not a roll: a target's cover against the roll that comes next. */
   | {
       readonly kind: "cover";

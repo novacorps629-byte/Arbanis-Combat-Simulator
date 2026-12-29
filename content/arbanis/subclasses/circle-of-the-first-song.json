@@ -19,7 +19,8 @@
           "level": 5,
           "grants": {
             "spells": [
-              "plant-growth"
+              "plant-growth",
+              "roots-reclaiming"
             ]
           }
         },
@@ -62,7 +63,7 @@
       "traits": [
         {
           "name": "Circle of the First Song Spells",
-          "text": "Always prepared: Entangle, Shatter and Spike Growth at level 3, Plant Growth at 5, Conjure Woodland Beings and Stone Shape at 7, Commune with Nature and Tree Stride at 9. Roots Reclaiming joins them at level 5 once the simulator has that spell."
+          "text": "Always prepared: Entangle, Shatter and Spike Growth at level 3, Plant Growth and Roots Reclaiming at 5, Conjure Woodland Beings and Stone Shape at 7, Commune with Nature and Tree Stride at 9."
         },
         {
           "name": "The First Song",

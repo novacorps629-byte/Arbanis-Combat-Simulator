@@ -152,6 +152,10 @@ export const MESSAGES_EN = {
   "verse.not_lifted": "{name} catches nothing useful.",
   "verse.dispelled": "The verse that {name} carried is gone.",
   "subclass.ledger": "{name} {does}.",
+  "spell.tells": "{name} {does}.",
+  "why.hums": "it hums a tune",
+  "refusal.hums": "{name} hums a tune out loud, so it can't hide",
+  "refusal.needs_level": "{spell} needs a spell slot of level {level} or higher for that",
   "refusal.no_loan": "The Ledger-Keeper doesn't lend {name} {loan} now",
   "refusal.nothing_owed": "{name} has no open loan",
   "refusal.cant_pay": "{name} can't pay that ({feature})",
@@ -1042,6 +1046,7 @@ export const MESSAGES_EN = {
   "reason.balanced": "A normal roll: {why}",
   "reason.shares_check": "{name} shares the check, and would have Disadvantage",
   "reason.lasting": "{label} on {name}",
+  "reason.larger": "{name} is larger than {than}",
   // The effects that many spells share (our additions).
   "decision.counterspell": "{name}: cast {feature} on {what} that {caster} is casting?",
   "reaction.counterspell": "{name} casts {spell} at {caster}'s spell.",

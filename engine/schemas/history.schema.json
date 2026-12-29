@@ -2728,7 +2728,13 @@
                           "storm",
                           "symbol",
                           "time_stop",
-                          "tsunami"
+                          "tsunami",
+                          "compound_interest",
+                          "pins_and_needles",
+                          "witchs_vigil",
+                          "catchy_tune",
+                          "stillsong",
+                          "roots_reclaiming"
                         ]
                       },
                       "choice": {
@@ -3075,6 +3081,20 @@
                             },
                             "deals": {
                               "type": "number"
+                            },
+                            "rolled": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "types": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "melee": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -4369,8 +4389,18 @@
             "weakened",
             "answers",
             "ironed",
-            "listens"
+            "snowing",
+            "backfired",
+            "listens",
+            "debt",
+            "vigil",
+            "tune"
           ]
+        },
+        "stage": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
         },
         "spells": {
           "type": "array",
@@ -4805,6 +4835,9 @@
           }
         },
         "no_reactions": {
+          "type": "boolean"
+        },
+        "stilled": {
           "type": "boolean"
         },
         "action_or_bonus": {
@@ -6180,6 +6213,24 @@
             "from",
             "to"
           ]
+        },
+        "door": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "$ref": "#/$defs/__schema53"
+              },
+              "y": {
+                "$ref": "#/$defs/__schema53"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ]
+          }
         },
         "element": {
           "type": "string",

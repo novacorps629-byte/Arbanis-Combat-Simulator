@@ -1310,6 +1310,32 @@ The tests are in `test/rules/lampbearer.rules.js` and `test/ai/lampbearer.rules.
 
 The tests are in `test/rules/ledger-keeper.rules.js` and `test/ai/ledger-keeper.rules.js`, outside the engine.
 
+## The Wild Night Domain, a Cleric subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-wild-night.ts`** (new) has the subclass: the mask, what backfires, the first move, the new d20 and the snow. `subclasses.ts` passes it on as `night`, and `src/models/content.ts` has its rule names.
+- **An attack that misses can say what it would have dealt** (`missed` in `src/rules/combatant.ts` and `src/rules/casting.ts`). The damage is only rolled when something asks for it, so no other fight rolls different dice. A hit on a duplicate isn't a miss.
+- **A new roll of one d20** (`alone` in `rollDoubted`), whatever Advantage or Disadvantage the first roll had.
+- **A failed save rolled again** (`retries` in `rollSavingThrow`, `reroll` in its result). It goes by what the save is against, so the saves against Counterspell, Compulsion and what keeps creatures out of a zone now say that they are against a spell. The witches' charms see that too.
+- **Two marks**, `snowing` and `backfired`. `snowing` is in the list in `src/services/lifetimes.ts` of marks that don't end with Concentration.
+- **`features_used` has `attack-rolled`** once a creature has made an attack roll on its own turn.
+
+The tests are in `test/rules/wild-night.rules.js` and `test/ai/wild-night.rules.js`, outside the engine.
+
+## Allen's six spells of 29 December 2026
+
+Compound Interest, Pins and Needles, Witch's Vigil, Catchy Tune, Stillsong and Roots Reclaiming. Their numbers are in `content/arbanis/spells/` at the top of the project.
+
+- **`src/services/arbanis-spells.ts`** (new) has what they do that no other spell does. `arbanisSpells` gets the encounter's own tools, like `highestSpells`. `src/models/content.ts` has their names in `UNIQUE_SPELLS`.
+- **Three new marks**, `debt`, `vigil` and `tune`, say on whom such a spell is, and `stage` how far it has come. The doll of Pins and Needles is the `kept` mark that spells with `again` have already.
+- **`feature_choice`** also asks the caster where a debt ("Next of Kin") or a tune ("Catchy Tune") goes next. The enemies come first in the list.
+- **`stilled`** on a modifier is Stillsong: neither hearing nor Tremorsense notices its target, and `sure_saves` on a combatant makes its saves against what has to be heard succeed. `isHeard` lists the spells that count, and `isHeardAbility` reads the text of a stat block's ability.
+- **Whoever hums** can't hide. The Hide action is refused.
+- **Roots Reclaiming** has `passage` on its `cast` action, like Passwall, and `door` for the squares beside a door. A door's size and state are for the caller's map. In a wall, `ruinsOf` in `src/services/encounter.ts` finds the rows of the Cube. The pieces are lasting zones of Difficult Terrain.
+- **`hushedAt`** (`MonsterTools`, in `src/services/monster-effects.ts` and `src/services/encounter.ts`) says whether a Silence, or something Hollow, covers a place. The last notes of a Catchy Tune don't leave one.
+- **`tells`** is a new note for the log, with the line `spell.tells`. `src/messages/en.ts` also has `why.hums`, `refusal.hums` and `refusal.needs_level`. `schemas/`: regenerated.
+
+The tests are in `test/rules/allens-spells.rules.js` and `test/ai/allens-spells.rules.js`, outside the engine.
+
 ## The Circle of the First Song, a Druid subclass of Allen's own (29 December 2026)
 
 - **`src/services/subclasses-first-song.ts`** (new) has most of it. `subclasses.ts` passes it on as `song`, and `src/models/content.ts` has its rule names and the features `first_song` and `sing_on`.

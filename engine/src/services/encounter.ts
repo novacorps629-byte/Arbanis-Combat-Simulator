@@ -74,6 +74,7 @@ import {
   type SpellCastResult,
   type SpellTargetResult,
   saveAgainst,
+  threatens,
   useSaveAction,
 } from "../rules/casting";
 import {
@@ -253,6 +254,7 @@ import {
   superiorityOf,
 } from "./subclasses";
 import type { Way } from "./subclasses-inked-debt";
+import { type Aimed, thresholdsAhead } from "./subclasses-fallen-spire";
 import {
   canTurnPsychic,
   isWarlocks,
@@ -1946,6 +1948,23 @@ function run(
     },
     startAttacking: (c) => startAttacking(c),
     walks: (c) => speedOf(ctx, c, e),
+    standable: (at) =>
+      !wider.offMap(at) &&
+      !ctx.grid?.standBlocked({ ...at, altitude: 0 }, 1) &&
+      !e.map.blocked.some((p) => squareKey(p) === squareKey(at)) &&
+      ctx.grid?.ground?.({ ...at, altitude: 0 }, 1).bare !== true,
+    open: (a, b) => {
+      const walls = [...mapWalls(e)];
+      const terrain: Terrain = {
+        walls,
+        blocked: new Set(e.map.blocked.map(squareKey)),
+        difficult: new Set(),
+        ...(ctx.grid ? { grid: ctx.grid } : {}),
+      };
+      return !stepBlocked(terrain, { ...a, altitude: 0 }, { ...b, altitude: 0 }, 1);
+    },
+    cantTeleport: (c) => cantTeleport(c) || !!highest.deadened(c),
+    standBetween: settings.stand_between ?? "not_a_target",
     auraOf: (c) => paladinAuras().find(({ by }) => by === c)?.squares ?? null,
     fail: (why) => fail(why),
     sees: (c, t) => canSee(e, ctx, c, t),
@@ -2167,7 +2186,10 @@ function run(
    * nobody can teleport into a Forbiddance. `to`: `null` for another place altogether.
    */
   const leavesCage = (t: EncounterCombatant, to: AirPoint | null, label: string): boolean => {
-    if (subclasses.bound(t)) {
+    // Seal the Passage (Fallen Spire): not for what somebody else does to it.
+    const actor = "id" in action ? action.id : undefined;
+    const own = !actor || actor === t.id || alliesOf(e, actor, t);
+    if (subclasses.bound(t) || (own && subclasses.spire.seals(t, to))) {
       notes.push(message("subclass.bound", { name: t.name, label }));
       return false;
     }
@@ -3175,6 +3197,7 @@ function run(
     for (const [i, square] of way.path.entries()) {
       const at = { ...t.position, altitude: t.altitude };
       const last = i === way.path.length - 1;
+      if (!subclasses.spire.faces(t, at, square)) break;
       if (last) occupy(t, square);
       else putAt(t, square);
       entersSpaces(t, at);
@@ -3470,6 +3493,7 @@ function run(
     if (!to || !subclasses.hawk.fliesFor(x, t, c)) return false;
     subclasses.hawk.paysToFly(x);
     const from = { ...x.position };
+    if (!subclasses.spire.faces(x, { ...from, altitude: x.altitude }, to)) return false;
     if (from.x !== to.x || from.y !== to.y) {
       const entered = zoneOccupants();
       putAt(x, to);
@@ -7238,6 +7262,7 @@ function run(
     if (c.wronged) c.wronged = { now: [], before: c.wronged.now };
     subclasses.hawk.turnBegins(c);
     subclasses.ink.turnBegins();
+    subclasses.spire.turnBegins(c);
     // Blink: "You return to the other plane at the start of your next turn".
     const jar = e.marks.some((m) => m.kind === "kept" && m.on === c.id && m.label === "Magic Jar");
     if (c.away && c.away.by === c.id && !jar) comeBack(c, false);
@@ -9785,6 +9810,31 @@ function run(
       led.has(targets[i]?.id ?? "") ? { ...view, rules: [...view.rules, "evasion"] } : view,
     );
   };
+  /**
+   * Stand Between (Fallen Spire): when one of the targets has failed, who takes its place in the
+   * list, as the combatant that saves instead. Only once for each effect.
+   */
+  const standsBetween = (
+    targets: EncounterCombatant[],
+    viewed: (t: EncounterCombatant) => Combatant,
+    aimed: Omit<Aimed, "ability" | "dc" | "targets" | "failed">,
+  ) => {
+    let done = false;
+    const all = [...targets];
+    const failed: EncounterCombatant[] = [];
+    return (index: number, save: SaveResult): Combatant | null => {
+      const t = targets[index];
+      if (done || !t || ctx.trial) return null;
+      const { ability, dc } = save;
+      const x = subclasses.spire.intercepts(t, { ...aimed, ability, dc, targets: all, failed });
+      failed.push(t);
+      if (!x) return null;
+      done = true;
+      spendLegendaryResistance(t, save);
+      targets[index] = x;
+      return viewed(x);
+    };
+  };
   /** A saving throw effect used by `user` against targets, applied. */
   /** Brace (Spellwise), against anything but a spell: who is ready for this ability's save. */
   const braces = (c: EncounterCombatant, name: string, targets: readonly EncounterCombatant[]) => {
@@ -9806,25 +9856,33 @@ function run(
     const line = user.save_actions.find((a) => a.name === name);
     const relevant = line?.ability === "dex";
     preys = preysWith(c, name);
-    let r: SaveActionResult;
-    try {
-      const combatants = targets.map((t) =>
-        guarded(
-          c,
+    const viewed = (t: EncounterCombatant): Combatant =>
+      guarded(
+        c,
+        t,
+        eased(
+          line?.eased_by,
           t,
-          eased(
-            line?.eased_by,
-            t,
-            withCover(
-              encounterCombatant(e, t.id, ctx),
-              coverFor(c, t, cover?.[t.id], { area, relevant }),
-            ),
+          withCover(
+            encounterCombatant(e, t.id, ctx),
+            coverFor(c, t, cover?.[t.id], { area, relevant }),
           ),
         ),
       );
+    let r: SaveActionResult;
+    try {
+      const combatants = targets.map(viewed);
       const braced = braces(c, name, targets);
       const ready = combatants.map((x, i) => braced(targets[i] as EncounterCombatant, x));
-      r = useSaveAction(user, name, evading(targets, ready), { rng, decide });
+      const intercept = area
+        ? undefined
+        : standsBetween(targets, viewed, {
+            by: c,
+            label: name,
+            conditions: line?.effects?.flatMap(threatens) ?? line?.conditions ?? [],
+            hurts: !!line?.damage_parts.length,
+          });
+      r = useSaveAction(user, name, evading(targets, ready), { rng, decide, intercept });
     } catch (error) {
       if (error instanceof RangeError) fail(ruleReason(error));
       throw error;
@@ -9923,6 +9981,7 @@ function run(
       const last = step === steps[steps.length - 1];
       if (last && sweeps.stops && inside.length)
         fail(message("refusal.space", { taken: inside[0]?.name ?? "" }));
+      if (!subclasses.spire.faces(c, at, next)) break;
       const before = zoneOccupants();
       putAt(c, next);
       zoneEntries(before);
@@ -11276,6 +11335,8 @@ function run(
               enchanted: { by: c.id, spell: spell.id, level: options.slot_level ?? spell.level },
             };
       }
+      // Stand Between is for effects that target creatures, not for areas.
+      const singles = !options.area && !spell.mechanics?.area && !!spell.mechanics?.save;
       r = castSpell(mine, spell, views, {
         ...cast,
         ...(m?.wielded || m?.weapon_attack ? { damage_type: undefined } : {}),
@@ -11323,6 +11384,28 @@ function run(
         decoyFor: (index) => duplicateHit(c, targets[index] as EncounterCombatant),
         leapFrom,
         saveModesFor,
+        intercept: singles
+          ? standsBetween(
+              targets,
+              (t) => {
+                const covered = withCover(
+                  encounterCombatant(e, t.id, ctx),
+                  coverFor(c, t, undefined),
+                );
+                return seenThrough(c, t, caster, guarded(c, t, covered))[1];
+              },
+              {
+                by: c,
+                label: spell.name,
+                conditions: (m?.conditions ?? []).map((x) => x.condition),
+                hurts: !!m?.damage.length,
+                fits: (x) => {
+                  const type = creatureTypeOf(ctx, x).toLowerCase();
+                  return !m?.only_types || m.only_types.some((y) => y.toLowerCase() === type);
+                },
+              },
+            )
+          : undefined,
         succeed,
         nonmagical: brew?.nonmagical,
         not_a_spell: !!brew && !brew.spell && !brew.of_spell,
@@ -16775,6 +16858,11 @@ function run(
             break;
           }
         }
+        // A Threshold (Fallen Spire): it "stops before crossing".
+        if (!subclasses.spire.faces(c, at, square) || (i > 0 && !canMove(ctx, c, e))) {
+          notes.push(message("move.stops", { name: c.name, x: at.x, y: at.y }));
+          break;
+        }
         // Easily Stopped (P38): it "can't roll through Difficult Terrain", so its roll starts anew.
         const stopped = (steps[i] ?? 5) > 5 && !!traitWith(defOf(ctx, c), "easily_stopped");
         c.run = stopped
@@ -17129,6 +17217,13 @@ function run(
     case "land":
       land(find(action.id));
       break;
+    case "face": {
+      // Before the step that a Threshold stands against (Fallen Spire), so that whoever it stops
+      // hasn't left anybody's reach yet.
+      const c = find(action.id);
+      if (c.position) subclasses.spire.faces(c, { ...c.position, altitude: c.altitude }, action.to);
+      break;
+    }
     case "disengage": {
       const c = find(action.id);
       takeAction(c, "Disengage", action.bonus_action);
@@ -19394,6 +19489,8 @@ function run(
         subclasses.feature(c, t, f, action.amount, {
           ...(to ? { to } : {}),
           targets: (action.targets ?? []).map(find),
+          ...(action.line ? { line: action.line } : {}),
+          ...(action.area?.point ? { point: action.area.point } : {}),
         });
       }
       subclasses.strides(c, f);
@@ -19699,13 +19796,14 @@ function run(
             ).total
           : 0;
         const braced = braces(c, f.name, targets);
-        for (const x of targets) {
+        const viewed = (x: EncounterCombatant): Combatant => {
           const cover = f.area
             ? coverFor(c, x, undefined, { area: true, relevant: fs.ability === "dex" })
             : undefined;
-          const plain = guarded(c, x, withCover(encounterCombatant(e, x.id, ctx), cover));
-          const view = braced(x, plain);
-          const save = against({ by: c, what: fs.curse ? "curse" : "effect" }, () =>
+          return guarded(c, x, withCover(encounterCombatant(e, x.id, ctx), cover));
+        };
+        const rolls = (x: EncounterCombatant, view: Combatant): SaveResult =>
+          against({ by: c, what: fs.curse ? "curse" : "effect" }, () =>
             rollSavingThrow(view, fs.ability, fs.dc, {
               rng,
               decide,
@@ -19713,6 +19811,27 @@ function run(
               modes: [...(fs.curse ? witch.baleful(c) : []), ...subclasses.dazzles(c, x, f)],
             }),
           );
+        const aims = [...targets];
+        const label = f.name;
+        const intercept =
+          f.area || f.emanates
+            ? null
+            : standsBetween(aims, viewed, {
+                by: c,
+                label,
+                conditions: fs.conditions,
+                hurts: !!fs.damage,
+              });
+        for (const [i, aimed] of targets.entries()) {
+          let x = aimed;
+          let view = braced(x, viewed(x));
+          let save = rolls(x, view);
+          const other = save.success ? null : intercept?.(i, save);
+          if (other) {
+            x = aims[i] as EncounterCombatant;
+            view = other;
+            save = rolls(x, view);
+          }
           result = save;
           extendRage(c, x); // "Force an enemy to make a saving throw"
           const conditions = fs.conditions.filter((y) => !view.condition_immunities.includes(y));
@@ -22604,6 +22723,20 @@ export function moverOf(
     }
     return [];
   });
+  // A Threshold (Fallen Spire) that it has failed its save against.
+  barriers.push(
+    ...e.zones.flatMap((z) =>
+      z.threshold?.held.includes(c.id)
+        ? [
+            {
+              label: z.label,
+              stops: (a: AirPoint, b: AirPoint) =>
+                thresholdsAhead(e, c, size, a, b).some(({ zone }) => zone.id === z.id),
+            },
+          ]
+        : [],
+    ),
+  );
   const winds = e.zones.flatMap((z) => {
     const source = z.wind && z.by !== c.id && e.combatants.find((x) => x.id === z.by);
     const squares = source ? zoneArea(e, ctx, z) : null;

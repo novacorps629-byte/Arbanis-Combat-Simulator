@@ -124,6 +124,8 @@ export interface CastOptions {
   condition?: string;
   /** More reasons for Advantage or Disadvantage on `targets[target]`'s save (Ensnaring Strike). */
   saveModesFor?: (target: number) => readonly ModeReason[];
+  /** Somebody who takes a target's place after its failed save (Stand Between; our addition). */
+  intercept?: Intercept;
   /** Targets (by index) that succeed on the save without a roll, and why (Sleep: Trance). */
   succeed?: ReadonlyMap<number, string>;
   /** More damage when an attack roll hits `targets[target]` (Hunter's Mark; our addition). */
@@ -327,6 +329,7 @@ export function castSpell(
     heightened = [],
     condition,
     saveModesFor,
+    intercept,
     succeed,
     extraOnHit,
     willing,
@@ -859,6 +862,7 @@ export function castSpell(
       magic: !nonmagical,
       spell: !not_a_spell,
       modesFor: saveModesFor,
+      intercept,
       succeed,
       willing,
       damageRoll,
@@ -1088,6 +1092,9 @@ function targetResult(
   };
 }
 
+/** Who saves instead of the target with this index, that has just failed (our addition). */
+export type Intercept = (target: number, save: SaveResult) => Combatant | null;
+
 /** A saving throw effect: an ability, a DC, what happens on a success and on a failure. */
 export interface SaveEffect {
   readonly ability: Ability;
@@ -1107,7 +1114,7 @@ export interface SaveEffect {
 function resolveSave(
   effect: SaveEffect,
   parts: readonly DamagePart[],
-  targets: readonly Combatant[],
+  aimed: readonly Combatant[],
   rng: Rng,
   decide: Decide,
   potent = false,
@@ -1119,6 +1126,7 @@ function resolveSave(
     /** `false`: a magical effect that isn't a spell. */
     spell?: boolean;
     modesFor?: CastOptions["saveModesFor"];
+    intercept?: Intercept;
     succeed?: CastOptions["succeed"];
     willing?: CastOptions["willing"];
     /** How its damage is rolled (Empowered Spell, Overchannel). */
@@ -1127,7 +1135,8 @@ function resolveSave(
     dealer?: Combatant;
   } = {},
 ): { damage: RolledDamage | null; targets: SpellTargetResult[] } {
-  const saves = targets.map((t, i): SaveResult | null => {
+  const targets = [...aimed];
+  const saveOf = (t: Combatant, i: number): SaveResult | null => {
     if (metamagic.willing?.has(i)) return null;
     // Careful Spell: "A chosen creature automatically succeeds on its saving throw".
     const automatic =
@@ -1170,6 +1179,13 @@ function resolveSave(
       against: effect.against ?? effect.conditions,
       deals: averageDamage(parts, { defenses: t.defenses }),
     });
+  };
+  const saves = aimed.map((t, i) => {
+    const save = saveOf(t, i);
+    const other = save && !save.success ? metamagic.intercept?.(i, save) : null;
+    if (!other) return save;
+    targets[i] = other;
+    return saveOf(other, i);
   });
   const damageRoll = metamagic.damageRoll ?? rollDamage;
   const damage = parts.length && targets.length ? damageRoll(parts, { rng }) : null;
@@ -1241,7 +1257,11 @@ export function useSaveAction(
   user: Combatant,
   name: string,
   targets: readonly Combatant[],
-  { rng = mathRng, decide = (d) => d.recommended }: { rng?: Rng; decide?: Decide } = {},
+  {
+    rng = mathRng,
+    decide = (d) => d.recommended,
+    intercept,
+  }: { rng?: Rng; decide?: Decide; intercept?: Intercept } = {},
 ): SaveActionResult {
   const action = user.save_actions.find((a) => a.name === name);
   if (!action) {
@@ -1252,7 +1272,17 @@ export function useSaveAction(
   }
   // What a failure brings is in its effects when it has any.
   const against = action.effects?.flatMap(threatens) ?? action.conditions;
-  const resolved = resolveSave({ ...action, against }, action.damage_parts, targets, rng, decide);
+  const resolved = resolveSave(
+    { ...action, against },
+    action.damage_parts,
+    targets,
+    rng,
+    decide,
+    false,
+    {
+      intercept,
+    },
+  );
   return {
     action: action.name,
     ability: action.ability,

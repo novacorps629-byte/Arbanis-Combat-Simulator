@@ -515,6 +515,7 @@ export const context = (state, rng) => ({
     redirect: state.settings['redirect.timing'],
     counterspell: state.settings['counterspell.knows'],
     dispel: state.settings['dispel.ends'],
+    stand_between: state.settings['standBetween.alsoTarget'] === 'unaffected' ? 'not_affected' : 'not_a_target',
     fear: state.settings['frightened.sight'],
     blindsight: state.settings['blindsight.blinded'],
     dash: state.settings['dash.special'],
@@ -1911,6 +1912,8 @@ export function observe(state, side) {
       side: encounter.combatants.find((c) => c.id === z.by)?.side ?? null,
       harms: z.damage.length > 0 || Boolean(z.save),
       spares: [...z.unaffected],
+      // A Threshold (Fallen Spire) hurts nobody, but can stop whoever would cross it.
+      ...(z.threshold ? { bars: true } : {}),
       // Of a spell of its own, a side knows how much it hurts: about three quarters, with a save for half.
       ...(memberOf(state, z.by)?.side === side && z.damage.length ? { hurts: z.damage.map(({ dice, bonus, type }) => ({ type, amount: ((dice ? averageOf(dice) : 0) + bonus) * (z.save?.on_success === 'half' ? 0.75 : z.save ? 0.5 : 1) })) } : {}),
       squares: [...(engine.zoneArea(encounter, context(state), z) ?? [])],

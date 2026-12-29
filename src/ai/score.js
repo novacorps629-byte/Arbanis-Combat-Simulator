@@ -844,6 +844,11 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
     expected += does.festers.reduce((all, hurts, i) => all + chance * again ** (i + 1) * hurts, 0) * dulls;
   }
   if (does.ripens && target.cursedBy.includes(me.id)) expected += chance * does.ripens * dulls;
+  // Catchy Tune: when it sticks, it goes on to the enemies beside this one, two more at most.
+  if (does.jumps && target.space) {
+    const near = scene.standing.filter((x) => x !== target && x.space && distance(scene.grid, x.space, target.space) <= 30).length;
+    expected += [chance, chance ** 2].slice(0, near).reduce((all, comes) => all + 0.75 * comes * full(does.damage), 0) * dulls;
+  }
   // Dissonant Whispers: whoever fails runs, past the strikes of everyone beside it.
   if (does.bolts && target.space) {
     const strikers = scene.friends.filter((x) => !x.down && x.space && distance(scene.grid, x.space, target.space) <= 5);

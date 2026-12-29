@@ -1946,6 +1946,11 @@ export const ModifierSchema = z.object({
   /** One more action on each of its turns, only for these (Haste). Attack is one attack. */
   extra_action: z.array(z.enum(["attack", "dash", "disengage", "hide", "utilize"])).optional(),
   no_reactions: z.boolean().optional(),
+  /**
+   * It makes no sound and no vibration, and saves against what has to be heard succeed (Stillsong;
+   * our addition).
+   */
+  stilled: z.boolean().optional(),
   /** An action or a Bonus Action on its turn, not both (Slow). */
   action_or_bonus: z.boolean().optional(),
   /** It can't take a Bonus Action; it can move or take one action, not both (Ice Spear). */
@@ -2206,6 +2211,13 @@ export const UNIQUE_SPELLS = [
   "symbol",
   "time_stop",
   "tsunami",
+  // Allen's own spells (arbanis-spells.ts; our additions).
+  "compound_interest",
+  "pins_and_needles",
+  "witchs_vigil",
+  "catchy_tune",
+  "stillsong",
+  "roots_reclaiming",
 ] as const;
 
 /**

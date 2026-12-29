@@ -2589,7 +2589,13 @@
               "storm",
               "symbol",
               "time_stop",
-              "tsunami"
+              "tsunami",
+              "compound_interest",
+              "pins_and_needles",
+              "witchs_vigil",
+              "catchy_tune",
+              "stillsong",
+              "roots_reclaiming"
             ]
           },
           "choice": {
@@ -3738,8 +3744,16 @@
             "weakened",
             "answers",
             "ironed",
-            "listens"
+            "listens",
+            "debt",
+            "vigil",
+            "tune"
           ]
+        },
+        "stage": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
         },
         "spells": {
           "type": "array",
@@ -4174,6 +4188,9 @@
           }
         },
         "no_reactions": {
+          "type": "boolean"
+        },
+        "stilled": {
           "type": "boolean"
         },
         "action_or_bonus": {
@@ -5547,6 +5564,24 @@
             "from",
             "to"
           ]
+        },
+        "door": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "$ref": "#/$defs/__schema51"
+              },
+              "y": {
+                "$ref": "#/$defs/__schema51"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ]
+          }
         },
         "element": {
           "type": "string",

@@ -2887,6 +2887,24 @@
             "to"
           ]
         },
+        "door": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "$ref": "#/$defs/__schema2"
+              },
+              "y": {
+                "$ref": "#/$defs/__schema2"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ]
+          }
+        },
         "element": {
           "type": "string",
           "enum": [
@@ -5128,6 +5146,9 @@
           }
         },
         "no_reactions": {
+          "type": "boolean"
+        },
+        "stilled": {
           "type": "boolean"
         },
         "action_or_bonus": {

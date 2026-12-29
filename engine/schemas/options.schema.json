@@ -7554,6 +7554,29 @@
                       ],
                       "additionalProperties": false
                     },
+                    "door": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "y": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "element": {
                       "type": "string",
                       "enum": [
@@ -8573,6 +8596,9 @@
                     }
                   },
                   "no_reactions": {
+                    "type": "boolean"
+                  },
+                  "stilled": {
                     "type": "boolean"
                   },
                   "action_or_bonus": {
@@ -10134,6 +10160,29 @@
                 "to"
               ],
               "additionalProperties": false
+            },
+            "door": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              }
             },
             "element": {
               "type": "string",

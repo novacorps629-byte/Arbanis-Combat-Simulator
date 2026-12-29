@@ -1270,3 +1270,17 @@ The tests are in `test/rules/college-of-the-cant.rules.js` and `test/ai/college-
 - `src/messages/en.ts`: `subclass.ledger`, and `refusal.no_loan`, `nothing_owed`, `cant_pay`, `borrowed_now`, `no_account` and `no_open_account`. `schemas/`: regenerated.
 
 The tests are in `test/rules/ledger-keeper.rules.js` and `test/ai/ledger-keeper.rules.js`, outside the engine.
+
+## Allen's six spells of 29 December 2026
+
+Compound Interest, Pins and Needles, Witch's Vigil, Catchy Tune, Stillsong and Roots Reclaiming. Their numbers are in `content/arbanis/spells/` at the top of the project.
+
+- **`src/services/arbanis-spells.ts`** (new) has what they do that no other spell does. `arbanisSpells` gets the encounter's own tools, like `highestSpells`. `src/models/content.ts` has their names in `UNIQUE_SPELLS`.
+- **Three new marks**, `debt`, `vigil` and `tune`, say on whom such a spell is, and `stage` how far it has come. The doll of Pins and Needles is the `kept` mark that spells with `again` have already.
+- **`feature_choice`** also asks the caster where a debt ("Next of Kin") or a tune ("Catchy Tune") goes next. The enemies come first in the list.
+- **`stilled`** on a modifier is Stillsong: neither hearing nor Tremorsense notices its target, and `sure_saves` on a combatant makes its saves against what has to be heard succeed. `isHeard` lists the spells that count, and `isHeardAbility` reads the text of a stat block's ability.
+- **Whoever hums** can't hide. The Hide action is refused.
+- **Roots Reclaiming** has `passage` on its `cast` action, like Passwall, and `door` for the squares beside a door. A door's size and state are for the caller's map. In a wall, `ruinsOf` in `src/services/encounter.ts` finds the rows of the Cube. The pieces are lasting zones of Difficult Terrain.
+- **`tells`** is a new note for the log, with the line `spell.tells`. `src/messages/en.ts` also has `why.hums`, `refusal.hums` and `refusal.needs_level`. `schemas/`: regenerated.
+
+The tests are in `test/rules/allens-spells.rules.js` and `test/ai/allens-spells.rules.js`, outside the engine.

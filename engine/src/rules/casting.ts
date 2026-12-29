@@ -1203,8 +1203,9 @@ function resolveSave(
       !target.conditions.includes("incapacitated");
     if (save.success) instances = effect.on_success === "half" || potent ? half() : [];
     // "it takes no damage if it would normally take half damage on a successful save"
-    // Greater Magic Resistance only succeeds.
-    if (save.automatic_success && save.automatic_success !== target.magic_proof) instances = [];
+    // Greater Magic Resistance and Stillsong only succeed.
+    const plain = [target.magic_proof, target.sure_saves];
+    if (save.automatic_success && !plain.includes(save.automatic_success)) instances = [];
     if (evasion) instances = save.success ? [] : half();
     const conditions = save.success ? [] : [...effect.conditions];
     return targetResult(i, target, { save, instances, conditions });

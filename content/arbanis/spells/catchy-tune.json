@@ -1,0 +1,38 @@
+{
+  "id": "catchy-tune",
+  "name": "Catchy Tune",
+  "source": "arbanis",
+  "level": 1,
+  "school": "enchantment",
+  "lists": [
+    "bard"
+  ],
+  "casting_time": "Action",
+  "range": "60 feet",
+  "components": "V",
+  "duration": "Up to 1 minute",
+  "concentration": false,
+  "description": "Our own summary. One creature you can see and that can hear you makes a Wisdom save. On a successful save it takes half of 2d6 Psychic damage and the spell ends. On a failed one it takes all of it, and the tune is stuck in its head until the end of its next turn: it hums, which can be heard 30 feet away, it can't take Reactions or the Hide action, and it stops being hidden. When that turn ends, you can let the tune jump to another creature within 30 feet of it that can hear it, which makes the same save. If the humming creature drops to 0 Hit Points first, the tune can jump from its space at the start of your next turn. A casting reaches three different creatures at most, and none of them twice. Magical silence stops it. The damage is 1d6 more for each slot level above 1.",
+  "mechanics": {
+    "save": {
+      "ability": "wis",
+      "on_success": "half"
+    },
+    "damage": [
+      {
+        "dice": "2d6",
+        "type": "psychic"
+      }
+    ],
+    "upcast": {
+      "damage": [
+        {
+          "dice": "1d6",
+          "type": "psychic"
+        }
+      ]
+    },
+    "targets": 1,
+    "unique": "catchy_tune"
+  }
+}

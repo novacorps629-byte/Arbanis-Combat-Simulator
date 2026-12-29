@@ -421,7 +421,10 @@ function closer(scene, use, target, space, mode) {
   let now = mode;
   if (murky && !look(grid, space, {}, target.x.space).sees) {
     if (use.entry.does.sight) return null;
-    now = Math.max(-1, mode - 1);
+    // Neither sees the other through smoke, so whatever else is true, it is an ordinary attack (page 9).
+    // In plain darkness the other may see it well enough.
+    const smoky = (grid.opaque.size > 0 || grid.magicalDark.size > 0) && !look(grid, space, { darkvision: Infinity }, target.x.space).sees;
+    now = smoky ? 0 : Math.max(-1, mode - 1);
   }
   const harmless = target.x.friend || (degree === 'none' && now === mode);
   if (harmless) return { value: target.by[now + 1], behind: 0, mode: now };

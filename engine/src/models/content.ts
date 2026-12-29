@@ -655,6 +655,11 @@ export const FEATURE_RULES = [
   "come_to_the_light",
   "light_one_from_another",
   "lamp_goes_dark",
+  // The Mirage Walker, Allen's own Ranger subclass.
+  "afterimage",
+  "nobody_there",
+  "two_places_at_once",
+  "never_there",
   // The half-lamp's Bite, a way to make an Unarmed Strike, and what it can draw from the bitten.
   "half_lamp_bite",
   "borrowed_life",
@@ -865,6 +870,8 @@ export const SUBCLASS_FEATURES = [
   "last_of_the_guard",
   "every_door_is_yours",
   "kindle_lamp",
+  "leave_image",
+  "image_step",
 ] as const;
 
 /**

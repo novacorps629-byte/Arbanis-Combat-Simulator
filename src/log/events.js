@@ -251,6 +251,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     // A Beast's form, or its own again when there is no `form`.
     drops: ({ who, why }) => add({ type: 'drops', who, cause: why }),
     inked: ({ by, amount, total, most, why }) => add({ type: 'marks', who: by, gained: amount, marks: total, most, cause: why }),
+    image: ({ by, why }) => add({ type: 'image', who: by, cause: why }),
     lamp: ({ by, does, on, at, second, why }) => add({ type: 'lamp', who: by, does, ...(on ? { target: on } : {}), ...(at ? { at: squareName(at) } : {}), ...(second ? { second } : {}), ...(why ? { cause: why } : {}) }),
     shape: ({ who, form, why }) => add({ type: 'shape', who, form, cause: why }),
     reacts: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'casts', used: why, target, label: `${why} at ${view(target).name}'s spell` }),
@@ -493,6 +494,7 @@ function openingEvent(action, changes, nameOf, owed) {
   }
   // What its bearer does with a lamp is told by a note of its own.
   if (type === 'lamp' && action.does !== 'smother') return null;
+  if (action.from_image) return { type: 'action', who, does: 'A Blow from Elsewhere' };
   if (['attack', 'batter', 'sever', 'effects', 'use', 'land', 'face', 'next_turn', 'place', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
   const does = causeOf(action, nameOf);
   const item = type === 'cast' && action.item !== undefined ? nameOf('item', action.item) : undefined;
@@ -536,7 +538,7 @@ function writeChange(change, add, nameOf, changes, cause) {
     case 'zone_added':
     case 'zone_ended':
     case 'zone_moved':
-      add({ type: change.type.replace('_', '-'), zone: change.zone, label: change.label });
+      add({ type: change.type.replace('_', '-'), zone: change.zone, label: change.label ?? (nameOf('zone', change.zone) === 'Afterimage' ? 'Afterimage' : undefined) });
       break;
     case 'modifier_added':
     case 'modifier_ended':

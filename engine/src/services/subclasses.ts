@@ -35,6 +35,7 @@ import { fourthSubclasses } from "./subclasses-fourth";
 import { type InkedDebtTools, inkedDebtSubclass } from "./subclasses-inked-debt";
 import { type InquisitorTools, inquisitorSubclass } from "./subclasses-inquisitor";
 import { type LampTools, lampbearerSubclass } from "./subclasses-lampbearer";
+import { mirageSubclass } from "./subclasses-mirage";
 import { secondSubclasses } from "./subclasses-second";
 import { sorcererSubclasses } from "./subclasses-sorcerers";
 import { type SpellwiseTools, spellwiseSubclass } from "./subclasses-spellwise";
@@ -85,7 +86,7 @@ export interface SubclassTools
   checkTeleport(c: C, label: string, feet: number, to: AirPoint | undefined): void;
   /** The same for something that appears there, while `c` itself stays where it is. */
   checkPlace(c: C, label: string, feet: number, to: AirPoint | undefined): void;
-  teleport(c: C, to: AirPoint): void;
+  teleport(c: C, to: AirPoint, why?: string): void;
   /**
    * Where it picks to go with a teleport outside its own Bonus Action, such as Misty Step as a
    * Reaction: a free space it can see within `feet`. `null` if it stays, or can't. `spoken`: it takes
@@ -294,7 +295,7 @@ export function subclassFeatures(tools: SubclassTools) {
     const told = { feature, name: t.name, success: save.success, save: tools.saveText(save) };
     notes.push(message("subclass.save", told));
     tools.spendLegendaryResistance(t, save);
-    return !save.success;
+    return !save.success && !mirage.spared(t, { by, label: feature, conditions: 1 });
   };
   /** "… who can see or hear you". */
   const heeds = (t: C, c: C): boolean => !tools.conditionsOf(t).has("deafened") || tools.sees(t, c);
@@ -357,6 +358,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const spire = fallenSpireSubclass(tools, kit);
   const stillhand = stillhandSubclass(tools, kit);
   const lamp = lampbearerSubclass(tools, kit);
+  const mirage = mirageSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -399,6 +401,7 @@ export function subclassFeatures(tools: SubclassTools) {
     const technique = spellwise.attack(c, aim, line);
     const debt = ink.attack(c, aim, line);
     const shows = lamp.attack(c, aim);
+    const haze = mirage.attack(c, aim, line?.damage_type ?? facts.spell ?? null);
     const lunar = () => third.lunar(c, line);
 
     const boost = (total: number, ac: number): number => {
@@ -503,7 +506,7 @@ export function subclassFeatures(tools: SubclassTools) {
       parts.push(...technique.on_hit(expects(critical)));
       parts.push(...fifth.on_hit(c, t, line), ...borrowed(t, critical));
       parts.push(...debt.on_hit(critical, expects(critical)));
-      parts.push(...shows.on_hit(expects(critical)));
+      parts.push(...shows.on_hit(expects(critical)), ...haze.on_hit());
       // Combat Inspiration, Offense: the die goes on the damage.
       const bard = inspirer(c);
       if (bard && c.inspiration && rolls) {
@@ -803,6 +806,7 @@ export function subclassFeatures(tools: SubclassTools) {
     stillhand.settle();
     wild.settle();
     lamp.settle();
+    mirage.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
       const on = e.combatants.find((x) => x.id === m.on);
@@ -883,7 +887,7 @@ export function subclassFeatures(tools: SubclassTools) {
     if (ink.feature(c, f)) return;
     if (cant.feature(c, t, f)) return;
     if (stillhand.feature(c, f)) return;
-    if (lamp.feature(c, f)) return;
+    if (lamp.feature(c, f) || mirage.feature(c, f, more)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -1069,7 +1073,8 @@ export function subclassFeatures(tools: SubclassTools) {
       unstable: inquisitor.unstable,
     } as const),
     /** An attack roll of `c` that hits, and misses after all. */
-    majestic: (c: C, t: C): boolean => third.majestic(c, t) || fifth.duped(c, t),
+    majestic: (c: C, t: C): boolean =>
+      third.majestic(c, t) || fifth.duped(c, t) || mirage.wrongOne(c, t),
     /** Right after a spell cast with a slot. */
     enchants: (c: C, spell: SpellDef, level: number, action: boolean) => {
       third.enchants(c, spell);
@@ -1089,6 +1094,7 @@ export function subclassFeatures(tools: SubclassTools) {
       ink.turnEnds(c);
       spire.turnEnds(c);
       lamp.turnEnds(c);
+      mirage.turnEnds(c);
     },
     saveModes: (c: C, t: C, spell: SpellDef): ModeReason[] => [
       ...third.saveModes(c, t, spell),
@@ -1114,6 +1120,7 @@ export function subclassFeatures(tools: SubclassTools) {
     hovers,
     ink,
     lamp,
+    mirage,
     modes,
     parries,
     rescues,

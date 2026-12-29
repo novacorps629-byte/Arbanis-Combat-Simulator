@@ -520,6 +520,7 @@ export {
   isWeaponAttack,
   jumpLimit,
   keepsShape,
+  knowsImage,
   lampSpace,
   lampSquares,
   lampsOf,

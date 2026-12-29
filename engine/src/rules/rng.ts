@@ -213,6 +213,13 @@ export type RollNote =
       readonly second?: boolean;
       readonly why?: string;
     }
+  /** A Mirage Walker can't get to its image after all, and `why` it tried. */
+  | {
+      readonly kind: "image";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly why: string;
+    }
   /** `by` is somewhere else at once (Misty Step). */
   | {
       readonly kind: "teleports";
@@ -318,7 +325,7 @@ export type RollNote =
       readonly by: string;
       readonly dice: readonly number[];
       readonly zone: string;
-      readonly section: string;
+      readonly section?: string;
       readonly why: string;
       readonly d20: number;
       readonly mode: RollMode;

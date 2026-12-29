@@ -27,6 +27,7 @@ import { inkedDebtSteps } from './inked-debt.js';
 import { cantSteps } from './cant.js';
 import { fallenSpireSteps } from './fallen-spire.js';
 import { lampSteps } from './lampbearer.js';
+import { atImage, mirageSteps } from './mirage.js';
 import { spellwiseSteps } from './spellwise.js';
 import { stillhandSteps } from './stillhand.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
@@ -207,7 +208,7 @@ function takeTurn(state, scene, ahead) {
   const doubt = others.find(({ id }) => id.startsWith('action:study:phantasm'));
   if (mayAct && doubt) add(doubt.chance * shareLost(18, Math.max(1, me.left), me.max) * worth({ power: Math.max(me.power, 4) }), doubt, 'to see through what hurts it');
   // Nothing to aim at but an image: it looks at that more closely.
-  const image = others.find(({ action }) => action.type === 'study' && action.zone);
+  const image = others.find(({ action }) => action.type === 'study' && action.zone && !scene.view.images?.some(({ id }) => id === action.zone));
   if (mayAct && !runs && image && mainBest <= LITTLE) add(image.chance * 0.2 * worth(me) + LITTLE, image, 'to see whether it is real');
 
   // Someone has hidden, and there is nobody else to strike: it looks for them (page 183).
@@ -253,7 +254,7 @@ function takeTurn(state, scene, ahead) {
     }
   }
   // Shut in by a wall that can be broken, it breaks it.
-  const batter = others.find(({ action }) => action.type === 'batter');
+  const batter = others.find(({ action }) => action.type === 'batter' && action.section);
   if (batter && scene.standing.length && mainBest <= LITTLE) add(0.5 * worth(me) / 12 + 0.1, batter, 'to break out');
 
   if (scene.standing.length) {
@@ -337,6 +338,7 @@ function takeTurn(state, scene, ahead) {
       ...inkedDebtSteps(scene, known),
       ...fallenSpireSteps(scene, known),
       ...lampSteps(scene, { options: others, bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
+      ...mirageSteps(scene, { options: others, uses, best, worthOf, main: mainHere, bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
       ...spellwiseSteps(scene, known),
       ...cantSteps(scene, known),
       ...stillhandSteps(scene, known),
@@ -460,6 +462,7 @@ function optionOf(choice) {
   }
   const chosen = { ...entry.action, ...target.change, ...change };
   const action = { ...chosen, ...(use.scene && entry.kind === 'spell' ? changesFor(use.scene, choice, chosen) : {}) };
+  if (target.x.decoy) return atImage(use.scene.me, action, target.x);
   const { id: aimedAt, name } = target.x;
   const aimed = !area && entry.aim !== 'self' && !entry.does.everyone;
   if (['spell', 'ability'].includes(entry.kind) || action.type === 'cast') action.targets = aimed ? targets : [];

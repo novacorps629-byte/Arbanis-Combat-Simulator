@@ -9,6 +9,7 @@ import { sparing, transmuted, twins } from './arcane.js';
 import { auraWorth } from './holy.js';
 import { groundWorth } from './lampbearer.js';
 import { formsOf } from './martial.js';
+import { decoysOf, nearestOf } from './mirage.js';
 import { bestBlow, bestWeapon, brokenWorth, burns, burstHarm, burstsBeside, caution, dangerAt, endsLater, feetLeft, feetTo, getsThrough, groundHarm, harm, heldWorth, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, wasted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
@@ -129,7 +130,10 @@ export function usesOf(scene, extras = []) {
       : helps
       ? friends.filter((x) => x.space && (!entry.ways || entry.ways.has(x.id)) && (entry.aim !== 'self' || x === me))
       : foes.filter((x) => (!entry.ways || entry.ways.has(x.id)) && (does.down ? x.down && scene.profile.ruthless : !x.down || burns(scene, does, x) || (kind === 'attack' && scene.profile.ruthless)));
-    for (const x of consider) {
+    // Whoever can't tell the image of a Mirage Walker from the ranger strikes at either.
+    const fooled = kind === 'attack' && entry.cost === 'attack' && entry.action.type === 'attack' && !entry.ways ? decoysOf(scene) : [];
+    // With nothing else to tell them apart it goes for the nearer one, which comes first.
+    for (const x of [...consider, ...fooled].sort((a, b) => (fooled.length ? a.near - b.near : 0))) {
       // Some features only work on those it has hit, or done something else to, already.
       if (does.only && !does.only.includes(x.id)) continue;
       // Nor does it walk up to anyone to use a weapon: that is for whoever stands beside it already.
@@ -559,7 +563,7 @@ export function goalOf(scene, uses) {
     const value = (hidden * most) / (1 + feetLeft(scene, x, scene.me.space.position) / Math.max(20, scene.me.speed));
     if (!best || value > best.value) best = { x, value };
   }
-  return best?.x ?? null;
+  return nearestOf(scene, best?.x ?? null);
 }
 
 /**

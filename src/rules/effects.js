@@ -1125,6 +1125,15 @@ function witchPart(state, c) {
   return { dc: line.save_dc, ...(bites || ripens ? { bites, ripens, festers: FESTERS.map((n) => n + sheet.proficiency_bonus) } : {}), ...(pet ? { familiar: pet.id } : {}) };
 }
 
+/** What a Mirage Walker can still do with its images: how far they reach, and what is left of its trick. */
+function miragePart(state, c) {
+  if (c.character === null) return {};
+  const { rules, play } = sheetOf(state, c.character);
+  if (!rules.includes('afterimage')) return {};
+  const { max, spent } = play.uses.find(({ key: id }) => id.endsWith(':the-wrong-one'));
+  return { mirage: { left: max - spent, reach: rules.includes('nobody_there') ? 60 : 30, most: rules.includes('two_places_at_once') ? 2 : 1, hazed: c.features_used.includes('Strike from the Haze'), blocked: c.features_used.includes('mirage-blocked') } };
+}
+
 /** A Beast Master's companion, with what it has been told to do, or where a Cleric's illusion is (P53). */
 function companionPart(state, c) {
   if (c.character === null) return {};
@@ -1229,6 +1238,7 @@ export function ownPart(state, id) {
     // A witch's save DC, and her familiar (P35).
     ...witchPart(state, c),
     ...companionPart(state, c),
+    ...miragePart(state, c),
     rules: view.rules ?? [],
     // Who its Hunter's Mark or Hex is on, and the damage that adds to each hit.
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)

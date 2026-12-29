@@ -355,6 +355,11 @@ export const EncounterCombatantSchema = z.object({
   reacted_before: z.boolean().optional(),
   /** Never Relieved (Fallen Spire): its additional Reaction is spent. */
   guard_spent: z.boolean().optional(),
+  /**
+   * A Mirage Walker (our addition): which enemies have seen its trick, and which effects that stay
+   * have reached it already.
+   */
+  mirage: z.object({ seen: z.array(z.string()), reached: z.array(z.string()) }).optional(),
   /** It is under the snow, as long as there is any where it is. */
   snowed: z.boolean().optional(),
   /** The spells that it has been a target of, for whoever is wary of them. */
@@ -1056,6 +1061,8 @@ export const ZoneSchema = z.object({
     .optional(),
   /** An illusion of its caster, who can cast from there (Invoke Duplicity; P53). */
   double: z.object({ altitude: z.int() }).optional(),
+  /** An image that a Mirage Walker has left of itself, which stops nothing (our addition). */
+  after: z.object({ altitude: z.int() }).optional(),
   /** An image that stops the sight of everyone but `unaffected`, and the check to see through it. */
   image: z.object({ dc: z.int() }).optional(),
   /** Where a Line from its caster points, as squares from the caster's space (Gust of Wind). */
@@ -1640,6 +1647,8 @@ const AttackActionSchema = z.object({
   radiant: z.boolean().optional(),
   /** Horde Breaker's attack (our addition). */
   horde: z.boolean().optional(),
+  /** A Blow from Elsewhere: the image (a zone) from whose space it is made (Mirage Walker). */
+  from_image: z.string().optional(),
   /** `false` leaves it out; another property takes its place with Tactical Master (our addition). */
   mastery: z.union([z.boolean(), z.enum(["push", "sap", "slow"])]).optional(),
   /** Empowered Strikes: Force damage instead of the Unarmed Strike's own (our addition). */
@@ -2029,13 +2038,16 @@ export const EncounterActionSchema = z
       area: z.object({ toward: z.object({ x: n, y: n }).optional() }).optional(),
       word: z.string().optional(),
     }),
-    /** Our addition: an attack on a section of a wall that can be broken (Wall of Stone). */
+    /**
+     * Our addition: an attack on a section of a wall that can be broken (Wall of Stone), or on the
+     * image of a Mirage Walker, which has no sections.
+     */
     z.object({
       type: z.literal("batter"),
       force,
       id: z.string(),
       zone: z.string(),
-      section: z.string(),
+      section: z.string().optional(),
       attack: z.string(),
     }),
     z.object({

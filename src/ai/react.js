@@ -17,6 +17,7 @@ import { inquisitorAnswer } from './inquisitor.js';
 import { lampAnswer } from './lampbearer.js';
 import { legendaryAnswer, putsBack } from './legendary.js';
 import { martialAnswer } from './martial.js';
+import { mirageAnswer } from './mirage.js';
 import { spellwiseAnswer } from './spellwise.js';
 import { stillhandAnswer } from './stillhand.js';
 import { wildAnswer } from './wild.js';
@@ -37,6 +38,8 @@ export function answerFor(scene, options, ahead = false) {
   if (debt !== undefined) return debt ?? no;
   const lamp = lampAnswer(scene, ways);
   if (lamp !== undefined) return lamp ?? no;
+  const mirage = mirageAnswer(scene, ways);
+  if (mirage !== undefined) return mirage ?? no;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
   for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, stillhandAnswer, inquisitorAnswer, bloodHawkAnswer, cantAnswer, fallenSpireAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);

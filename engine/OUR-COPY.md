@@ -1296,3 +1296,15 @@ The tests are in `test/rules/stillhand.rules.js` and `test/ai/stillhand.rules.js
 - `schemas/`: regenerated.
 
 The tests are in `test/rules/lampbearer.rules.js` and `test/ai/lampbearer.rules.js`, outside the engine.
+
+## The Mirage Walker, a Ranger subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-mirage.ts`** (new) has most of it. `subclasses.ts` passes it on as `mirage`, and `src/models/content.ts` has its rule names and the features `leave_image` and `image_step`.
+- **An image** is a zone with `after` (`src/models/encounter.ts`): one space, in nobody's way, with the `image` that a Study action works against. `strikesImage` in `src/services/encounter.ts` is the attack roll against AC 10, with the action `batter`, whose `section` is now optional. A combatant's `mirage` has who has seen the trick, and which lasting effects have reached the ranger.
+- **`knowsImage`** (new, exported) says whether a creature can tell an image from the ranger.
+- **`from_image`** on the action `attack` is A Blow from Elsewhere: `attackOn` takes reach, range, cover and the way to the target from the image's space, and sight from the ranger's own.
+- **No Harm Done** is `escapes` in `src/services/encounter.ts` and `spared` in `src/services/monster-effects.ts`. Each place where a failed save does something asks it once.
+- `teleport` takes the name of what did it, for the log. The note `image` in `src/rules/rng.ts` is for a trick that fails.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/mirage-walker.rules.js` and `test/ai/mirage-walker.rules.js`, outside the engine.

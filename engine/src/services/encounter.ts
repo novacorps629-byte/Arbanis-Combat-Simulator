@@ -1031,7 +1031,45 @@ function steadiedAgainst(
       return rule.heeded && !heeds ? [] : rule.conditions;
     });
   });
-  return [...own, ...lent];
+  return [...own, ...lent, ...(nested(ctx, e, c) ? NEST : [])];
+}
+
+/** Whether a place is closer to somebody it is Frightened of, so that it can't go there willingly. */
+function fearedBy(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  at: AirPoint,
+): boolean {
+  if (!conditionsOf(ctx, c).has("frightened") || shrugsOff(e, c.id, "frightened")) return false;
+  return e.effects.some((x) => {
+    if (x.target !== c.id || x.condition !== "frightened") return false;
+    const source = e.combatants.find((y) => y.id === x.source);
+    if (!source?.position) return false;
+    const there = { ...c, position: { x: at.x, y: at.y }, altitude: at.altitude ?? 0 };
+    return (feetApart(ctx, there, source) ?? 0) < (feetApart(ctx, c, source) ?? 0);
+  });
+}
+
+/** The conditions that Hold the Nest is against. */
+const NEST = ["frightened", "grappled", "prone"] as const;
+/**
+ * Hold the Nest (Blood Hawk; our addition): "While at least one ally is within 5 feet of you, you and
+ * each ally within 5 feet of you", or 10 feet with Master of the Nest.
+ */
+function nested(ctx: EncounterContext, e: Encounter, c: EncounterCombatant): boolean {
+  const reach = (x: EncounterCombatant): number => {
+    if (x.character === null || outOfFight(ctx, x)) return 0;
+    const rules = rulesOf(ctx, x);
+    if (!rules.includes("hold_the_nest")) return 0;
+    return rules.includes("master_of_the_nest") ? 10 : 5;
+  };
+  const own = reach(c);
+  return e.combatants.some((x) => {
+    if (x.id === c.id || x.side !== c.side || outOfFight(ctx, x)) return false;
+    const feet = Math.max(own, reach(x));
+    return feet > 0 && (feetApart(ctx, c, x) ?? Number.POSITIVE_INFINITY) <= feet;
+  });
 }
 
 /** Condition rolls without one condition's entries (a creature that can't benefit from it). */
@@ -3258,7 +3296,11 @@ function run(
     const pushed = passesHit(c, t);
     if (pushed) return pushed;
     for (const x of inTurnOrder()) {
-      if (x.monster === null || x.id === t.id || x.id === c.id || !alliesOf(e, x.id, t)) continue;
+      if (x.id === t.id || x.id === c.id || !alliesOf(e, x.id, t)) continue;
+      if (x.monster === null) {
+        if (hawkFlies(x, c, t)) return x;
+        continue;
+      }
       const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "ally_hit");
       if (found?.reacts?.to !== "ally_hit" || !hasReaction(x) || !x.position) continue;
       const { within, share } = found.reacts;
@@ -3285,6 +3327,34 @@ function run(
       if (!outOfFight(ctx, x)) return x;
     }
     return null;
+  };
+  /**
+   * Into the Wind of a Blood Hawk (our addition). It can fail to get there alive, and then `t` is hit
+   * after all.
+   */
+  const hawkFlies = (
+    x: EncounterCombatant,
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+  ): boolean => {
+    const way = subclasses.hawk.wind(x);
+    if (!way || !x.position || !subclasses.hawk.canFly(x)) return false;
+    if (rangeApart(ctx, x, t) > way.within || !canSee(e, ctx, x, t)) return false;
+    const feet = Math.floor((speedOf(ctx, x, e) * way.share) / 5) * 5;
+    const to = placeBeside(x, t, feet, (at) => !fearedBy(e, ctx, x, at));
+    if (!to || !subclasses.hawk.fliesFor(x, t, c)) return false;
+    subclasses.hawk.paysToFly(x);
+    const from = { ...x.position };
+    if (from.x !== to.x || from.y !== to.y) {
+      const entered = zoneOccupants();
+      putAt(x, to);
+      zoneEntries(entered);
+    }
+    if (outOfFight(ctx, x) || conditionsOf(ctx, x).has("incapacitated")) return false;
+    notes.push(message("reaction.takes_hit", { name: x.name, reaction: way.name, target: t.name }));
+    rng.note?.({ kind: "takes_hit", by: x.id, for: t.id, dice: [], why: way.name });
+    subclasses.hawk.tookHit(x, c);
+    return true;
   };
   /** Someone Else's Blood (P38): `t` pulls an ally beside it into the way, who is hit instead. */
   const passesHit = (c: EncounterCombatant, t: EncounterCombatant): EncounterCombatant | null => {
@@ -3320,6 +3390,7 @@ function run(
     x: EncounterCombatant,
     t: EncounterCombatant,
     feet: number,
+    allowed: (at: AirPoint) => boolean = () => true,
   ): AirPoint | null => {
     if (!x.position) return null;
     const here = { ...x.position, altitude: x.altitude };
@@ -3329,7 +3400,7 @@ function run(
     const terrain = terrainOf(e, ctx, x);
     const ways = reachable(terrain, x.position, { size: spaceOf(ctx, x), maxCost: feet });
     const found = [...ways.values()]
-      .filter(({ point }) => beside(point) && !spaceTaken(x, point))
+      .filter(({ point }) => beside(point) && !spaceTaken(x, point) && allowed(point))
       .sort((a, b) => a.cost - b.cost || a.point.y - b.point.y || a.point.x - b.point.x)[0];
     return found ? { ...found.point } : null;
   };
@@ -7007,6 +7078,7 @@ function run(
   const startTurn = (c: EncounterCombatant): void => {
     starting = c.id;
     if (c.wronged) c.wronged = { now: [], before: c.wronged.now };
+    subclasses.hawk.turnBegins(c);
     // Blink: "You return to the other plane at the start of your next turn".
     const jar = e.marks.some((m) => m.kind === "kept" && m.on === c.id && m.label === "Magic Jar");
     if (c.away && c.away.by === c.id && !jar) comeBack(c, false);
@@ -8750,6 +8822,17 @@ function run(
       warned = { id: t.id, ac: guard };
       target = { ...target, armor_class: target.armor_class + guard };
     }
+    // Answer in Kind (Blood Hawk): "chosen before the roll".
+    const answered = ctx.trial
+      ? []
+      : subclasses.hawk.answers(
+          c,
+          t,
+          modes.some((x) => x.mode === "advantage") ||
+            attackMode(attacker, target, { within_5ft: spatial.within_5ft === true }).mode === "advantage",
+          refuseFirst,
+        );
+    modes.push(...answered);
     const shield = shieldOf(t);
     // "Even when it is granted in response": the Shield is there, but not for this attack.
     const inVain = shield && {
@@ -8760,6 +8843,7 @@ function run(
       },
     };
     const gone = outOfFight(ctx, t);
+    let flown = false;
     const was = striking;
     striking = true;
     let hit: AttackResult;
@@ -8823,9 +8907,12 @@ function run(
           if (!guard) return null;
           // It "takes the hit instead", so its own AC makes no difference.
           t = guard;
+          flown = guard.monster === null;
           target = targetView();
           return { ...target, armor_class };
         },
+        // A Blood Hawk takes the hit as it is, a Critical Hit or not.
+        as_it_is: () => flown,
       });
     } catch (error) {
       if (error instanceof RangeError) fail(ruleReason(error));
@@ -8955,6 +9042,7 @@ function run(
         spendLegendaryResistance(t, save);
         if (!save.success) instances = instances.map((d) => ({ ...d, amount: 2 * d.amount }));
       }
+      if (flown) instances = subclasses.hawk.softens(t, instances);
       // Uncanny Dodge: the target's reaction once it knows it's hit.
       const dodge = reactionThatHalves(t, c);
       const hits = { name: c.name, target: t.name, attack: hit.attack, roll: rollMsg };
@@ -10780,6 +10868,8 @@ function run(
     const used = { helps: [] as Help[], masteries: [] as MasteryMark[], marks: [] as SpellMark[] };
     // Evil Eye hinders only the first of several rays.
     let first = isFirstAttack(e, c);
+    /** The hits that a Blood Hawk has taken for somebody else. */
+    const flown = new Set<number>();
     /**
      * Redirect Attack: the ally takes the target's place for this roll. It's added to the targets,
      * except that a spell with a save after the attack (Ice Knife) centers on the new target.
@@ -10800,6 +10890,7 @@ function run(
       const view = onGuard(c, ally, covered);
       const seen = seenThrough(c, ally, view, view)[1];
       views[at] = guard ? { ...seen, armor_class } : seen;
+      if (guard?.monster === null) flown.add(at);
       within_5ft[at] = d === null ? undefined : d <= 5;
       const inBurst = at === index ? nearby.indexOf(ally) : -1;
       if (inBurst >= 0) {
@@ -10885,6 +10976,13 @@ function run(
       out.push(...hunterModes(c, t, mine, its));
       for (const m of outlinesSeen(c, t)) {
         out.push(modeReason("advantage", outlinedReason(m)));
+      }
+      if (!ctx.trial) {
+        const near = { spell: true, within_5ft: within_5ft[index] === true };
+        const has =
+          out.some((x) => x.mode === "advantage") ||
+          attackMode(mine, its, near).mode === "advantage";
+        out.push(...subclasses.hawk.answers(c, t, has, () => {}));
       }
       return out;
     };
@@ -10996,7 +11094,10 @@ function run(
           ctx.trial ? 0 : subclasses.callsOut(c, targets[index] as EncounterCombatant, () => {}),
         within_5ft,
         nearby: nearbyViews,
+        // Whoever takes a hit for somebody else doesn't compare it with an AC of its own.
+        as_it_is: (index) => flown.has(index),
         parryFor: (index) => {
+          if (flown.has(index)) return [];
           const t = targets[index] as EncounterCombatant;
           const melee = spell.mechanics?.attack === "melee";
           return [
@@ -11061,6 +11162,19 @@ function run(
     } catch (error) {
       if (error instanceof RangeError) fail(ruleReason(error));
       throw error;
+    }
+    // Into the Wind (Blood Hawk; our addition): only the hits it has taken.
+    if (flown.size) {
+      const softer = r.targets.map((hit) => {
+        if (!flown.has(hit.target) || !hit.attack?.hit) return hit;
+        const instances = subclasses.hawk.softens(
+          targets[hit.target] as EncounterCombatant,
+          hit.instances,
+        );
+        const actions = hit.actions.map((a) => (a.type === "damage" ? { ...a, instances } : a));
+        return { ...hit, instances, actions };
+      });
+      r = { ...r, targets: softer };
     }
     // Parry (Battle Master; our addition): the damage of any melee attack roll.
     if (spell.mechanics?.attack === "melee") {
@@ -13993,12 +14107,15 @@ function run(
     if (by && taken.total > was) {
       for (const x of e.combatants) {
         if (
-          x.monster === null ||
           !alliesOf(e, x.id, c) ||
           alliesOf(e, x.id, damager as EncounterCombatant)
         )
           continue;
-        if (!statBlockOf(ctx, x)?.traits.some((y) => y.attack_advantage === "avenges")) continue;
+        const avenges =
+          x.monster === null
+            ? subclasses.hawk.remembers(x)
+            : statBlockOf(ctx, x)?.traits.some((y) => y.attack_advantage === "avenges");
+        if (!avenges) continue;
         const { now, before: old } = x.wronged ?? { now: [], before: [] };
         if (!now.includes(by)) x.wronged = { now: [...now, by], before: old };
       }
@@ -15643,7 +15760,11 @@ function run(
       refuse(message("refusal.no_granted_attacks_left", { name: c.name }));
     if (granted && !isGranted(granted.attack, attack))
       fail(message("refusal.granted_attacks_are", { attack: granted.attack }));
-    if (granted?.run && t.position) {
+    if (granted?.run && c.character !== null) {
+      // Stoop of a Blood Hawk: right after its run, or after Step of the Wind when that came first.
+      if (!c.stoop?.now.includes(t.id))
+        fail(message("refusal.needs_run", { name: c.name, feet: granted.run, target: t.name }));
+    } else if (granted?.run && t.position) {
       const run = chargedFeet([...(c.run ?? [])], spaceOf(ctx, c), t.position, spaceOf(ctx, t));
       if (run < granted.run)
         fail(message("refusal.needs_run", { name: c.name, feet: granted.run, target: t.name }));
@@ -16413,6 +16534,7 @@ function run(
         c.run = stopped
           ? [{ x: square.x, y: square.y }]
           : [...(c.run ?? [{ x: at.x, y: at.y }]), { x: square.x, y: square.y }];
+        subclasses.hawk.steps(c, at, square);
         const last = i === path.length - 1 && !action.onward;
         // Those it drags make room before anyone looks whether it can stop there.
         if (last && !dragged.length) occupy(c, square);
@@ -16460,6 +16582,7 @@ function run(
           break;
         }
       }
+      if (!action.onward) subclasses.hawk.lands(c);
       if (!released) c.moved += walked;
       if (walked && traitWith(defOf(ctx, c), "under_snow")) c.snowed = true;
       if (leapt) c.bounded = true;
@@ -19286,6 +19409,7 @@ function run(
         if (also === "dodge") c.dodging = true;
       }
       if (f.attacks) c.granted_attacks = { ...f.attacks, feature: f.key };
+      subclasses.hawk.windStep(c, f);
       subclasses.inspires(c, f);
       if (f.marks_fate) {
         const ends = { at: "end" as const, of: t.id, count: 1, skip_current: false };
@@ -20201,6 +20325,10 @@ function run(
     const c = e.combatants.find((x) => x.id === action.id);
     // Stoop (P38) asks how far it moved "this turn", so for its creature the run lasts until the turn ends.
     const stooping = c?.monster && monsterDef(ctx, c).bonus_actions.some((a) => a.stoops);
+    if (c?.stoop) {
+      const stepped = action.type === "feature" && action.feature.endsWith("step-of-the-wind");
+      subclasses.hawk.acts(c, stepped);
+    }
     if (c?.run && !stooping && !(action.type === "deed" && !c.run.length)) delete c.run;
   }
   // A High Jump lasts until its jumper does something else, and only a move counts as a run-up.
@@ -20874,6 +21002,7 @@ function resetTurn(c: EncounterCombatant): void {
   delete c.orders;
   delete c.leaps;
   delete c.run;
+  delete c.stoop;
   delete c.owed;
   delete c.casts_on;
 }

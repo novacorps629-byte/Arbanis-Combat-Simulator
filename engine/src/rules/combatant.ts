@@ -1326,6 +1326,8 @@ export interface AttackOptions {
    * Attack, read as coming after the roll). The same roll counts against the new target.
    */
   redirect?: (total: number) => Combatant | null;
+  /** Whether that someone takes the hit as it is, with its Critical Hit or without one (our addition). */
+  as_it_is?: () => boolean;
   /** The target isn't the one the attack was announced against (Redirect Attack before the roll). */
   redirected?: boolean;
   /**
@@ -1756,7 +1758,13 @@ export function makeAttack(
   if (outrun) hit = false;
   // Someone else takes the hit only when the target's own Reactions haven't turned it aside.
   const instead = hit && !decoy ? options.redirect?.(total) : null;
-  if (instead) {
+  // Into the Wind (Blood Hawk): whoever takes this hit takes it as it is, a Critical Hit or not.
+  let kept: boolean | null = null;
+  if (instead && options.as_it_is?.()) {
+    const crit = criticalRoll || critical_on_hit || decide.dooms?.(attacker, target) === true;
+    kept = crit && !target.rules.includes("no_criticals");
+    target = instead;
+  } else if (instead) {
     target = instead;
     // The ally is the target now, so its own conditions say whether a hit is a Critical Hit.
     ({ critical_on_hit } = prepareChanged(attacker, attack, target, options).effective);
@@ -1774,13 +1782,13 @@ export function makeAttack(
   }
   if (decoy) hit = false;
   // Adamantine Armor (our addition): "any Critical Hit against you becomes a normal hit".
-  const doomed = hit && decide.dooms?.(attacker, target) === true;
+  const doomed = hit && kept === null && decide.dooms?.(attacker, target) === true;
   const critical_hit =
     !decoy &&
     !thwarted &&
     !dodged &&
     !outrun &&
-    (criticalRoll || (hit && (critical_on_hit || doomed))) &&
+    (kept ?? (criticalRoll || (hit && (critical_on_hit || doomed)))) &&
     !target.rules.includes("no_criticals");
   decide.attacked?.(attacker, target, { hit, melee: line.kind === "melee" && !options.thrown });
   const base = {

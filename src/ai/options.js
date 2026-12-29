@@ -236,7 +236,9 @@ export function wayHarm(scene, move, disengaged = false) {
   const burnt = (move.crosses ?? []).filter((id) => id.startsWith('burns:'));
   // An area of its own side where it ends up is counted there.
   const own = scene.view.zones.filter(({ id, hurts }) => hurts && move.crosses?.includes(id));
-  const damage = 5 * ((move.crosses?.length ?? 0) - burnt.length - own.length);
+  // A Threshold hurts nobody. About every other time it ends the move there, short of whoever it was after.
+  const lines = scene.view.zones.filter(({ id, bars }) => bars && move.crosses?.includes(id));
+  const damage = 5 * ((move.crosses?.length ?? 0) - burnt.length - own.length - lines.length);
   const end = move.to && own.length ? parseSquare(move.to) : null;
   const through = own.filter((zone) => !end || !holds(zone, end)).reduce((sum, zone) => sum + zoneHarm(scene, zone), 0);
   let blows = 0;
@@ -254,7 +256,7 @@ export function wayHarm(scene, move, disengaged = false) {
   // An enemy it is after counts for more, so its own wounds do in the same way, as in regret().
   const care = blows && scene.profile.cunning >= 0.1
     ? Math.max(caution(scene), FREE_HIT * (scene.profile.priorities.kill / 3) * Math.max(1, ...scene.standing.map((x) => wanted(scene, x)))) : undefined;
-  return (damage + blows ? harm(scene, damage + blows, care) : 0) + (struck ? 0.25 * heldWorth(scene) : 0) + friends + through;
+  return (damage + blows ? harm(scene, damage + blows, care) : 0) + (struck ? 0.25 * heldWorth(scene) : 0) + friends + through + 0.4 * lines.length * (scene.me.power ?? 5);
 }
 
 /** The range it likes to fight at: its profile's, or the one its best attack has. */

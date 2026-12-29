@@ -353,6 +353,8 @@ export const EncounterCombatantSchema = z.object({
   nest_spent: z.boolean().optional(),
   nest_holds: z.boolean().optional(),
   reacted_before: z.boolean().optional(),
+  /** Never Relieved (Fallen Spire): its additional Reaction is spent. */
+  guard_spent: z.boolean().optional(),
   /** It is under the snow, as long as there is any where it is. */
   snowed: z.boolean().optional(),
   /** The spells that it has been a target of, for whoever is wary of them. */
@@ -1034,6 +1036,24 @@ export const ZoneSchema = z.object({
   // the pieces of a wall that can be broken, whose lines `segments` has too.
   level: z.int().optional(),
   opaque: z.boolean().optional(),
+  /**
+   * A Threshold (Fallen Spire): the grid lines it lies on, who can cross it since a save, and who
+   * can't until the start of its next turn. It stops nothing but that, so `segments` has none of it.
+   */
+  threshold: z
+    .object({
+      ring: z.boolean(),
+      lines: z.array(
+        z.object({
+          from: z.object({ x: z.int(), y: z.int() }),
+          to: z.object({ x: z.int(), y: z.int() }),
+        }),
+      ),
+      dc: z.int(),
+      passed: z.array(z.string()).default([]),
+      held: z.array(z.string()).default([]),
+    })
+    .optional(),
   /** An illusion of its caster, who can cast from there (Invoke Duplicity; P53). */
   double: z.object({ altitude: z.int() }).optional(),
   /** An image that stops the sight of everyone but `unaffected`, and the check to see through it. */
@@ -1352,6 +1372,8 @@ export const EncounterSettingsSchema = z
     redirect: z.enum(["before_roll", "after_hit"]).optional(),
     /** Whether who could cast Counterspell is told which spell it is ("unknown" when left out; our addition). */
     counterspell: z.enum(["unknown", "known"]).optional(),
+    /** Whether Stand Between works when its paladin is a target too: never, or while not `affected` yet (ours). */
+    stand_between: z.enum(["not_a_target", "not_affected"]).optional(),
     /** Whether Dispel Magic ends a spell on its target alone, as when left out, or everywhere (our addition). */
     dispel: z.enum(["target", "everywhere"]).optional(),
     /**
@@ -2086,6 +2108,12 @@ export const EncounterActionSchema = z
     z.object({ type: z.literal("shift"), force, id: z.string(), form: z.string().nullable() }),
     /** It comes down from a leap that was cut short, or from a High Jump (our addition). */
     z.object({ type: z.literal("land"), id: z.string() }),
+    /** It is about to step there, over a Threshold (Fallen Spire; our addition). */
+    z.object({
+      type: z.literal("face"),
+      id: z.string(),
+      to: z.object({ x: z.int(), y: z.int(), altitude: z.int().optional() }),
+    }),
     /** The Disengage action: its movement doesn't provoke Opportunity Attacks this turn. */
     z.object({
       type: z.literal("disengage"),
@@ -2426,6 +2454,8 @@ export const EncounterActionSchema = z
       amount: n.min(1).optional(),
       /** Where it takes someone, or the middle of a spell it moves (P53; our addition). */
       to: z.object({ x: half, y: half, altitude: n.min(0).optional() }).optional(),
+      /** The straight line of a Threshold, from corner to corner (Fallen Spire; our addition). */
+      line: z.object({ from: square, to: square }).optional(),
       /** The spell slot level a slot exchange expends or creates (Font of Magic). */
       level: n.min(1).max(9).optional(),
       /** The square a feature's Cone or Line is aimed toward (Breath Weapon; our addition). */

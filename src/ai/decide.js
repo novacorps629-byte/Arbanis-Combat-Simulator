@@ -25,6 +25,7 @@ import { martialSteps } from './martial.js';
 import { bloodHawkSteps } from './blood-hawk.js';
 import { inkedDebtSteps } from './inked-debt.js';
 import { cantSteps } from './cant.js';
+import { fallenSpireSteps } from './fallen-spire.js';
 import { spellwiseSteps } from './spellwise.js';
 import { stillhandSteps } from './stillhand.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
@@ -333,6 +334,7 @@ function takeTurn(state, scene, ahead) {
       ...martialSteps(scene, known),
       ...bloodHawkSteps(scene, known),
       ...inkedDebtSteps(scene, known),
+      ...fallenSpireSteps(scene, known),
       ...spellwiseSteps(scene, known),
       ...cantSteps(scene, known),
       ...stillhandSteps(scene, known),

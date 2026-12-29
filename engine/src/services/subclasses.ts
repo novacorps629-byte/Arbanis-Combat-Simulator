@@ -29,6 +29,7 @@ import type { computePlaySheet } from "./play";
 import { bloodHawkSubclass } from "./subclasses-blood-hawk";
 import { type CantTools, cantSubclass } from "./subclasses-cant";
 import { duplicitySubclass } from "./subclasses-duplicity";
+import { type FallenSpireTools, fallenSpireSubclass } from "./subclasses-fallen-spire";
 import { fifthSubclasses } from "./subclasses-fifth";
 import { fourthSubclasses } from "./subclasses-fourth";
 import { type InkedDebtTools, inkedDebtSubclass } from "./subclasses-inked-debt";
@@ -51,7 +52,8 @@ export interface SubclassTools
     InquisitorTools,
     StillhandTools,
     InkedDebtTools,
-    CantTools {
+    CantTools,
+    FallenSpireTools {
   /** A Bardic Inspiration die that was added to a roll is gone. */
   usedInspiration(c: C, rolled: number | null | undefined): void;
   /** Everyone, from the creature whose turn it is. */
@@ -350,6 +352,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const hawk = bloodHawkSubclass(tools, kit);
   const ink = inkedDebtSubclass(tools, kit);
   const cant = cantSubclass(tools, kit);
+  const spire = fallenSpireSubclass(tools, kit);
   const stillhand = stillhandSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
@@ -779,6 +782,7 @@ export function subclassFeatures(tools: SubclassTools) {
   };
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
+    spire.settle();
     const changed = later.settle();
     third.settle();
     fourth.settle();
@@ -853,8 +857,14 @@ export function subclassFeatures(tools: SubclassTools) {
     t: C,
     f: FeatureActionLine,
     amount: number | undefined,
-    more: { to?: AirPoint; targets: readonly C[] },
+    more: {
+      to?: AirPoint;
+      targets: readonly C[];
+      line?: { from: GridPoint; to: GridPoint };
+      point?: GridPoint;
+    },
   ): void => {
+    if (spire.feature(c, f, more)) return;
     if (later.feature(c, t, f, amount, more) || third.feature(c, t, f, more)) return;
     if (fourth.feature(c, t, f, amount) || wards.feature(c, t, f, amount, more)) return;
     if (sorcerers.feature(c, f, amount, more) || fifth.feature(c, t, f)) return;
@@ -1065,6 +1075,7 @@ export function subclassFeatures(tools: SubclassTools) {
       later.turnEnds(c);
       wild.turnEnds(c);
       ink.turnEnds(c);
+      spire.turnEnds(c);
     },
     saveModes: (c: C, t: C, spell: SpellDef): ModeReason[] => [
       ...third.saveModes(c, t, spell),
@@ -1095,6 +1106,7 @@ export function subclassFeatures(tools: SubclassTools) {
     settle,
     spendDie,
     stillhand,
+    spire,
     turnStarts,
   };
 }

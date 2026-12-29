@@ -303,6 +303,8 @@ An area of effect is placed where it catches the most enemies and spares friends
 
 `src/ai/arbanis.js` has when the witch uses a charm, and what the spells outside the SRD are worth. `test/ai/arbanis.rules.js` has its test positions and whole fights.
 
+`src/ai/brews.js` has when a witch throws a Smoke Pot and who gets a Fleetfoot Tonic. Smoke is worth what it takes from the enemies (their Advantage, spells that need a target in sight, Opportunity Attacks) less what it takes from her own side. The tonic is for someone who could then strike a turn sooner, keep out of reach, or get away. `test/ai/brews.rules.js` has their test positions.
+
 `src/ai/martial.js` has what the Barbarian, Fighter, Monk and Rogue do: when to rage, attack recklessly or aim, and which Cunning Strike, Brutal Strike or mastery property goes with an attack. `test/ai/martial.rules.js` has their test positions.
 
 `test/ai/positions.js` has positions with one best move, and `test/ai/planning.rules.js` lists the ones that are missed.

@@ -273,6 +273,8 @@ function lay(board, me, p, does, only) {
     // Someone charmed leaves the fight alone until it is hurt.
     if (m.charmed && m.charmed !== 'charmer') p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: true, onDamage: false, turns: 9, first: false, worsens: null });
     p.mods.push(modOf(m, by, does.dc));
+    // A Fleetfoot Tonic.
+    if (p.friend && m.speed > 0 && !does.level) p.speed += m.speed;
     if (m.flees || m.enclosed) p.holds.push(heldBy(m, by, does.dc));
   }
   if (does.dominates) {

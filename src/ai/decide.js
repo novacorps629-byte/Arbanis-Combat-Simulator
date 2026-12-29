@@ -17,6 +17,7 @@ import { fullProfile } from './profile.js';
 import { arcaneSteps, changesFor } from './arcane.js';
 import { arbanisSteps } from './arbanis.js';
 import { bardWarlockSteps } from './bard-warlock.js';
+import { brewSteps } from './brews.js';
 import { doorSteps } from './doors.js';
 import { holySteps } from './holy.js';
 import { itemSteps } from './items.js';
@@ -111,6 +112,7 @@ function takeTurn(state, scene, ahead) {
   const out = fleeing ? waysOut(scene) : [];
   // With nowhere to run to, or held where it stands, it fights on.
   const runs = out.length > 0 && me.speed > 0;
+  scene.runs = runs;
   // Whoever runs keeps its action for running, and not for one more attack.
   // Where to drag someone it has Grappled is not something these tactics can judge.
   const listed = legalOptions(state, { tried: false }).filter(({ drags }) => !drags);
@@ -335,6 +337,7 @@ function takeTurn(state, scene, ahead) {
       ...bardWarlockSteps(scene, { options: others, elsewhere: mainBest }),
       ...highestSteps(scene, { options: others, uses, elsewhere: mainBest }),
       ...itemSteps(scene, { options: others }),
+      ...brewSteps(scene, { options: others, uses, bonus: Math.max(0, ...[best, here].map(({ does: { bonus } }) => (bonus?.use.entry.action?.item === 'fleetfoot-tonic' ? 0 : bonus?.value ?? 0))) }),
       ...monsterSteps(scene, { options: others, here: mainHere, acted, moves }),
     ]) {
       add(first && value > LITTLE ? top + value : value, option, why);

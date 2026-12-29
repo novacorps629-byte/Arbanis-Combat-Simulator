@@ -17,7 +17,7 @@ import { formOf } from './shapes.js';
 import { isHighest } from './highest-options.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
 import { highest, tricksFor, tricksOf } from './metamagic.js';
-import { arbanisPart } from './arbanis-spells.js';
+import { arbanisPart, stillToCome } from './arbanis-spells.js';
 import { abilityEffect, hitEffect, isCase } from './monster-effects.js';
 import { isSentAway } from './senses.js';
 
@@ -1090,6 +1090,7 @@ function holdingOf(state, c) {
   const does = [
     ...combatants.filter(({ away }) => away?.by === c.id && away.spell === held).map(({ id }) => ({ on: id, condition: 'gone' })),
     ...marks.filter(({ kind, by, label }) => kind === 'shaped' && by === c.id && label === held).map(({ on }) => ({ on, condition: 'shaped' })),
+    ...stillToCome(state, c.id, held),
   ];
   for (const zone of zones.filter(({ by, label }) => by === c.id && label === held)) {
     if ((zone.unique !== 'forcecage' || zone.breached) && !zone.shields_from) continue;

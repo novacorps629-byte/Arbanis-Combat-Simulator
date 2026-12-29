@@ -77,3 +77,16 @@ test('it leaves Stillsong and Roots Reclaiming to whoever plays', () => {
     assert.ok(!ids.some((x) => /stillsong|roots-reclaiming/.test(x)), ids.join());
   }
 });
+
+test('it doesn\'t throw a debt or a doll away for another one', () => {
+  const next = (state, id) => {
+    let now = take(state, 'end-turn', { dice: [[20, 1]] }).state;
+    while (legalOptions(now)[0].who !== id) now = take(now, 'end-turn', { dice: [[20, 1]] }).state;
+    return turnOf(now);
+  };
+  for (const [id, spell] of [['ai-lender', 'spell:compound-interest'], ['ai-pinner', 'spell:pins-and-needles:hand']]) {
+    const start = duel([`${id} C5`], ['ogre I5', 'ogre K8']);
+    const ids = next(take(start, `${spell}:ogre-1`, { dice: [[20, 1]] }).state, id);
+    assert.ok(!ids.some((x) => x.startsWith(spell.split(':').slice(0, 2).join(':'))), ids.join());
+  }
+});

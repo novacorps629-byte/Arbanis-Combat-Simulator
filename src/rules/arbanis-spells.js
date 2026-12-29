@@ -34,6 +34,21 @@ export function arbanisPart(m, { above, dc, choice }) {
   }
 }
 
+/** What such a spell of this caster's will still do if it goes on: on whom, and as an option says it. */
+export function stillToCome(state, by, label) {
+  const { catalog: { spells } } = around(state);
+  return state.encounter.marks.filter((mark) => mark.by === by && mark.label === label).flatMap(({ kind, on, dc, stage = 0, kept }) => {
+    const spell = Object.values(spells).find(({ name }) => name === label);
+    const above = Math.max(0, (kept?.slot_level ?? 0) - (spell?.level ?? 0));
+    const does = { roll: 'none', damage: nothing, range: 1000 };
+    if (kind === 'debt') return [{ on, goesOn: { ...does, damage: { ...nothing, types: ['necrotic'] }, ability: 'wis', dc, festers: arbanisPart(spell.mechanics, { above, dc }).festers.slice(stage - 1) } }];
+    if (kind === 'vigil') return [{ on, goesOn: { ...does, heal: [2.5, 3.5, 4.5, 5.5, 6.5].slice(stage, stage + 2).reduce((sum, die) => sum + die + 2 * above, 0) } }];
+    // A pin on each of the next two turns or so.
+    if (kind === 'kept' && spell?.mechanics?.unique === 'pins_and_needles') return [{ on: kept.target, goesOn: { ...does, damage: { dice: 9 * (2 + above), flat: 0, types: ['necrotic'] } } }];
+    return [];
+  });
+}
+
 // --- Roots Reclaiming ---------------------------------------------------------------------------------
 
 /** The level of the slot that a door needs: up to 10 feet it is Large, and up to 15 Huge. */

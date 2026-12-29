@@ -452,9 +452,11 @@ function spiritWorth({ me, friends, profile: { priorities }, standing }) {
 /** What a spell of level 6 to 9 does that isn't a condition or a changed roll. Looking ahead doesn't see it. */
 function highWorth(scene) {
   const { me, everyone, profile: { priorities, teamwork }, standing } = scene;
-  return (me.holding?.does ?? []).reduce((sum, { on, condition, modifier }) => {
+  return (me.holding?.does ?? []).reduce((sum, { on, condition, modifier, goesOn }) => {
     const x = everyone.find(({ id }) => id === on);
     if (!x || x.down) return sum;
+    // The payments, pins or healing that are still to come (Allen's own spells).
+    if (goesOn) return sum + worthOn(scene, goesOn, x);
     if (modifier) return sum + (x.space ? ((priorities.protect * (0.5 + teamwork)) / 3) * modifierWorth(x, [modifier], dangerAt(scene, x, x.space) * 1.5, standing) : 0);
     // With the form it has now it does more, and an enemy that has one does less than it could.
     if (x.friend) return sum + (condition === 'shaped' ? (priorities.kill / 3) * 0.6 * worth(x) : 0);

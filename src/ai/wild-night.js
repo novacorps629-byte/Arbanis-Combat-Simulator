@@ -2,6 +2,7 @@
 // a blow that backfires should land on, whose hit to have rolled again, and who should move first.
 
 import { distance } from '../core/grid.js';
+import { worthResisting } from './boss.js';
 import { hitOf, weighCharge } from './react.js';
 import { failChance, has, hitChance, price, saveOf, shareLost, worth } from './score.js';
 
@@ -16,6 +17,9 @@ const WALK = 35;
 const PRONE = 0.04;
 /** How much worse a blow has to be before it is worth waiting for. */
 const WORSE = 2;
+
+/** A save that failed with a higher d20 than this will most likely fail again. */
+const HOPELESS = 14;
 
 const attacksOf = (x) => (x.power >= 7 ? 2 : 1);
 const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated'];
@@ -35,15 +39,18 @@ function worseToCome({ me, standing, friends, grid, view, profile }, attacker) {
 }
 
 /** Where the blow does the most: on another enemy, or on whoever struck it, who then lies on the ground. */
-function lands({ foes, friends, grid }, { by, target }, ways) {
+function lands({ foes, friends, grid }, { by, target, aims = [] }, ways) {
   const attacker = foes.find(({ id }) => id === target);
   if (!attacker) return ways[0];
   const damage = hitOf(attacker);
+  // Only a melee attack puts it on the ground, and those come from close by.
+  const missed = friends.find(({ id }) => id === aims[0]);
+  const close = missed?.space && distance(grid, attacker.space, missed.space) <= 15;
   const valued = ways.map((option) => {
     const [, who] = /^use:friend:(.+)$/.exec(option.id) ?? [];
     const x = who ? foes.find(({ id }) => id === who) : attacker;
     if (!x || x.down) return { option, value: 0 };
-    const beside = who || has(x, 'prone') ? 0 : friends.filter((y) => y.id !== by && !y.down && y.space && distance(grid, y.space, x.space) <= 5).length;
+    const beside = who || !close || has(x, 'prone') ? 0 : friends.filter((y) => y.id !== by && !y.down && y.space && distance(grid, y.space, x.space) <= 5).length;
     return { option, value: costs(x, damage) + PRONE * Math.min(3, beside) * worth(x) };
   });
   return valued.reduce((a, b) => (b.value > a.value ? b : a)).option;
@@ -66,6 +73,15 @@ function leader({ friends, standing, grid }, ways) {
 }
 
 /**
+ * Whether a save that failed is worth rolling again: when what the spell does matters to whoever
+ * failed it, and the new d20 is likely to be higher than the one that wasn't enough.
+ */
+function savesAgain(scene, { target, rolled, amount, stake }) {
+  const x = scene.friends.find(({ id }) => id === target);
+  return !!x && !x.down && rolled <= HOPELESS && worthResisting({ ...scene, me: { ...x, resistCost: 0 } }, { amount, stake });
+}
+
+/**
  * What to answer to a question about the subclass.
  * @returns {object | null | undefined} the option, null for none, undefined for another question
  */
@@ -75,9 +91,9 @@ export function wildNightAnswer(scene, ways) {
   const { feature, target, aims = [] } = asked;
   const { foes, friends } = scene;
   if (feature === "The Fox's Mask") {
-    // It costs nothing, but only one attack can backfire until its next turn.
+    // It costs nothing, but only one attack can backfire until its next turn, or two in the snow.
     const attacker = foes.find(({ id }) => id === target);
-    return attacker && worseToCome(scene, attacker) ? null : ways[0];
+    return attacker && !(scene.me.night?.spare > 1) && worseToCome(scene, attacker) ? null : ways[0];
   }
   if (feature === "The Fox's Mask: Backfire") return lands(scene, asked, ways);
   if (feature === 'The Youngest Leads') return leader(scene, ways);
@@ -85,6 +101,7 @@ export function wildNightAnswer(scene, ways) {
     // The free use when it is there. A slot of level 7 or more is worth more as a spell.
     return ways.find(({ id }) => id === 'use:snow') ?? null;
   }
+  if (feature === 'Nearly Had Me' && asked.moment === 'save_rolled') return savesAgain(scene, asked) ? ways[0] : null;
   if (feature === 'Nearly Had Me') {
     const attacker = foes.find(({ id }) => id === aims[0]);
     const aimed = friends.find(({ id }) => id === target);
@@ -107,7 +124,8 @@ export function wildNightSteps(scene, { options }) {
   let count = 0;
   for (const x of standing) {
     if (has(x, ...HELPLESS)) continue;
-    const near = kept.filter((y) => distance(grid, x.space, y.space) <= WALK);
+    const shoots = (x.strikes ?? []).some(({ melee, damage }) => !melee && damage > 0);
+    const near = shoots ? kept : kept.filter((y) => distance(grid, x.space, y.space) <= WALK);
     if (!near.length) continue;
     const misses = near.reduce((all, y) => all + 1 - hitChance(x.hit, y.ac), 0) / near.length;
     const fails = failChance(me.night.dc, saveOf(x, 'dex'));
@@ -118,6 +136,8 @@ export function wildNightSteps(scene, { options }) {
     count += 1;
   }
   if (!count) return [];
-  const value = ROUNDS * (1 - none) * (sum / count) - price(scene, option.does ?? { limited: true, share: 1 / Math.max(1, me.night.left) });
+  // In the snow a second attack can backfire as well.
+  const falls = (1 - none) * (me.night.snow ? 2 - none : 1);
+  const value = ROUNDS * falls * (sum / count) - price(scene, option.does ?? { limited: true, share: 1 / Math.max(1, me.night.left) });
   return value > 0 ? [{ first: true, value, option, why: 'to turn their blows against them' }] : [];
 }

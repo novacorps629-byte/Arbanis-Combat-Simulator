@@ -1204,6 +1204,8 @@ export const PendingSchema = z.object({
       aims: z.array(z.string()).optional(),
       /** And the damage it would do on average. */
       deals: z.number().optional(),
+      /** The d20 of a save that failed (Nearly Had Me; our addition). */
+      rolled: z.int().optional(),
     })
     .optional(),
 });

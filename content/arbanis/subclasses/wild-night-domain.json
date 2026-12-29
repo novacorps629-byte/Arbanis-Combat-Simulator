@@ -3,7 +3,7 @@
   "name": "Wild Night Domain",
   "source": "arbanis",
   "class": "cleric",
-  "description": "A Cleric in a fox mask, who turns the strength of enemies against them. From the draft in Allen's outline, as saved on 29 December 2026.",
+  "description": "A Cleric in a fox mask, who turns the strength of enemies against them. From the draft in Allen's outline, as revised on 29 December 2026.",
   "features": {
     "3": {
       "spells": ["enlarge-reduce", "faerie-fire", "hideous-laughter", "pass-without-trace"],
@@ -44,11 +44,11 @@
       "traits": [
         {
           "name": "The Fox's Mask",
-          "text": "As a Bonus Action, you can pull down your fox mask and expend one use of your Channel Divinity. The effect lasts 1 minute, and ends early if you die or have the Incapacitated condition. When an enemy you can see misses you, or an ally within 30 feet of you, with a melee attack roll, you can force it to make a Dexterity save against your spell save DC (no action required), with Disadvantage if it is larger than the creature it missed. On a failed save the attack backfires. Once an attack backfires, no other attack can until the start of your next turn."
+          "text": "As a Bonus Action, you can pull down your fox mask and expend one use of your Channel Divinity. The effect lasts 1 minute, and ends early if you die or have the Incapacitated condition. When an enemy you can see misses you, or an ally within 30 feet of you, with any attack roll, melee or ranged, you can force it to make a Dexterity save against your spell save DC (no action required), with Disadvantage if it is larger than the creature it missed. On a failed save the attack backfires. Once an attack backfires, no other attack can until the start of your next turn."
         },
         {
           "name": "The Fox's Mask: Into a Friend or Into the Ground",
-          "text": "When an attack backfires, you choose. Into a Friend: it automatically hits another enemy you can see within the attack's reach, measured from the attacker. Into the Ground: it automatically hits the attacker, who has the Prone condition. Whoever is hit takes the damage the attack would normally have dealt, but none of its other effects, and the hit can't be a Critical Hit."
+          "text": "When an attack backfires, you choose. Into a Friend: it automatically hits another enemy you can see, within the attack's reach or maximum range from the attacker and not behind Total Cover from it. Into the Ground: it automatically hits the attacker, who also has the Prone condition if it was a melee attack. Whoever is hit takes the damage the attack would normally have dealt, but none of its other effects, and the hit can't be a Critical Hit."
         },
         {
           "name": "The Fox's Mask: The Youngest Leads",
@@ -73,7 +73,7 @@
       "traits": [
         {
           "name": "Nearly Had Me",
-          "text": "When an enemy you can see hits you, or an ally within 30 feet of you, with an attack roll, you can take a Reaction to make it roll again. The enemy rolls one new d20, ignoring Advantage and Disadvantage, adds the same modifiers as before, and must use the new roll. If the attack now misses, it can backfire as normal while your mask is down. You can do this as often as your Wisdom modifier, at least once, in each Long Rest."
+          "text": "When an enemy you can see hits you, or an ally within 30 feet of you, with an attack roll, you can take a Reaction to make it reroll the attack. If it now misses, it can backfire as normal while your mask is down. When you, or an ally you can see within 30 feet of you, fail a save against an enemy's spell, you can take a Reaction to have the save rerolled. Either way, one new d20 is rolled, ignoring Advantage and Disadvantage, with the same modifiers as before, and the new roll must be used. You can do this as often as your Wisdom modifier, at least once, in each Long Rest."
         }
       ]
     },
@@ -90,7 +90,7 @@
       "traits": [
         {
           "name": "First Snow",
-          "text": "When you pull down your mask, you can bring the first snow with it, once per Long Rest, or again by expending a spell slot of level 7 or higher (no action required). While the mask's effect lasts, snow falls in a 60-foot Emanation originating from you. The first attack roll each enemy in the snow makes on each of its turns has Disadvantage. The mask protects every ally in the snow, not only those within 30 feet of you. Misses with ranged attack rolls can backfire too, but only Into a Friend: an enemy you can see in the snow, within the attack's maximum range from the attacker and not behind Total Cover from it."
+          "text": "When you pull down your mask, you can bring the first snow with it, once per Long Rest, or again by expending a spell slot of level 7 or higher (no action required). While the mask's effect lasts, snow falls in a 60-foot Emanation originating from you. The first attack roll each enemy in the snow makes on each of its turns has Disadvantage. The mask protects every ally in the snow, not only those within 30 feet of you. Two attacks can backfire before the start of your next turn, instead of one."
         }
       ]
     }

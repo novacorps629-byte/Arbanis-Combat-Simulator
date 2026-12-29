@@ -5,12 +5,13 @@
  */
 
 import type { EncounterCombatant } from "../models/encounter";
-import { type ModeReason, modeReason, rollSavingThrow } from "../rules/combatant";
+import { type Decide, type ModeReason, modeReason, rollSavingThrow } from "../rules/combatant";
 import type { DamageInstance } from "../rules/damage";
 import { message } from "../rules/messages";
 import type { FeatureActionLine } from "../rules/sheet";
 import type { SubclassTools } from "./subclasses";
 import type { SubclassKit } from "./subclasses-second";
+import type { SaveSource } from "./witchcraft";
 
 type C = EncounterCombatant;
 
@@ -29,6 +30,8 @@ export interface WildNightTools {
   emanation(c: C, feet: number): ReadonlySet<string> | null;
   /** Whether `t` has Total Cover from `c`. */
   covered(c: C, t: C): boolean;
+  /** What the saving throw being made is against. */
+  saving(): SaveSource | null;
 }
 
 /** An attack roll that missed. */
@@ -154,7 +157,9 @@ export function wildNightSubclass(tools: SubclassTools & WildNightTools, kit: Su
     for (const by of tools.inTurnOrder()) {
       if (!up(c)) return;
       if (!covers(by, c, t, true) || !masked(by)) continue;
-      if (e.marks.some((m) => m.kind === "backfired" && m.by === by.id)) continue;
+      // First Snow: "Two attacks can backfire before the start of your next turn, instead of one."
+      const done = e.marks.filter((m) => m.kind === "backfired" && m.by === by.id).length;
+      if (done >= (snowing(by) ? 2 : 1)) continue;
       const others = (): C[] =>
         miss.feet === null
           ? []
@@ -163,11 +168,8 @@ export function wildNightSubclass(tools: SubclassTools & WildNightTools, kit: Su
                 x !== c &&
                 apart(c, x) <= (miss.feet as number) &&
                 tools.sees(by, x) &&
-                !tools.covered(c, x) &&
-                (miss.melee || inSnow(by, x)),
+                !tools.covered(c, x),
             );
-      // "Misses with ranged attack rolls can backfire too, but only Into a Friend."
-      if (!miss.melee && (!snowing(by) || !others().length)) continue;
       const aims = { aims: [t.id] };
       if (!ask(by, MASK, c, true, undefined, "attack_hits", aims)) continue;
       const dc = tools.sheetOf(by)?.spellcasting.find((x) => x.list === "cleric")?.save_dc ?? 10;
@@ -185,7 +187,7 @@ export function wildNightSubclass(tools: SubclassTools & WildNightTools, kit: Su
       if (save.success) continue;
       const near = others();
       const ways = [
-        ...(miss.melee ? [{ id: "ground", label: "Into the Ground" }] : []),
+        { id: "ground", label: "Into the Ground" },
         ...near.map((x) => ({ id: `friend:${x.id}`, label: `Into a Friend, ${x.name}` })),
       ];
       const picked = ask(by, `${MASK}: Backfire`, c, true, ways, "attack_hits", aims);
@@ -205,7 +207,14 @@ export function wildNightSubclass(tools: SubclassTools & WildNightTools, kit: Su
       rng.note?.({ kind: "because", by: hit.id, dice: [], why: `${MASK}: ${label}` });
       const instances = miss.damage().map((d) => ({ ...d, type: d.type ?? "none" }));
       if (instances.length) tools.hurt(c, hit, instances, label);
-      if (!friend && up(c) && !tools.conditionsOf(c).has("prone") && !kit.immune(by, c, "prone"))
+      // "If it was a melee attack, the attacker also has the Prone condition."
+      if (
+        !friend &&
+        miss.melee &&
+        up(c) &&
+        !tools.conditionsOf(c).has("prone") &&
+        !kit.immune(by, c, "prone")
+      )
         tools.applyTo(c, [{ type: "add_condition", condition: "prone" }]);
       return;
     }
@@ -227,5 +236,40 @@ export function wildNightSubclass(tools: SubclassTools & WildNightTools, kit: Su
     return null;
   };
 
-  return { again, feature, missed, modes, rolled, settle };
+  /** Who makes a save of `id` that fails against an enemy's spell be made again, with one new d20. */
+  const retries = (
+    id: string | undefined,
+    failed: Parameters<NonNullable<Decide["retries"]>>[1],
+  ): { by: string; feature: string } | null => {
+    const source = tools.saving();
+    const t = e.combatants.find((x) => x.id === id);
+    if (!t || source?.what !== "spell" || e.round === 0) return null;
+    const c = source.by;
+    for (const by of tools.inTurnOrder()) {
+      if (by.character === null || !up(by) || tools.allied(c.id, by)) continue;
+      if (t !== by && !(tools.allied(t.id, by) && apart(by, t) <= NEAR && tools.sees(by, t)))
+        continue;
+      if (!knows(by, "nearly_had_me") || !tools.hasReaction(by)) continue;
+      const pool = poolOf(by, "nearly-had-me");
+      if (!pool) continue;
+      const { total, rolled: d20, why, against, deals } = failed;
+      const known = {
+        aims: [c.id],
+        total,
+        rolled: d20,
+        amount: pool.max - pool.spent,
+        against,
+        ...(why === undefined ? {} : { spell: why }),
+        ...(deals === undefined ? {} : { deals }),
+      };
+      if (!ask(by, NEARLY, t, true, undefined, "save_rolled", known)) continue;
+      by.used.reaction = true;
+      tools.play(by, { type: "use", key: pool.key });
+      says(by, NEARLY, t);
+      return { by: by.id, feature: NEARLY };
+    }
+    return null;
+  };
+
+  return { again, feature, missed, modes, retries, rolled, settle };
 }

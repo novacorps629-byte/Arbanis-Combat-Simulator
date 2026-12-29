@@ -1264,6 +1264,7 @@ The tests are in `test/rules/college-of-the-cant.rules.js` and `test/ai/college-
 - **`src/services/subclasses-wild-night.ts`** (new) has the subclass: the mask, what backfires, the first move, the new d20 and the snow. `subclasses.ts` passes it on as `night`, and `src/models/content.ts` has its rule names.
 - **An attack that misses can say what it would have dealt** (`missed` in `src/rules/combatant.ts` and `src/rules/casting.ts`). The damage is only rolled when something asks for it, so no other fight rolls different dice. A hit on a duplicate isn't a miss.
 - **A new roll of one d20** (`alone` in `rollDoubted`), whatever Advantage or Disadvantage the first roll had.
+- **A failed save rolled again** (`retries` in `rollSavingThrow`, `reroll` in its result). It goes by what the save is against, so the saves against Counterspell, Compulsion and what keeps creatures out of a zone now say that they are against a spell. The witches' charms see that too.
 - **Two marks**, `snowing` and `backfired`. `snowing` is in the list in `src/services/lifetimes.ts` of marks that don't end with Concentration.
 - **`features_used` has `attack-rolled`** once a creature has made an attack roll on its own turn.
 

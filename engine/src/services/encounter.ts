@@ -1951,6 +1951,7 @@ function run(
       return c.position ? zoneArea(e, ctx, aura as unknown as Zone) : null;
     },
     covered: (c, t) => coverBetween(e, ctx, c, t).degree === "total",
+    saving: () => savingFrom(),
     auraOf: (c) => paladinAuras().find(({ by }) => by === c)?.squares ?? null,
     fail: (why) => fail(why),
     sees: (c, t) => canSee(e, ctx, c, t),
@@ -3253,14 +3254,16 @@ function run(
       const plain = warded(x.id, c, encounterCombatant(e, c.id, ctx));
       subclasses.begins(x, way.spell, way.action);
       const target = subclasses.eases(x.id, way.spell.name, plain);
-      const save = rollSavingThrow(target, "con", way.dc, {
-        rng,
-        decide,
-        modes: resistsMagic(target, true)
-          ? [modeReason("advantage", message("reason.magic_resistance", { name: c.name }))]
-          : [],
-        why: way.spell.name,
-      });
+      const save = against({ by: x, what: "spell" }, () =>
+        rollSavingThrow(target, "con", way.dc, {
+          rng,
+          decide,
+          modes: resistsMagic(target, true)
+            ? [modeReason("advantage", message("reason.magic_resistance", { name: c.name }))]
+            : [],
+          why: way.spell.name,
+        }),
+      );
       spendLegendaryResistance(c, save);
       const told = { name: c.name, spell: way.spell.name, save: saveText(save) };
       notes.push(message(save.success ? "spell.goes_on" : "spell.countered", told));
@@ -3687,6 +3690,8 @@ function run(
       if (how.hit && attacker.id && target.id) subclasses.ink.hit(attacker.id, target.id);
     },
     undoes: witch.undoes,
+    retries: (roller: Combatant, failed: Parameters<NonNullable<Decide["retries"]>>[1]) =>
+      subclasses.night.retries(roller.id, failed),
     rescues: witch.rescues,
     saved: (roller: Combatant, success: boolean, against: readonly string[]) => {
       witch.saved(roller, success);
@@ -10324,11 +10329,9 @@ function run(
         continue;
       const dc = z.save?.dc ?? 10;
       const view = subclasses.eases(z.by, z.label, encounterCombatant(e, c.id, ctx));
-      const save = rollSavingThrow(view, "cha", dc, {
-        rng,
-        decide,
-        why: z.label,
-      });
+      const save = against(spellSource(z.by, z.label), () =>
+        rollSavingThrow(view, "cha", dc, { rng, decide, why: z.label }),
+      );
       spendLegendaryResistance(c, save);
       notes.push(
         message("effect.repeat_save", { name: c.name, label: z.label, save: saveText(save) }),
@@ -11338,9 +11341,9 @@ function run(
           if (!damage || ctx.trial) return;
           const melee = spell.mechanics?.attack === "melee";
           // What a spell has conjured strikes from where it is, not from its caster.
-          const feet = force
-            ? null
-            : (spellTargetRange(spell, options.slot_level ?? spell.level) ?? 5);
+          const view = encounterCombatant(e, c.id, ctx);
+          const far = spellTargetRange(spell, view.level, reachesFar(view, spell)) ?? 5;
+          const feet = force ? null : far >= 10 ? far + spellRangeBonus(ctx, c, spell) : far;
           spellStrikes.push(() => subclasses.night.missed(c, t, { melee, feet, damage }));
         },
         landed: (index) => {
@@ -18580,11 +18583,9 @@ function run(
       const view = by
         ? guarded(by, c, encounterCombatant(e, c.id, ctx))
         : encounterCombatant(e, c.id, ctx);
-      const save = rollSavingThrow(view, "wis", mark.dc ?? 10, {
-        rng,
-        decide,
-        against: ["charmed"],
-      });
+      const save = against(spellSource(mark.by, mark.label), () =>
+        rollSavingThrow(view, "wis", mark.dc ?? 10, { rng, decide, against: ["charmed"] }),
+      );
       result = save;
       notes.push(
         message("spell.compulsion_save", {

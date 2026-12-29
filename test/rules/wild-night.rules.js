@@ -1,4 +1,4 @@
-// The Wild Night Domain, Allen's own Cleric subclass, from the draft in the outline as saved on 29
+// The Wild Night Domain, Allen's own Cleric subclass, from the draft in the outline as revised on 29
 // December 2026. Every feature is tested, also where it must not work.
 
 import { test } from 'node:test';
@@ -13,6 +13,7 @@ import { hero } from './heroes.js';
 
 const cleric = (level) => hero('cleric', level, { wanted: ['wild-night-domain', 'stealth', 'sacred-flame'], name: `night-${level}` });
 const friend = hero('fighter', 5, { name: 'night-friend', wanted: ['defense', 'champion'] });
+content.characters.set('night-blaster', caster('Blaster', 'warlock', 5, ['eldritch-blast']));
 content.characters.set('night-burner', caster('Burner', 'sorcerer', 9, ['fire-bolt', 'shocking-grasp', 'hold-person']));
 
 const MASK = "use The Fox's Mask (";
@@ -183,17 +184,35 @@ test('Resistance counts, and none of the other effects of the attack come with i
   assert.equal(lost(brittle, broken, 'skeleton'), 30);
 });
 
-test('a melee spell attack backfires too, a ranged attack does not before level 17', () => {
+test('any attack roll can backfire: spells and ranged attacks too, and only a melee attack ends Prone', () => {
   const me = cleric(3);
   const grasp = night(3, ['ME C5'], ['night-burner D5'], { turn: 'night-burner' });
   const done = take(grasp, `spell:shocking-grasp:${me}`, { dice: [...MISS, [20, 1], [8, 3], [8, 4]], answers: GROUND });
   assert.equal(lost(grasp, done, 'night-burner'), 7);
   assert.ok(has(done.state, 'night-burner', 'prone'));
-  const far = night(3, ['ME C5'], ['night-burner H5', 'bandit H6'], { turn: 'night-burner' });
-  assert.equal(asks(take(far, `spell:fire-bolt:${me}`, { dice: MISS }), MASK).length, 0);
+  const far = night(3, ['ME C5'], ['night-burner H5', 'bandit J6'], { turn: 'night-burner' });
+  const own = take(far, `spell:fire-bolt:${me}`, { dice: [...MISS, [20, 1], [10, 3], [10, 4]], answers: GROUND });
+  assert.equal(lost(far, own, 'night-burner'), 7);
+  assert.ok(!has(own.state, 'night-burner', 'prone'));
+  const other = take(far, `spell:fire-bolt:${me}`, { dice: [...MISS, [20, 1], [10, 3], [10, 4]], answers: { [BACK]: 'friend:bandit', [MASK]: 'use' } });
+  assert.equal(lost(far, other, 'bandit'), 7);
   const thrown = night(3, ['ME C5'], ['ogre G5', 'bandit J6'], { turn: 'ogre' });
   const javelin = legalOptions(thrown).find(({ kind, id }) => kind === 'attack' && id.includes('Javelin'));
-  assert.equal(asks(take(thrown, javelin, { dice: MISS }), MASK).length, 0);
+  const back = take(thrown, javelin, { dice: [...MISS, ...FAILS], answers: GROUND });
+  assert.ok(lost(thrown, back, 'ogre') > 0);
+  assert.ok(!has(back.state, 'ogre', 'prone'));
+});
+
+test('each ray of a spell is an attack of its own', () => {
+  const me = cleric(3);
+  const before = night(3, ['ME C5'], ['night-blaster H5'], { turn: 'night-blaster' });
+  const rays = legalOptions(before).find(({ id }) => id.startsWith('spell:eldritch-blast'));
+  // Both rays miss. The blaster makes the first save and fails the second.
+  const done = take(before, rays, { dice: [[20, 2], [20, 2], [20, 20], [20, 1], [10, 6]], answers: GROUND });
+  assert.deepEqual(only(done.events, 'attack').map(({ hit }) => hit), [false, false]);
+  assert.deepEqual(only(done.events, 'save').map(({ success }) => success), [true, false]);
+  assert.ok(lost(before, done, 'night-blaster') > 0);
+  assert.equal(marks(done.state, 'backfired').length, 1);
 });
 
 // --- Nearly Had Me -------------------------------------------------------------------------------
@@ -251,6 +270,69 @@ test('Nearly Had Me works on a spell\'s attack roll', () => {
   assert.equal(lost(before, done, me), 0);
 });
 
+/** An enemy's Hold Person at `who`, with this d20 first. */
+const held = (level, sides, who, first, { answers = { [NEARLY]: 'use' }, again = [], ...setup } = {}) => {
+  const before = night(level, sides, ['night-burner G5'], { turn: 'night-burner', mask: false, ...setup });
+  return { before, ...take(before, `spell:hold-person:${who}`, { dice: [[20, first], ...again], answers }) };
+};
+
+test('Nearly Had Me: a failed save against an enemy\'s spell is made again, with one new d20', () => {
+  const me = cleric(6);
+  const done = held(6, ['ME C5'], me, 1, { again: [[20, 20]], mask: true });
+  assert.ok(!has(done.state, me, 'paralyzed'));
+  assert.equal(get(done.state, me).used.reaction, true);
+  assert.equal(left(done.before, me, 'nearly-had-me') - left(done.state, me, 'nearly-had-me'), 1);
+  assert.equal(asks(done, MASK).length, 0, 'the spell doesn\'t backfire');
+  assert.match(readableLog([...done.before.opening, ...done.events]), /Nearly Had Me makes it roll again, 1 then 20/);
+  assert.ok(has(held(6, ['ME C5'], me, 2, { again: [[20, 1]] }).state, me, 'paralyzed'), 'the new roll counts');
+  assert.ok(has(held(6, ['ME C5'], me, 1, { answers: {} }).state, me, 'paralyzed'));
+  assert.equal(asks(held(6, ['ME C5'], me, 20), NEARLY).length, 0, 'not after a success');
+  assert.equal(asks(held(5, ['ME C5'], cleric(5), 1), NEARLY).length, 0, 'from level 6');
+});
+
+test('Nearly Had Me: an ally\'s save too, within 30 feet and in sight', () => {
+  const asked = (at, setup) => asks(held(6, [`ME ${at}`, `${friend} J5`], friend, 1, setup), NEARLY).length;
+  assert.equal(asked('D5'), 1);
+  assert.equal(asked('C5'), 0, '35 feet');
+  const blind = { change: (copy, _, me) => { copy.characters[me].state.conditions = ['blinded']; } };
+  assert.equal(asked('D5', blind), 0);
+  assert.equal(asked('D5', { change: (_, find) => { find(cleric(6)).used.reaction = true; } }), 0);
+});
+
+test('Nearly Had Me: not for a save against something that isn\'t a spell, or against a friend\'s spell', () => {
+  const me = cleric(6);
+  const ghoul = night(6, ['ME C5'], ['ghoul D5'], { turn: 'ghoul', mask: false });
+  const claw = take(ghoul, `attack:Claw:${me}`, { dice: [[20, 19], [4, 1], [4, 1], [20, 1]] });
+  assert.equal(only(claw.events, 'save').length, 1);
+  assert.equal(asks(claw, 'Nearly Had Me').length, 1, 'only for the hit');
+  const own = night(6, ['ME C5', 'night-burner G5'], ['ogre N5'], { turn: 'night-burner', mask: false });
+  const cast = legalOptions(own).find(({ id }) => id === `spell:hold-person:${me}`);
+  if (cast) assert.equal(asks(take(own, cast, { dice: [[20, 1]] }), NEARLY).length, 0);
+});
+
+test('Nearly Had Me: the save against an enemy\'s Counterspell', () => {
+  const me = cleric(6);
+  const before = night(6, ['ME C5'], ['mage9 H5'], { mask: false });
+  const done = take(before, 'spell:guiding-bolt:mage9', { dice: [[20, 1], [20, 20]], answers: { Counterspell: 'use', [NEARLY]: 'use' } });
+  assert.equal(only(done.events, 'save')[0].success, true);
+  assert.equal(left(before, me, 'nearly-had-me') - left(done.state, me, 'nearly-had-me'), 1);
+});
+
+test('Nearly Had Me: a save at the end of a later turn is against the spell as well', () => {
+  const me = cleric(6);
+  const { state } = held(6, [`ME D5`, `${friend} J5`], friend, 1, { answers: {} });
+  assert.ok(has(state, friend, 'paralyzed'));
+  let now = state;
+  let asked = 0;
+  for (let i = 0; i < 3 && !asked; i++) {
+    const done = take(now, 'end-turn', { dice: [[20, 1]] });
+    asked = asks(done, NEARLY).length;
+    now = done.state;
+  }
+  assert.equal(asked, 1);
+  assert.equal(get(now, me).used.reaction, false, 'it said no');
+});
+
 // --- First Snow ----------------------------------------------------------------------------------
 
 test('First Snow comes with the mask, once per Long Rest, or for a slot of level 7 or higher', () => {
@@ -303,18 +385,19 @@ test('The whole hunt: every ally in the snow is protected', () => {
   assert.equal(swing(false), 0);
 });
 
-test('Wild shots: a ranged miss backfires Into a Friend in the snow, and never Into the Ground', () => {
+test('Nobody is safe: in the snow two attacks can backfire before its next turn, and not three', () => {
   const me = cleric(17);
-  const before = night(17, ['ME C5'], ['night-burner H5', 'bandit J6'], { turn: 'night-burner', snow: true });
-  const done = take(before, `spell:fire-bolt:${me}`, { dice: [[20, 2], [20, 2], [20, 1], [10, 3], [10, 4]], answers: { [BACK]: 'friend:bandit', [MASK]: 'use' } });
-  assert.equal(lost(before, done, 'bandit'), 7);
-  assert.ok(!asks(done, BACK)[0].includes('ground'));
-  const alone = night(17, ['ME C5'], ['night-burner H5'], { turn: 'night-burner', snow: true });
-  assert.equal(asks(take(alone, `spell:fire-bolt:${me}`, { dice: [[20, 2], [20, 2]] }), MASK).length, 0, 'with nobody else to hit');
-  const dry = night(17, ['ME C5'], ['night-burner H5', 'bandit J6'], { turn: 'night-burner' });
-  assert.equal(asks(take(dry, `spell:fire-bolt:${me}`, { dice: MISS }), MASK).length, 0, 'without the snow');
-  const outside = night(17, ['ME C5'], ['night-burner H5', 'bandit R5'], { turn: 'night-burner', snow: true });
-  assert.equal(asks(take(outside, `spell:fire-bolt:${me}`, { dice: [[20, 2], [20, 2]] }), MASK).length, 0, 'the bandit is out of the snow');
+  const asked = (snow) => {
+    const start = night(17, ['ME C5'], ['ogre D5', 'bandit C4', 'guard B5'], { turn: 'ogre', snow });
+    let state = start;
+    return [CLUB(me), `attack:Scimitar:${me}`, `attack:Spear:${me}`].map((swing) => {
+      const done = take(state, swing, { dice: [[20, 2], [20, 2], [20, 1], [20, 1]], answers: GROUND });
+      state = take(done.state, 'end-turn').state;
+      return asks(done, MASK).length;
+    });
+  };
+  assert.deepEqual(asked(true), [1, 1, 0]);
+  assert.deepEqual(asked(false), [1, 0, 0]);
 });
 
 test('the snow stops with the mask', () => {

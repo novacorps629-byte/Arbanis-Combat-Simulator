@@ -337,6 +337,8 @@ export interface DecisionAbout {
   readonly total?: number;
   readonly amount?: number;
   readonly die?: boolean;
+  /** The d20 of a save that failed (Nearly Had Me; our addition). */
+  readonly rolled?: number;
   /** The spell being cast and its level, when the one who reacts may know them (our addition). */
   readonly spell?: string;
   readonly level?: number;
@@ -516,6 +518,17 @@ export type Decide = ((decision: Decision) => boolean) & {
   ) => void;
   /** A save that succeeds is made to fail, or is rolled again (Witch's Ladder). */
   readonly undoes?: (roller: Combatant, total: number, dc: number) => "fail" | "reroll" | null;
+  /** A save that fails is made again with one new d20: who has it so (Nearly Had Me; our addition). */
+  readonly retries?: (
+    roller: Combatant,
+    failed: {
+      total: number;
+      rolled: number;
+      why?: string;
+      against: readonly string[];
+      deals?: number;
+    },
+  ) => { by: string; feature: string } | null;
   /** A save that fails is made to succeed (Wishbone). */
   readonly rescues?: (roller: Combatant, total: number, dc: number) => boolean;
   /** How a save came out in the end, and the conditions it was to avoid or end. */
@@ -2010,6 +2023,8 @@ export interface SaveResult {
   readonly rewritten?: boolean;
   /** The d20 rolled again with Heroic Inspiration: the die it replaced, and the new one. */
   readonly heroic?: { readonly from: number; readonly again: number };
+  /** Someone else had it rolled again with one new d20 (Nearly Had Me; our addition). */
+  readonly reroll?: HitReroll;
   /** Dark One's Own Luck (SRD p. 76; P26): 1d10 added to the saving throw. */
   readonly dark_ones_own_luck?: number;
   /** Countercharm (SRD p. 33; P26): the failed save was rerolled with Advantage. */
@@ -2259,6 +2274,17 @@ export function rollSavingThrow(
     ({ roll, total } = now);
     dice.push(now.again);
   }
+  // Nearly Had Me (the Wild Night Domain; our addition): "roll one new d20, ignoring Advantage and
+  // Disadvantage, and add the same modifiers as before. The new roll must be used."
+  const failed = { total, rolled: roll.d20, why, against, deals };
+  const retried = total < dc && !undone ? (decide.retries?.(combatant, failed) ?? null) : null;
+  let remade: HitReroll | null = null;
+  if (retried) {
+    remade = rollDoubted({ ...retried, alone: true }, roll, total, rng);
+    total += remade.d20 - roll.d20;
+    roll = { ...roll, d20: remade.d20 };
+    dice.push(remade.again);
+  }
   const fails = total < dc || undone;
   const legendary = fails && resist(total);
   // Ring of Evasion (our addition): "When you fail a Dexterity saving throw while wearing the ring,
@@ -2308,6 +2334,7 @@ export function rollSavingThrow(
     reason_messages: resolved.reason_messages,
     inspiration,
     ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
+    ...(remade ? { reroll: remade } : {}),
   };
   return noted(saved, dice);
 }

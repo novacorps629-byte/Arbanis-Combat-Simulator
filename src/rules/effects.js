@@ -872,7 +872,10 @@ function debtPart(state, c) {
     },
   };
 }
-/** The mask of a Cleric of the Wild Night: its save DC, whether the snow would come with it, and what is left of Channel Divinity. */
+/**
+ * The mask of a Cleric of the Wild Night: its save DC, whether the snow would come with it,
+ * how many attacks can still backfire, and what is left of Channel Divinity.
+ */
 function nightPart(state, c) {
   const { rules } = viewOf(state, c.id);
   if (!rules.includes('foxs_mask')) return {};
@@ -881,6 +884,9 @@ function nightPart(state, c) {
     night: {
       dc: spellcasting.find(({ list }) => list === 'cleric').save_dc,
       snow: (poolOf(state, c, 'cleric:first-snow')?.left ?? 0) > 0,
+      // How many more attacks can backfire before its next turn.
+      spare: (state.encounter.marks.some(({ kind, by }) => kind === 'snowing' && by === c.id) ? 2 : 1)
+        - state.encounter.marks.filter(({ kind, by }) => kind === 'backfired' && by === c.id).length,
       left: poolOf(state, c, 'cleric:channel-divinity')?.left ?? 0,
     },
   };

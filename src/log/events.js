@@ -170,6 +170,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         dice: rolled,
         mode: result.roll.mode === 'normal' ? undefined : result.roll.mode,
         why: result.reasons.length ? result.reasons : undefined,
+        reroll: result.reroll && { cause: result.reroll.feature, from: result.reroll.from, again: result.reroll.again },
         heroic: result.heroic,
         d20: made ? result.roll.d20 : undefined,
         replaced: result.roll.replaced,

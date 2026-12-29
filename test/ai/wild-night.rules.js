@@ -6,12 +6,14 @@ import { hero } from '../rules/heroes.js';
 import { content, withDice } from '../rules/arena.js';
 import { decide } from '../../src/ai/decide.js';
 import { applyOption, legalOptions } from '../../src/rules/fight.js';
+import { caster } from '../rules/casters.js';
 import { duel } from '../rules/duel.js';
 import { playOut, scene } from './tactics.js';
 
 const steady = { aggression: 0.6, cunning: 0.6, spending: 0.6 };
 const cleric = (level) => hero('cleric', level, { wanted: ['wild-night-domain', 'sacred-flame'], name: `ai-night-${level}` });
 const friend = hero('fighter', 5, { name: 'ai-night-friend', wanted: ['defense', 'champion', 'greatsword'] });
+content.characters.set('ai-night-holder', caster('Holder', 'sorcerer', 9, ['hold-person', 'fire-bolt']));
 const choosing = (state) => decide(state, new Map(content.profiles));
 
 /** What it answers to each question of a feature after an option was taken. */
@@ -77,4 +79,19 @@ test('The Youngest Leads is for a fighter who could not get to anybody', () => {
   const lead = (at) => answers(night(5, ['ME A5', `${friend} B5`], [`ogre ${at}`], { mask: false, map: 'open-field-20x12' }), PULL).given;
   assert.ok(picked(lead('N5'), `use:${friend}`) || picked(lead('N5'), 'go:'));
   assert.equal(picked(lead('E5'), 'go:'), undefined);
+});
+
+test('Nearly Had Me saves a friend from Hold Person', () => {
+  const failing = (d20) => answers(night(6, ['ME C5', `${friend} D4`], ['ai-night-holder H5'], { turn: 'ai-night-holder', mask: false }), `spell:hold-person:${friend}`, [[20, d20]]).given['Nearly Had Me'];
+  assert.equal(failing(3), 'use:yes');
+  // A 20 saves without it.
+  assert.equal(failing(20), undefined);
+});
+
+test('in the snow it doesn\'t wait for a worse blow, because two can backfire', () => {
+  const swing = (snow) => answers(night(17, ['ME C5', `${friend} D4`], ['bandit C4', 'ogre D5'], { turn: 'bandit', change: (copy) => {
+    if (snow) copy.encounter.marks.push({ kind: 'snowing', label: 'First Snow', by: cleric(17), on: cleric(17), ends: null, damage: null });
+  } }), `attack:Scimitar:${cleric(17)}`, [[20, 2], [20, 2]]).given["The Fox's Mask"];
+  assert.equal(swing(true), 'use:yes');
+  assert.equal(swing(false), 'decline');
 });

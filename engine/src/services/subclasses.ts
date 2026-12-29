@@ -13,6 +13,7 @@ import type { GridPoint } from "../rules/areas";
 import {
   type AttackResult,
   type Decision,
+  type DecisionAbout,
   decision,
   type ModeReason,
   modeReason,
@@ -44,6 +45,9 @@ import { wildMagic } from "./wild-magic";
 type C = EncounterCombatant;
 type Sheet = ReturnType<typeof computePlaySheet>;
 type Option = { id: string; label: string };
+
+/** What else is known when a feature is asked about. */
+export type AskedAbout = Omit<DecisionAbout, "moment" | "by" | "target" | "feature">;
 
 export interface SubclassTools
   extends HighestTools,
@@ -206,9 +210,9 @@ export function subclassFeatures(tools: SubclassTools) {
     on: C | null,
     wise: boolean,
     options?: readonly Option[],
-    moment: "attack_hits" | "initiative_declared" = "attack_hits",
+    moment: "attack_hits" | "initiative_declared" | "save_rolled" = "attack_hits",
     /** What the rest of the attack should do, the sides of a die that would come on top, and for whom it is best. */
-    known: { expects?: number; amount?: number; aims?: readonly string[] } = {},
+    known: AskedAbout = {},
   ): string | null =>
     tools.pick(
       decision(

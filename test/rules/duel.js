@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import * as engine from '../../engine/dist/index.js';
 import { applyOption, legalOptions, viewOf } from '../../src/rules/fight.js';
-import { changed, content, fight, withDice } from './arena.js';
+import { answersTo, changed, content, fight, optionCalled, withDice } from './arena.js';
 
 export const hp = (state, id) => viewOf(state, id).hp;
 export const has = (state, id, condition) => viewOf(state, id).conditions.includes(condition);
@@ -44,15 +44,16 @@ export function duel(leftSide, rightSide, { round = 2, turn, change = () => {}, 
  * is declined. `asked` is every question there was.
  */
 export function take(state, wanted, { dice = [], answers = {}, change = {} } = {}) {
-  const all = typeof wanted === 'string' ? legalOptions(state) : [];
-  const option = typeof wanted === 'string' ? all.find(({ id }) => id === wanted) ?? all.find(({ id }) => id.startsWith(wanted)) : wanted;
+  const known = typeof wanted === 'string' ? optionCalled(state, wanted) : wanted;
+  const all = known ? [] : legalOptions(state);
+  const option = known ?? all.find(({ id }) => id.startsWith(wanted));
   assert.ok(option, `${wanted} isn't among: ${all.filter(({ kind }) => kind !== 'move').map(({ id }) => id).join(', ')}`);
   let done = applyOption(dice.length ? withDice(state, ...dice) : state, { ...option, action: { ...option.action, ...change } });
   const events = [...done.events];
   const asked = [];
   for (let i = 0; i < 50; i++) {
-    const ways = legalOptions(done.state);
-    if (!['choice', 'reaction'].includes(ways[0]?.kind)) break;
+    const ways = answersTo(done.state);
+    if (!ways.length) break;
     const text = ways.map(({ id, label }) => `${id} ${label}`).join('\n');
     asked.push(text);
     const [, pick] = Object.entries(answers).find(([about]) => text.includes(about)) ?? [];

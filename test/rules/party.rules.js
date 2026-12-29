@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import * as engine from '../../engine/dist/index.js';
 import { applyOption, context, legalOptions, observe, viewOf, whyNot } from '../../src/rules/fight.js';
 import { readableLog, tellEach } from '../../src/log/readable.js';
-import { attack, calmly, changed, content, endTurn, fight, onTurnOf, strike, withDice } from './arena.js';
+import { attack, calmly, changed, content, endTurn, fight, onTurnOf, optionCalled, strike, withDice } from './arena.js';
 import { character } from '../engine-trial/fight.js';
 
 const only = (events, type) => events.filter((event) => event.type === type);
@@ -43,7 +43,7 @@ const later = (state, who, change = () => {}) =>
     change(copy, get);
   });
 function option(state, id) {
-  const found = legalOptions(state).find((o) => o.id === id);
+  const found = optionCalled(state, id);
   if (!found) throw new Error(`${id} isn't an option. There are: ${ids(state).filter((x) => !x.startsWith('move')).join(', ')}`);
   return found;
 }

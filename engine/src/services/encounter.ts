@@ -1946,6 +1946,11 @@ function run(
     },
     startAttacking: (c) => startAttacking(c),
     walks: (c) => speedOf(ctx, c, e),
+    emanation: (c, size) => {
+      const aura = { area: { shape: "emanation", size, width: 5 }, point: null, by: c.id };
+      return c.position ? zoneArea(e, ctx, aura as unknown as Zone) : null;
+    },
+    covered: (c, t) => coverBetween(e, ctx, c, t).degree === "total",
     auraOf: (c) => paladinAuras().find(({ by }) => by === c)?.squares ?? null,
     fail: (why) => fail(why),
     sees: (c, t) => canSee(e, ctx, c, t),
@@ -3652,7 +3657,9 @@ function run(
       }
       return { by: x.id, feature: found.name };
     }
-    return null;
+    // Nearly Had Me (the Wild Night Domain; our addition).
+    const t = kind === "attack" ? e.combatants.find((x) => x.id === hits?.id) : undefined;
+    return t ? subclasses.night.again(c, t) : null;
   };
   /** Rally the Corps (P38): someone who sees `roller`, an ally, miss lets it roll again. */
   const rallies = (roller: Combatant): { by: string; feature: string } | null => {
@@ -3676,6 +3683,7 @@ function run(
     dooms: witch.dooms,
     attacked: (attacker: Combatant, target: Combatant, how: { hit: boolean; melee: boolean }) => {
       witch.attacked(attacker, target, how);
+      subclasses.night.rolled(attacker.id);
       if (how.hit && attacker.id && target.id) subclasses.ink.hit(attacker.id, target.id);
     },
     undoes: witch.undoes,
@@ -9023,6 +9031,8 @@ function run(
     let flown = false;
     const was = striking;
     striking = true;
+    /** What a hit would have dealt, once it has missed (The Fox's Mask). */
+    let would: (() => readonly DamageInstance[]) | null = null;
     let hit: AttackResult;
     try {
       // The attacker's conditions caused by this target (Grappled by it), from the effects.
@@ -9051,6 +9061,9 @@ function run(
           ...larger,
         ],
         decoy: () => duplicateHit(c, t),
+        missed: (damage) => {
+          would = damage;
+        },
         forgo_advantage: strikes.forgo_advantage,
         bonus: (sundered ? 5 : 0) + versus,
         foe,
@@ -9364,6 +9377,10 @@ function run(
     if (root && line) applyMastery(c, t, attacker, { ...line, mastery: root }, hit, true);
     if (hit.hit) applyStrikes(c, t, attacker, options);
     own.done(hit);
+    if (would && !ctx.trial) {
+      const feet = melee ? (line?.reach ?? 5) : (line?.range?.long ?? line?.range?.normal ?? 5);
+      subclasses.night.missed(c, t, { melee, feet, damage: would });
+    }
     return hit;
   };
   /** Whether `t` is marked by the Hunter's Mark of `c`. */
@@ -11315,7 +11332,17 @@ function run(
           return { ...own, rolled: (attack) => spellStrikes.push(() => own.done(attack)) };
         },
         redirect,
-        missed: (index) => study(c, targets[index] as EncounterCombatant),
+        missed: (index, damage) => {
+          const t = targets[index] as EncounterCombatant;
+          study(c, t);
+          if (!damage || ctx.trial) return;
+          const melee = spell.mechanics?.attack === "melee";
+          // What a spell has conjured strikes from where it is, not from its caster.
+          const feet = force
+            ? null
+            : (spellTargetRange(spell, options.slot_level ?? spell.level) ?? 5);
+          spellStrikes.push(() => subclasses.night.missed(c, t, { melee, feet, damage }));
+        },
         landed: (index) => {
           const t = targets[index] as EncounterCombatant;
           t.hit_by = [...(t.hit_by ?? []), c.id];

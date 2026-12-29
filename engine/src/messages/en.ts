@@ -1015,6 +1015,7 @@ export const MESSAGES_EN = {
   "reason.reaction": "{name}'s {feature}",
   "reason.balanced": "A normal roll: {why}",
   "reason.lasting": "{label} on {name}",
+  "reason.larger": "{name} is larger than {than}",
   // The effects that many spells share (our additions).
   "decision.counterspell": "{name}: cast {feature} on {what} that {caster} is casting?",
   "reaction.counterspell": "{name} casts {spell} at {caster}'s spell.",

@@ -1,0 +1,80 @@
+// The tactics of the Wild Night Domain, Allen's own Cleric subclass.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { hero } from '../rules/heroes.js';
+import { content, withDice } from '../rules/arena.js';
+import { decide } from '../../src/ai/decide.js';
+import { applyOption, legalOptions } from '../../src/rules/fight.js';
+import { duel } from '../rules/duel.js';
+import { playOut, scene } from './tactics.js';
+
+const steady = { aggression: 0.6, cunning: 0.6, spending: 0.6 };
+const cleric = (level) => hero('cleric', level, { wanted: ['wild-night-domain', 'sacred-flame'], name: `ai-night-${level}` });
+const friend = hero('fighter', 5, { name: 'ai-night-friend', wanted: ['defense', 'champion', 'greatsword'] });
+const choosing = (state) => decide(state, new Map(content.profiles));
+
+/** What it answers to each question of a feature after an option was taken. */
+function answers(before, id, dice = []) {
+  const option = legalOptions(before).find((x) => x.id.startsWith(id));
+  assert.ok(option, id);
+  let { state } = applyOption(dice.length ? withDice(before, ...dice) : before, option);
+  const given = {};
+  for (let i = 0; i < 20 && ['choice', 'reaction'].includes(legalOptions(state)[0]?.kind); i++) {
+    const { feature } = state.encounter.pending.about ?? state.encounter.pending;
+    const way = choosing(state);
+    given[feature ?? way.label] = way.id;
+    ({ state } = applyOption(state, way));
+  }
+  return { given, state };
+}
+const picked = (given, text) => Object.values(given).find((id) => id?.includes(text));
+const night = (level, left, right, { mask = true, change = () => {}, ...setup } = {}) =>
+  duel(left.map((x) => x.replace('ME', cleric(level))), right, { ...setup, change: (copy, find) => {
+    if (mask) copy.characters[cleric(level)].state.active = ['cleric:the-foxs-mask'];
+    change(copy, find);
+  } });
+const PULL = 'feature:cleric:the-foxs-mask';
+const MISS = [[20, 2], [20, 1], [20, 1]];
+
+test('it pulls down the mask when enemies are near, and not for one far away', () => {
+  const pulls = (foes) => {
+    const ids = [];
+    playOut(scene([`${cleric(5)} C5`, `${friend} D5`], foes, { profiles: [steady, steady], seed: 1 }), (_, { who, id }) => { if (who === cleric(5)) ids.push(id); });
+    return ids.some((id) => id.startsWith(PULL));
+  };
+  assert.ok(pulls(['ogre G5', 'ogre G7', 'ogre G3']));
+  const far = night(5, ['ME A1'], ['ogre S11'], { mask: false, map: 'open-field-20x12' });
+  assert.ok(!choosing(far).id.startsWith(PULL));
+});
+
+test('a blow that backfires goes to whoever it would drop, and else to the ground', () => {
+  const nothing = { damage: 0, acAbove: null, acAtMost: null, whole: 0, bloodiedAt: null, dealt: 0, deals: {}, spells: false, shrugs: [], stops: [], takes: [], saves: {} };
+  const swing = (seen) => answers(night(5, ['ME C5', `${friend} D4`], ['ogre D5', 'ogre F5'], { turn: 'ogre-1', change: (copy) => {
+    for (const known of Object.values(copy.learnt)) known['ogre-2'] = { ...nothing, ...seen };
+  } }), `attack:Greatclub:${cleric(5)}`, MISS).given;
+  assert.equal(picked(swing({}), 'ground'), 'use:ground');
+  assert.equal(picked(swing({ damage: 58, whole: 30, bloodiedAt: 30 }), 'friend:'), 'use:friend:ogre-2');
+});
+
+test('it takes the snow while it is free, and keeps its highest slots', () => {
+  const before = (spent) => night(17, ['ME C5'], ['ogre G5'], { mask: false, change: (copy) => {
+    if (spent) copy.characters[cleric(17)].state.uses_spent = { 'cleric:first-snow': 1 };
+  } });
+  assert.equal(answers(before(false), PULL).given['First Snow'], 'use:snow');
+  assert.equal(answers(before(true), PULL).given['First Snow'], 'decline');
+});
+
+test('Nearly Had Me is for a hit that would drop somebody, not for a scratch', () => {
+  const hit = (hp, foe, strike) => answers(night(6, ['ME C5', `${friend} D4`], [`${foe} D5`], { turn: foe, mask: false, change: (copy) => {
+    copy.characters[friend].state.hp.current = hp;
+  } }), `${strike}:${friend}`, [[20, 19]]).given['Nearly Had Me'];
+  assert.equal(hit(6, 'ogre', 'attack:Greatclub'), 'use:yes');
+  assert.equal(hit(44, 'bandit', 'attack:Scimitar'), 'decline');
+});
+
+test('The Youngest Leads is for a fighter who could not get to anybody', () => {
+  const lead = (at) => answers(night(5, ['ME A5', `${friend} B5`], [`ogre ${at}`], { mask: false, map: 'open-field-20x12' }), PULL).given;
+  assert.ok(picked(lead('N5'), `use:${friend}`) || picked(lead('N5'), 'go:'));
+  assert.equal(picked(lead('E5'), 'go:'), undefined);
+});

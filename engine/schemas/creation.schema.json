@@ -1370,6 +1370,9 @@
               "no_debt_outrun",
               "goats_iron_service",
               "unpaid_debts",
+              "foxs_mask",
+              "nearly_had_me",
+              "first_snow",
               "planted_verse",
               "lifted_lines",
               "earworm",
@@ -1554,7 +1557,8 @@
                   "end_duplicity",
                   "command_beast",
                   "beast_strikes",
-                  "the_reckoning"
+                  "the_reckoning",
+                  "the_foxs_mask"
                 ]
               },
               "activates": {

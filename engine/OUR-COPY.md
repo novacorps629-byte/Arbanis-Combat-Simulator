@@ -1258,3 +1258,13 @@ The tests are in `test/rules/inked-debt.rules.js` and `test/ai/inked-debt.rules.
 - New: the mark `listens`, and `verse`, `released` and `lifted` on a combatant. `schemas/`: regenerated.
 
 The tests are in `test/rules/college-of-the-cant.rules.js` and `test/ai/college-of-the-cant.rules.js`, outside the engine.
+
+## The Wild Night Domain, a Cleric subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-wild-night.ts`** (new) has the subclass: the mask, what backfires, the first move, the new d20 and the snow. `subclasses.ts` passes it on as `night`, and `src/models/content.ts` has its rule names.
+- **An attack that misses can say what it would have dealt** (`missed` in `src/rules/combatant.ts` and `src/rules/casting.ts`). The damage is only rolled when something asks for it, so no other fight rolls different dice. A hit on a duplicate isn't a miss.
+- **A new roll of one d20** (`alone` in `rollDoubted`), whatever Advantage or Disadvantage the first roll had.
+- **Two marks**, `snowing` and `backfired`. `snowing` is in the list in `src/services/lifetimes.ts` of marks that don't end with Concentration.
+- **`features_used` has `attack-rolled`** once a creature has made an attack roll on its own turn.
+
+The tests are in `test/rules/wild-night.rules.js` and `test/ai/wild-night.rules.js`, outside the engine.

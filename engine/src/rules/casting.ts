@@ -36,8 +36,8 @@ import {
   rerollHit,
   rerollInspired,
   resistsMagic,
-  rollAgain,
   rollD20,
+  rollDoubted,
   rollLowAgain,
   rollSavingThrow,
   type SaveResult,
@@ -141,8 +141,11 @@ export interface CastOptions {
    * it leaps no further (Chromatic Orb; ours). Asked after a hit whose dice allow it.
    */
   leapFrom?: (target: number) => number | null;
-  /** Told of each attack roll that misses, before the next beam is rolled (Studied Attacks; ours). */
-  missed?: (target: number) => void;
+  /**
+   * Told of each attack roll that misses, before the next beam is rolled (Studied Attacks; ours).
+   * `damage` rolls what a hit would have dealt; `null` when a duplicate took the hit.
+   */
+  missed?: (target: number, damage: (() => readonly DamageInstance[]) | null) => void;
   /** Called with each attack roll that hits (Multiattack Defense). */
   landed?: (target: number) => void;
   /** Concentration already goes on for this spell (Spiritual Weapon's later attacks). */
@@ -739,10 +742,7 @@ export function castSpell(
         ? rerollHit(caster, target, { d20: roll.d20, total }, what, decide, rng)
         : null;
       const doubted = hit && !reroll ? (decide.again?.(caster, "attack", target) ?? null) : null;
-      if (doubted) {
-        const { again, from, ...now } = rollAgain(roll, total, rng);
-        reroll = { ...doubted, from, again, d20: now.roll.d20 };
-      }
+      if (doubted) reroll = rollDoubted(doubted, roll, total, rng);
       if (reroll) {
         total += reroll.d20 - roll.d20;
         roll = { ...roll, d20: reroll.d20 };
@@ -810,7 +810,10 @@ export function castSpell(
       const result = { ...names, attack_bonus: bonus, target_ac: target.armor_class, ...attack };
       rng.note?.({ kind: "attack", by: caster.id, target: target.id, dice, result });
       if (hit) landed?.(index);
-      else missed?.(index);
+      else {
+        const would = () => [...partsFor(beam === 0), ...(extraOnHit?.(index) ?? [])];
+        missed?.(index, decoy ? null : () => toInstances(rollDamage(would(), { rng }), caster));
+      }
       const more_on_hit: DamagePart[] = [
         ...(hit ? (extraOnHit?.(index) ?? []) : []),
         ...(hit ? (strike?.on_hit(total, critical_hit) ?? []) : []),

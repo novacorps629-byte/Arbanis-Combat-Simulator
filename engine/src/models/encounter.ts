@@ -848,6 +848,9 @@ export const SpellMarkSchema = z.object({
     "answers",
     // The Inked Debt: the next hit of `on` deals half damage (Iron).
     "ironed",
+    // The Wild Night Domain (ours): snow falls around `by`; an attack has backfired for `by`.
+    "snowing",
+    "backfired",
     // The College of the Cant: `by` hears what its carrier `on` hears (An Ear in Every Room).
     "listens",
   ]),

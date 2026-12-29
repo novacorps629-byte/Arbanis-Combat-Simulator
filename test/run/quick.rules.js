@@ -183,6 +183,7 @@ test('requests as people say them', () => {
     'a level 11 blood hawk monk against 2 ogres': ['1 monk 11 warrior-of-the-blood-hawk', '2 ogre'],
     'a level 11 inked debt barbarian against 2 ogres': ['1 barbarian 11 path-of-the-inked-debt', '2 ogre'],
     'a level 11 cant bard against 2 ogres': ['1 bard 11 college-of-the-cant', '2 ogre'],
+    'a level 11 wild night cleric against 2 ogres': ['1 cleric 11 wild-night-domain', '2 ogre'],
     'a wizard against a wolf': ['1 wizard 3', '1 wolf'],
   };
   for (const [said, wanted] of Object.entries(cases)) assert.deepEqual(sidesOf(said), wanted, said);

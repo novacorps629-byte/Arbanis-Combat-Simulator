@@ -38,6 +38,7 @@ import { sorcererSubclasses } from "./subclasses-sorcerers";
 import { type SpellwiseTools, spellwiseSubclass } from "./subclasses-spellwise";
 import { thirdSubclasses } from "./subclasses-third";
 import { wardingSubclasses } from "./subclasses-wards";
+import { type WildNightTools, wildNightSubclass } from "./subclasses-wild-night";
 import { wildMagic } from "./wild-magic";
 
 type C = EncounterCombatant;
@@ -49,7 +50,8 @@ export interface SubclassTools
     SpellwiseTools,
     InquisitorTools,
     InkedDebtTools,
-    CantTools {
+    CantTools,
+    WildNightTools {
   /** A Bardic Inspiration die that was added to a roll is gone. */
   usedInspiration(c: C, rolled: number | null | undefined): void;
   /** Everyone, from the creature whose turn it is. */
@@ -348,6 +350,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const hawk = bloodHawkSubclass(tools, kit);
   const ink = inkedDebtSubclass(tools, kit);
   const cant = cantSubclass(tools, kit);
+  const night = wildNightSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -738,6 +741,7 @@ export function subclassFeatures(tools: SubclassTools) {
       ...fifth.modes(c, t),
       ...duplicity.modes(c, t),
       ...hawk.modes(c, t),
+      ...night.modes(c),
     ];
     const add = (label: string) =>
       out.push(modeReason("advantage", message("reason.lasting", { name: t.name, label })));
@@ -783,6 +787,7 @@ export function subclassFeatures(tools: SubclassTools) {
     duplicity.settle();
     spellwise.settle();
     cant.settle();
+    night.settle();
     wild.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
@@ -857,6 +862,7 @@ export function subclassFeatures(tools: SubclassTools) {
     if (duplicity.feature(c, t, f, more) || spellwise.feature(c, t, f)) return;
     if (ink.feature(c, f)) return;
     if (cant.feature(c, t, f)) return;
+    if (night.feature(c, f)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -1085,6 +1091,7 @@ export function subclassFeatures(tools: SubclassTools) {
     hovers,
     ink,
     modes,
+    night,
     parries,
     rescues,
     settle,

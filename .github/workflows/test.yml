@@ -1,14 +1,33 @@
 name: Tests
 
-# TRIAL ONLY, never to be merged: the same checks as main, split over several Linux jobs on GitHub's computers.
+# While the repository is public, the checks run on GitHub's computers, which are free then, split over eight jobs.
+# While it is private, those minutes cost money, so the checks run on Allen's Windows PC (runner label "arbanis-pc").
+# If the PC is off, they wait in the queue there. GitHub gives up on them after 24 hours.
+# A run started by hand, from Actions > Tests > Run workflow, always uses GitHub's computers, so it uses minutes when private.
+#
+# Nothing here goes to the PC while the repository is public. That isn't enough on its own: a pull request brings its own
+# copy of this file, so a stranger could change it. Keep "Require approval for all external contributors" on in the
+# repository's Actions settings, or stop the runner on the PC, for as long as the repository is public.
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request replaces the older run.
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  engine:
+  # ---- On GitHub's computers: public repository, or started by hand ----
+
+  # Our copy of srd-rules-engine: its own tests.
+  github-engine:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -21,7 +40,9 @@ jobs:
         env:
           VITEST_MAX_WORKERS: 4
 
-  other:
+  # The quick tests, our content, and the P02 trial. All of them need the built engine.
+  github-other:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -35,13 +56,15 @@ jobs:
       - run: npm run test:content
       - run: npm run trial
 
-  rules:
+  # The rules tests take the longest, so each of six jobs runs a sixth of the files.
+  github-rules:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -49,5 +72,49 @@ jobs:
           node-version: 22
       - run: npm run engine:install
       - run: npm run engine:build
-      # The same files as "npm run test:rules", a sixth of them in each job.
-      - run: node --test --test-shard=${{ matrix.shard }}/6 "test/rules/*.rules.js" "test/log/*.rules.js" "test/ai/*.rules.js" "test/run/*.rules.js"
+      - run: npm run test:rules
+        env:
+          NODE_OPTIONS: --test-shard=${{ matrix.part }}/6
+
+  # ---- On Allen's PC: private repository only, and never for a pull request from another copy of it ----
+  # The PC has no bash or PowerShell 7, and Windows PowerShell may refuse to run scripts, so its steps use cmd.
+
+  test:
+    if: ${{ github.event.repository.private && github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: arbanis-pc
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # sim itself needs the engine, so four of these tests do too.
+      - run: npm run engine:install
+      - run: npm run engine:build
+      - run: npm test
+
+  engine:
+    if: ${{ github.event.repository.private && github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: arbanis-pc
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm run engine:install
+      # The PC takes longer for each test, so there each gets 30 seconds instead of Vitest's usual 5 (Allen allowed this on
+      # 25 December 2026), and four test files run at a time so that they don't slow each other down. The tests are unchanged.
+      - run: npm run engine:test -- -- --testTimeout=30000
+        env:
+          VITEST_MAX_WORKERS: 4
+      - run: npm run engine:build
+      - run: npm run test:content
+      - run: npm run test:rules
+      - run: npm run trial

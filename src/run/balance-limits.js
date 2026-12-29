@@ -40,10 +40,12 @@ export function judgeClasses(runs) {
       const others = seats(kind, false).map((id) => [id, at(id, level)]);
       if (!mine || others.some(([, x]) => !x)) return { level, missing: true };
       const against = Object.fromEntries(others.map(([id, x]) => [id, better(mine, x)]));
+      const isFull = runs.every((run) => run.seat !== seat || run.level !== level || run.totals.fights >= run.fights);
       const signs = Object.values(against).map(({ sign }) => sign);
       return {
         level, ...shown(mine), others: Object.fromEntries(others.map(([id, x]) => [id, shown(x)])), against,
-        beatsAll: signs.every((s) => s > 0), losesToAll: signs.every((s) => s < 0),
+        // One that stopped early did so because neither can come out any more (balance-early.js).
+        beatsAll: isFull && signs.every((s) => s > 0), losesToAll: isFull && signs.every((s) => s < 0),
       };
     });
     const ahead = rows.filter(({ beatsAll }) => beatsAll).length;
@@ -73,13 +75,17 @@ const percent = (share) => Math.round(100 * share);
 
 /** Everything D247 asks, from the runs that are finished. */
 export function judge(runs) {
-  // A map's or a creature's own version may be in one fight and not in another, but none may differ.
+  // Only runs of one level, or of one Challenge Rating, are ever compared with each other.
   const versions = {};
-  for (const { simulator, tactics, seed, rules = {} } of runs) {
-    for (const [name, value] of Object.entries({ simulator, tactics, seed, ...rules })) (versions[name] ??= new Set()).add(value);
+  for (const [group, own] of Map.groupBy(runs, ({ part, level, cr }) => (part === 'class' ? `level ${level}` : `Challenge Rating ${cr}`))) {
+    const found = {};
+    for (const { simulator, tactics, seed, rules = {} } of own) {
+      for (const [name, value] of Object.entries({ simulator, tactics, seed, ...rules })) (found[name] ??= new Set()).add(value);
+    }
+    const mixed = Object.entries(found).filter(([, values]) => values.size > 1);
+    if (mixed.length) throw new Error(`The runs of ${group} can't be compared, because they differ in ${mixed.map(([name, values]) => `${name} (${[...values].join(' and ')})`).join(', ')}.`);
+    versions[group] = Object.fromEntries(Object.entries(found).map(([name, [value]]) => [name, value]));
   }
-  const mixed = Object.entries(versions).filter(([, values]) => values.size > 1);
-  if (mixed.length) throw new Error(`These runs can't be compared, because they differ in ${mixed.map(([name, values]) => `${name} (${[...values].join(' and ')})`).join(', ')}.`);
   const classes = judgeClasses(runs.filter(({ part }) => part === 'class'));
   const creatures = judgeCreatures(runs.filter(({ part }) => part === 'creature'));
   const problems = runs.filter(({ problem }) => problem).map(({ name, problem }) => ({ name, problem }));
@@ -88,5 +94,5 @@ export function judge(runs) {
     ...creatures.map(({ creature, cr, verdict, won, harder, easier, peers }) => `${creature} (${cr}): ${verdict}.${peers ? ` The party won ${percent(won)}. Harder than ${harder} and easier than ${easier} of ${peers.length}.` : ''}`),
     ...problems.map(({ name, problem }) => `${name} stopped: ${problem.split('\n')[0]}`),
   ];
-  return { versions: Object.fromEntries(Object.entries(versions).map(([name, [value]]) => [name, value])), classes, creatures, problems, lines };
+  return { versions, classes, creatures, problems, lines };
 }

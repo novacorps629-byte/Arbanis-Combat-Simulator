@@ -20,9 +20,9 @@ parentPort.on('message', ({ plan, name, seed, first, last }) => {
       Object.assign(rules, events[0].rules);
       tallies.push(tallyFight(events));
     }
-    parentPort.postMessage({ name, tallies, rules });
+    parentPort.postMessage({ name, first, tallies, rules });
   } catch (error) {
-    parentPort.postMessage({ name, problem: `${name}, one of the fights ${first} to ${last}, seed ${seed}: ${error.stack}` });
+    parentPort.postMessage({ name, first, problem: `${name}, one of the fights ${first} to ${last}, seed ${seed}: ${error.stack}` });
   }
 });
 parentPort.postMessage({ ready: true });

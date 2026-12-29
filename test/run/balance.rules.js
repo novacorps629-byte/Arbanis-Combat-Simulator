@@ -58,4 +58,8 @@ test('a run gives the same totals on one core and on three', async () => {
   for (const cores of [1, 3]) await play([run], content, ({ seconds: _, ...result }) => results.push(result), { cores });
   assert.equal(results[0].totals.fights, 10);
   assert.deepEqual(results[0], results[1]);
+  // And the same in two goes, as a comparison that plays on does.
+  let before;
+  for (const upTo of [5, 10]) await play([{ ...run, upTo, before }], content, ({ seconds: _, ...result }) => (before = result), { cores: 2 });
+  assert.deepEqual(before, results[0]);
 });

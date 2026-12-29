@@ -3,12 +3,14 @@
 //
 //   npm run balance                          plays every run that isn't finished yet
 //   npm run balance -- --only class-5        only those whose name starts with "class-5"
+//   npm run balance -- --witch               only the witches and the SRD's casters (--level 5 for one level)
 //   npm run balance -- --srd                 only the SRD's classes and monsters
 //   npm run balance -- --minutes 9           starts no new run after 9 minutes
 //   npm run balance -- --report              judges what is finished, without playing
 //
 // Every run is a small file in results/balance with its totals, its seed and the whole fight, so
-// that any of its fights can be played again. All of them use the fast tactics.
+// that any of its fights can be played again. All of them use the fast tactics. The classes play in
+// rounds, and one that is clearly within the limits at a level stops there (balance-early.js).
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -16,6 +18,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
+import { FIRST, isClear, STEP } from './balance-early.js';
 import { judge } from './balance-limits.js';
 import { CLASS_FIGHTS, CREATURE_FIGHTS } from './balance-fights.js';
 import { loadContent } from './content.js';
@@ -97,22 +100,32 @@ export function planOf({ name, seat = FOURTH, level, enemies }, content) {
   return preparePlan({ ...content, setups: new Map([[name, setup]]), days: new Map() }, name);
 }
 
+/** The share of its Hit Points that the party had left, without familiars and the like. */
+function shareLeft({ creatures }) {
+  const all = Object.values(creatures).filter(({ side, owner }) => side === 'party' && !owner);
+  return all.reduce((sum, { hp }) => sum + hp, 0) / all.reduce((sum, { max }) => sum + max, 0);
+}
+
 /**
  * Plays runs on every core, one after another, and gives each one's result to `finished`. A run that
  * stops with a mistake in the simulator has a `problem` instead of totals, and the others go on.
+ * @param {object[]} runs each with `upTo` when not all of its fights are wanted yet, and `before`, its result so far
  */
 export async function play(runs, content, finished, { cores = availableParallelism(), until = Infinity, seed = SEED } = {}) {
+  const open = new Map();
   const jobs = (function* () {
-    for (const run of runs) {
+    for (const { before, upTo, ...run } of runs) {
       if (performance.now() > until) return;
-      const plan = planOf(run, content);
-      open.set(run.name, { run, plan, started: performance.now(), totals: createTotals('party'), rules: {}, left: run.fights });
-      for (let first = 1; first <= run.fights; first += FIGHTS_PER_JOB) {
-        yield { plan, name: run.name, seed, first, last: Math.min(run.fights, first + FIGHTS_PER_JOB - 1) };
+      const last = upTo ?? run.fights;
+      const from = (before?.totals.fights ?? 0) + 1;
+      const plan = before?.plan ?? planOf(run, content);
+      const jobsLeft = Math.ceil((last - from + 1) / FIGHTS_PER_JOB);
+      open.set(run.name, { run, plan, started: performance.now(), before, totals: before?.totals ?? createTotals('party'), each: before?.each ?? [], rules: { ...before?.rules }, jobsLeft });
+      for (let first = from; first <= last; first += FIGHTS_PER_JOB) {
+        yield { plan, name: run.name, seed, first, last: Math.min(last, first + FIGHTS_PER_JOB - 1) };
       }
     }
   })();
-  const open = new Map();
   await Promise.all(Array.from({ length: cores }, () => new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./balance-worker.js', import.meta.url), { resourceLimits: { maxYoungGenerationSizeMb: 96 } });
     const next = () => {
@@ -121,18 +134,22 @@ export async function play(runs, content, finished, { cores = availableParalleli
       else worker.postMessage(value);
     };
     worker.on('error', reject);
-    worker.on('message', ({ ready, name, tallies = [], rules, problem }) => {
+    worker.on('message', ({ ready, name, first, tallies = [], rules, problem }) => {
       try {
         if (!ready) {
           const entry = open.get(name);
           if (problem) entry.problem ??= problem;
-          for (const tally of tallies) addTally(entry.totals, tally);
+          tallies.forEach((tally, i) => {
+            addTally(entry.totals, tally);
+            entry.each[first - 1 + i] = [Number(tally.winner === 'party'), Number(shareLeft(tally).toFixed(4))];
+          });
           Object.assign(entry.rules, rules);
-          entry.left -= Math.min(FIGHTS_PER_JOB, entry.left);
-          if (!entry.left) {
+          entry.jobsLeft--;
+          if (!entry.jobsLeft) {
             open.delete(name);
-            const { run, plan, started, totals, problem: wrong } = entry;
-            finished({ ...run, simulator: version, rules: entry.rules, tactics: 'fast', seed, seconds: Math.round((performance.now() - started) / 100) / 10, plan, ...(wrong ? { problem: wrong } : { totals }) });
+            const { run, plan, started, before, totals, each, problem: wrong } = entry;
+            const seconds = Math.round((performance.now() - started) / 100) / 10 + (before?.seconds ?? 0);
+            finished({ ...run, simulator: version, rules: entry.rules, tactics: 'fast', seed, seconds, plan, ...(wrong ? { problem: wrong } : { totals, each }) });
           }
         }
         next();
@@ -143,26 +160,55 @@ export async function play(runs, content, finished, { cores = availableParalleli
   })));
 }
 
+/**
+ * Plays the classes level by level, in rounds, until every Arbanis class is clearly within the limits
+ * at that level or has played all of its fights.
+ * @param {object[]} runs the class runs of runsFor
+ * @param {(name: string) => object|undefined} read a run's result so far
+ * @param {(result: object) => void} write
+ */
+export async function playClasses(runs, content, read, write, { srdOnly = false, until = Infinity, ...how } = {}) {
+  for (const group of Map.groupBy(runs, ({ level, kind }) => `${level} ${kind}`).values()) {
+    const seats = [...Map.groupBy(group, ({ seat }) => seat).values()];
+    const srd = seats.filter(([{ isArbanis }]) => !isArbanis);
+    const results = (seat) => seat.map(({ name }) => read(name) ?? { each: [] });
+    let left = seats.filter(([{ isArbanis }]) => isArbanis);
+    for (let upTo = FIRST; left.length; upTo += STEP) {
+      const wanted = [...srd, ...(srdOnly ? [] : left)].flat().map((run) => ({ ...run, upTo, before: read(run.name) }))
+        .filter(({ before }) => !before?.problem && (before?.totals.fights ?? 0) < upTo);
+      await play(wanted, content, write, { until, ...how });
+      if (performance.now() > until) return;
+      if (srdOnly) break;
+      if (upTo >= FIGHTS.class) break;
+      left = left.filter((seat) => !isClear(results(seat), srd.map(results), FIGHTS.class));
+    }
+  }
+}
+
 /** What every finished run says, by its name. */
 function readAll(root, runs) {
   return runs.map(({ name }) => join(root, `${name}.json`)).filter((file) => existsSync(file)).map((file) => JSON.parse(readFileSync(file, 'utf8')));
 }
 
 async function main() {
-  const { values: { only = '', report, srd, minutes, results: root = join(RESULTS, 'balance') } } = parseArgs({
-    options: { only: { type: 'string' }, report: { type: 'boolean' }, srd: { type: 'boolean' }, minutes: { type: 'string' }, results: { type: 'string' } },
+  const { values: { only = '', level, witch, report, srd, minutes, results: root = join(RESULTS, 'balance') } } = parseArgs({
+    options: { only: { type: 'string' }, level: { type: 'string' }, witch: { type: 'boolean' }, report: { type: 'boolean' }, srd: { type: 'boolean' }, minutes: { type: 'string' }, results: { type: 'string' } },
   });
   const content = await loadContent();
   if (content.problems.length) throw new Error('Some content has problems. Run "sim check" to see them.');
   const runs = runsFor(content);
   mkdirSync(root, { recursive: true });
   if (!report) {
-    const wanted = runs.filter(({ name, isArbanis }) => name.startsWith(only) && !(srd && isArbanis) && !existsSync(join(root, `${name}.json`)));
-    let done = 0;
-    await play(wanted, content, (result) => {
-      writeFileSync(join(root, `${result.name}.json`), `${JSON.stringify(result)}\n`);
-      console.log(`${++done} of ${wanted.length}, ${result.name}: ${result.problem ? result.problem.split('\n')[0] : `won ${result.totals.won} of ${result.fights}`}, ${result.seconds} seconds`);
-    }, { until: minutes ? performance.now() + Number(minutes) * 60_000 : Infinity });
+    const until = minutes ? performance.now() + Number(minutes) * 60_000 : Infinity;
+    const file = (name) => join(root, `${name}.json`);
+    const read = (name) => (existsSync(file(name)) ? JSON.parse(readFileSync(file(name), 'utf8')) : undefined);
+    const write = (result) => {
+      writeFileSync(file(result.name), `${JSON.stringify(result)}\n`);
+      console.log(`${result.name}: ${result.problem ? result.problem.split('\n')[0] : `won ${result.totals.won} of ${result.totals.fights}`}, ${Math.round(result.seconds)} seconds`);
+    };
+    const wanted = runs.filter((run) => run.name.startsWith(only) && (!witch || run.kind === 'casters') && (!level || String(run.level) === level));
+    await playClasses(wanted.filter(({ part }) => part === 'class'), content, read, write, { srdOnly: srd, until });
+    await play(wanted.filter(({ part, name, isArbanis }) => part === 'creature' && !(srd && isArbanis) && !read(name)), content, write, { until });
   }
   const verdict = judge(readAll(root, runs));
   writeFileSync(join(root, 'balance.json'), `${JSON.stringify(verdict, null, 1)}\n`);

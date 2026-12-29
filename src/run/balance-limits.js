@@ -5,7 +5,8 @@ import { better } from './limits.js';
 import { members } from './report.js';
 import { limitsOf } from './totals.js';
 
-/** At how many of the four levels a class has to be beyond all six SRD classes. */
+/** The levels, and at how many of them a class has to be beyond all six SRD classes. */
+const AT = [3, 5, 11, 17];
 const LEVELS = 2;
 /** Beyond how many of the SRD monsters a creature has to be. */
 const MOST = 0.9;
@@ -27,8 +28,8 @@ const shown = ({ won, fights, low, high, hp }) => ({ won: won / fights, low, hig
 
 /** Each Arbanis class at each level, beside the SRD classes it is compared with. */
 export function judgeClasses(runs) {
-  const levels = [...new Set(runs.map(({ level }) => level))].sort((a, b) => a - b);
-  const count = new Set(runs.map(({ level, fight }) => `${level} ${fight}`)).size / levels.length;
+  const levels = AT;
+  const count = new Set(runs.map(({ fight }) => fight)).size;
   const at = (seat, level) => {
     const own = runs.filter((run) => run.seat === seat && run.level === level && run.totals);
     return own.length === count ? pool(own) : null;

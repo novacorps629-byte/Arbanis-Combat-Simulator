@@ -355,6 +355,8 @@ export const EncounterCombatantSchema = z.object({
   reacted_before: z.boolean().optional(),
   /** Never Relieved (Fallen Spire): its additional Reaction is spent. */
   guard_spent: z.boolean().optional(),
+  /** Moving the Line (Fallen Spire): it has moved its Threshold this turn. */
+  line_moved: z.boolean().optional(),
   /** It is under the snow, as long as there is any where it is. */
   snowed: z.boolean().optional(),
   /** The spells that it has been a target of, for whoever is wary of them. */
@@ -1364,8 +1366,6 @@ export const EncounterSettingsSchema = z
     redirect: z.enum(["before_roll", "after_hit"]).optional(),
     /** Whether who could cast Counterspell is told which spell it is ("unknown" when left out; our addition). */
     counterspell: z.enum(["unknown", "known"]).optional(),
-    /** Whether Stand Between works when its paladin is a target too: never, or while not `affected` yet (ours). */
-    stand_between: z.enum(["not_a_target", "not_affected"]).optional(),
     /** Whether Dispel Magic ends a spell on its target alone, as when left out, or everywhere (our addition). */
     dispel: z.enum(["target", "everywhere"]).optional(),
     /**

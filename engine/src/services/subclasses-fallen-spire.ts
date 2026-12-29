@@ -25,12 +25,13 @@ type C = EncounterCombatant;
 type Line = { from: GridPoint; to: GridPoint };
 
 const HOLD = "Hold the Threshold";
+const MOVES = "Moving the Line";
 const RING = "Close the Ring";
 const BLOW = "The Guard's Blow";
 const BETWEEN = "Stand Between";
 const LAST = "last-of-the-guard";
 /** How long the line can be, and how high its power reaches. */
-const LONGEST = 20;
+const LONGEST = 40;
 const HEIGHT = 10;
 /** Squares from the middle of a ring to its edge. */
 const RADIUS = 2;
@@ -41,22 +42,19 @@ export interface FallenSpireTools {
   /** Whether nothing on the map stands between two squares side by side. */
   open(a: GridPoint, b: GridPoint): boolean;
   cantTeleport(c: C): boolean;
-  /** How Stand Between works when its paladin is a target as well. */
-  readonly standBetween: "not_a_target" | "not_affected";
 }
 
 /** What somebody has to save against, for Stand Between. */
 export interface Aimed {
   readonly by: C;
   readonly label: string;
-  /** What a failure brings, and whether it also does damage. */
+  /** What a failure brings: conditions, types of damage, and whether there is anything else. */
   readonly conditions: readonly string[];
-  readonly hurts: boolean;
+  readonly damage: readonly string[];
+  readonly more: boolean;
   readonly ability: Ability;
   readonly dc: number;
-  /** Everyone it targets. */
-  readonly targets: readonly C[];
-  /** Whoever of them has failed already. */
+  /** Whoever of them has failed, once all of them have saved. */
   readonly failed: readonly C[];
   /** Whether it could target someone like that. */
   readonly fits?: (x: C) => boolean;
@@ -200,21 +198,33 @@ export function fallenSpireSubclass(tools: SubclassTools & FallenSpireTools, kit
   };
   const no = (label: string): never =>
     tools.fail(message("refusal.no_threshold", { feature: label }));
-  const drawLine = (c: C, line: Line | undefined) => {
+  /** `moves`: the line that is there already goes to the new place. */
+  const drawLine = (c: C, line: Line | undefined, moves?: Zone) => {
+    const label = moves ? MOVES : HOLD;
     const lines = line && gridLines(line);
-    if (!lines || !c.position || 5 * lines.length > LONGEST) return no(HOLD);
+    if (!lines || !c.position || 5 * lines.length > LONGEST) return no(label);
     const { position } = c;
     const size = tools.spaceOf(c);
-    if (c.altitude !== 0 || !lines.some((w) => feetToLine(position, size, w) <= 5)) return no(HOLD);
-    if (!lines.every((w) => sidesOf(w).some(tools.standable))) return no(HOLD);
+    if (c.altitude !== 0 || !lines.some((w) => feetToLine(position, size, w) <= 5))
+      return no(label);
+    if (!lines.every((w) => sidesOf(w).some(tools.standable))) return no(label);
     // It doesn't go on behind a wall.
     for (const [i, w] of lines.slice(1).entries()) {
       const [a, b] = [sidesOf(lines[i] as Line), sidesOf(w)];
-      if (!tools.open(a[0], b[0]) && !tools.open(a[1], b[1])) return no(HOLD);
+      if (!tools.open(a[0], b[0]) && !tools.open(a[1], b[1])) return no(label);
     }
     const [taken] = inTheWay(lines);
     if (taken) return tools.fail(message("refusal.space", { taken: taken.name }));
-    draw(c, HOLD, lines, null);
+    // "It is still the same Threshold": who has saved against it, and how long it lasts, stay.
+    if (moves?.threshold) moves.threshold.lines = lines;
+    else draw(c, HOLD, lines, null);
+  };
+  /** Moving the Line: once on each of its turns, for nothing. "You can't move a ring." */
+  const moveLine = (c: C, line: Line | undefined) => {
+    const z = zoneOf(c);
+    if (!z?.threshold || z.threshold.ring || c.line_moved) return no(MOVES);
+    drawLine(c, line, z);
+    c.line_moved = true;
   };
   const within = (center: GridPoint, at: GridPoint): boolean =>
     at.x >= center.x - RADIUS &&
@@ -270,6 +280,9 @@ export function fallenSpireSubclass(tools: SubclassTools & FallenSpireTools, kit
     switch (f.subclass) {
       case "hold_the_threshold":
         drawLine(c, more.line);
+        return true;
+      case "move_the_line":
+        moveLine(c, more.line);
         return true;
       case "close_the_ring":
         drawRing(c, more.point);
@@ -386,19 +399,16 @@ export function fallenSpireSubclass(tools: SubclassTools & FallenSpireTools, kit
       if (!up(x) || incapacitated(x) || !canGuard(x)) continue;
       const aura = tools.auraOf(x);
       if (!aura || !cells.some((sq) => aura.has(sq))) continue;
-      const also = aimed.targets.includes(x);
-      if (
-        (also && tools.standBetween === "not_a_target") ||
-        aimed.failed.includes(x) ||
-        under(x, aimed.label)
-      )
-        continue;
+      // "If the effect also targets you, make your own saving throw first. If you fail, you can't".
+      if (aimed.failed.includes(x) || under(x, aimed.label)) continue;
       if (aimed.fits && !aimed.fits(x)) continue;
       // "If you are immune to the effect".
-      const { conditions, hurts, ability, dc, by } = aimed;
+      const { conditions, damage, more, ability, dc, by } = aimed;
       const view = tools.guarded(by, x);
-      const proof = conditions.every((y) => view.condition_immunities.includes(y));
-      if (conditions.length && !hurts && proof) continue;
+      const proof =
+        conditions.every((y) => view.condition_immunities.includes(y)) &&
+        damage.every((y) => view.defenses.immunities?.includes(y));
+      if (proof && !more && conditions.length + damage.length) continue;
       // Worth it when it is as likely as not to come to nothing.
       const wise = dc - view.saving_throws[ability] <= 11;
       if (!ask(x, BETWEEN, t, wise, undefined, "attack_hits", { aims: [by.id] })) continue;
@@ -412,6 +422,7 @@ export function fallenSpireSubclass(tools: SubclassTools & FallenSpireTools, kit
   // --- as time goes by --------------------------------------------------------------------------
   const turnBegins = (c: C): void => {
     delete c.guard_spent;
+    delete c.line_moved;
     for (const { threshold } of e.zones) {
       if (threshold) threshold.held = threshold.held.filter((id) => id !== c.id);
     }

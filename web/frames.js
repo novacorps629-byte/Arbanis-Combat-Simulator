@@ -89,7 +89,7 @@ export function applyEvent(frame, event) {
     }
     case 'zone-added':
     case 'zone-moved':
-      frame.zones[event.zone] = { ...frame.zones[event.zone], label: event.label, by: event.by ?? frame.zones[event.zone]?.by, squares: event.squares ?? [], ...(event.lines ? { lines: event.lines } : {}), ...(event.around ? { around: event.around } : {}) };
+      frame.zones[event.zone] = { ...frame.zones[event.zone], label: event.label ?? frame.zones[event.zone]?.label, by: event.by ?? frame.zones[event.zone]?.by, squares: event.squares ?? [], ...(event.lines ? { lines: event.lines } : {}), ...(event.around ? { around: event.around } : {}) };
       break;
     case 'zone-ended':
       delete frame.zones[event.zone];

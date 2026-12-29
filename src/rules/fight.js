@@ -515,7 +515,6 @@ export const context = (state, rng) => ({
     redirect: state.settings['redirect.timing'],
     counterspell: state.settings['counterspell.knows'],
     dispel: state.settings['dispel.ends'],
-    stand_between: state.settings['standBetween.alsoTarget'] === 'unaffected' ? 'not_affected' : 'not_a_target',
     fear: state.settings['frightened.sight'],
     blindsight: state.settings['blindsight.blinded'],
     dash: state.settings['dash.special'],

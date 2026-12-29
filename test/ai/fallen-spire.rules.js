@@ -34,6 +34,17 @@ test('it draws a line between its friends and the enemies that come for them', (
   assert.ok(state.encounter.zones.some(({ threshold }) => threshold));
 });
 
+test('it moves its line, without another use, when the enemies come from elsewhere', () => {
+  const me = guard(5);
+  const places = [[`${me} D5`, `${friend} B5`], ['guard H4', 'guard H5', 'guard H6', 'guard H7']];
+  const old = structuredClone(turnOf(duel(...places, { map: 'open-field-20x12' })).state.encounter.zones.find((x) => x.threshold));
+  // The same line, but off to the side.
+  old.threshold.lines = [{ from: { x: 0, y: 9 }, to: { x: 1, y: 9 } }];
+  const { taken } = turnOf(duel(...places, { map: 'open-field-20x12', change: (copy) => { copy.encounter.zones.push(old); } }));
+  assert.ok(taken.some(({ id }) => id.includes('move-the-line')), taken.map(({ id }) => id).join());
+  assert.ok(!taken.some(({ id }) => id.includes('hold-the-threshold')));
+});
+
 test('it draws no line when everybody is fighting hand to hand already', () => {
   const me = guard(5);
   const { taken } = turnOf(duel([`${me} D5`, `${friend} B5`], ['ogre E5'], { map: 'open-field-20x12' }));

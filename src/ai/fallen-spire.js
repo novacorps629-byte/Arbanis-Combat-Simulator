@@ -33,15 +33,22 @@ function lineWorth(scene, { keeps, dc }) {
   return WALKS * LASTS * (lost + blow);
 }
 
-/** A Threshold as a Bonus Action, wherever it does more than the one that is there already. */
+/** After moving and striking, because it can be moved only once in a turn. */
+const LATER = 0.2;
+
+/** A Threshold as a Bonus Action, or for nothing when it only moves, wherever it does more than the one that is there already. */
 export function fallenSpireSteps(scene, { options }) {
   const { me, standing } = scene;
   const steps = [];
+  const canMove = options.some(({ action, threshold }) => threshold && action.feature?.endsWith(':move-the-line'));
   for (const option of options) {
     const { feature } = option.action;
     const last = feature?.endsWith(':last-of-the-guard');
+    const moves = feature?.endsWith(':move-the-line');
     if (option.action.type !== 'feature' || (!option.threshold && !last)) continue;
     const { threshold } = option;
+    // A line that can go where it is needed isn't worth another use of Channel Divinity.
+    if (feature.endsWith(':hold-the-threshold') && (canMove || threshold.fresh)) continue;
     const better = threshold && threshold.keeps.length > threshold.now;
     let value = better ? lineWorth(scene, threshold) : 0;
     if (last) {
@@ -50,8 +57,9 @@ export function fallenSpireSteps(scene, { options }) {
       if (near.length > 1 || near.some((x) => x.power >= me.power)) value += RELIEF * Math.max(0, ...near.map((x) => blowOn(scene, x)));
     }
     if (value <= 0) continue;
+    if (moves) value *= LATER * (1 - threshold.now / threshold.keeps.length);
     // One more line of the Last of the Guard costs nothing.
-    if (!feature.endsWith(':every-door-is-yours')) value -= price(scene, { limited: true, share: last ? 1 : 0.4 });
+    if (!moves && !feature.endsWith(':every-door-is-yours')) value -= price(scene, { limited: true, share: last ? 1 : 0.4 });
     // It lasts ten minutes, so it comes before what helps in this turn, while there is somebody to keep off.
     const first = last && better;
     if (value > 0) steps.push({ ...(first ? { first } : {}), value, option, why: last ? 'to be everywhere at once' : 'to hold them off' });

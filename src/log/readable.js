@@ -181,6 +181,7 @@ function teller(events) {
     drops: (e) => `${name(e.who)} drops what it holds`,
     shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),
     item: (e) => `${name(e.who)}'s ${e.item} ${e.does}`,
+    ledger: (e) => `${name(e.who)} ${e.does}`,
     'spell-stopped': (e) => `${name(e.who)}'s spell fails because of ${e.cause}`,
     'aims-at': (e) => `${e.cause} makes ${name(e.who)} aim at ${name(e.target)} instead`,
     away: (e) => (e.gone ? `${name(e.who)} is gone${e.forever ? ' for good' : ''} (${e.cause})` : `${name(e.who)} is back at ${e.at} (${e.cause})`),

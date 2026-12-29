@@ -1469,6 +1469,11 @@ export function applyAction(
       else delete s.open_wound;
       break;
     }
+    case "set_debt": {
+      if (action.debt) s.debt = action.debt;
+      else delete s.debt;
+      break;
+    }
     case "make_whole": {
       if (action.what === "max_hp") delete s.max_hp_lost;
       else s.ability_lost = withoutWorst(s.ability_lost);

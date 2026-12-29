@@ -628,6 +628,9 @@ export const FEATURE_RULES = [
   "talon_strike",
   "advanced_into_the_wind",
   "master_of_the_nest",
+  // The Ledger-Keeper Patron, Allen's own Warlock subclass.
+  "on_credit",
+  "stand_surety",
   // The half-lamp's Bite, a way to make an Unarmed Strike, and what it can draw from the bitten.
   "half_lamp_bite",
   "borrowed_life",
@@ -830,6 +833,11 @@ export const SUBCLASS_FEATURES = [
   "end_duplicity",
   "command_beast",
   "beast_strikes",
+  "settle_up",
+  "settle_up_with_slot",
+  "sell_the_debt",
+  "open_account",
+  "close_account",
 ] as const;
 
 /**

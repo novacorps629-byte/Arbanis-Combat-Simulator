@@ -4992,6 +4992,19 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "end_combat"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "lift"
             },
             "force": {
@@ -7175,6 +7188,9 @@
                     },
                     "spell": {
                       "type": "string"
+                    },
+                    "loan": {
+                      "type": "boolean"
                     },
                     "via": {
                       "type": "string"
@@ -9751,6 +9767,9 @@
             "spell": {
               "type": "string"
             },
+            "loan": {
+              "type": "boolean"
+            },
             "via": {
               "type": "string"
             },
@@ -11195,6 +11214,71 @@
           "required": [
             "type",
             "wound"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "set_debt"
+            },
+            "debt": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "loan": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "blow",
+                            "word",
+                            "spell",
+                            "reprieve"
+                          ]
+                        },
+                        "die": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 6
+                        },
+                        "called": {
+                          "type": "boolean"
+                        },
+                        "waits": {
+                          "type": "boolean"
+                        },
+                        "saved": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "die"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "balance": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "debt"
           ],
           "additionalProperties": false
         },

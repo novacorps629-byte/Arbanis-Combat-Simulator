@@ -312,6 +312,13 @@ function offerSubclass(state, me, feature, entry, { offer, canAimAt }) {
   } else if (what === 'know_your_enemy') {
     const known = new Set(state.encounter.marks.filter(({ kind }) => kind === 'known').map(({ on: id }) => id));
     on(others(state, me, { ally: false }).filter(({ id }) => !known.has(id)));
+  } else if (what === 'settle_up' || what === 'settle_up_with_slot') {
+    // Toward a balance it can pay a part: all it can spare, or less.
+    const { balance = 0 } = state.characters[me.character].state.debt ?? {};
+    const rest = Math.max(0, balance - (what === 'settle_up' ? 0 : 3 * sheet.proficiency_bonus));
+    const most = Math.min(rest, viewOf(state, me.id).hp - 1);
+    if (!balance || most < 1) offer();
+    else offer({ amount: most }, { label: `${entry.label} (${most} Hit Points)`, choose: { amount: most } });
   } else if (what === 'study_opponent') {
     const known = new Set(state.encounter.marks.filter(({ kind, by }) => kind === 'studied' && by === me.id).map(({ on: id }) => id));
     on(others(state, me, { ally: false }).filter(({ id }) => !known.has(id)));

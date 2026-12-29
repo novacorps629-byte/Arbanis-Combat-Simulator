@@ -1335,6 +1335,8 @@
               "talon_strike",
               "advanced_into_the_wind",
               "master_of_the_nest",
+              "on_credit",
+              "stand_surety",
               "half_lamp_bite",
               "borrowed_life",
               "never_suffocates",
@@ -1514,7 +1516,12 @@
                   "move_duplicity",
                   "end_duplicity",
                   "command_beast",
-                  "beast_strikes"
+                  "beast_strikes",
+                  "settle_up",
+                  "settle_up_with_slot",
+                  "sell_the_debt",
+                  "open_account",
+                  "close_account"
                 ]
               },
               "activates": {

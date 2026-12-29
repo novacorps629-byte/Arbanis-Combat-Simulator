@@ -12,6 +12,7 @@ import type { PlayAction } from "../models/state";
 import {
   type AttackDice,
   aimTrue,
+  usualDamage,
   attackMode,
   type Combatant,
   type CombatantSpellcasting,
@@ -763,14 +764,27 @@ export function castSpell(
         hit = true;
         critical_miss = false;
       }
+      // A Blow (the Ledger-Keeper; our addition), once nothing else helps.
+      const lent =
+        !hit &&
+        !thwarted &&
+        !dodged &&
+        !decoy &&
+        !target.magic_proof &&
+        decide.lends?.(caster, target, total, roll.d20, usualDamage(partsFor(beam === 0))) ===
+          true;
+      if (lent) {
+        hit = true;
+        critical_miss = false;
+      }
       if (decoy) hit = false;
       if (peerless && hit) {
         const uses = (roller.peerless_uses ?? 1) - 1;
         roller = { ...roller, peerless_uses: uses, ...(uses > 0 ? {} : { peerless_skill: null }) };
       }
       const natural = roll.d20 === 20 && !target.magic_proof && !thwarted && !dodged;
-      const doomed = fated || (hit && !kept && decide.dooms?.(caster, target) === true);
-      const critical_hit = !decoy && (natural || (hit && (critical_on_hit || doomed)));
+      const doomed = fated || (hit && !lent && !kept && decide.dooms?.(caster, target) === true);
+      const critical_hit = !decoy && !lent && (natural || (hit && (critical_on_hit || doomed)));
       decide.attacked?.(caster, target, { hit, melee: m.attack === "melee" });
       const { reasons, reason_messages } = effective;
       const attack = {

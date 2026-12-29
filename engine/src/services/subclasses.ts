@@ -30,6 +30,7 @@ import { bloodHawkSubclass } from "./subclasses-blood-hawk";
 import { duplicitySubclass } from "./subclasses-duplicity";
 import { fifthSubclasses } from "./subclasses-fifth";
 import { fourthSubclasses } from "./subclasses-fourth";
+import { ledgerSubclass, type LedgerTools } from "./subclasses-ledger";
 import { type InquisitorTools, inquisitorSubclass } from "./subclasses-inquisitor";
 import { secondSubclasses } from "./subclasses-second";
 import { sorcererSubclasses } from "./subclasses-sorcerers";
@@ -42,7 +43,7 @@ type C = EncounterCombatant;
 type Sheet = ReturnType<typeof computePlaySheet>;
 type Option = { id: string; label: string };
 
-export interface SubclassTools extends HighestTools, SpellwiseTools, InquisitorTools {
+export interface SubclassTools extends HighestTools, SpellwiseTools, InquisitorTools, LedgerTools {
   /** Everyone, from the creature whose turn it is. */
   inTurnOrder(): C[];
   /** Whose spells the settings call arcane, and whose not. */
@@ -337,6 +338,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const spellwise = spellwiseSubclass(tools, kit);
   const inquisitor = inquisitorSubclass(tools, kit);
   const hawk = bloodHawkSubclass(tools, kit);
+  const ledger = ledgerSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -762,7 +764,8 @@ export function subclassFeatures(tools: SubclassTools) {
   };
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
-    const changed = later.settle();
+    let changed = later.settle();
+    if (ledger.settle()) changed = true;
     third.settle();
     fourth.settle();
     fifth.settle();
@@ -836,6 +839,7 @@ export function subclassFeatures(tools: SubclassTools) {
     amount: number | undefined,
     more: { to?: AirPoint; targets: readonly C[] },
   ): void => {
+    if (ledger.feature(c, t, f, amount)) return;
     if (later.feature(c, t, f, amount, more) || third.feature(c, t, f, more)) return;
     if (fourth.feature(c, t, f, amount) || wards.feature(c, t, f, amount, more)) return;
     if (sorcerers.feature(c, f, amount, more) || fifth.feature(c, t, f)) return;
@@ -1060,6 +1064,7 @@ export function subclassFeatures(tools: SubclassTools) {
     guard,
     hawk,
     hovers,
+    ledger,
     modes,
     parries,
     rescues,

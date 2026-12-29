@@ -35,6 +35,25 @@ export const ItemInstanceSchema = z.object({
 });
 export type ItemInstance = z.infer<typeof ItemInstanceSchema>;
 
+/**
+ * What a Warlock of the Ledger-Keeper owes (our addition): one loan with its interest die, `called`
+ * in or not, or the outstanding `balance` of an account in Hit Points. `waits`: its borrower died with
+ * the loan open. `saved`: whom A Reprieve was for, when that was somebody else.
+ */
+export const DebtSchema = z.object({
+  loan: z
+    .object({
+      kind: z.enum(["blow", "word", "spell", "reprieve"]),
+      die: z.int().min(1).max(6),
+      called: z.boolean().optional(),
+      waits: z.boolean().optional(),
+      saved: z.string().optional(),
+    })
+    .optional(),
+  balance: z.int().min(1).optional(),
+});
+export type Debt = z.infer<typeof DebtSchema>;
+
 /** The spells that give someone another form (our addition). */
 export const SPELL_SHAPES = z.enum(["polymorph", "shapechange", "true-polymorph", "animal-shapes"]);
 const SHAPE_SOURCES = z.enum(["wild-shape", ...SPELL_SHAPES.options]);
@@ -69,6 +88,8 @@ export const CharacterStateSchema = z.object({
   ability_lost: z.partialRecord(z.enum(ABILITIES), z.int().min(0)).optional(),
   /** A wound that rests don't heal until a Medicine check of this DC treats it (P38, our addition). */
   open_wound: z.object({ name: z.string(), dc: z.int().min(1) }).optional(),
+  /** What it owes the Ledger-Keeper (the Ledger-Keeper Patron; our addition). */
+  debt: DebtSchema.optional(),
   /** Condition ids (Exhaustion is `exhaustion`, above). */
   conditions: z.array(z.string()).default([]),
   /** The spell or effect you're concentrating on. */
@@ -254,6 +275,8 @@ export const PlayActionSchema = z
       type: z.literal("set_open_wound"),
       wound: z.object({ name: z.string(), dc: n.min(1) }).nullable(),
     }),
+    /** `null`: nothing is owed (the Ledger-Keeper Patron). */
+    z.object({ type: z.literal("set_debt"), debt: DebtSchema.nullable() }),
     z.object({ type: z.literal("make_whole"), what: z.enum(["max_hp", "ability_score"]) }),
     z.object({ type: z.literal("weaken"), ability: z.enum(ABILITIES), amount: n.min(0) }),
     z.object({ type: z.literal("set_concentration"), spell: z.string().nullable() }),

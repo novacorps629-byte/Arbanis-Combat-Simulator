@@ -1246,3 +1246,15 @@ The tests are in `test/rules/blood-hawk.rules.js` and `test/ai/blood-hawk.rules.
 - `schemas/`: regenerated.
 
 The tests are in `test/rules/inked-debt.rules.js` and `test/ai/inked-debt.rules.js`, outside the engine.
+
+## The College of the Cant, a Bard subclass of Allen's own (29 December 2026)
+
+- **`src/services/verses.ts`** (new): a planted verse is a `verse` on its carrier, and is cast as a power of an item that isn't there (`planted-verse`), with the Bard's numbers. `items.ts` adds it to what a creature carries, and a power can have a `modifier`.
+- **`src/services/subclasses-cant.ts`** (new) has the rest. `subclasses.ts` passes it on as `cant`, and `src/models/content.ts` has its rule names.
+- **Actions**: `plant` and `lift_lines`, both only before a fight. `cast` has `spoken_by`, for whoever says the line of an Earworm.
+- **`cast` in `src/services/encounter.ts`**: a verse is a spell cast with a slot for its carrier's turn, or for the Bard's when the Bard sets off an Earworm. Rage, silence and Counterspell stop it. `released` on a combatant keeps the Bard's numbers for as long as the spell lasts. Shield, Counterspell and Feather Fall can come from a verse (`verseSpell`), and Dispel Magic can end one.
+- **Strong Delivery** is `delivery` in `src/rules/casting.ts`: it goes on the first damage or healing roll, for everyone who shares it.
+- **Lifted Lines** is asked in `spellStopped`, after Counterspell's place. It uses `isArcane` of the Spellwise.
+- New: the mark `listens`, and `verse`, `released` and `lifted` on a combatant. `schemas/`: regenerated.
+
+The tests are in `test/rules/college-of-the-cant.rules.js` and `test/ai/college-of-the-cant.rules.js`, outside the engine.

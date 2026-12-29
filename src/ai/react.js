@@ -9,6 +9,7 @@ import { worthResisting } from './boss.js';
 import { arbanisAnswer } from './arbanis.js';
 import { bardWarlockAnswer } from './bard-warlock.js';
 import { bloodHawkAnswer } from './blood-hawk.js';
+import { cantAnswer } from './cant.js';
 import { holyAnswer } from './holy.js';
 import { inkedDebtAnswer } from './inked-debt.js';
 import { inquisitorAnswer } from './inquisitor.js';
@@ -32,7 +33,7 @@ export function answerFor(scene, options, ahead = false) {
   const debt = inkedDebtAnswer(scene, ways);
   if (debt !== undefined) return debt ?? no;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
-  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, inquisitorAnswer, bloodHawkAnswer, arcaneAnswer, bardWarlockAnswer]) {
+  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, inquisitorAnswer, bloodHawkAnswer, cantAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);
     if (own !== undefined) return own ?? no;
   }

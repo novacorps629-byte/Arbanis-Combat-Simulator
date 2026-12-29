@@ -9,7 +9,7 @@ import { spellcastingFor } from "../rules/combatant";
 import type { SubclassTools } from "./subclasses";
 
 /** The spell lists of the classes whose magic is arcane. */
-const ARCANE = ["wizard", "sorcerer", "warlock", "bard", "witch"];
+export const ARCANE = ["wizard", "sorcerer", "warlock", "bard", "witch"];
 
 /**
  * Whether the spell that `c` casts is arcane. A character's goes by the class list it comes from: a
@@ -27,6 +27,8 @@ export function isArcane(
 ): boolean {
   if (tools.arcane.includes(c.id)) return true;
   if (tools.notArcane.includes(c.id)) return false;
+  // A verse that it is releasing right now is bardic magic, whoever carries it.
+  if (c.verse?.spell === spell.id && c.released === c.verse) return true;
   const { spellcasting } = tools.view(c.id);
   if (c.character !== null)
     return ARCANE.includes(spellcastingFor(spellcasting, spell)?.list ?? "");

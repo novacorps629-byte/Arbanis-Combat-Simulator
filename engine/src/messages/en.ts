@@ -147,6 +147,10 @@ export const MESSAGES_EN = {
   "cunning.envenomed": "Envenom Weapons: {name} takes {dealt}.",
   "subclass.bound": "{name} is held fast: {label} can't take it away.",
   "subclass.signature": "{name} learns the magical signature of {target}.",
+  "verse.planted": "{name} plants {spell} with {target}.",
+  "verse.lifted": "{name} has lifted {spell}.",
+  "verse.not_lifted": "{name} catches nothing useful.",
+  "verse.dispelled": "The verse that {name} carried is gone.",
   "subclass.uses": "{name} uses {feature}{target, select, none {} other { ({target})}}.",
   "subclass.ward": "{name}'s {feature} has {left} Hit Points",
   "subclass.absorbs": "{name}'s {feature} takes {amount} of the damage",
@@ -735,6 +739,13 @@ export const MESSAGES_EN = {
   "refusal.no_corpse": "{target}'s body can't be raised with {label}",
   "refusal.no_trees": "{name} needs one or two trees it can see within {feet} feet",
   "refusal.only_with": "{name} can only cast {spell} now",
+  "refusal.cant_plant":
+    "{name} can't plant {spell}: {why, select, no_feature {it has no feature for that} in_fight {that takes a minute, so it comes before a fight} unknown {it isn't a level 1 to 3 Bard spell it has prepared, nor one it has lifted} level {it takes a spell slot of the spell's level or higher, up to level 3} time {the casting time is too long, or a Reaction for an Earworm} carrier {that creature can't carry it} concentration {only one verse at a time can hold a spell with Concentration} earworm_concentration {an Earworm with Concentration isn't built} too_many {it has as many verses planted as its Proficiency Bonus} slot {it has no spell slot of that level left} material {it doesn't have the material} other {its Earworm is used until a Long Rest}}",
+  "refusal.cant_lift":
+    "{name} can't have lifted these: two level 1 to 3 arcane spells at most, from Bard level 6",
+  "refusal.not_a_carrier": "{target} isn't a carrier of {name}'s within 1 mile",
+  "refusal.earworm":
+    "{name} doesn't blurt out its verse: {why, select, nobody_speaks {nobody else speaks the line on their own turn} unheard {it doesn't hear the line} one_a_turn {one Earworm has been released this turn already} default_target {the bard neither sees it nor listens through it, so the target is the nearest creature} other {it can't}}",
   "refusal.cant_store": "{name} can't store {spell} in {target}",
   "refusal.vapor": "{name} is a cloud of mist, and can't do that",
   "refusal.nothing_to_wake": "{name} isn't under a spell that shaking would end",
@@ -1487,7 +1498,8 @@ export const MESSAGES_EN = {
   "monster.nestles": "{name} goes into {by}'s {item}.",
   "monster.forsworn": "{name} breaks its word.",
   "monster.spends_life": "{label} costs {name} {amount} Hit Points.",
-  "monster.gnaws": "{name} gnaws at {by}'s {item}: its magic doesn't work until {name}'s next turn.",
+  "monster.gnaws":
+    "{name} gnaws at {by}'s {item}: its magic doesn't work until {name}'s next turn.",
   "monster.ethereal": "{name} goes to the Ethereal Plane.",
   "monster.back": "{name} is back from the Ethereal Plane.",
   "monster.shifts": "{name} shape-shifts: {form}.",

@@ -7,13 +7,13 @@ import { parseSquare, squareName } from '../../src/core/grid.js';
 import { readableLog } from '../../src/log/readable.js';
 import { applyOption, legalOptions, whyNot } from '../../src/rules/fight.js';
 import { character } from '../engine-trial/fight.js';
-import { calmly, changed, content, fight, onTurnOf, withDiceIn } from './arena.js';
+import { calmly, changed, content, fight, onTurnOf, optionCalled, withDiceIn } from './arena.js';
 
 const get = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 const at = (state, id) => squareName(get(state, id).position);
 const only = (events, type) => events.filter((e) => e.type === type);
 const ids = (state) => legalOptions(state).map(({ id }) => id);
-const find = (state, id) => legalOptions(state).find((o) => o.id === id);
+const find = (state, id) => optionCalled(state, id);
 const take = (state, id) => {
   if (!find(state, id)) throw new Error(`"${id}" isn't an option: ${ids(state).join(', ')}`);
   return applyOption(state, find(state, id));

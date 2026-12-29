@@ -13,7 +13,7 @@ const call = (spell, form, level = 20, foes = ['ogre G5'], change = lasting) => 
   const who = mage(level, spell);
   const start = scene([`${who} C5`], foes, who, change);
   const id = ids(start).find((x) => x.startsWith(`spell:${spell}`) && x.includes(form));
-  assert.ok(id, `${form} isn't among: ${ids(start).filter((x) => x.startsWith('spell:')).join(', ')}`);
+  if (!id) assert.fail(`${form} isn't among: ${ids(start).filter((x) => x.startsWith('spell:')).join(', ')}`);
   const { state } = take(start, id);
   const spirit = state.encounter.combatants.find(({ summon }) => summon?.source === spell);
   return { start, state, spirit: spirit.id, slot: find(start, id).action.slot_level ?? 0 };

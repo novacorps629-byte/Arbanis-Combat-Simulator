@@ -10,13 +10,16 @@ import { arbanisAnswer } from './arbanis.js';
 import { bardWarlockAnswer } from './bard-warlock.js';
 import { bloodHawkAnswer } from './blood-hawk.js';
 import { cantAnswer } from './cant.js';
+import { fallenSpireAnswer } from './fallen-spire.js';
 import { holyAnswer } from './holy.js';
 import { inkedDebtAnswer } from './inked-debt.js';
 import { inquisitorAnswer } from './inquisitor.js';
+import { lampAnswer } from './lampbearer.js';
 import { ledgerAnswer } from './ledger-keeper.js';
 import { legendaryAnswer, putsBack } from './legendary.js';
 import { martialAnswer } from './martial.js';
 import { spellwiseAnswer } from './spellwise.js';
+import { stillhandAnswer } from './stillhand.js';
 import { wildAnswer } from './wild.js';
 import { dangerAt, failChance, hitChance, price, shareLost, wanted, worth, worthOn, returns } from './score.js';
 
@@ -33,8 +36,10 @@ export function answerFor(scene, options, ahead = false) {
   const { asked } = scene.view;
   const debt = inkedDebtAnswer(scene, ways);
   if (debt !== undefined) return debt ?? no;
+  const lamp = lampAnswer(scene, ways);
+  if (lamp !== undefined) return lamp ?? no;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
-  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, inquisitorAnswer, bloodHawkAnswer, ledgerAnswer, cantAnswer, arcaneAnswer, bardWarlockAnswer]) {
+  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, stillhandAnswer, inquisitorAnswer, bloodHawkAnswer, ledgerAnswer, cantAnswer, fallenSpireAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);
     if (own !== undefined) return own ?? no;
   }
@@ -53,14 +58,20 @@ function nextFoe(scene, ways) {
 /** A free move, such as the Champion's after a Critical Hit: to a better place, if there is one.
  * The list says which of them provoke: only Instinctive Pounce's do. */
 function stepAside(scene, ways) {
-  if (!scene.standing.length) return null;
+  return stepGain(scene, ways).move;
+}
+
+/** The best of these moves, and how much better than here that is. No move when it is no better. */
+export function stepGain(scene, ways) {
+  if (!scene.standing.length || !ways.length) return { move: null, gain: 0 };
   const goal = goalOf(scene, usesOf(scene));
   const range = likedRange(scene);
   const [here, ...places] = placesOf(scene, ways).map((place) => ({
     move: place.move, value: placeWorth(scene, place.space, goal, range) - (place.move ? wayHarm(scene, place.move) : 0),
   }));
   const best = places.reduce((a, b) => (b.value > a.value ? b : a));
-  return best.value > here.value + 0.05 ? best.move : null;
+  const gain = best.value - here.value;
+  return gain > 0.05 ? { move: best.move, gain } : { move: null, gain: 0 };
 }
 
 /** Where to come back from the Ethereal Plane (Blink): the best place to stand, or else the nearest. */

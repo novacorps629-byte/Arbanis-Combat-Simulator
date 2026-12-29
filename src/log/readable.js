@@ -78,6 +78,8 @@ function teller(events) {
     const [x, y] = what ? on.split(',').map(Number) : [];
     // The Inked Debt: how many marks, and whose Goats.
     const [, goes, atX, atY, count, who] = /^(?:(go):(\d+),(\d+)|marks-(\d+)|goats:(.+))$/.exec(use) ?? [];
+    const [, hitDice] = /^dice-(\d+)$/.exec(use) ?? [];
+    if (hitDice) return `${hitDice} Hit Point ${hitDice === '1' ? 'Die' : 'Dice'}`;
     if (goes) return `a move to ${squareName({ x: Number(atX), y: Number(atY) })}`;
     if (count) return `${count} ${count === '1' ? 'mark' : 'marks'}`;
     if (who) return `Goats for ${name(who)}`;
@@ -186,6 +188,20 @@ function teller(events) {
     door: (e, turn) => e.broken ? `the door ${e.where} falls to pieces` : `${e.who === turn ? '' : `${name(e.who)} `}opens the door ${e.where}`,
     drops: (e) => `${name(e.who)} drops what it holds`,
     marks: (e) => `${name(e.who)} gains ${e.gained} ${e.gained === 1 ? 'mark' : 'marks'}, ${e.marks} of ${e.most} now (${e.cause})`,
+    lamp: (e) => {
+      const what = e.second ? 'the flame' : 'the lamp';
+      const whose = `${name(e.who)}'s ${e.second ? 'second flame' : 'lamp'}`;
+      switch (e.does) {
+        case 'kindled': return `${name(e.who)} kindles the lamp`;
+        case 'passed': return `${name(e.who)} lights a second flame for ${name(e.target)}`;
+        case 'set': return `${name(e.who)} sets ${what} down at ${e.at}`;
+        case 'drops': return `${name(e.who)} drops ${what} at ${e.at}, and it burns on`;
+        case 'taken': return `${name(e.who)} picks up ${what}`;
+        case 'clings': return `The light clings to ${name(e.target)}`;
+        case 'out': return `${whose} ${e.second ? 'goes out' : "isn't kindled any more"} (${e.cause})`;
+        default: return `${name(e.who)} ${e.does === 'shut' ? 'shutters' : 'opens'} the lamp`;
+      }
+    },
     shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),
     item: (e) => `${name(e.who)}'s ${e.item} ${e.does}`,
     ledger: (e) => `${name(e.who)} ${e.does}`,
@@ -232,6 +248,12 @@ export function readableLog(events) {
   // Whom a Spellwise studies for free when it rolls Initiative.
   const studies = events.filter(({ type, round: when, use }, i) => type === 'answer' && !when && use && events[i - 1]?.question?.includes('Study Opponent'));
   if (studies.length) lines.push(`- Study Opponent: ${studies.map(({ who, use }) => `${name(who)} studies ${name(use)}`).join('; ')}.`);
+  // What a Stillhand and its file do before the first turn (First Sign).
+  const before = events.filter(({ round: when }) => !when);
+  const hides = before.flatMap(({ type, use, who }, i) => (type === 'answer' && use === 'hide' && before[i - 1]?.question?.includes('First Sign') ? [`${name(who)} tries to hide`] : []));
+  const signs = [...before.filter(({ type, cause }) => type === 'move' && cause === 'First Sign').map((e) => tell.move(e)), ...hides];
+  const checks = hides.length ? before.filter(({ type, cause }) => type === 'check' || (type === 'condition' && cause === 'Hidden')) : [];
+  if (signs.length) lines.push(`- First Sign: ${[...signs, ...checks.map((e) => tell[e.type](e, null))].join('; ')}.`);
   const order = events.find(({ type }) => type === 'order');
   if (order) lines.push(`- Order: ${order.order.map(name).join(', ')}.`);
 

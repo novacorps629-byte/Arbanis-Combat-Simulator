@@ -331,6 +331,26 @@ test('A Reprieve: a failed save of its own or a friend\'s within 60 feet becomes
   assert.equal(asks(take(start, `spell:hold-person:${friend}`, { dice: [[20, 20]] }), REPRIEVE).length, 0, 'a success');
 });
 
+test('A Reprieve: once in each Short Rest, also with an open account', () => {
+  const HOLD = `spell:hold-person:${friend}`;
+  const caught = (level, more = {}) => field(level, { foes: ['ledger-foe H5'], friends: [`${friend} D5`], turn: 'ledger-foe', ...more });
+  const asked = (state) => asks(take(state, HOLD, { dice: [[20, 1]] }), REPRIEVE).length;
+  const once = take(caught(6), HOLD, { dice: [[20, 1]], answers: { [REPRIEVE]: 'use' } }).state;
+  assert.equal(left(once, keeper(6), 'a-reprieve'), 0);
+  const spentUse = { mine: { uses_spent: { 'warlock:a-reprieve': 1 } } };
+  assert.equal(asked(caught(6, spentUse)), 0, 'the loan is paid, and it still can\'t');
+  const on = caught(14, { ledger: account(0) });
+  const open = take(on, HOLD, { dice: [[20, 1]], answers: { [REPRIEVE]: 'use' } }).state;
+  assert.equal(accountOf(open, 14).total, 4);
+  assert.equal(left(open, keeper(14), 'a-reprieve'), 0);
+  assert.equal(asked(caught(14, { ledger: account(4), ...spentUse })), 0, 'with an account');
+  // The other loans don't depend on it, and a Short Rest brings it back.
+  assert.equal(asks(take(field(6, spentUse), BLAST, { dice: [[20, 2], [20, 2]] }), BLOW).length > 0, true);
+  const party = afterFight(closed(field(6, spentUse)), 'left');
+  const { party: rested } = shortRest(party, content.catalog, 1);
+  assert.ok(!rested[keeper(6)].state.uses_spent['warlock:a-reprieve']);
+});
+
 test('A Reprieve: a Death Saving Throw is a saving throw too', () => {
   const start = field(6, { friends: [`${friend} D5`], change: (copy) => { Object.assign(copy.characters[friend].state, { hp: { current: 0, temp: 0 }, conditions: ['unconscious'] }); } });
   const done = take(start, 'end-turn', { dice: [[20, 4]], answers: { [REPRIEVE]: 'use' } });

@@ -45,6 +45,10 @@ export interface LedgerTools {
 /** Whose turn it is, in which round: "you can't do this on the turn you borrowed". */
 const turnOf = (e: Encounter): string => `${e.round}:${e.order[e.turn] ?? ""}`;
 
+/** Whether a loan that comes back with a rest can still be taken. */
+const left = ({ play }: Pick<Sheet, "play">, id: "a-reprieve" | "a-spell"): boolean =>
+  play.uses.some(({ key, spent, max }) => key.endsWith(`:${id}`) && spent < max);
+
 /** Whether the Ledger-Keeper lends it this now. */
 export function lends(
   e: Encounter,
@@ -57,13 +61,15 @@ export function lends(
   if (e.round === 0 || !rules.includes(kind === "reprieve" ? "stand_surety" : "on_credit"))
     return false;
   if (debt?.loan || debt?.balance) return false;
+  // "Once you take this loan, you can't take it again until you finish a Short or Long Rest", also
+  // with an open account.
+  if (kind === "reprieve" && !left(sheet, "a-reprieve")) return false;
   const account = c.ledger?.account;
   if (account) {
     const total = account.total + LOANS[kind].opens;
     return c.ledger?.borrowed !== turnOf(e) && total * bonus <= play.hp.max;
   }
-  const use = play.uses.find((u) => u.key.endsWith(":a-spell"));
-  return kind !== "spell" || (!!use && use.spent < use.max);
+  return kind !== "spell" || left(sheet, "a-spell");
 }
 
 /** The level A Spell casts this one at, or `null` when it can't be borrowed for. */
@@ -224,6 +230,8 @@ export function ledgerSubclass(tools: SubclassTools, kit: SubclassKit) {
       const wise = easy(c, 5) && (!!how.against?.length || (how.deals ?? 0) >= 5 * bonusOf(c));
       if (!question(c, "reprieve", wise, about)) continue;
       c.used.reaction = true;
+      const use = tools.sheetOf(c)?.play.uses.find((u) => u.key.endsWith(":a-reprieve"));
+      if (use) tools.play(c, { type: "use", key: use.key });
       borrow(c, "reprieve", t);
       return LOANS.reprieve.name;
     }

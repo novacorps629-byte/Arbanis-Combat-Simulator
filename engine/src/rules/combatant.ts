@@ -2685,6 +2685,29 @@ export interface CheckResult {
   readonly dark_ones_own_luck?: number;
 }
 
+/** What its own features, armor and conditions do to an ability check. */
+function checkModes(combatant: Combatant, skill: Skill | null, ability: Ability): ModeReason[] {
+  const reasons: ModeReason[] = [];
+  if (
+    combatant.advantages.includes(`check.${ability}`) ||
+    ((skill === "athletics" || skill === "stealth") &&
+      combatant.advantages.includes(`check.${skill}`))
+  ) {
+    reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
+  }
+  reasons.push(...armorModes(combatant, ability), ...lastingModes(combatant, "check", ability));
+  for (const c of combatant.condition_rolls.ability_checks) {
+    reasons.push(
+      modeReason(c.mode, message("reason.is", { name: combatant.name, condition: c.condition })),
+    );
+  }
+  return reasons;
+}
+
+/** Whether it would have Disadvantage on a Dexterity (Stealth) check of its own (our addition). */
+export const stealthHindered = (combatant: Combatant): boolean =>
+  resolveMode("normal", checkModes(combatant, "stealth", "dex")).mode === "disadvantage";
+
 /**
  * An ability check (SRD "Ability Check"): with a skill, the skill's bonus (proficiency,
  * Expertise, Jack of All Trades on the sheet; a monster's listed skills), else the ability's.
@@ -2700,7 +2723,15 @@ export function rollAbilityCheck(
     mode = "normal",
     modes = [],
     decide = recommend,
-  }: { rng?: Rng; mode?: RollMode; modes?: readonly ModeReason[]; decide?: Decide } = {},
+    unreliable = false,
+  }: {
+    rng?: Rng;
+    mode?: RollMode;
+    modes?: readonly ModeReason[];
+    decide?: Decide;
+    /** Without Reliable Talent: a check that the Stillhand shares with someone at a Disadvantage. */
+    unreliable?: boolean;
+  } = {},
 ): CheckResult {
   const skill = "skill" in what ? what.skill : null;
   let ability = skill ? SKILL_ABILITY[skill] : (what as { ability: Ability }).ability;
@@ -2711,20 +2742,7 @@ export function rollAbilityCheck(
     const strong = bonus - combatant.modifiers[ability] + combatant.modifiers.str;
     if (strong + 3 >= bonus) [ability, bonus] = ["str", strong];
   }
-  const reasons: ModeReason[] = [...modes];
-  if (
-    combatant.advantages.includes(`check.${ability}`) ||
-    ((skill === "athletics" || skill === "stealth") &&
-      combatant.advantages.includes(`check.${skill}`))
-  ) {
-    reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
-  }
-  reasons.push(...armorModes(combatant, ability), ...lastingModes(combatant, "check", ability));
-  for (const c of combatant.condition_rolls.ability_checks) {
-    reasons.push(
-      modeReason(c.mode, message("reason.is", { name: combatant.name, condition: c.condition })),
-    );
-  }
+  const reasons: ModeReason[] = [...modes, ...checkModes(combatant, skill, ability)];
   const label = message(skill ? `skill.${skill}` : `ability.${ability}`);
   const rolled = message("roll.check", { label });
   const before = reactBefore(
@@ -2738,6 +2756,7 @@ export function rollAbilityCheck(
   // Reliable Talent: "treat a d20 roll of 9 or lower as a 10" with a proficient skill.
   const reliable =
     skill !== null &&
+    !unreliable &&
     combatant.rules.includes("reliable_talent") &&
     combatant.proficient_skills.includes(skill);
   const starry =

@@ -365,3 +365,16 @@ test('Roots Reclaiming: whoever is on, in or under the object saves or takes 3d6
   between(lost(start, saved, 'ogre'), 1, 9, 'half');
   assert.ok(!has(saved.state, 'ogre', 'prone'));
 });
+
+test('Catchy Tune: nobody who hums can hide along with a Stillhand', () => {
+  content.maps.set('tune-wall', { ...content.maps.get('open-field-20x12'), id: 'tune-wall', walls: [{ from: [7, 0], to: [7, 11], blocks: ['move', 'sight'] }] });
+  const still = hero('rogue', 3, { wanted: ['stillhand', 'dagger', 'stealth'], name: 'tune-still' });
+  const friend = hero('fighter', 5, { name: 'tune-friend', wanted: ['defense', 'champion'] });
+  const start = duel([`${still} C5`, `${friend} D5`], ['singer K5'], { map: 'tune-wall' });
+  const asked = (state) => take(state, legalOptions(state).find(({ action, cost }) => action.type === 'hide' && cost === 'bonus_action')).asked.some((text) => text.includes('Vanish'));
+  assert.equal(asked(start), true);
+  const hums = changed(start, (copy) => {
+    copy.encounter.marks.push({ kind: 'tune', label: 'Catchy Tune', by: 'singer', on: friend, ends: null, concentration: false, damage: null, dc: 15, stage: 0, kept: { slot_level: 1, round: 2, saved: [friend] } });
+  });
+  assert.equal(asked(hums), false);
+});

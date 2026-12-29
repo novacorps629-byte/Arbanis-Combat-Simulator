@@ -5,6 +5,7 @@
 import { distance } from '../core/grid.js';
 import { shinesBetter } from './holy.js';
 import { exploits } from './spellwise.js';
+import { silentForms } from './stillhand.js';
 import { dangerAt, failChance, getsThrough, harm, looksImmune, price, shareLost, TURNS, worth, worthOn } from './score.js';
 
 const D6 = 3.5;
@@ -103,6 +104,10 @@ export function formsOf(scene, does, x, mode, attacks) {
     if (choose.cunning.includes('stealth_attack') && scene.me.isHidden && isTucked(scene)) {
       add(-D6, [], { cunning: ['stealth_attack'] }, { gains: 0.1 * worth(scene.me) + 0.3 * harm(scene, dangerAt(scene, scene.me, scene.me.space)) });
     }
+  }
+  if (choose.cunning && usable.some(({ needs }) => needs === 'advantage_or_ally')) {
+    const { damage: most } = usable.find(({ needs }) => needs === 'advantage_or_ally');
+    for (const { id, dice, gains } of silentForms(scene, choose.cunning, x, usualForm.does, mode)) if (dice * D6 <= most) add(-dice * D6, [], { cunning: [id] }, { gains });
   }
   if (choose.brutal && mode > 0) {
     // Sundering Blow is for the next attack of someone else, and Hamstring for whoever walks.

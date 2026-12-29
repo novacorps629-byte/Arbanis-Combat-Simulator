@@ -7,11 +7,11 @@ import * as engine from '../../engine/dist/index.js';
 import { parseSquare } from '../../src/core/grid.js';
 import { applyOption, context, legalOptions, restoreFight, whyNot } from '../../src/rules/fight.js';
 import { canReact, canSee } from '../../src/rules/senses.js';
-import { attack, changed, content, endTurn, fight, homebrew, onTurnOf, strike, withDice, withDiceIn } from './arena.js';
+import { attack, changed, content, endTurn, fight, homebrew, onTurnOf, optionCalled, strike, withDice, withDiceIn } from './arena.js';
 
 const only = (events, type) => events.filter((event) => event.type === type);
 const at = (state, id) => state.encounter.combatants.find((c) => c.id === id);
-const answer = (state, id) => applyOption(state, legalOptions(state).find((o) => o.id === id));
+const answer = (state, id) => applyOption(state, optionCalled(state, id));
 const has = (id, ...conditions) => (_, get) => get(id).conditions.push(...conditions);
 /** The state after an action of the engine that no option gives, such as an effect. */
 const act = (state, action, from = content) =>

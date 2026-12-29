@@ -319,7 +319,12 @@ export const PlayActionSchema = z
       item: id.nullable().optional(),
     }),
     /** Lifedrinker (SRD p. 73; P26): expend one Hit Point Die to roll it and regain Hit Points. */
-    z.object({ type: z.literal("spend_hit_die"), die: n.min(4).max(12).optional() }),
+    z.object({
+      type: z.literal("spend_hit_die"),
+      die: n.min(4).max(12).optional(),
+      /** It is rolled already, and heals by an action of its own (Lampbearer; our addition). */
+      rolled: z.boolean().optional(),
+    }),
     /** Switch a toggle on (spending its use) or off: `barbarian:rage`. */
     z.object({ type: z.literal("activate"), key: z.string() }),
     z.object({ type: z.literal("deactivate"), key: z.string() }),

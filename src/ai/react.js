@@ -21,6 +21,7 @@ import { martialAnswer } from './martial.js';
 import { spellwiseAnswer } from './spellwise.js';
 import { stillhandAnswer } from './stillhand.js';
 import { wildAnswer } from './wild.js';
+import { wildNightAnswer } from './wild-night.js';
 import { dangerAt, failChance, hitChance, price, shareLost, wanted, worth, worthOn, returns } from './score.js';
 
 const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated'];
@@ -39,7 +40,7 @@ export function answerFor(scene, options, ahead = false) {
   const lamp = lampAnswer(scene, ways);
   if (lamp !== undefined) return lamp ?? no;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
-  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, stillhandAnswer, inquisitorAnswer, bloodHawkAnswer, ledgerAnswer, cantAnswer, fallenSpireAnswer, arcaneAnswer, bardWarlockAnswer]) {
+  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, stillhandAnswer, inquisitorAnswer, bloodHawkAnswer, ledgerAnswer, cantAnswer, wildNightAnswer, fallenSpireAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);
     if (own !== undefined) return own ?? no;
   }
@@ -142,7 +143,7 @@ function worseToCome(scene, roller) {
  * friend, or takes it below half, is not.
  * @returns {{ gain: number, cost: number }} it is worth it when the gain is more than the cost
  */
-function weighCharge(scene, roller, aimed, ahead) {
+export function weighCharge(scene, roller, aimed, ahead) {
   const { profile } = scene;
   const misses = 1 - hitChance(roller.hit, aimed.ac);
   const damage = hitOf(roller);

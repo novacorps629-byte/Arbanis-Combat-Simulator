@@ -32,6 +32,7 @@ import { spellwiseSteps } from './spellwise.js';
 import { stillhandSteps } from './stillhand.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
 import { wildSteps } from './wild.js';
+import { wildNightSteps } from './wild-night.js';
 import { monsterSteps } from './monsters.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward, rousedBy, undoes } from './ahead.js';
@@ -342,6 +343,7 @@ function takeTurn(state, scene, ahead) {
       ...spellwiseSteps(scene, known),
       ...cantSteps(scene, known),
       ...stillhandSteps(scene, known),
+      ...wildNightSteps(scene, known),
       ...holySteps(scene, { options: others, wants, unsafe }),
       ...arcaneSteps(scene, { options: others, elsewhere: mainBest, wants }),
       ...arbanisSteps(scene, { options: others }),

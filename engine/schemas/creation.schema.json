@@ -1370,6 +1370,9 @@
               "no_debt_outrun",
               "goats_iron_service",
               "unpaid_debts",
+              "foxs_mask",
+              "nearly_had_me",
+              "first_snow",
               "planted_verse",
               "lifted_lines",
               "earworm",
@@ -1581,7 +1584,8 @@
                   "settle_up_with_slot",
                   "sell_the_debt",
                   "open_account",
-                  "close_account"
+                  "close_account",
+                  "the_foxs_mask"
                 ]
               },
               "activates": {

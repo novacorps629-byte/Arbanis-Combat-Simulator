@@ -261,6 +261,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     catches: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'falls', used: why, target, label: `${why} for ${view(target).name}` }),
     foretold: ({ by, dice: rolled, why }) => add({ type: 'roll', who: by ?? actor, cause: why, dice: rolled }),
     chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: why, dice: rolled, total }),
+    tells: ({ by, does }) => add({ type: 'tells', who: by, does }),
     item_does: ({ by, item, does }) => add({ type: 'item', who: by || actor, item, does }),
     // What the Ledger-Keeper lends, and what is paid for it.
     ledger: ({ by, does, paid }) => {

@@ -874,7 +874,14 @@ export const SpellMarkSchema = z.object({
     "backfired",
     // The College of the Cant: `by` hears what its carrier `on` hears (An Ear in Every Room).
     "listens",
+    // Allen's own spells: `on` owes `by` the next payment (Compound Interest); it heals on each of its
+    // turns (Witch's Vigil); and it hums (Catchy Tune), or with a `word` the last notes linger.
+    "debt",
+    "vigil",
+    "tune",
   ]),
+  /** How far a spell has come on `on`: payments made, turns healed (Compound Interest, Witch's Vigil). */
+  stage: z.int().optional(),
   /** The spells that `on` has cast since it is `weakened`, by name. */
   spells: z.array(z.string()).optional(),
   /** What a `kept` spell needs to do the same again. */
@@ -1783,6 +1790,11 @@ const CastActionSchema = z.object({
   to: z.object({ x: n, y: n, altitude: n.optional() }).optional(),
   /** Passwall's opening: a straight row of squares, from one side of the wall to the other (P24). */
   passage: z.object({ from: z.object({ x: n, y: n }), to: z.object({ x: n, y: n }) }).optional(),
+  /**
+   * The squares under a door that Roots Reclaiming takes apart: `passage` goes through that door, and
+   * the caller's map opens it (our addition).
+   */
+  door: z.array(z.object({ x: n, y: n })).optional(),
   /** The type of the extra damage of Conjure Minor Elementals (P24). */
   element: z.enum(DAMAGE_TYPES).optional(),
   /** The familiar that delivers a spell with a range of touch (Find Familiar); our addition. */

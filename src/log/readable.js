@@ -191,7 +191,7 @@ function teller(events) {
       if (e.moment === 'legendary_goes_on') return null;
       return e.used === null ? `${name(e.who)} doesn't react` : `${name(e.who)} reacts: ${e.label}`;
     },
-    door: (e, turn) => `${e.who === turn ? '' : `${name(e.who)} `}opens the door ${e.where}`,
+    door: (e, turn) => e.broken ? `the door ${e.where} falls to pieces` : `${e.who === turn ? '' : `${name(e.who)} `}opens the door ${e.where}`,
     drops: (e) => `${name(e.who)} drops what it holds`,
     marks: (e) => `${name(e.who)} gains ${e.gained} ${e.gained === 1 ? 'mark' : 'marks'}, ${e.marks} of ${e.most} now (${e.cause})`,
     lamp: (e) => {
@@ -211,6 +211,7 @@ function teller(events) {
     shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),
     item: (e) => `${name(e.who)}'s ${e.item} ${e.does}`,
     ledger: (e) => `${name(e.who)} ${e.does}`,
+    tells: (e) => `${name(e.who)} ${e.does}`,
     'spell-stopped': (e) => `${name(e.who)}'s spell fails because of ${e.cause}`,
     'aims-at': (e) => `${e.cause} makes ${name(e.who)} aim at ${name(e.target)} instead`,
     away: (e) => (e.gone ? `${name(e.who)} is gone${e.forever ? ' for good' : ''} (${e.cause})` : `${name(e.who)} is back at ${e.at} (${e.cause})`),

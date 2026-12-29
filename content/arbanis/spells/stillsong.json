@@ -1,0 +1,31 @@
+{
+  "id": "stillsong",
+  "name": "Stillsong",
+  "source": "arbanis",
+  "level": 3,
+  "school": "abjuration",
+  "lists": [
+    "cleric"
+  ],
+  "casting_time": "Action",
+  "range": "30 feet",
+  "components": "V, S",
+  "duration": "Concentration, up to 1 hour",
+  "concentration": true,
+  "description": "Our own summary. You and up to five willing creatures make no sound and no vibrations, so that neither hearing nor Tremorsense finds you. You can't speak or cast spells with a Verbal component. Each of you succeeds automatically on saves against effects that have to be heard, also in the mind, and that deal Psychic damage or cause the Charmed or Frightened condition. You can choose two more creatures for each slot level above 3.",
+  "mechanics": {
+    "targets": 5,
+    "upcast": {
+      "targets": 2
+    },
+    "willing": true,
+    "modifiers": [
+      {
+        "on": "target",
+        "no_verbal": true,
+        "stilled": true
+      }
+    ],
+    "unique": "stillsong"
+  }
+}

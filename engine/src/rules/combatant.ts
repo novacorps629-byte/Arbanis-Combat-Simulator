@@ -135,6 +135,8 @@ export interface Combatant {
   readonly save_actions: readonly SaveActionLine[];
   /** How its conditions change rolls (`conditionRolls`). */
   readonly condition_rolls: ConditionRolls;
+  /** The save being made succeeds without a roll, because of this (Stillsong; our addition). */
+  readonly sure_saves?: string;
   /** Legendary actions it can take after another creature's turn (a monster's). */
   readonly legendary_actions: readonly LegendaryActionLine[];
   /**
@@ -2136,6 +2138,21 @@ export function rollSavingThrow(
     } as const;
     return decide(decision("legendary_resistance", combatant, question, true, { about }));
   };
+  if (combatant.sure_saves) {
+    const sure: SaveResult = {
+      ...base,
+      roll: { rolls: [], d20: 0, mode: "normal" },
+      total: 0,
+      success: true,
+      automatic_failure: null,
+      automatic_success: combatant.sure_saves,
+      legendary_resistance: false,
+      reasons: [],
+      reason_messages: [],
+      inspiration: null,
+    };
+    return noted(sure, []);
+  }
   const failing = combatant.condition_rolls.fail_saves[ability];
   if (failing) {
     const resisted = resist(null);

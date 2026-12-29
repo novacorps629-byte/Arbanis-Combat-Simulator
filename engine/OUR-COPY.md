@@ -1296,3 +1296,15 @@ The tests are in `test/rules/stillhand.rules.js` and `test/ai/stillhand.rules.js
 - `schemas/`: regenerated.
 
 The tests are in `test/rules/lampbearer.rules.js` and `test/ai/lampbearer.rules.js`, outside the engine.
+## The Ledger-Keeper Patron, a Warlock subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-ledger.ts`** (new) has most of it. `subclasses.ts` passes it on as `ledger`, and `src/models/content.ts` has its rule names.
+- **`debt`** in a character's state is what is owed between fights: a `loan` with its die, or the `balance` of an account. `ledger` on a combatant is what only matters in one fight: the turn of the last loan, whether the Keeper has collected, and the open account.
+- **A Blow** (`lends`) is asked after an attack roll has missed, in `src/rules/combatant.ts` and `src/rules/casting.ts`. **A Word** (`lendsWord`) is asked after an ability check has failed.
+- **A Reprieve** is one of the `rescues`, with the Wishbone. That hook now answers with the name of what turned the save, and is told what the save is against (`how`).
+- **A Spell**: `loan` on the `cast` action, on a readied spell and on a Counterspell. The spell is cast as with a Pact Magic slot, and `lent` in `src/services/encounter.ts` keeps that slot from being spent. `src/services/options.ts` offers it when no slot is left.
+- **Closing an account** loses Hit Points without damage, so there is no save for Concentration and no failed Death Saving Throw, and Temporary Hit Points take none of it. It can bring somebody to 0 Hit Points.
+- **`end_combat`** is a new action: it closes accounts and calls in loans.
+- `src/messages/en.ts`: `subclass.ledger`, and `refusal.no_loan`, `nothing_owed`, `cant_pay`, `borrowed_now`, `no_account` and `no_open_account`. `schemas/`: regenerated.
+
+The tests are in `test/rules/ledger-keeper.rules.js` and `test/ai/ledger-keeper.rules.js`, outside the engine.

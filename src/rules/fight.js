@@ -585,7 +585,7 @@ function setUp(state, action) {
 }
 
 /** Runs one action on the engine with our dice. Changes nothing. */
-function run(state, action) {
+function run(state, action, settings = {}) {
   const dice = { ...state.rng.fight };
   const notes = [];
   const rng = {
@@ -594,7 +594,8 @@ function run(state, action) {
   };
   const { pending } = state.encounter;
   const hands = readyHands(state, action.type === 'decide' ? pending.action : action);
-  const result = engine.applyEncounterAction(state.encounter, action, context(hands, rng));
+  const asked = context(hands, rng);
+  const result = engine.applyEncounterAction(state.encounter, action, { ...asked, settings: { ...asked.settings, ...settings } });
   // Whoever only joins during the action, such as a Troll's severed limb, isn't there before it.
   const joined = follow({ ...state, encounter: result.encounter }, state);
   const view = (id) => viewOf(memberOf(state, id) ? state : joined, id);
@@ -774,7 +775,7 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element', 'damage_type'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'spoken_by', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'multiattack', 'replaces', 'in_attack', 'from_double'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'loan', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'spoken_by', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'multiattack', 'replaces', 'in_attack', 'from_double'],
   again: ['spell', 'area', 'target', 'word', 'condition', 'form'],
   recover: [],
   end_zone: ['zone'],
@@ -1277,7 +1278,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     function addAimed({ action, named, cost, label, targets, slot_levels: levels = [], charges = [] }, kind) {
       const { mechanics } = (kind !== 'ability' && around(state).catalog.spells[action.spell]) || {};
       const harms = kind === 'ability' || mechanics?.attack || mechanics?.save || mechanics?.projectiles || mechanics?.mark || mechanics?.power_word || mechanics?.unique === 'maze';
-      const more = { ...(levels.length > 1 ? { slot_level: levels } : {}), ...(charges.length > 1 ? { charges } : {}), ...(kind === 'spell' ? { ...changesTo(state, me, action), ...(turnsPsychic(state, me, around(state).catalog.spells[action.spell]) ? { damage_type: ['psychic'] } : {}), ...vitalityFrom(state, me, action) } : {}) };
+      const more = { ...(kind === 'spell' && action.pact && !action.loan && lendsFor(state, me, action.spell) ? { loan: [false, true] } : {}), ...(levels.length > 1 ? { slot_level: levels } : {}), ...(charges.length > 1 ? { charges } : {}), ...(kind === 'spell' ? { ...changesTo(state, me, action), ...(turnsPsychic(state, me, around(state).catalog.spells[action.spell]) ? { damage_type: ['psychic'] } : {}), ...vitalityFrom(state, me, action) } : {}) };
       const offer = (target, change, choose, way, does) =>
         add({
           kind,
@@ -1400,7 +1401,7 @@ function listedFor(state, who) {
   // A spell without a slot left for it can't be cast, and only one a turn may take a slot (page 186).
   const { slot: slotted } = memberOf(state, who).cast_this_turn;
   listed.spells = listed.spells.filter(({ action, slot_levels: levels, uses, pact_slot: pact }) =>
-    !action.slot_level || uses || ((levels?.length || pact) && !slotted));
+    !action.slot_level || uses || ((levels?.length || pact || action.loan) && !slotted));
   listed.spells.push(...quickened(state, memberOf(state, who), listed.spells), ...inAttacks(state, memberOf(state, who), listed.spells), ...swiftly(state, memberOf(state, who), listed.spells));
   // Moving through others is an option of its own for each way (monster-options.js).
   const sweeps = new Set(viewOf(state, who).save_actions.filter((line) => line.sweeps).map(({ name }) => name));
@@ -1410,6 +1411,14 @@ function listedFor(state, who) {
   lists.set(state.encounter, { who, characters: state.characters, listed });
   return listed;
 }
+
+/** Whether the Ledger-Keeper lends it the slot for this spell now (A Spell). */
+const lendsFor = (state, me, spell) => {
+  if (me.character === null) return false;
+  const { build, state: now } = state.characters[me.character];
+  const { catalog } = around(state);
+  return engine.lendsSpell(state.encounter, me, engine.computePlaySheet(build, now, catalog), now.debt, catalog.spells[spell]) !== null;
+};
 
 const optionId = ({ kind, named, target, action }) =>
   [kind, action.type === 'wield' && 'wield', named ?? (NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type),
@@ -1493,7 +1502,7 @@ export function applyOption(state, option) {
     if (departed.some(({ id }) => id === now)) endTurn(work);
     carryOn(work);
   }
-  if (work.state.over) work.events.push({ type: 'end', ...work.state.over });
+  if (work.state.over) work.events.push(...closeBooks(work.state), { type: 'end', ...work.state.over });
   return { state: work.state, events: stamp(work.state, work.events, before) };
 }
 
@@ -1513,7 +1522,7 @@ export function intervene(state, actions, why) {
   work.events.push({ type: 'ruling', why });
   for (const action of actions) if (!work.state.over) work.act(action);
   carryOn(work);
-  if (work.state.over) work.events.push({ type: 'end', ...work.state.over });
+  if (work.state.over) work.events.push(...closeBooks(work.state), { type: 'end', ...work.state.over });
   return { state: work.state, events: stamp(work.state, work.events, before) };
 }
 
@@ -1620,6 +1629,20 @@ function emptyHands(state) {
   for (const { id } of state.encounter.combatants) {
     if (!state.dropped?.includes(id) && viewOf(state, id).conditions.includes('unconscious')) dropWeapons(state, id);
   }
+}
+
+/**
+ * What comes due when a fight is over (the Ledger-Keeper Patron): an open account closes, and a loan
+ * that is still open is called in. Nobody is asked any more, so it goes as the engine recommends.
+ * @param {object} state changed here
+ * @returns {object[]} the events of it
+ */
+export function closeBooks(state) {
+  const owes = ({ character, ledger }) => character !== null && (ledger?.account || state.characters[character].state.debt?.loan);
+  if (pendingOf(state) || !state.encounter.combatants.some(owes)) return [];
+  const done = run(state, { type: 'end_combat' }, { decisions: 'auto' });
+  keep(state, done);
+  return done.events;
 }
 
 /** The attack an action counts as for Multiattack: its name, or null for an Unarmed Strike. */

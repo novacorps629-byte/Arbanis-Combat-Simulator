@@ -60,6 +60,7 @@ export function tellPlayers(steps, creatures, ours) {
         if (isHidden(e.who) || !c) return null;
         if (e.to > e.from) return `${name(e.who)} is healed`;
         if (e.to === e.from || e.to === 0) return null;
+        if (e.change === 'paid') return `${name(e.who)} pays for it in blood`;
         const max = e.max ?? c.max;
         const types = [...new Set((e.parts ?? []).filter(({ type, taken }) => type && taken !== 0).map(({ type }) => type))];
         return `${name(e.who)} takes ${types.length ? `${listing(types)} ` : ''}damage${max && e.from > max / 2 && e.to <= max / 2 ? ' and is now badly hurt' : ''}`;

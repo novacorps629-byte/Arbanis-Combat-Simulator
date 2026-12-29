@@ -84,6 +84,15 @@ export type RollNote =
       readonly dice: readonly [];
       readonly why: string;
     }
+  /** Not a roll: what the Ledger-Keeper lends or is paid, in words after the name (our addition). */
+  | {
+      readonly kind: "ledger";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly does: string;
+      /** The Hit Points that were paid for it. */
+      readonly paid: readonly { readonly id: string; readonly from: number; readonly to: number }[];
+    }
   /** Not a roll: a target's cover against the roll that comes next. */
   | {
       readonly kind: "cover";

@@ -18,6 +18,15 @@ const asDoes = ({ bonus, melee, damage, types }) => ({ roll: 'attack', bonus, me
 /** Its weapon attacks that get to `x` from where it stands. */
 const strikesAt = ({ grid }, y, x) => (!y.space || !x.space || y.down ? [] : (y.strikes ?? []).filter((s) =>
   !s.unarmed && distance(grid, y.space, x.space) <= (s.melee ? Math.max(s.reach, s.weapon ? s.range : 0) : s.range)));
+/** Whether a Sneak Attack of `y` would fit: a friend beside the target, and nothing that gives it Disadvantage. */
+const canSneak = ({ grid, friends, standing }, y, x, { melee }) =>
+  Boolean(y.space && x.space) && friends.some((z) => z.id !== y.id && !z.down && z.space && distance(grid, z.space, x.space) <= 5)
+  && !y.conditions.some((id) => ['poisoned', 'prone', 'blinded', 'frightened', 'restrained'].includes(id))
+  && (melee || !standing.some((z) => z.space && distance(grid, y.space, z.space) <= 5));
+/** A strike for The Closed Hand, with the Sneak Attack that Point leaves out (D273). */
+const closing = (scene, y, x) => (s) => asDoes(s.sneak && canSneak(scene, y, x, s) ? { ...s, damage: s.damage + s.sneak } : s);
+/** What the best strike of `y` for The Closed Hand is worth. */
+export const closedStrike = (scene, y, x) => best(strikesAt(scene, y, x), (s) => worthOn(scene, closing(scene, y, x)(s), x)).value;
 const strikeWorth = (scene, y, x) => best(strikesAt(scene, y, x), (s) => worthOn(scene, asDoes(s), x)).value;
 /** Whoever can still act on a sign. */
 const ready = (scene) => scene.friends.filter((y) => y !== scene.me && !y.down && y.space && !y.summoned && !y.reactionUsed
@@ -75,7 +84,7 @@ function follows(scene, { feature, target, expects, cantrips = {} }, ways, cost)
     if (!x) return 0;
     if (cantrips[way.id.slice('use:'.length)]) return worthOn(scene, cantrips[way.id.slice('use:'.length)], x);
     const strike = me.strikes.find(({ name }) => way.id === `use:attack:${name}`);
-    return strike ? worthOn(scene, asDoes(strike), x) : 0;
+    return strike ? worthOn(scene, feature === 'The Closed Hand' ? closing(scene, me, x)(strike) : asDoes(strike), x) : 0;
   });
   return value > cost ? one : null;
 }
@@ -100,7 +109,8 @@ export function stillhandAnswer(scene, ways) {
       const y = whom(way);
       if (!y) return 0;
       if (feature === 'Hand Signal: Move') return needsMove(scene, y);
-      if (feature === 'Point' || feature.startsWith('The Closed Hand')) return x ? strikeWorth(scene, y, x) + 0.01 : 0;
+      if (feature === 'Point') return x ? strikeWorth(scene, y, x) + 0.01 : 0;
+      if (feature.startsWith('The Closed Hand')) return x ? closedStrike(scene, y, x) + 0.01 : 0;
       // To hide, or to go first: whoever is in the most danger.
       return 0.1 + shareLost(dangerAt(scene, y, y.space), Math.max(1, y.left), y.max) * Math.max(y.power, 4);
     };

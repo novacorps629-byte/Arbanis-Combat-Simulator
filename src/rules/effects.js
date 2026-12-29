@@ -1236,7 +1236,9 @@ export function ownPart(state, id) {
     bolt: boltOf(state, c),
     strikes: c.summon?.cannot_attack ? [] : view.attacks.filter((line) => !line.granted_only).map((line) => {
       const { dice, flat, types } = damageOf(line.damage_parts);
+      const sneak = c.riders_used.includes('sneak-attack') ? null : line.riders.find((r) => r.id === 'sneak-attack');
       return {
+        ...(sneak ? { sneak: average(sneak.dice).dice + average(sneak.dice).flat + sneak.bonus } : {}),
         name: line.name, weapon: Boolean(line.weapon), ...(engine.isUnarmed(line) ? { unarmed: true } : {}), melee: line.kind === 'melee', bonus: line.attack_bonus, damage: dice + flat, types,
         reach: line.reach ?? 0, range: line.range?.normal ?? 0, ability: line.ability ?? null,
         ...(line.pact_weapon ? { pact: true } : {}),

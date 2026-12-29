@@ -103,6 +103,8 @@ export interface CastOptions {
    * hits. Redirect Attack answers one of the two.
    */
   redirect?: (target: number, total: number | null) => number | null;
+  /** Whether that someone takes the hit as it is, with its Critical Hit or without one (our addition). */
+  as_it_is?: (target: number) => boolean;
   /** Creatures within the follow-up's radius of the target, besides it (Ice Knife). */
   nearby?: readonly Combatant[];
   /** The damage type picked for a spell that offers several (`mechanics.damage_types`). */
@@ -312,6 +314,7 @@ export function castSpell(
     guardFor,
     strikeFor,
     redirect,
+    as_it_is,
     within_5ft,
     nearby = [],
     damage_type,
@@ -705,7 +708,13 @@ export function castSpell(
       tryRally();
       let { critical_on_hit } = effective;
       const instead = hit ? redirect?.(index, total) : null;
-      if (instead != null) {
+      // Into the Wind (Blood Hawk): whoever takes this hit takes it as it is, a Critical Hit or not.
+      const kept = instead != null && as_it_is?.(instead) === true;
+      const fated = kept && decide.dooms?.(caster, target) === true;
+      if (instead != null && kept) {
+        index = instead;
+        target = targets[index] as Combatant;
+      } else if (instead != null) {
         index = instead;
         target = targets[index] as Combatant;
         // The ally is the target now, so its own conditions say whether a hit is a Critical Hit.
@@ -760,7 +769,7 @@ export function castSpell(
         roller = { ...roller, peerless_uses: uses, ...(uses > 0 ? {} : { peerless_skill: null }) };
       }
       const natural = roll.d20 === 20 && !target.magic_proof && !thwarted && !dodged;
-      const doomed = hit && decide.dooms?.(caster, target) === true;
+      const doomed = fated || (hit && !kept && decide.dooms?.(caster, target) === true);
       const critical_hit = !decoy && (natural || (hit && (critical_on_hit || doomed)));
       decide.attacked?.(caster, target, { hit, melee: m.attack === "melee" });
       const { reasons, reason_messages } = effective;

@@ -322,6 +322,24 @@ export const EncounterCombatantSchema = z.object({
   /** Whom others of its band have hit since the end of its last turn (Fight as One; P38). */
   banded: z.array(z.string()).optional(),
   wronged: z.object({ now: z.array(z.string()), before: z.array(z.string()) }).optional(),
+  /**
+   * Stoop (Blood Hawk): the squares it has moved over this turn, whom it has come straight at from 20
+   * feet, and whom of them it can strike right now.
+   */
+  stoop: z
+    .object({
+      run: z.array(z.object({ x: z.int(), y: z.int() })),
+      did: z.array(z.string()),
+      now: z.array(z.string()),
+    })
+    .optional(),
+  /**
+   * Master of the Nest (Blood Hawk): the extra Reaction is spent; the usual one is only held back
+   * until this turn is over; and the usual one was used on an earlier turn.
+   */
+  nest_spent: z.boolean().optional(),
+  nest_holds: z.boolean().optional(),
+  reacted_before: z.boolean().optional(),
   /** It is under the snow, as long as there is any where it is. */
   snowed: z.boolean().optional(),
   /** The spells that it has been a target of, for whoever is wary of them. */
@@ -804,6 +822,8 @@ export const SpellMarkSchema = z.object({
     // The Inquisitor: Unstable Casting and Weakened Casting, on `on`.
     "unstable",
     "weakened",
+    // The Blood Hawk: `by` has taken a hit of `on`'s, and has Advantage against them (Answer in Kind).
+    "answers",
   ]),
   /** The spells that `on` has cast since it is `weakened`, by name. */
   spells: z.array(z.string()).optional(),

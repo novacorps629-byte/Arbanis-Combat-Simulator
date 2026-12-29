@@ -620,6 +620,14 @@ export const FEATURE_RULES = [
   "investigative_counterspell",
   "arcane_interference",
   "inescapable_binding",
+  // The Warrior of the Blood Hawk, Allen's own Monk subclass.
+  "hold_the_nest",
+  "into_the_wind",
+  "answer_in_kind",
+  "stoop",
+  "talon_strike",
+  "advanced_into_the_wind",
+  "master_of_the_nest",
   // The half-lamp's Bite, a way to make an Unarmed Strike, and what it can draw from the bitten.
   "half_lamp_bite",
   "borrowed_life",

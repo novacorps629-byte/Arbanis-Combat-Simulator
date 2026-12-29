@@ -38,7 +38,9 @@ export function hasFeetLeft(state, me) {
   const { budgets, spent } = engine.moverOf(state.encounter, context(state), me, {});
   return Object.values(budgets).some((feet) => feet > spent);
 }
-export const feetBetween = (state, one, two) => around(state).grid.distance(one, two);
+/** The feet between two spaces. Someone banished has no place, and is as far away as can be. */
+export const feetBetween = (state, one, two) =>
+  ([one, two].every(({ position }) => position?.x !== undefined) ? around(state).grid.distance(one, two) : Infinity);
 
 /** The state with one creature somewhere else, to ask what would be true there. */
 export function withPlace(state, id, at) {
@@ -93,12 +95,14 @@ const UNARMED = [
 /**
  * The extra damage an attack made with a Reaction can have, such as Colossus Slayer: "once per
  * turn" also counts on someone else's turn. `allowed` says whether the attack can be made with it.
+ * With a choice of damage types it takes the first that `target` hasn't been seen to shrug off.
  * @returns {{ rider: string, type?: string }[]}
  */
-export function ridersFor(state, who, attack, allowed) {
+export function ridersFor(state, who, attack, allowed, target) {
+  const { shrugs = [] } = state.learnt?.[memberOf(state, who).side]?.[target] ?? {};
   const { riders = [] } = viewOf(state, who).attacks.find(({ name }) => name === attack) ?? {};
   return riders.reduce((chosen, { id, type }) => {
-    const more = [...chosen, { rider: id, ...(typeof type === 'string' ? {} : { type: type[0] }) }];
+    const more = [...chosen, { rider: id, ...(typeof type === 'string' ? {} : { type: type.find((x) => !shrugs.includes(x)) ?? type[0] }) }];
     return allowed(more) ? more : chosen;
   }, []);
 }
@@ -141,7 +145,7 @@ function opportunities(state, who, moment) {
   if (!mayStrikeAway(state, who)) return [];
   const allowed = (action) => engineCheck(there, action).length === 0;
   return choices.filter(({ action }) => allowed(action)).map(({ action, ...choice }) => {
-    const riders = action.type === 'attack' ? ridersFor(there, who, action.attack, (list) => allowed({ ...action, riders: list })) : [];
+    const riders = action.type === 'attack' ? ridersFor(there, who, action.attack, (list) => allowed({ ...action, riders: list }), mover) : [];
     return { ...choice, action: { ...action, ...(riders.length ? { riders } : {}) } };
   });
 }

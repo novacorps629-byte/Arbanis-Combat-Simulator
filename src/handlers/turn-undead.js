@@ -8,11 +8,11 @@ import { isDown, memberOf } from '../rules/fight.js';
 import { addTask, doNext } from '../rules/moments.js';
 import { turnedBy } from '../rules/movement.js';
 import { addTurnStep, endTurn } from '../rules/turns.js';
-import { goFor, standUp } from './command.js';
+import { areOnMap, goFor, standUp } from './command.js';
 
 addTurnStep((work, who) => {
   const by = turnedBy(work.state, who);
-  if (!by || isDown(work.state, memberOf(work.state, who)) || !memberOf(work.state, by)?.position) return;
+  if (!by || isDown(work.state, memberOf(work.state, who)) || !areOnMap(work.state, who, by)) return;
   work.events.push({ type: 'action', who, does: 'moves away', cause: 'Turn Undead', by });
   standUp(work, who);
   doNext(work, { kind: 'turned-away', who });

@@ -94,6 +94,8 @@ function dispels(state, { targets, range, level }, offer) {
   // Whoever is in a magic item, which a dispelling forces out and hurts (Nestle; P38).
   for (const { source, target, label } of state.encounter.effects.filter(({ condition }) => condition === 'nestled')) {
     const mite = memberOf(state, source);
+    // Nor is an item within range while its holder is on another plane.
+    if (!memberOf(state, target).position || !memberOf(state, viewer(state)).position) continue;
     if (feetBetween(state, spaceOf(state, viewer(state)), spaceOf(state, target)) > range) continue;
     offer(undefined, { targets: [], zone: source }, { way: `${mite.name} in ${memberOf(state, target).name}'s item`, does: doing({ range: 500, dispels: [{ label, level: 1, side: mite.side }] }) });
   }

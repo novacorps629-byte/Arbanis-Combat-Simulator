@@ -705,6 +705,15 @@ test('Easily Tempted: nothing draws it out of the rarest item, or toward one jus
     assert.ok(isIn);
   }
 });
+test('Easily Tempted: an item that it gnawed works again before anything tempts it', () => {
+  const inside = beside('ring', [sword, magic('ring', 'ring-of-protection')]);
+  const own = turnOf(inside, 'wickmite', (_, get) => { Object.assign(get('wickmite').used, { action: false, bonus_action: false }); });
+  const gnawed = taking(own, trick(own, 'Gnaw', 'ring')).state;
+  assert.ok(itemOf(gnawed, 'ring').gnawed);
+  const { save, isIn } = temptedBy(gnawed, 2);
+  assert.equal(save, undefined);
+  assert.ok(isIn);
+});
 test('Nestle: not within 5 feet of a cat, a familiar included', () => {
   const near = (id, place) => turnOf(change(fight(['wickmite B1'], ['fighter C1', `${id} ${place}`]), (copy) => { copy.characters.fighter.state.inventory = [sword]; }), 'wickmite');
   assert.equal(uses(near('cat', 'A1'), 'Nestle').length, 0);

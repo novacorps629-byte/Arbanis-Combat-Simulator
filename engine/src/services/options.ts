@@ -50,9 +50,11 @@ import {
   extraAction,
   feetApart,
   hasOwnAction,
+  isAway,
   limitOf,
   monsterDef,
   outOfFight,
+  rangeApart,
   reachesFar,
   speedOf,
   spellAreaFeet,
@@ -355,7 +357,7 @@ export function combatantOptions(
   ): string[] => {
     const rows = e.combatants
       .filter((x) => (self || x.id !== c.id) && !x.defeated && !outOfFight(ctx, x))
-      .filter((x) => x.id === c.id || !behindTotalCover(x))
+      .filter((x) => x.id === c.id || !(isAway(x) || isAway(c) || behindTotalCover(x)))
       .map((x, i) => ({ x, i, d: x.id === c.id ? 0 : feetApart(ctx, c, x) }))
       .filter(({ d }) => range === null || d === null || d <= range);
     const rank = (x: EncounterCombatant) => (x.id === c.id ? 2 : alliesOf(e, x.id, c) ? 1 : 0);
@@ -605,7 +607,7 @@ export function combatantOptions(
     if (m?.revives) {
       const dead = e.combatants
         .filter((x) => x.id !== c.id && (x.defeated || outOfFight(ctx, x)))
-        .filter((x) => !behindTotalCover(x) && (feetApart(ctx, c, x) ?? 0) <= (range ?? 5));
+        .filter((x) => !behindTotalCover(x) && rangeApart(ctx, c, x) <= (range ?? 5));
       return creature(
         range,
         dead.map((x) => x.id),

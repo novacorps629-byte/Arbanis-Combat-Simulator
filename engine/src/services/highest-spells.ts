@@ -218,7 +218,7 @@ export function highestSpells(tools: HighestTools) {
     const [first] = targets;
     for (const t of m.chains && first ? targets.slice(1) : []) {
       if (t === first) return message("refusal.chain_twice", { spell: spell.name });
-      const d = tools.feetApart(first as C, t) ?? 0;
+      const d = tools.rangeApart(first as C, t);
       if (d > (m.chains as number)) {
         const told = { name: t.name, first: (first as C).name, feet: m.chains as number };
         return message("refusal.chain_too_far", told);
@@ -227,7 +227,7 @@ export function highestSpells(tools: HighestTools) {
     if (m.within) {
       for (const t of targets) {
         if (t === c) continue;
-        const d = tools.feetApart(c, t) ?? 0;
+        const d = tools.rangeApart(c, t);
         const told = { other: t.name, d, feature: spell.name, range: m.within };
         if (d > m.within) return message("refusal.feet_away_out_range_3", told);
         if (/you can see/.test(spell.description) && !tools.canSee(c, t))
@@ -1054,7 +1054,7 @@ export function highestSpells(tools: HighestTools) {
       // Eyebite (p. 129): "at least 60 feet away from you where it can't see you".
       if (x.condition !== "frightened" || x.label !== "Eyebite") continue;
       const [c, t] = [byId(x.source), byId(x.target)];
-      if (!c || !t || (tools.feetApart(c, t) ?? 0) < 60 || tools.canSee(t, c)) continue;
+      if (!c || !t || tools.rangeApart(c, t) < 60 || tools.canSee(t, c)) continue;
       any = true;
       tools.endEffect(x, message("why.out_of_sight"));
       tools.endMarks(

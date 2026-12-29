@@ -141,7 +141,7 @@ function setOff(state, who, trigger, action, moment) {
   const { side } = memberOf(state, who);
   const by = moment.mover ?? moment.who;
   if (trigger.of !== undefined && trigger.of !== by) return null;
-  if (trigger.on === 'turn_ends') return moment.kind === 'turn_ends' ? by : null;
+  if (trigger.on === 'turn_ends') return moment.kind === 'turn_ends' && memberOf(state, by)?.position ? by : null;
   if (by === who || !memberOf(state, by) || !canSee(state, who, by)) return null;
   const isAlly = memberOf(state, by).side === side;
   if (isAlly !== (trigger.on === 'falls')) return null;
@@ -197,15 +197,16 @@ function waysAt(state, who, action, target) {
 function withRiders(state, who, action, change) {
   if (action.type !== 'attack' || action.riders) return {};
   const riders = ridersFor(state, who, change.attack ?? action.attack, (list) =>
-    !engineCheck(state, { type: 'release', id: who, with: { ...change, riders: list } }).length);
+    !engineCheck(state, { type: 'release', id: who, with: { ...change, riders: list } }).length, change.target);
   return riders.length ? { riders } : {};
 }
 
 /** Every way to take what is readied, the creature that set it off first. */
 function choices(state, who, moment) {
-  const { readied } = memberOf(state, who);
+  const { readied, position } = memberOf(state, who);
   const trigger = state.readied?.[who];
-  if (!readied || readied.made || !trigger || isDown(state, memberOf(state, who)) || !canReact(state, who)) return [];
+  // Nothing on this plane sets it off for someone on another one, nor can what it does get here.
+  if (!position || !readied || readied.made || !trigger || isDown(state, memberOf(state, who)) || !canReact(state, who)) return [];
   const { action } = readied;
   const by = setOff(state, who, trigger, action, moment);
   if (by === null) return [];

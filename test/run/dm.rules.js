@@ -189,6 +189,19 @@ test('the only spell slot there is can be named', async () => {
   assert.ok(data.creatures.find(({ id }) => id === 'cor').hp > 3);
 });
 
+test('the whole name of an option can be said, also one with a colon in it', async () => {
+  const { run, start } = newGame();
+  await start({ ...duel, enemies: [{ what: 'shrieker-fungus', at: 'J6' }] });
+  const { data: { ready } } = await run('options');
+  const { label } = ready.find((x) => /^Ready: .*sword/i.test(x.label));
+  const { lines } = await run('do', label);
+  assert.ok(!lines.some((line) => /^NOT DONE/.test(line)), lines.join('\n'));
+  await run('back');
+  await run('do', `Sir Aldo: ${label}`);
+  await run('back');
+  await assert.rejects(run('do', 'Nobody: end turn'), /Nobody here is called "Nobody"/);
+});
+
 test('an order never goes to someone it wasn\'t meant for', async () => {
   const { run, start } = newGame();
   const guards = [{ what: 'guard', called: 'Ann', at: 'C5', playedBy: 'player' }, { what: 'guard', called: 'Bea', at: 'C7', playedBy: 'player' }];

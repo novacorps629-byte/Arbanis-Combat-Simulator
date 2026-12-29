@@ -174,7 +174,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const { e, rng, notes } = tools;
   const knows = (c: C, rule: FeatureRule): boolean =>
     c.character !== null && (tools.sheetOf(c)?.rules.includes(rule) ?? false);
-  const apart = (a: C, b: C): number => tools.feetApart(a, b) ?? 0;
+  const apart = (a: C, b: C): number => tools.rangeApart(a, b);
   const up = (c: C): boolean => !tools.outOfFight(c) && tools.view(c.id).hp > 0;
   const foes = (c: C): C[] =>
     e.combatants.filter((x) => x !== c && up(x) && !tools.allied(x.id, c));

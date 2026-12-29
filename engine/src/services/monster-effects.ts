@@ -136,6 +136,8 @@ export interface MonsterTools {
   /** Whether `b` can hear what `a` says. */
   canHear(a: C, b: C): boolean;
   feetApart(a: C, b: C): number | null;
+  /** The feet between them for what has a range: infinite with one of them on another plane. */
+  rangeApart(a: C, b: C): number;
   applyTo(c: C, actions: readonly PlayAction[]): void;
   play(c: C, action: PlayAction): void;
   /** Hit Points back, not by a spell. */

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyOption, legalOptions, viewOf, whyNot } from '../../src/rules/fight.js';
-import { calmly, changed, endTurn, fight, onTurnOf, strike, withDice } from './arena.js';
+import { calmly, changed, endTurn, fight, onTurnOf, optionCalled, strike, withDice } from './arena.js';
 
 const FRESH = { used: { action: false, bonus_action: false, reaction: false }, moved: 0, attacks_left: 0, cast_this_turn: { slot: false, quickened: false, leveled: false } };
 const later = (state, who, change = () => {}) =>
@@ -14,7 +14,7 @@ const later = (state, who, change = () => {}) =>
     change(copy, get);
   });
 const take = (state, id) => {
-  const found = legalOptions(state).find((o) => o.id === id);
+  const found = optionCalled(state, id);
   assert.ok(found, `${id} isn't an option`);
   return calmly(state, found).state;
 };

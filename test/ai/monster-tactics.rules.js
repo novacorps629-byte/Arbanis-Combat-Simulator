@@ -89,7 +89,7 @@ function answers(left, boss, pick, { change = () => {}, dice = [], profile = 'pr
   const made = scene(left, [boss], { profiles: [{}, profile] });
   const start = changed(made.state, (copy, get) => change(get(id), copy, get), made.from);
   const option = legalOptions(start).find(pick);
-  assert.ok(option, `no such option: ${legalOptions(start).map((x) => x.id).join(' ')}`);
+  if (!option) assert.fail(`no such option: ${legalOptions(start).map((x) => x.id).join(' ')}`);
   let { state } = applyOption(withDiceIn(made.from, start, ...dice, [20, 1]), option);
   for (let i = 0; i < 12 && state.encounter.pending; i++) {
     const { asked } = observe(state, 'right');

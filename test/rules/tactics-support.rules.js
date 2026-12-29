@@ -5,9 +5,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyOption, isOver, legalOptions, observe, RefusedOption, restoreFight, whyNot } from '../../src/rules/fight.js';
 import { readableLog } from '../../src/log/readable.js';
-import { changed, content, endTurn, fight, onTurnOf, strike, withDice } from './arena.js';
+import { changed, content, endTurn, fight, onTurnOf, optionCalled, strike, withDice } from './arena.js';
 
-const take = (state, id) => applyOption(state, legalOptions(state).find((o) => o.id === id));
+const take = (state, id) => applyOption(state, optionCalled(state, id));
 const canLeave = (state) => legalOptions(state).some(({ id }) => id === 'move:leave');
 
 test('D17: a creature at the edge can leave the map, and its side has fled when nobody is left', () => {

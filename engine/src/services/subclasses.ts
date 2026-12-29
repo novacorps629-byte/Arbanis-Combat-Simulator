@@ -27,10 +27,12 @@ import { type AttackLine, type FeatureActionLine, isUnarmed } from "../rules/she
 import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
 import { bloodHawkSubclass } from "./subclasses-blood-hawk";
+import { type CantTools, cantSubclass } from "./subclasses-cant";
 import { duplicitySubclass } from "./subclasses-duplicity";
 import { type FallenSpireTools, fallenSpireSubclass } from "./subclasses-fallen-spire";
 import { fifthSubclasses } from "./subclasses-fifth";
 import { fourthSubclasses } from "./subclasses-fourth";
+import { type InkedDebtTools, inkedDebtSubclass } from "./subclasses-inked-debt";
 import { type InquisitorTools, inquisitorSubclass } from "./subclasses-inquisitor";
 import { secondSubclasses } from "./subclasses-second";
 import { sorcererSubclasses } from "./subclasses-sorcerers";
@@ -47,7 +49,11 @@ export interface SubclassTools
   extends HighestTools,
     SpellwiseTools,
     InquisitorTools,
+    InkedDebtTools,
+    CantTools,
     FallenSpireTools {
+  /** A Bardic Inspiration die that was added to a roll is gone. */
+  usedInspiration(c: C, rolled: number | null | undefined): void;
   /** Everyone, from the creature whose turn it is. */
   inTurnOrder(): C[];
   /** Whose spells the settings call arcane, and whose not. */
@@ -342,6 +348,8 @@ export function subclassFeatures(tools: SubclassTools) {
   const spellwise = spellwiseSubclass(tools, kit);
   const inquisitor = inquisitorSubclass(tools, kit);
   const hawk = bloodHawkSubclass(tools, kit);
+  const ink = inkedDebtSubclass(tools, kit);
+  const cant = cantSubclass(tools, kit);
   const spire = fallenSpireSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
@@ -383,6 +391,7 @@ export function subclassFeatures(tools: SubclassTools) {
     let dread: string | null = null;
     const also = later.attack(c, aim, line, facts);
     const technique = spellwise.attack(c, aim, line);
+    const debt = ink.attack(c, aim, line);
     const lunar = () => third.lunar(c, line);
 
     const boost = (total: number, ac: number): number => {
@@ -486,6 +495,7 @@ export function subclassFeatures(tools: SubclassTools) {
       parts.push(...dreadful(t, critical), ...also.on_hit(expects(critical).expects), ...lunar());
       parts.push(...technique.on_hit(expects(critical)));
       parts.push(...fifth.on_hit(c, t, line), ...borrowed(t, critical));
+      parts.push(...debt.on_hit(critical, expects(critical)));
       // Combat Inspiration, Offense: the die goes on the damage.
       const bard = inspirer(c);
       if (bard && c.inspiration && rolls) {
@@ -594,6 +604,7 @@ export function subclassFeatures(tools: SubclassTools) {
         }
       } else if (facts.melee && knows(t, "maneuver_riposte")) strikesBack(t, c, "Riposte", true);
       if (hit.hit) hawk.strikes(c, aim(), line, facts);
+      if (hit.hit) debt.done();
       also.done(hit);
       third.landed(c, aim(), line, hit);
       avenges(c);
@@ -775,6 +786,7 @@ export function subclassFeatures(tools: SubclassTools) {
     fifth.settle();
     duplicity.settle();
     spellwise.settle();
+    cant.settle();
     wild.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
@@ -853,6 +865,8 @@ export function subclassFeatures(tools: SubclassTools) {
     if (fourth.feature(c, t, f, amount) || wards.feature(c, t, f, amount, more)) return;
     if (sorcerers.feature(c, f, amount, more) || fifth.feature(c, t, f)) return;
     if (duplicity.feature(c, t, f, more) || spellwise.feature(c, t, f)) return;
+    if (ink.feature(c, f)) return;
+    if (cant.feature(c, t, f)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -990,7 +1004,6 @@ export function subclassFeatures(tools: SubclassTools) {
       evades: later.evades,
       inspires: later.inspires,
       passes: later.passes,
-      rages: later.rages,
       roots: later.roots,
       strides: later.strides,
       surging: wild.has,
@@ -1048,9 +1061,15 @@ export function subclassFeatures(tools: SubclassTools) {
       wild.stirs(c, spell);
       if (action) fourth.bewitches(c, spell);
     },
+    /** A Rage has just started. */
+    rages: (c: C) => {
+      later.rages(c);
+      ink.rages(c);
+    },
     turnEnds: (c: C) => {
       later.turnEnds(c);
       wild.turnEnds(c);
+      ink.turnEnds(c);
       spire.turnEnds(c);
     },
     saveModes: (c: C, t: C, spell: SpellDef): ModeReason[] => [
@@ -1073,7 +1092,9 @@ export function subclassFeatures(tools: SubclassTools) {
     feature,
     guard,
     hawk,
+    cant,
     hovers,
+    ink,
     modes,
     parries,
     rescues,

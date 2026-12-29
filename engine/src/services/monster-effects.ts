@@ -124,6 +124,8 @@ export interface MonsterTools {
   readonly decide: Decide;
   readonly notes: Message[];
   find(id: string): C;
+  /** Damage of `by` to `t` that comes with a saving throw (Inked Debts). */
+  bySave(by: C | null | undefined, t: C, label: string, what: () => void): void;
   current(): C | null | undefined;
   view(id: string): Combatant;
   sizeOf(c: C): string;
@@ -636,7 +638,9 @@ export function monsterEffects(tools: MonsterTools) {
         notes.push(
           message("effect.turn_damage", { label, name: t.name, dealt: tools.dealt(instances) }),
         );
-        tools.applyTo(t, [{ type: "damage", instances }]);
+        const deals = () => tools.applyTo(t, [{ type: "damage", instances }]);
+        if (x.save || cause.save) tools.bySave(c, t, label, deals);
+        else deals();
       }
       // "the target becomes Stable, and it has the Poisoned condition": it has it at 0 Hit Points.
       const stays = x.kills === "stable" && t.monster === null;
@@ -872,7 +876,10 @@ export function monsterEffects(tools: MonsterTools) {
             dealt: tools.dealt(instances),
           }),
         );
-        tools.applyTo(t, [{ type: "damage", instances }]);
+        const deals = () => tools.applyTo(t, [{ type: "damage", instances }]);
+        const by = e.combatants.find((y) => y.id === x.source);
+        if (x.repeat_save) tools.bySave(by, t, x.label, deals);
+        else deals();
       }
       if (x.lets_out && e.effects.some((y) => y.id === x.id))
         tools.endEffect(x, message("why.lets_out"));

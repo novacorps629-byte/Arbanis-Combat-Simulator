@@ -110,6 +110,8 @@ export const CharacterStateSchema = z.object({
     .object({ weapon: z.string(), item: z.string().nullable().default(null) })
     .nullable()
     .optional(),
+  /** The marks of a Barbarian of the Inked Debt (our addition). */
+  inked: z.int().min(1).optional(),
   /** The foretelling rolls it has left from its last Long Rest (P37). */
   foretold: z.array(z.int().min(1).max(20)).optional(),
   /**
@@ -254,6 +256,8 @@ export const PlayActionSchema = z
       type: z.literal("set_open_wound"),
       wound: z.object({ name: z.string(), dc: n.min(1) }).nullable(),
     }),
+    /** The marks it has now (Path of the Inked Debt). */
+    z.object({ type: z.literal("set_inked"), amount: n.min(0) }),
     z.object({ type: z.literal("make_whole"), what: z.enum(["max_hp", "ability_score"]) }),
     z.object({ type: z.literal("weaken"), ability: z.enum(ABILITIES), amount: n.min(0) }),
     z.object({ type: z.literal("set_concentration"), spell: z.string().nullable() }),

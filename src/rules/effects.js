@@ -491,6 +491,8 @@ export function itemCost(state, me, action, { level: _level, above: _above, limi
   const { power, spell, item, charges: [least] } = itemPowers(state, me.id).find(({ instance, power: { id } }) => instance.id === action.item && id === action.power);
   const paid = action.charges ?? power.cost;
   const extra = Math.max(0, paid - (least ?? power.cost));
+  // A planted verse has its spell slot behind it already, but it does wait for a good moment.
+  if (item.magic.category === 'verse') return { ...does, level: 0, above: 0, limited: false, charge: { level: power.level, share: 0.5 } };
   const { charges_left: left, magic } = item;
   const { backfires, breaks } = power;
   const isSpent = power.cost > 0 || power.uses !== undefined || power.uses_up || magic.consumable;
@@ -572,7 +574,7 @@ export function itemCasting(state, id, power, scroll = false) {
     save_dc: power.dc ?? own?.save_dc ?? 8 + plain,
     attack_bonus: power.attack_bonus ?? (power.attack_ability ? view.modifiers[power.attack_ability] + plain : own?.attack_bonus ?? plain),
     // Use Magic Device reads any scroll with Intelligence (page 64).
-    modifier: scroll && view.rules.includes('use_magic_device') ? view.modifiers.int : own?.modifier ?? 0,
+    modifier: scroll && view.rules.includes('use_magic_device') ? view.modifiers.int : power.modifier ?? own?.modifier ?? 0,
     // A cantrip from an item is "cast at the lowest possible … caster level" (page 206).
     casterLevel: 1,
   };
@@ -856,6 +858,20 @@ function wisePart(state, c) {
     },
   };
 }
+/** The marks of a Barbarian of the Inked Debt, and whether one of them can still be spent on more than Blood this turn. */
+function debtPart(state, c) {
+  const { rules, proficiency_bonus: most } = viewOf(state, c.id);
+  if (!rules.includes('inked_debts')) return {};
+  const { play, classes } = sheetOf(state, c.character);
+  return {
+    debts: {
+      marks: play.inked,
+      most,
+      level: classes.find(({ class_id: id }) => id === 'barbarian').level,
+      collects: rules.includes('goats_iron_service') && !c.features_used.includes('Goats, Iron and Service'),
+    },
+  };
+}
 /** What a member of a martial class has going for it on its turn, for the tactics. */
 function martialPart(state, c) {
   if (c.character === null) return {};
@@ -887,6 +903,7 @@ function martialPart(state, c) {
     ...sorcererPart(state, c),
     ...feyPart(state, c),
     ...wisePart(state, c),
+    ...debtPart(state, c),
     // A Warrior of the Elements, whose strikes can be of any element.
     attuned: viewOf(state, c.id).rules.includes('elemental_attunement'),
   };

@@ -308,6 +308,8 @@ function offerSubclass(state, me, feature, entry, { offer, canAimAt }) {
     if (amount > 0) offer({ amount }, { choose: { amount: max - spent }, does: doing({ heal: Math.min(6.5 * amount, most - hp), range: 0, limited: true, share: amount / (max - spent) }) });
   } else if (what === 'rage_of_the_gods') {
     if (me.toggled_on.some((key) => key.endsWith(':rage'))) offer();
+  } else if (what === 'ear_in_every_room') {
+    on(state.encounter.combatants.filter((x) => x.verse?.by === me.id && x.id !== me.id));
   } else if (what === 'battle_magic') {
     if (me.features_used.includes('cast-with-an-action')) offer();
   } else if (what === 'know_your_enemy') {
@@ -343,6 +345,11 @@ export const heeds = (state, beast) => state.encounter.marks.find(({ kind, on })
 const isLastGuard = (sheet) => sheet.toggles.some(({ key, active }) => active && key.endsWith(':last-of-the-guard'));
 
 const SECOND = {
+  the_reckoning({ state, me, sheet, offer }) {
+    if (!sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':rage'))) return;
+    const near = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 30;
+    if (others(state, me, { ally: false }).some((x) => x.position && near(x) && engine.canSee(state.encounter, context(state), me, x))) offer();
+  },
   hold_the_threshold({ state, me, sheet, entry, offer }) {
     // With Last of the Guard the same line costs no Channel Divinity.
     if (!isLastGuard(sheet)) offerLines(state, me, entry, offer);

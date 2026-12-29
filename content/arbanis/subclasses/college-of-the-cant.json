@@ -1,0 +1,95 @@
+{
+  "id": "college-of-the-cant",
+  "name": "College of the Cant",
+  "source": "arbanis",
+  "class": "bard",
+  "description": "A Bard who hides spells in songs and rhymes, and gives them to others to carry. Allen's own subclass, from the draft of 29 December 2026 as revised that day. It hasn't been playtested.",
+  "features": {
+    "3": {
+      "rules": [
+        "planted_verse"
+      ],
+      "choices": [
+        {
+          "id": "skills",
+          "label": "Bardic Cant (skills)",
+          "kind": "skill",
+          "count": 2,
+          "allowed": [
+            "deception",
+            "insight",
+            "investigation",
+            "performance",
+            "persuasion",
+            "sleight_of_hand",
+            "stealth"
+          ]
+        }
+      ],
+      "traits": [
+        {
+          "name": "Bardic Cant",
+          "text": "You know Thieves' Cant, or one other language if you knew it already. You can hide messages and magical instructions in a song, a story, a rhyme or a conversation, spoken or written. Whoever knows Thieves' Cant understands the messages, and only a Bard of this college the magic as well."
+        },
+        {
+          "name": "Planted Verse",
+          "text": "In 1 minute you teach a line of verse to a willing creature other than yourself that hears you and speaks a language you know. It holds a Bard spell you have prepared, with a casting time of an action, a Bonus Action or a Reaction, and takes a spell slot of level 1 to 3, which stays spent until the verse has ended. Each creature carries one verse, and you can have as many planted as your Proficiency Bonus, only one of them with Concentration. Not for familiars, or for creatures that magic summoned or made. A verse ends when it is released, when you end it, or when you or its carrier dies."
+        },
+        {
+          "name": "Releasing a verse",
+          "text": "The carrier casts the spell by speaking the line, with the spell's own casting time and no other components. It makes every choice and keeps up the Concentration, and the spell uses your save DC, attack bonus and Charisma modifier. That counts as its spell slot for the turn. What stops a creature from casting spells, such as Rage, stops this too. A Counterspell ends the verse, and Dispel Magic on the carrier can."
+        },
+        {
+          "name": "Strong Delivery",
+          "text": "A carrier who has one of your Bardic Inspiration dice can expend it as it releases the verse, and add the roll to one damage or healing roll of the spell, for everyone that roll is for."
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "lifted_lines"
+      ],
+      "actions": [
+        {
+          "id": "an-ear-in-every-room",
+          "name": "An Ear in Every Room",
+          "economy": "action",
+          "uses": "bardic-inspiration",
+          "subclass": "ear_in_every_room",
+          "target": "other"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Lifted Lines",
+          "text": "When you see and hear another creature within 60 feet casting an arcane spell of level 1 to 3, you can take a Reaction to learn it with a Charisma (Performance) check against its spell save DC, or surely if it is willing. You can also learn one in each Long Rest from a spellbook, a primer or a scroll. You keep two such spells and can plant them as verses, but not cast them yourself. You aren't told why a try fails."
+        },
+        {
+          "name": "An Ear in Every Room",
+          "text": "As a Magic action you spend a use of Bardic Inspiration on a carrier within 1 mile. While you concentrate, up to 10 minutes, you hear what it hears and can whisper to it."
+        }
+      ]
+    },
+    "14": {
+      "rules": [
+        "earworm"
+      ],
+      "resources": [
+        {
+          "id": "earworm",
+          "name": "Earworm",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Earworm",
+          "text": "Once in each Long Rest, you perform for 1 minute within 60 feet of a creature that isn't your ally, and hears and understands you. It makes a Wisdom save, or surely succeeds with Immunity to the Charmed condition. If it fails, it carries a verse without knowing it, for up to 7 days. When it hears someone else speak the trigger line, it blurts out the verse at once, without an action: at the nearest creature, or at whom you choose if you see it or listen through it. If you speak the line, that is your spell slot for the turn. One Earworm can go off in each turn. The simulator doesn't have Earworms with Concentration spells."
+        }
+      ]
+    }
+  }
+}

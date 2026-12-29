@@ -23,12 +23,14 @@ import { changedWeapon, itemGrants, withAmmunition, withBonus, withItemHits } fr
 import { type AttackLine, type CarriedItem, withPlainRiders } from "../rules/sheet";
 import { parseRange } from "../rules/weapons";
 import { carriedItems, usesOfPower } from "./play";
+import { type Verse, versePower } from "./verses";
 
 /** One of a carried item's powers, and whether it can be used. */
 export interface CarriedPower {
   readonly item: CarriedItem;
   readonly instance: ItemInstance;
-  readonly power: ItemPower;
+  /** A planted verse has a spellcasting ability modifier of its own as well. */
+  readonly power: ItemPower & { readonly modifier?: number };
   /** What using it does, as a spell; `null` when it switches a toggle. */
   readonly spell: SpellDef | null;
   /** The toggle it switches (`item:i1:flames`), and whether it's on. */
@@ -52,6 +54,8 @@ export interface Carrier {
   readonly classes: readonly string[];
   /** It can read any Spell Scroll (Use Magic Device; P46). */
   readonly reads_all?: boolean;
+  /** A verse that a Bard of the College of the Cant planted with it. */
+  readonly verse?: Verse;
 }
 
 /**
@@ -83,7 +87,9 @@ function written(power: ItemPower, spell: SpellDef): ItemPower {
 /** Every power of everything it carries. */
 export function carriedPowers(carrier: Carrier, catalog: Catalog): CarriedPower[] {
   const items = carriedItems(carrier, catalog);
-  return items.flatMap((item, i) =>
+  const planted = carrier.verse && lookup(catalog.spells, carrier.verse.spell);
+  const verses = carrier.verse && planted ? [versePower(carrier.verse, planted)] : [];
+  const own = items.flatMap((item, i) =>
     (item.magic?.powers ?? []).map((own): CarriedPower => {
       const instance = carrier.inventory[i] as ItemInstance;
       const magic = item.magic as MagicItemDef;
@@ -130,6 +136,7 @@ export function carriedPowers(carrier: Carrier, catalog: Catalog): CarriedPower[
       return { item, instance, power, spell, toggle, on, charges, uses, blocked };
     }),
   );
+  return [...own, ...verses];
 }
 
 // --- a stat block's creature with items -------------------------------------------------------

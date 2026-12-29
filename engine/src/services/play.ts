@@ -90,6 +90,8 @@ export interface PlaySheet extends DerivedSheet {
     readonly dying: boolean;
     readonly stable: boolean;
     readonly dead: boolean;
+    /** The marks of a Barbarian of the Inked Debt. */
+    readonly inked: number;
     readonly death_saves: { readonly successes: number; readonly failures: number };
     readonly hit_dice: readonly { die: number; total: number; spent: number }[];
     readonly exhaustion: number;
@@ -442,6 +444,7 @@ function makePlaySheet(
     dying: current === 0 && !state.stable && !state.dead,
     stable: state.stable,
     dead: state.dead,
+    inked: state.inked ?? 0,
     death_saves: { ...state.death_saves },
     hit_dice: Object.entries(sheet.hit_dice).map(([die, total]) => ({
       die: Number(die),
@@ -1296,6 +1299,7 @@ export function applyAction(
       if (!owed.some(([key]) => sheet.limited_uses.some((u) => u.key === key && u.casts?.withers)))
         delete s.withered;
       delete s.prayed_for;
+      delete s.inked;
       foretell();
       if (s.exhaustion > 0) {
         s.exhaustion -= 1;
@@ -1467,6 +1471,11 @@ export function applyAction(
     case "set_open_wound": {
       if (action.wound) s.open_wound = action.wound;
       else delete s.open_wound;
+      break;
+    }
+    case "set_inked": {
+      if (action.amount) s.inked = Math.min(action.amount, sheet.proficiency_bonus);
+      else delete s.inked;
       break;
     }
     case "make_whole": {
@@ -1815,6 +1824,13 @@ export function applyAction(
   if (s.dead && s.pact_weapon) s.pact_weapon = null;
   const repaired = reconcileState(build, parseState(s), catalog);
   const all = [...notes, ...repaired.messages];
+  // Inked Debts: "Your marks vanish when your Rage ends", until Unpaid Debts.
+  if (
+    repaired.state.inked &&
+    !repaired.state.active.includes("barbarian:rage") &&
+    !sheet.rules.includes("unpaid_debts")
+  )
+    delete repaired.state.inked;
   return { state: repaired.state, notes: texts(all), messages: all };
 }
 

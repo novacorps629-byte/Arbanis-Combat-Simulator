@@ -1236,6 +1236,29 @@ The tests are in `test/rules/inquisitor.rules.js` and `test/ai/inquisitor.rules.
 
 The tests are in `test/rules/blood-hawk.rules.js` and `test/ai/blood-hawk.rules.js`, outside the engine.
 
+## The Path of the Inked Debt, a Barbarian subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-inked-debt.ts`** (new) has most of it. `subclasses.ts` passes it on as `ink`, and `src/models/content.ts` has its rule names.
+- **The marks** are `inked` in a character's state (`src/models/state.ts`), set by the play action `set_inked`. `src/services/play.ts` keeps them to the Proficiency Bonus, and clears them when the Rage ends (not with Unpaid Debts) and on a Long Rest. The note `inked` in `src/rules/rng.ts` is for the log.
+- **What gives a mark**: `hit` is told of every attack roll that hits. `bySave` in `src/services/encounter.ts` goes round every place where damage comes from an effect with a saving throw, and `src/services/monster-effects.ts` has it for the monsters' own.
+- **`waysOf`** in `src/services/encounter.ts` lists the places that somebody can walk to, each with its cost and its path. `getsAway` can be told the path and the reason.
+- **Iron** is the mark `ironed` on a combatant. `halves` takes half off a weapon's hit or a spell attack's.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/inked-debt.rules.js` and `test/ai/inked-debt.rules.js`, outside the engine.
+
+## The College of the Cant, a Bard subclass of Allen's own (29 December 2026)
+
+- **`src/services/verses.ts`** (new): a planted verse is a `verse` on its carrier, and is cast as a power of an item that isn't there (`planted-verse`), with the Bard's numbers. `items.ts` adds it to what a creature carries, and a power can have a `modifier`.
+- **`src/services/subclasses-cant.ts`** (new) has the rest. `subclasses.ts` passes it on as `cant`, and `src/models/content.ts` has its rule names.
+- **Actions**: `plant` and `lift_lines`, both only before a fight. `cast` has `spoken_by`, for whoever says the line of an Earworm.
+- **`cast` in `src/services/encounter.ts`**: a verse is a spell cast with a slot for its carrier's turn, or for the Bard's when the Bard sets off an Earworm. Rage, silence and Counterspell stop it. `released` on a combatant keeps the Bard's numbers for as long as the spell lasts. Shield, Counterspell and Feather Fall can come from a verse (`verseSpell`), and Dispel Magic can end one.
+- **Strong Delivery** is `delivery` in `src/rules/casting.ts`: it goes on the first damage or healing roll, for everyone who shares it.
+- **Lifted Lines** is asked in `spellStopped`, after Counterspell's place. It uses `isArcane` of the Spellwise.
+- New: the mark `listens`, and `verse`, `released` and `lifted` on a combatant. `schemas/`: regenerated.
+
+The tests are in `test/rules/college-of-the-cant.rules.js` and `test/ai/college-of-the-cant.rules.js`, outside the engine.
+
 ## The Oath of the Fallen Spire, a Paladin subclass of Allen's own (29 December 2026)
 
 - **`src/services/subclasses-fallen-spire.ts`** (new) has most of it. `subclasses.ts` passes it on as `spire`, and `src/models/content.ts` has its rule names. `src/index.ts` exports `thresholdsAhead`, `feetToLine`, `gridLines` and `ringLines` for the simulator's movement.

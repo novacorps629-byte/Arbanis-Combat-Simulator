@@ -446,6 +446,17 @@ describe('P44 part c: characters from a dungeon master sheet', () => {
     assert.deepEqual(readSheet({ ...tamsin, now: { ...tamsin.now, openWound: { name: 'Gray Wound' } } }, content).problems, ['"now.openWound" must be an object, such as { "name": "Gray Wound", "dc": 12 }.']);
   });
 
+  it('keeps the marks of the Inked Debt, and says when they change', () => {
+    const debtor = { name: 'Debtor', class: 'Barbarian', level: 14, subclass: 'Path of the Inked Debt', species: 'Human', background: 'Soldier', scores: { str: 17, dex: 14, con: 16, int: 8, wis: 12, cha: 10 }, items: [{ item: 'Greataxe', worn: true }] };
+    const at = (inkedMarks) => readSheet({ ...debtor, now: { inkedMarks } }, content);
+    const { build, state, problems } = at(3);
+    assert.deepEqual(problems, []);
+    const [three, five] = [state, at(5).state].map((x) => sheetNow(build, x, catalog));
+    assert.equal(three.now.inkedMarks, 3);
+    assert.deepEqual(tellChanges(three, five), ['Inked Debt marks: 5, was 3.']);
+    assert.deepEqual(at(7).problems, ['"now.inkedMarks" must be a whole number from 0 to 6.']);
+  });
+
   it('feeds into createFight and playFight, and tellChanges reports only what changed', () => {
     const tamsin = JSON.parse(readFileSync(TAMSIN_PATH, 'utf8'));
     const loaded = readSheet(tamsin, content);

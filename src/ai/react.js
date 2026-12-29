@@ -10,6 +10,7 @@ import { arbanisAnswer } from './arbanis.js';
 import { bardWarlockAnswer } from './bard-warlock.js';
 import { bloodHawkAnswer } from './blood-hawk.js';
 import { holyAnswer } from './holy.js';
+import { inkedDebtAnswer } from './inked-debt.js';
 import { inquisitorAnswer } from './inquisitor.js';
 import { legendaryAnswer, putsBack } from './legendary.js';
 import { martialAnswer } from './martial.js';
@@ -28,6 +29,8 @@ export function answerFor(scene, options, ahead = false) {
   if (scene.view.asked?.kind === 'puts_back') return putsBack(scene, options);
   if (['turn_over', 'legendary_goes_on'].includes(scene.view.choice)) return legendaryAnswer(scene, ways) ?? no;
   const { asked } = scene.view;
+  const debt = inkedDebtAnswer(scene, ways);
+  if (debt !== undefined) return debt ?? no;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
   for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, inquisitorAnswer, bloodHawkAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);

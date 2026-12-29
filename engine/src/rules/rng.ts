@@ -183,6 +183,16 @@ export type RollNote =
       readonly dice: readonly [];
       readonly why: string;
     }
+  /** `by` gains marks, `amount` of them, and has `total` of at most `most` now (Inked Debt). */
+  | {
+      readonly kind: "inked";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly amount: number;
+      readonly total: number;
+      readonly most: number;
+      readonly why: string;
+    }
   /** `by` is somewhere else at once (Misty Step). */
   | {
       readonly kind: "teleports";

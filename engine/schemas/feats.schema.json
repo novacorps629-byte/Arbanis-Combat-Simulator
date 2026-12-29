@@ -1453,6 +1453,11 @@
               "talon_strike",
               "advanced_into_the_wind",
               "master_of_the_nest",
+              "inked_debts",
+              "name_the_price",
+              "no_debt_outrun",
+              "goats_iron_service",
+              "unpaid_debts",
               "half_lamp_bite",
               "borrowed_life",
               "never_suffocates",
@@ -1632,7 +1637,8 @@
                   "move_duplicity",
                   "end_duplicity",
                   "command_beast",
-                  "beast_strikes"
+                  "beast_strikes",
+                  "the_reckoning"
                 ]
               },
               "activates": {

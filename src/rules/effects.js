@@ -856,6 +856,20 @@ function wisePart(state, c) {
     },
   };
 }
+/** The marks of a Barbarian of the Inked Debt, and whether one of them can still be spent on more than Blood this turn. */
+function debtPart(state, c) {
+  const { rules, proficiency_bonus: most } = viewOf(state, c.id);
+  if (!rules.includes('inked_debts')) return {};
+  const { play, classes } = sheetOf(state, c.character);
+  return {
+    debts: {
+      marks: play.inked,
+      most,
+      level: classes.find(({ class_id: id }) => id === 'barbarian').level,
+      collects: rules.includes('goats_iron_service') && !c.features_used.includes('Goats, Iron and Service'),
+    },
+  };
+}
 /** What a member of a martial class has going for it on its turn, for the tactics. */
 function martialPart(state, c) {
   if (c.character === null) return {};
@@ -887,6 +901,7 @@ function martialPart(state, c) {
     ...sorcererPart(state, c),
     ...feyPart(state, c),
     ...wisePart(state, c),
+    ...debtPart(state, c),
     // A Warrior of the Elements, whose strikes can be of any element.
     attuned: viewOf(state, c.id).rules.includes('elemental_attunement'),
   };

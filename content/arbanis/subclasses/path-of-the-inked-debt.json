@@ -1,0 +1,91 @@
+{
+  "id": "path-of-the-inked-debt",
+  "name": "Path of the Inked Debt",
+  "source": "arbanis",
+  "class": "barbarian",
+  "description": "A Barbarian whose Rage shows every wound dealt to their side as a mark on the skin, and who makes the enemy pay for it. From the rules in Allen's outline, revised on 29 December 2026.",
+  "features": {
+    "3": {
+      "rules": ["inked_debts", "name_the_price"],
+      "choices": [
+        {
+          "id": "fair_dealing",
+          "label": "Fair Dealing (skill)",
+          "kind": "skill",
+          "count": 1,
+          "allowed": ["insight", "persuasion"]
+        }
+      ],
+      "traits": [
+        {
+          "name": "Inked Debts",
+          "text": "While your Rage is active, you gain 1 mark each time an enemy you can see hits you, or an ally within 30 feet of you, with an attack roll. You also gain 1 mark when such an enemy damages any of you with an effect that requires a saving throw: 1 for each instance of that damage, no matter how many of you it damages. You can have as many marks as your Proficiency Bonus. They vanish when your Rage ends."
+        },
+        {
+          "name": "Inked Debts: Blood",
+          "text": "Once on each of your turns, when you hit an enemy with a Strength-based attack while your Rage is active, you can spend marks for extra damage of the attack's type: 1d6 for each mark, up to as many dice as your Rage Damage bonus."
+        },
+        {
+          "name": "Name the Price",
+          "text": "When you enter your Rage, you can name a price to one enemy you can see within 60 feet of you, as part of the same Bonus Action. If it pays, you have a truce until the start of your next turn. If it refuses, or can't understand you or choose, you gain as many marks as your Rage Damage bonus. In this simulator every enemy refuses."
+        },
+        {
+          "name": "Fair Dealing",
+          "text": "You gain proficiency in Insight or Persuasion. You can use your Constitution modifier instead of your Charisma modifier when you make a Charisma (Persuasion) check to settle a debt, a quarrel or a fight. After you talk with a creature for at least 1 minute about a wrong or a dispute, you learn one kind of payment it would accept, or that it would accept none. Apart from the proficiency, this does nothing in a fight."
+        }
+      ]
+    },
+    "6": {
+      "rules": ["no_debt_outrun"],
+      "traits": [
+        {
+          "name": "No Debt Outrun",
+          "text": "While your Rage is active, when an enemy you can see within 60 feet of you ends its turn, you can spend 1 mark and take a Reaction to move up to your Speed. You must end closer to that enemy than you started. This movement doesn't provoke Opportunity Attacks."
+        },
+        {
+          "name": "A Name on the Arm",
+          "text": "When you finish a Short or Long Rest, you can ink the name of one creature that has harmed you or an ally, or has broken its word to you. You have Advantage on ability checks to find or follow it, you can learn which way it left a place within the past 24 hours, and you gain 1 mark when you enter your Rage if you can see it. The simulator doesn't play this."
+        }
+      ]
+    },
+    "10": {
+      "rules": ["goats_iron_service"],
+      "traits": [
+        {
+          "name": "Goats, Iron and Service",
+          "text": "Once on each of your turns, when you hit an enemy with a Strength-based attack while your Rage is active, you can spend 1 mark for one of these, also on the same hit as Blood. Goats: you, or one ally you can see within 30 feet of you, gains Temporary Hit Points equal to your Barbarian level. Iron: the enemy's next hit with an attack roll before the start of your next turn deals half damage. Service: the enemy makes a Wisdom save (DC 8 + your Strength modifier + Proficiency Bonus) or moves up to half its Speed along a path you choose, not into obvious danger and without provoking Opportunity Attacks."
+        }
+      ]
+    },
+    "14": {
+      "rules": ["unpaid_debts"],
+      "resources": [
+        {
+          "id": "the-reckoning",
+          "name": "The Reckoning",
+          "max": { "value": 1 },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "the-reckoning",
+          "name": "The Reckoning",
+          "economy": "bonus_action",
+          "subclass": "the_reckoning",
+          "uses": "the-reckoning"
+        }
+      ],
+      "traits": [
+        {
+          "name": "The Reckoning",
+          "text": "Once per Long Rest, as a Bonus Action while your Rage is active, you tell each enemy of your choice that you can see within 30 feet of you to lay down its weapons and kneel. One that pays drops what it holds, has the Prone condition and has a truce with you. If at least one refuses, you gain marks up to your maximum. You can then move up to your Speed without provoking Opportunity Attacks, and make one Strength-based melee attack against each enemy that refused and is within your reach at any point, up to your Proficiency Bonus of them. In this simulator every enemy refuses."
+        },
+        {
+          "name": "Unpaid Debts",
+          "text": "Your marks no longer vanish when your Rage ends. They last until you spend them or finish a Long Rest."
+        }
+      ]
+    }
+  }
+}

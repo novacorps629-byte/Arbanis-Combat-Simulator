@@ -229,14 +229,14 @@ test('The Thicket Closes: nobody sees through it, and nobody has Advantage becau
   assert.ok(sees(next, me, 'ogre'));
 });
 
-test('The Thicket Closes: 20 extra feet for an enemy to pass through, once each way', () => {
+test('The Thicket Closes: 10 extra feet for an enemy to pass through, once each way', () => {
   const on = take(field(10, ['guard I5'], ['bandit I6']), verse(10, START, { verse: 'thicket', ...at(6, 5) })).state;
   const cost = (id, from, to, altitude = 0) => engine.moverOf(on.encounter, context(on), get(on, id)).step({ x: from, y: 4, altitude }, { x: to, y: 4, altitude }, 0).cost;
   // The Grove is F4 to G6 now: two squares wide.
   assert.equal(cost('guard', 8, 7), 5);
-  assert.equal(cost('guard', 7, 6), 30);
+  assert.equal(cost('guard', 7, 6), 20);
   assert.equal(cost('guard', 6, 5), 10);
-  assert.equal(cost('guard', 5, 4), 25);
+  assert.equal(cost('guard', 5, 4), 15);
   assert.equal(cost('bandit', 7, 6), 5);
 });
 

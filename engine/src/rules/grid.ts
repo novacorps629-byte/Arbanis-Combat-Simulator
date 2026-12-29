@@ -290,9 +290,9 @@ export function stepBlocked(
 }
 
 /** How high a thicket stands, and the feet of movement that it takes to pass through it. */
-const HEDGE = { height: 20, cost: 20 };
+const HEDGE = { height: 20, cost: 10 };
 /**
- * What a thicket adds to a step (First Song; our addition): 20 feet, once, as a creature starts to
+ * What a thicket adds to a step (First Song; our addition): 10 feet, once, as a creature starts to
  * go from one side to the other. Whoever stands across it already pays nothing more.
  */
 export function hedgeCost(terrain: Terrain, from: AirPoint, to: AirPoint, size = 1): number {

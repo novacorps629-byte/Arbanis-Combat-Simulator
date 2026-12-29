@@ -22695,7 +22695,7 @@ export function terrainOf(
       for (const sq of own ?? []) difficult.add(sq);
     if (z.cost > 1) for (const sq of own ?? []) costs.set(sq, Math.max(z.cost, costs.get(sq) ?? 1));
   }
-  // The Thicket Closes (First Song): "Creatures of your choice ignore the extra 20 feet."
+  // The Thicket Closes (First Song): "Creatures of your choice ignore the extra 10 feet."
   const hedges = e.zones.flatMap((z) => {
     const squares = z.grove?.thicket && !alliesOf(e, z.by, c) ? zoneArea(e, ctx, z) : null;
     return squares ? [squares] : [];

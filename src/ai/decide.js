@@ -339,7 +339,7 @@ function takeTurn(state, scene, ahead) {
       ...inkedDebtSteps(scene, known),
       ...fallenSpireSteps(scene, known),
       ...lampSteps(scene, { options: others, bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
-      ...ledgerSteps(scene, known),
+      ...ledgerSteps(scene, { ...known, bonus: Math.max(0, ...[best, here].map(({ does }) => does.bonus?.value ?? 0)) }),
       ...spellwiseSteps(scene, known),
       ...cantSteps(scene, known),
       ...stillhandSteps(scene, known),

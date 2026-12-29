@@ -171,6 +171,8 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     const helper = debt.loan?.kind === 'reprieve' && awake().includes(debt.loan.saved) && debt.loan.saved !== who ? debt.loan.saved : null;
     const mine = Math.min(owed, from - 1);
     const theirs = owed - mine;
+    // With 1 Hit Point and no slot, there is nothing to pay toward a balance with.
+    if (debt.balance && !mine && !slot) continue;
     if (!debt.balance && theirs && (!helper || theirs > hp(helper).current - 1)) continue;
     if (slot) act(who, { type: 'spend_pact_slot' });
     if (mine) act(who, { type: 'set_hp', current: from - mine });

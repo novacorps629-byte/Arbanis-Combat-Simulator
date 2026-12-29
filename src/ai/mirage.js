@@ -4,8 +4,8 @@
 // the image first.
 
 import { distance, parseSquare } from '../core/grid.js';
-import { plansFor } from './options.js';
-import { harm, dangerAt, shareLost, worthOn } from './score.js';
+import { plansFor, wayHarm } from './options.js';
+import { harm, dangerAt, shareLost, worth, worthOn } from './score.js';
 
 const D6 = 3.5;
 /** How many more turns of its own an image should be of use, in a fight that lasts about four rounds. */
@@ -13,6 +13,10 @@ const LASTS = 2.5;
 /** How often somebody goes for the image, or the ranger needs The Wrong One, while it stands there. */
 const SAVES = 0.5;
 const LITTLE = 0.05;
+/** An image vanishes when its ranger ends its turn farther away than this. */
+const LEASH = 60;
+/** An enemy this near to an image could strike at whoever walks on from there. */
+const REACH = 10;
 
 const spaceOf = ({ at, size, altitude }) => ({ position: parseSquare(at), size, altitude });
 const ownImages = ({ me, view }) => (view.images ?? []).filter(({ by }) => by === me.id);
@@ -69,8 +73,26 @@ function imageWorth(scene, space) {
   return LASTS * haze + saves * (beside.length > 1 ? 0.5 : 1);
 }
 
-/** Leaving an image, a Step, A Blow from Elsewhere, and an enemy who strikes the image first. */
-export function mirageSteps(scene, { options, uses, best, worthOf, bonus, main }) {
+/**
+ * What walking on after a Step to this space is worth: the best of the places it had in mind that it
+ * gets to from there, without the blows that the way from here would cost, if nobody can strike at it
+ * there either. Whoever runs away only counts how much farther it still gets.
+ */
+function onward(scene, space, plans, runs, stand) {
+  const { me, standing, grid } = scene;
+  const feet = me.speed - me.moved - (me.mirage.reach < 60 ? 15 : 0); // a Step is free from level 7
+  if (feet <= 0) return -Infinity;
+  if (runs) return stand + feet / 5;
+  if (standing.some((x) => x.space && distance(grid, space, x.space) <= REACH)) return -Infinity;
+  return Math.max(-Infinity, ...plans.filter(({ place }) => place.move?.provokes?.length && distance(grid, space, place.space) <= feet)
+    .map(({ place, value }) => value + wayHarm(scene, place.move) - wayHarm(scene, place.move, true)));
+}
+
+/**
+ * Leaving an image, a Step, A Blow from Elsewhere, and an enemy who strikes the image first. `bound`
+ * is where a teleport is about to take it, and `runs` whether it is getting away from the fight.
+ */
+export function mirageSteps(scene, { options, uses, best, plans, worthOf, bonus, main, bound = null, runs = false }) {
   const { me, view, standing, profile, grid } = scene;
   if (!standing.length) return [];
   const steps = [];
@@ -78,10 +100,13 @@ export function mirageSteps(scene, { options, uses, best, worthOf, bonus, main }
     const images = ownImages(scene);
     const leave = options.find(({ id }) => id.endsWith(':leave-image'));
     const near = images.filter((image) => distance(grid, me.space, spaceOf(image)) <= me.mirage.reach);
-    if (leave && near.length < me.mirage.most) {
+    if (leave && near.length < me.mirage.most && !runs) {
+      // One that it teleports away from would be gone at the end of this turn.
+      const lasts = (space) => !bound || distance(grid, bound, space) <= LEASH;
       const taken = new Set(images.map(({ at }) => at));
-      const places = (leave.choose?.to.squares ?? []).filter((at) => !taken.has(at)).map((at) => ({ at, value: imageWorth(scene, { ...me.space, position: parseSquare(at) }) }));
-      const own = { at: null, value: imageWorth(scene, me.space) };
+      const places = (leave.choose?.to.squares ?? []).filter((at) => !taken.has(at)).map((at) => ({ at, space: { ...me.space, position: parseSquare(at) } }))
+        .filter(({ space }) => lasts(space)).map(({ at, space }) => ({ at, value: imageWorth(scene, space) }));
+      const own = { at: null, value: lasts(me.space) ? imageWorth(scene, me.space) : 0 };
       const place = places.reduce((a, b) => (b.value > a.value + 1e-9 ? b : a), own);
       // With Hunter's Mark it comes along for the same Bonus Action.
       const along = /hunters-mark/.test(bonus?.use?.entry?.id ?? '');
@@ -102,11 +127,14 @@ export function mirageSteps(scene, { options, uses, best, worthOf, bonus, main }
       const hazy = target?.space && images.some((one) => distance(grid, spaceOf(one), target.space) <= 5 && one !== image);
       const haze = strikes && target && !hazy && !me.mirage.hazed ? hazeOn(scene, [target]) : 0;
       const beside = best.does.main?.target.x.space && images.some((one) => distance(grid, spaceOf(one), best.does.main.target.x.space) <= 5);
-      const gain = there.value + haze - best.value - (beside && strikes && !me.mirage.hazed ? hazeOn(scene, [best.does.main.target.x]) : 0);
+      // A way on which a blow could drop it leads nowhere.
+      const deadly = (best.place.move?.provokes ?? []).reduce((sum, id) => sum + (standing.find((x) => x.id === id)?.power ?? 5), 0) >= me.left;
+      const value = Math.max(there.value, onward(scene, space, plans, runs, there.value));
+      const gain = value + haze - best.value + (deadly ? 0.5 * worth(me) : 0) - (beside && strikes && !me.mirage.hazed ? hazeOn(scene, [best.does.main.target.x]) : 0);
       if (gain > LITTLE) steps.push({ first: true, value: gain, option, why: 'to be somewhere else at once' });
     }
     // The extra attack comes last, because the image goes with it.
-    if (me.used.action && !me.attacksLeft) {
+    if (me.used.action && !me.attacksLeft && !runs) {
       const blows = options.filter(({ id }) => id.startsWith('attack:from-image:')).flatMap((option) => {
         const x = standing.find(({ id }) => id === option.target);
         const strike = me.strikes.find(({ name, melee }) => name === option.action.attack && (option.action.thrown ? !melee : true));
@@ -124,7 +152,7 @@ export function mirageSteps(scene, { options, uses, best, worthOf, bonus, main }
   }
   // "a clever one attacks the image first": with an attack to spare, and only when it knows better.
   const left = me.attacksLeft || (me.used.action ? 0 : me.attacksPerAction);
-  if (view.images && profile.cunning >= 0.6 && left >= 2 && main > LITTLE) {
+  if (!runs && view.images && profile.cunning >= 0.6 && left >= 2 && main > LITTLE) {
     for (const image of view.images.filter(({ own, fools, seen }) => !own && !fools && seen)) {
       const ranger = standing.find(({ id }) => id === image.by);
       if (!ranger?.space || distance(grid, ranger.space, spaceOf(image)) > 60) continue;

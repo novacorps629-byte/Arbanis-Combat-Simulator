@@ -338,7 +338,7 @@ function takeTurn(state, scene, ahead) {
       ...inkedDebtSteps(scene, known),
       ...fallenSpireSteps(scene, known),
       ...lampSteps(scene, { options: others, bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
-      ...mirageSteps(scene, { options: others, uses, best, worthOf, main: mainHere, bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
+      ...mirageSteps(scene, { options: others, uses, best, plans, worthOf, main: mainHere, bound: boundFor(me, steps), bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
       ...spellwiseSteps(scene, known),
       ...cantSteps(scene, known),
       ...stillhandSteps(scene, known),
@@ -354,6 +354,12 @@ function takeTurn(state, scene, ahead) {
     ]) {
       add(first && value > LITTLE ? top + value : value, option, why);
     }
+  }
+
+  // Whoever runs away gets out from beside an enemy with a Step, and walks on from there.
+  if (runs) {
+    const top = Math.max(0, ...steps.map(({ value }) => value));
+    for (const { value, option, why } of top < 900 ? mirageSteps(scene, { options: others, uses, best, plans, worthOf, main: 0, bonus: null, runs }) : []) add(top + value, option, why);
   }
 
   // A closed door on its way, when it can't do anything to anyone without opening it.
@@ -542,6 +548,13 @@ function bestStrike(scene, places, { attack = '*', count = scene.me.attacksPerAc
     }
   }
   return best;
+}
+
+/** Where it is about to teleport to, when that is the best of what it could do now. */
+function boundFor(me, steps) {
+  const next = steps.reduce((a, b) => (b.value > a.value ? b : a), { value: 0 });
+  const to = next.option?.action.type === 'cast' && next.option.action.to;
+  return to ? { position: { x: to.x, y: to.y }, size: me.size, altitude: to.altitude ?? 0 } : null;
 }
 
 /** Whether its profile says it has had enough. */

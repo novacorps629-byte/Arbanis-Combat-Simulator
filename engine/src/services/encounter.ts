@@ -6837,14 +6837,18 @@ function run(
     notes.push(message("zone.ends", { label: z.label, why }));
     highest.zoneEnds(z);
   };
-  /** The creatures in an Emanation of `size` feet around `c` (not `c`), by position. */
-  const emanationAround = (c: EncounterCombatant, size: number): EncounterCombatant[] | null => {
-    if (!c.position) return null;
-    const squares = areaSquares(
+  /** The squares of an Emanation of `size` feet around where `c` is now. */
+  const squaresAround = (c: EncounterCombatant, size: number): Set<string> | null =>
+    c.position &&
+    areaSquares(
       { shape: "emanation", size, width: 5 },
       { position: c.position, size: spaceOf(ctx, c) },
       {},
     );
+  /** The creatures in an Emanation of `size` feet around `c` (not `c`), by position. */
+  const emanationAround = (c: EncounterCombatant, size: number): EncounterCombatant[] | null => {
+    const squares = squaresAround(c, size);
+    if (!squares) return null;
     return e.combatants.filter(
       (x) =>
         x.id !== c.id &&
@@ -6923,9 +6927,18 @@ function run(
       views,
       { rng, decide },
     );
+    const squares = squaresAround(c, save.area.size) ?? new Set<string>();
     for (const hit of r.targets) {
       const t = around[hit.target] as EncounterCombatant;
       spendLegendaryResistance(t, hit.save);
+      const harm: Harm = {
+        by: c,
+        label: trait.name,
+        covers: (space) => inArea(squares, space),
+        amount: sumOf(hit.instances),
+        conditions: hit.conditions.length,
+      };
+      if (escapes(t, hit.save?.success, harm)) continue;
       notes.push(targetNote(t.name, hit));
       applyTo(t, hit.actions);
     }
@@ -11975,11 +11988,20 @@ function run(
           count: r.follow_up.targets.length,
         }),
       );
+      const struck = targets[0];
+      const squares = struck && squaresAround(struck, spell.mechanics?.follow_up?.radius ?? 0);
       for (const hit of r.follow_up.targets) {
         const t = all[hit.target] as EncounterCombatant;
         // The attack itself has defeated it already, so the burst does nothing more to it.
         if (outOfFight(ctx, t)) continue;
         spendLegendaryResistance(t, hit.save);
+        const harm: Harm = {
+          by: c,
+          label: spell.name,
+          covers: squares ? (space) => inArea(squares, space) : null,
+          amount: sumOf(hit.instances),
+        };
+        if (escapes(t, hit.save?.success, harm)) continue;
         notes.push(targetNote(t.name, hit));
         hunts(c, t, () => byIt(() => applyTo(t, hit.actions)));
       }
@@ -17471,7 +17493,12 @@ function run(
         spendLegendaryResistance(t, save);
         const told = { name: t.name, label: "Fell Glare", save: saveText(save) };
         notes.push(message("effect.repeat_save", told));
-        if (!save.success && !view.condition_immunities.includes("frightened")) {
+        const harm: Harm = { by: steed, label: "Fell Glare", conditions: 1 };
+        if (
+          !save.success &&
+          !view.condition_immunities.includes("frightened") &&
+          !escapes(t, false, harm)
+        ) {
           applyTo(t, [{ type: "add_condition", condition: "frightened" }]);
           const ends = { at: "end" as const, of: c.id, count: 1, skip_current: true };
           const what = { source: steed.id, label: "Fell Glare", concentration: false, ends };
@@ -19998,7 +20025,7 @@ function run(
               type: "",
             }),
           );
-        } else {
+        } else if (!escapes(t, false, { by: c, label: f.name, conditions: 1 })) {
           const isFiend = creatureTypeOf(ctx, t).toLowerCase() === "fiend";
           const amount = isFiend
             ? 0
@@ -22516,7 +22543,9 @@ export function knowsImage(
   const by = e.combatants.find((x) => x.id === z.by);
   if (z.unaffected.includes(viewer.id) || by?.mirage?.seen.includes(viewer.id)) return true;
   if (!z.point || !viewer.position) return false;
-  const there = { ...viewer, id: z.id, position: z.point, altitude: z.after?.altitude ?? 0 };
+  // It has the size of its ranger, not of whoever looks at it.
+  const { point: position, after } = z;
+  const there = { ...(by ?? viewer), id: z.id, position, altitude: after?.altitude ?? 0 };
   const feet = rangeApart(ctx, viewer, there);
   const { blindsight, truesight } = sensesOf(e, ctx, viewer);
   return Math.max(blindsight, truesight) >= Math.max(5, feet);

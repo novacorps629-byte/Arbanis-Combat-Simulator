@@ -12,6 +12,7 @@ import { hero } from './heroes.js';
 
 const walker = (level) => hero('ranger', level, { wanted: ['mirage-walker', 'longbow', 'archery'], background: 'criminal', bonus: { dex: 2, con: 1 }, scores: { dex: 15, wis: 14, con: 13, str: 12, int: 10, cha: 8 }, name: `walker-${level}` });
 content.characters.set('scorcher', caster('Scorcher', 'wizard', 9, ['fire-bolt', 'fireball', 'hold-person', 'web']));
+content.characters.set('freezer', caster('Freezer', 'wizard', 9, ['ice-knife', 'fire-bolt']));
 content.maps.set('mirage-wall', { ...content.maps.get('open-field-20x12'), id: 'mirage-wall', walls: [{ from: [0, 7], to: [20, 7], blocks: ['move', 'sight'] }] });
 
 const LEAVE = 'feature:ranger:leave-image';
@@ -425,4 +426,43 @@ test('One More Trick: with no uses left, Initiative gives one back', () => {
     const now = { ...state, characters: { ...state.characters, [me]: { ...state.characters[me], state: states[me] ?? state.characters[me].state } } };
     assert.equal(uses(now, level), after, `level ${level}, ${spent} spent`);
   }
+});
+
+test('No Harm Done: also for the burst of an Ice Knife, whose hit still hurts', () => {
+  const me = walker(15);
+  const knife = (images, answers, dice = [[20, 19], [10, 4], [20, 1]]) => {
+    const state = mirage(15, ['ME J5'], ['freezer D5'], { images, turn: 'freezer' });
+    return { state, done: take(state, `spell:ice-knife:${me}`, { dice, answers }) };
+  };
+  const { state, done } = knife(['E11'], { [HARM]: 'zone-91' });
+  assert.equal(asks(done, HARM).length, 1);
+  assert.equal(where(done, me), 'E11');
+  assert.equal(lost(state, done, me), 4, 'only the 1d10 of the hit');
+  const missed = knife(['E11'], { [HARM]: 'zone-91' }, [[20, 1], [20, 1]]);
+  assert.equal(lost(missed.state, missed.done, me), 0, 'it bursts after a miss as well');
+  assert.deepEqual(asks(knife(['K5'], {}).done, HARM), [], 'not with the image in the burst');
+});
+
+test('and for what a monster does when it dies', () => {
+  const me = walker(15);
+  const dies = (image) => {
+    const state = mirage(15, ['ME D5'], ['balor H5', 'ogre S11'], { images: [image], change: (_, find) => { find('balor').hp = 1; } });
+    return { state, done: take(state, 'attack:Longbow:balor', { dice: [[20, 19], [8, 4], [20, 1]], answers: { [HARM]: 'zone-91' } }) };
+  };
+  const { state, done } = dies('A5');
+  assert.equal(asks(done, HARM).length, 1);
+  assert.equal(lost(state, done, me), 0);
+  assert.equal(where(done, me), 'A5');
+  const inside = dies('D9');
+  assert.deepEqual(asks(inside.done, HARM), [], 'not with the image in the burst');
+  assert.ok(lost(inside.state, inside.done, me) > 0);
+});
+
+test('an image is as big as its ranger, whoever looks at it', () => {
+  const knows = (square) => {
+    const { state } = { state: mirage(3, ['ME B8'], ['adult-red-dragon P5'], { images: [square], turn: 'adult-red-dragon', change: () => {} }) };
+    return engine.knowsImage(state.encounter, context(state), get(state, 'adult-red-dragon'), images(state)[0]);
+  };
+  assert.equal(knows('D5'), true, '60 feet');
+  assert.equal(knows('C5'), false, '65 feet');
 });

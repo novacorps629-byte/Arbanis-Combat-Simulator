@@ -7,7 +7,10 @@ import { content, withDice } from '../rules/arena.js';
 import { caster } from '../rules/casters.js';
 import { duel, take } from '../rules/duel.js';
 import { decide } from '../../src/ai/decide.js';
-import { applyOption, legalOptions } from '../../src/rules/fight.js';
+import { mirageSteps } from '../../src/ai/mirage.js';
+import { fullProfile } from '../../src/ai/profile.js';
+import { lookAt } from '../../src/ai/score.js';
+import { applyOption, legalOptions, observe } from '../../src/rules/fight.js';
 
 const walker = (level) => hero('ranger', level, { wanted: ['mirage-walker', 'longbow', 'archery'], background: 'criminal', bonus: { dex: 2, con: 1 }, scores: { dex: 15, wis: 14, con: 13, str: 12, int: 10, cha: 8 }, name: `ai-walker-${level}` });
 content.characters.set('ai-scorcher', caster('Scorcher', 'wizard', 9, ['fire-bolt', 'fireball', 'hold-person']));
@@ -135,4 +138,29 @@ test('and a clever one with attacks to spare strikes the image first', () => {
   const strikes = ids.filter((id) => id.startsWith('attack:'));
   assert.ok(strikes[0].startsWith('attack:image:zone-91'), ids.join());
   assert.ok(strikes[1].endsWith(walker(11)), ids.join());
+});
+
+test('it leaves no image that a Dimension Door is about to take it too far away from', () => {
+  const me = walker(17);
+  const state = duel([`${me} C5`], ['fire-giant D4']);
+  const scene = lookAt(observe(state, 'left'), me, fullProfile());
+  const best = { value: 0, place: { space: scene.me.space }, does: {} };
+  const leaves = (bound) => mirageSteps(scene, { options: legalOptions(state), uses: [], best, plans: [best], worthOf: () => 0, bonus: null, main: 0, bound: bound && { position: spot(bound), size: 1, altitude: 0 } })
+    .filter(({ option }) => option.id.endsWith(':leave-image')).map(({ option }) => option.action.to ?? spot('C5'));
+  assert.equal(leaves(null).length, 1);
+  assert.ok(leaves(null)[0].x < 7);
+  const [near] = leaves('T1');
+  assert.ok(near.x >= 7, 'one that it can still trade places with from there');
+});
+
+test('it takes a Step rather than walk away under a blow', () => {
+  const me = walker(17);
+  const { did, ids } = turnOf(mirage(17, ['ME G5', 'fighter A1'], ['fire-giant H5'], { images: ['G1', 'E6'], change: (copy, find) => {
+    copy.characters[me].state.hp.current = 60;
+    copy.characters.fighter.state.hp.current = 0;
+    find('fire-giant').hp = 162;
+    find(me).used.bonus_action = true;
+  } }), me);
+  assert.ok(ids.some((id) => id.includes(':image-step:')), ids.join());
+  assert.deepEqual(did.filter(({ provokes }) => provokes?.length).map(({ label }) => label), []);
 });

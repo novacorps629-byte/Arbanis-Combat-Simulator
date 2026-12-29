@@ -4,7 +4,7 @@
 import { distance } from '../core/grid.js';
 import { worthResisting } from './boss.js';
 import { hitOf, weighCharge } from './react.js';
-import { failChance, has, hitChance, price, saveOf, shareLost, worth } from './score.js';
+import { failChance, getsThrough, has, hitChance, price, saveOf, shareLost, worth } from './score.js';
 
 /** The mask lasts ten rounds, but a fight seldom goes on for more than a few. */
 const ROUNDS = 3;
@@ -20,6 +20,8 @@ const WORSE = 2;
 
 /** A save that failed with a higher d20 than this will most likely fail again. */
 const HOPELESS = 14;
+/** A hit that would come again this often isn't worth the Reaction, unless it drops somebody. */
+const LONG_SHOT = 0.25;
 
 const attacksOf = (x) => (x.power >= 7 ? 2 : 1);
 const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated'];
@@ -38,22 +40,37 @@ function worseToCome({ me, standing, friends, grid, view, profile }, attacker) {
     && friends.some((y) => !y.down && y.space && distance(grid, x.space, y.space) <= 10));
 }
 
-/** Where the blow does the most: on another enemy, or on whoever struck it, who then lies on the ground. */
-function lands({ foes, friends, grid }, { by, target, aims = [] }, ways) {
-  const attacker = foes.find(({ id }) => id === target);
+/**
+ * What the blow of `attacker` does to `x`, an enemy who may be known to shrug its damage off. Only a
+ * melee attack puts the attacker itself on the ground, which counts for the friends beside it.
+ */
+function lands(scene, { by, types = [], melee }, attacker, x) {
+  const { friends, grid } = scene;
+  if (x.down) return 0;
+  const hurt = costs(x, hitOf(attacker) * getsThrough(scene, { damage: { types } }, x));
+  if (x !== attacker || !melee || !x.space || has(x, 'prone') || x.immuneTo?.includes('prone')) return hurt;
+  const beside = friends.filter((y) => y.id !== by && !y.down && y.space && distance(grid, y.space, x.space) <= 5).length;
+  return hurt + PRONE * Math.min(3, beside) * worth(x);
+}
+
+/** Where the blow does the most: on another enemy, or on whoever struck it. Nowhere, when it would do nothing. */
+function backfires(scene, asked, ways) {
+  const attacker = scene.foes.find(({ id }) => id === asked.target);
   if (!attacker) return ways[0];
-  const damage = hitOf(attacker);
-  // Only a melee attack puts it on the ground, and those come from close by.
-  const missed = friends.find(({ id }) => id === aims[0]);
-  const close = missed?.space && distance(grid, attacker.space, missed.space) <= 15;
   const valued = ways.map((option) => {
     const [, who] = /^use:friend:(.+)$/.exec(option.id) ?? [];
-    const x = who ? foes.find(({ id }) => id === who) : attacker;
-    if (!x || x.down) return { option, value: 0 };
-    const beside = who || !close || has(x, 'prone') ? 0 : friends.filter((y) => y.id !== by && !y.down && y.space && distance(grid, y.space, x.space) <= 5).length;
-    return { option, value: costs(x, damage) + PRONE * Math.min(3, beside) * worth(x) };
+    const x = who ? scene.foes.find(({ id }) => id === who) : attacker;
+    return { option, value: x ? lands(scene, asked, attacker, x) : 0 };
   });
-  return valued.reduce((a, b) => (b.value > a.value ? b : a)).option;
+  const best = valued.reduce((a, b) => (b.value > a.value ? b : a));
+  return best.value > 0 ? best.option : null;
+}
+
+/** Whether the blow would do anything to anybody it could go to. Else a later miss can still backfire. */
+function isWasted(scene, asked, attacker) {
+  const { standing, grid } = scene;
+  const near = standing.filter((x) => x === attacker || !asked.melee || (x.space && attacker.space && distance(grid, x.space, attacker.space) <= 15));
+  return ![attacker, ...near].some((x) => lands(scene, asked, attacker, x) > 0);
 }
 
 /**
@@ -93,9 +110,10 @@ export function wildNightAnswer(scene, ways) {
   if (feature === "The Fox's Mask") {
     // It costs nothing, but only one attack can backfire until its next turn, or two in the snow.
     const attacker = foes.find(({ id }) => id === target);
+    if (attacker && isWasted(scene, asked, attacker)) return null;
     return attacker && !(scene.me.night?.spare > 1) && worseToCome(scene, attacker) ? null : ways[0];
   }
-  if (feature === "The Fox's Mask: Backfire") return lands(scene, asked, ways);
+  if (feature === "The Fox's Mask: Backfire") return backfires(scene, asked, ways);
   if (feature === 'The Youngest Leads') return leader(scene, ways);
   if (feature === 'First Snow') {
     // The free use when it is there. A slot of level 7 or more is worth more as a spell.
@@ -106,6 +124,10 @@ export function wildNightAnswer(scene, ways) {
     const attacker = foes.find(({ id }) => id === aims[0]);
     const aimed = friends.find(({ id }) => id === target);
     if (!attacker || !aimed) return ways[0];
+    // Temporary Hit Points take the blow first, such as those of a form that Polymorph gave.
+    const damage = hitOf(attacker);
+    const drops = damage >= aimed.left;
+    if (!drops && (1 - hitChance(attacker.hit, aimed.ac) < LONG_SHOT || damage <= (aimed.temporary ?? 0))) return null;
     const { gain, cost } = weighCharge(scene, attacker, aimed, false);
     return gain > cost ? ways[0] : null;
   }

@@ -5,7 +5,13 @@
  */
 
 import type { EncounterCombatant } from "../models/encounter";
-import { type Decide, type ModeReason, modeReason, rollSavingThrow } from "../rules/combatant";
+import {
+  type Decide,
+  type ModeReason,
+  modeReason,
+  resistsMagic,
+  rollSavingThrow,
+} from "../rules/combatant";
 import type { DamageInstance } from "../rules/damage";
 import { message } from "../rules/messages";
 import type { FeatureActionLine } from "../rules/sheet";
@@ -39,8 +45,12 @@ export interface Miss {
   readonly melee: boolean;
   /** Its reach, or the most that it can go, in feet. `null` when it doesn't come from the attacker. */
   readonly feet: number | null;
+  /** The types of the damage that it would have dealt. */
+  readonly types: readonly string[];
   /** The damage that it would have dealt, rolled when this is called. */
   damage(): readonly DamageInstance[];
+  /** Whoever an earlier attack roll of the same spell has already taken out. */
+  out?(c: C): boolean;
 }
 
 export function wildNightSubclass(tools: SubclassTools & WildNightTools, kit: SubclassKit) {
@@ -156,7 +166,7 @@ export function wildNightSubclass(tools: SubclassTools & WildNightTools, kit: Su
     if (e.round === 0) return;
     for (const by of tools.inTurnOrder()) {
       if (!up(c)) return;
-      if (!covers(by, c, t, true) || !masked(by)) continue;
+      if (!covers(by, c, t, true) || !masked(by) || miss.out?.(by)) continue;
       // First Snow: "Two attacks can backfire before the start of your next turn, instead of one."
       const done = e.marks.filter((m) => m.kind === "backfired" && m.by === by.id).length;
       if (done >= (snowing(by) ? 2 : 1)) continue;
@@ -166,20 +176,28 @@ export function wildNightSubclass(tools: SubclassTools & WildNightTools, kit: Su
           : foes(by).filter(
               (x) =>
                 x !== c &&
+                !miss.out?.(x) &&
                 apart(c, x) <= (miss.feet as number) &&
                 tools.sees(by, x) &&
                 !tools.covered(c, x),
             );
-      const aims = { aims: [t.id] };
-      if (!ask(by, MASK, c, true, undefined, "attack_hits", aims)) continue;
+      const about = { aims: [t.id], types: [...miss.types], melee: miss.melee };
+      if (!ask(by, MASK, c, true, undefined, "attack_hits", about)) continue;
       const dc = tools.sheetOf(by)?.spellcasting.find((x) => x.list === "cleric")?.save_dc ?? 10;
-      const save = rollSavingThrow(tools.guarded(by, c), "dex", dc, {
+      const view = tools.guarded(by, c);
+      const save = rollSavingThrow(view, "dex", dc, {
         rng,
         decide: tools.decide,
         why: MASK,
-        modes: larger(c, t)
-          ? [modeReason("disadvantage", message("reason.larger", { name: c.name, than: t.name }))]
-          : [],
+        modes: [
+          ...(larger(c, t)
+            ? [modeReason("disadvantage", message("reason.larger", { name: c.name, than: t.name }))]
+            : []),
+          // Channel Divinity fuels "magical effects" (SRD p. 36), so Magic Resistance helps (p. 185).
+          ...(resistsMagic(view, false)
+            ? [modeReason("advantage", message("reason.magic_resistance", { name: c.name }))]
+            : []),
+        ],
       });
       const told = { feature: MASK, name: c.name, success: save.success };
       notes.push(message("subclass.save", { ...told, save: tools.saveText(save) }));
@@ -190,7 +208,7 @@ export function wildNightSubclass(tools: SubclassTools & WildNightTools, kit: Su
         { id: "ground", label: "Into the Ground" },
         ...near.map((x) => ({ id: `friend:${x.id}`, label: `Into a Friend, ${x.name}` })),
       ];
-      const picked = ask(by, `${MASK}: Backfire`, c, true, ways, "attack_hits", aims);
+      const picked = ask(by, `${MASK}: Backfire`, c, true, ways, "attack_hits", about);
       const friend = near.find((x) => picked === `friend:${x.id}`);
       if (!picked || (!friend && picked !== "ground")) continue;
       e.marks.push({

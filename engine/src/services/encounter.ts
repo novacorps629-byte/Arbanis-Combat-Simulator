@@ -252,7 +252,6 @@ import {
   subclassFeatures,
   superiorityOf,
 } from "./subclasses";
-import type { Way } from "./subclasses-inked-debt";
 import {
   canTurnPsychic,
   isWarlocks,
@@ -261,6 +260,7 @@ import {
   schoolOf,
   UNBOUND,
 } from "./subclasses-fifth";
+import type { Way } from "./subclasses-inked-debt";
 import { ELEMENTS, isRooted, SMITTEN } from "./subclasses-second";
 import { burnsOf } from "./subclasses-third";
 import { VERSE, verseLine } from "./verses";
@@ -9384,7 +9384,9 @@ function run(
     own.done(hit);
     if (would && !ctx.trial) {
       const feet = melee ? (line?.reach ?? 5) : (line?.range?.long ?? line?.range?.normal ?? 5);
-      subclasses.night.missed(c, t, { melee, feet, damage: would });
+      const chosen = options.damage_type ? [options.damage_type] : null;
+      const types = chosen ?? (line?.damage_parts ?? []).flatMap((x) => (x.type ? [x.type] : []));
+      subclasses.night.missed(c, t, { melee, feet, damage: would, types });
     }
     return hit;
   };
@@ -11248,6 +11250,8 @@ function run(
       }
     }
     let r: SpellCastResult;
+    /** A ray of its own that backfired has taken its caster out. */
+    let felled = false;
     try {
       const caster = encounterCombatant(e, c.id, ctx);
       // The Invisible condition doesn't count between creatures that see each other. The caster's
@@ -11335,16 +11339,40 @@ function run(
           return { ...own, rolled: (attack) => spellStrikes.push(() => own.done(attack)) };
         },
         redirect,
-        missed: (index, damage) => {
+        missed: (index, damage, before) => {
           const t = targets[index] as EncounterCombatant;
           study(c, t);
-          if (!damage || ctx.trial) return;
+          if (!damage || ctx.trial) return null;
           const melee = spell.mechanics?.attack === "melee";
           // What a spell has conjured strikes from where it is, not from its caster.
           const view = encounterCombatant(e, c.id, ctx);
           const far = spellTargetRange(spell, view.level, reachesFar(view, spell)) ?? 5;
           const feet = force ? null : far >= 10 ? far + spellRangeBonus(ctx, c, spell) : far;
-          spellStrikes.push(() => subclasses.night.missed(c, t, { melee, feet, damage }));
+          const chosen = cast.damage_type ? [cast.damage_type] : null;
+          const types =
+            chosen ?? (spell.mechanics?.damage ?? []).flatMap((x) => (x.type ? [x.type] : []));
+          const miss = { melee, feet, damage, types };
+          // The last attack roll's miss waits until the spell is done.
+          if (!before) {
+            spellStrikes.push(() => subclasses.night.missed(c, t, miss));
+            return null;
+          }
+          // "If a spell makes several attack rolls, each one is a separate attack": what comes of
+          // this one comes before the next. The hits before it haven't done their damage yet.
+          const out = (x: EncounterCombatant): boolean => {
+            const { hp, temp_hp, defenses } = encounterCombatant(e, x.id, ctx);
+            const taken = before
+              .filter((hit) => targets[hit.target] === x)
+              .flatMap((hit) => hit.instances)
+              .reduce((sum, d) => sum + adjustDamage(d, defenses).amount, 0);
+            return taken > 0 && taken >= hp + temp_hp;
+          };
+          subclasses.night.missed(c, t, { ...miss, out });
+          const now = encounterCombatant(e, c.id, ctx);
+          felled = outOfFight(ctx, c) || now.hp <= 0;
+          if (felled) return "stops";
+          const rolls = withoutCondition(now.condition_rolls, "invisible");
+          return { ...now, condition_rolls: withoutFirstOnly(ctx, rolls) };
         },
         landed: (index) => {
           const t = targets[index] as EncounterCombatant;
@@ -11388,6 +11416,10 @@ function run(
     } catch (error) {
       if (error instanceof RangeError) fail(ruleReason(error));
       throw error;
+    }
+    if (felled) {
+      const caster_actions = r.caster_actions.filter((a) => a.type !== "set_concentration");
+      r = { ...r, caster_actions };
     }
     // Into the Wind (Blood Hawk; our addition): only the hits it has taken.
     if (flown.size) {
@@ -14718,9 +14750,7 @@ function run(
     // maintain Concentration, so the save that this damage calls for has it already.
     const first = failed && !instead.length ? effects.filter(distracts) : [];
     if (first.length) special.apply(c, t, first, { ...known, taken: {}, dropped: false });
-    const { taken, dropped } = measured(t, () =>
-      bySave(c, t, label, () => applyTo(t, actions)),
-    );
+    const { taken, dropped } = measured(t, () => bySave(c, t, label, () => applyTo(t, actions)));
     const cause = { ...known, taken, dropped };
     if (instead.length) special.apply(c, t, instead, cause);
     else if (failed) {

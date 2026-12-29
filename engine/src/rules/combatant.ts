@@ -339,6 +339,9 @@ export interface DecisionAbout {
   readonly die?: boolean;
   /** The d20 of a save that failed (Nearly Had Me; our addition). */
   readonly rolled?: number;
+  /** An attack that missed: its damage types, and whether it was a melee attack (The Fox's Mask). */
+  readonly types?: readonly string[];
+  readonly melee?: boolean;
   /** The spell being cast and its level, when the one who reacts may know them (our addition). */
   readonly spell?: string;
   readonly level?: number;

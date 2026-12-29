@@ -16,6 +16,9 @@ const friend = hero('fighter', 5, { name: 'night-friend', wanted: ['defense', 'c
 content.characters.set('night-blaster', caster('Blaster', 'warlock', 5, ['eldritch-blast']));
 content.characters.set('night-burner', caster('Burner', 'sorcerer', 9, ['fire-bolt', 'shocking-grasp', 'hold-person']));
 
+content.characters.set('night-rays', caster('Rays', 'sorcerer', 5, ['scorching-ray']));
+content.characters.set('night-steel', caster('Steel', 'wizard', 9, ['steel-wind-strike']));
+
 const MASK = "use The Fox's Mask (";
 const BACK = "use The Fox's Mask: Backfire";
 const NEARLY = 'use Nearly Had Me';
@@ -207,8 +210,8 @@ test('each ray of a spell is an attack of its own', () => {
   const me = cleric(3);
   const before = night(3, ['ME C5'], ['night-blaster H5'], { turn: 'night-blaster' });
   const rays = legalOptions(before).find(({ id }) => id.startsWith('spell:eldritch-blast'));
-  // Both rays miss. The blaster makes the first save and fails the second.
-  const done = take(before, rays, { dice: [[20, 2], [20, 2], [20, 20], [20, 1], [10, 6]], answers: GROUND });
+  // Both rays miss. The blaster makes the first save, before the second ray, and fails the other.
+  const done = take(before, rays, { dice: [[20, 2], [20, 20], [20, 2], [20, 1], [10, 6]], answers: GROUND });
   assert.deepEqual(only(done.events, 'attack').map(({ hit }) => hit), [false, false]);
   assert.deepEqual(only(done.events, 'save').map(({ success }) => success), [true, false]);
   assert.ok(lost(before, done, 'night-blaster') > 0);
@@ -406,4 +409,50 @@ test('the snow stops with the mask', () => {
   const { state } = take(before, `spell:hold-person:${me}`, { dice: [[20, 1]] });
   assert.ok(has(state, me, 'paralyzed'));
   assert.equal(marks(state, 'snowing').length, 0);
+});
+
+// --- after Antigravity's third review ------------------------------------------------------------
+
+test('a ray that backfires does so before the next one is rolled, which never comes when the caster falls', () => {
+  const me = cleric(3);
+  const start = (hp) => night(3, ['ME C5'], ['night-rays H5'], { turn: 'night-rays', change: (copy) => { copy.characters['night-rays'].state.hp.current = hp; } });
+  const dice = [[20, 1], [20, 1]];
+  const weak = start(3);
+  const fallen = take(weak, `spell:scorching-ray:${me}`, { dice, answers: GROUND });
+  assert.equal(only(fallen.events, 'attack').length, 1, 'the other two rays are never rolled');
+  assert.equal(lost(weak, fallen, me), 0);
+  assert.equal(lost(weak, fallen, 'night-rays'), 3);
+  const slots = (state) => sheet(state, 'night-rays').play.spell_slots.reduce((all, { spent }) => all + spent, 0);
+  assert.equal(slots(fallen.state) - slots(weak), 1, 'the slot is spent all the same');
+  const well = start(40);
+  const goes_on = take(well, `spell:scorching-ray:${me}`, { dice, answers: GROUND });
+  assert.deepEqual(goes_on.events.filter(({ type }) => type === 'attack' || type === 'save').map(({ type }) => type), ['attack', 'save', 'attack', 'attack']);
+  assert.ok(lost(well, goes_on, 'night-rays') > 0);
+});
+
+test('a melee spell\'s next attack is made from the ground, once the first has backfired', () => {
+  const me = cleric(3);
+  const before = night(3, ['ME C5', `${friend} D4`], ['night-steel E5'], { turn: 'night-steel' });
+  const done = take(before, `spell:steel-wind-strike:${friend}`, { dice: [[20, 2], [20, 1]], answers: GROUND, change: { targets: [friend, me] } });
+  assert.ok(has(done.state, 'night-steel', 'prone'));
+  assert.deepEqual(only(done.events, 'attack').map(({ mode }) => mode), [undefined, 'disadvantage']);
+});
+
+test('the mask is gone for a later ray when an earlier one has dropped the Cleric', () => {
+  const me = cleric(3);
+  const before = night(3, ['ME C5'], ['night-rays H5'], { turn: 'night-rays', change: (copy) => { copy.characters[me].state.hp.current = 4; } });
+  const done = take(before, `spell:scorching-ray:${me}`, { dice: [[20, 19], [6, 3], [6, 3], [20, 1], [20, 1]], answers: GROUND });
+  assert.equal(lost(before, done, me), 4);
+  assert.equal(asks(done, MASK).length, 0);
+});
+
+test('Magic Resistance helps against the mask, because Channel Divinity is magic', () => {
+  const me = cleric(3);
+  const saveOf = (id, strike) => {
+    const before = night(3, ['ME C5'], [`${id} D5`], { turn: id });
+    return only(take(before, `attack:${strike}:${me}`, { dice: [...MISS, [20, 2], [20, 3]], answers: GROUND }).events, 'save')[0];
+  };
+  const imp = saveOf('imp', 'Sting');
+  assert.deepEqual([imp.mode, imp.dice.length], ['advantage', 2]);
+  assert.equal(saveOf('bandit', 'Scimitar').dice.length, 1);
 });

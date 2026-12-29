@@ -95,3 +95,47 @@ test('in the snow it doesn\'t wait for a worse blow, because two can backfire', 
   assert.equal(swing(true), 'use:yes');
   assert.equal(swing(false), 'decline');
 });
+
+// --- after Antigravity's third review ------------------------------------------------------------
+
+test('it doesn\'t send fire back at devils that are known to be Immune to it', () => {
+  const nothing = { damage: 0, acAbove: null, acAtMost: null, whole: 0, bloodiedAt: null, dealt: 0, deals: {}, spells: false, shrugs: [], stops: [], takes: [], saves: {} };
+  const flame = (known, ...others) => {
+    const before = night(5, ['ME C5'], ['barbed-devil H5', ...others], { turn: 'barbed-devil', change: (copy) => {
+      if (known) for (const seen of Object.values(copy.learnt)) seen['barbed-devil'] = { ...nothing, shrugs: ['fire'], stops: ['fire'] };
+    } });
+    const hurl = legalOptions(before).find(({ kind, id }) => kind === 'attack' && id.includes('Hurl Flame'));
+    return answers(before, hurl.id, [[20, 1], [20, 1], [20, 1]]).given;
+  };
+  assert.equal(flame(false)["The Fox's Mask"], 'use:yes', 'nobody has seen it shrug off fire yet');
+  assert.equal(flame(true)["The Fox's Mask"], 'decline', 'the miss of another can still backfire');
+  const { "The Fox's Mask": mask, "The Fox's Mask: Backfire": back } = flame(true, 'ogre J5');
+  assert.deepEqual([mask, back], ['use:yes', 'use:friend:ogre']);
+});
+
+/** What this enemy has done so far: enough damage to be feared. */
+const feared = (copy, id, dealt) => {
+  for (const known of Object.values(copy.learnt)) known[id] = { damage: 0, acAbove: null, acAtMost: null, whole: 0, bloodiedAt: null, deals: {}, spells: false, shrugs: [], stops: [], takes: [], saves: {}, dealt };
+};
+
+test('Nearly Had Me isn\'t for a hit that Temporary Hit Points take', () => {
+  const hit = (hp, temp) => answers(night(6, ['ME C5', `${friend} D4`], ['ogre D5'], { turn: 'ogre', mask: false, change: (copy) => {
+    Object.assign(copy.characters[friend].state.hp, { current: hp, temp });
+    feared(copy, 'ogre', 60);
+  } }), `attack:Greatclub:${friend}`, [[20, 19]]).given['Nearly Had Me'];
+  assert.equal(hit(16, 0), 'use:yes');
+  assert.equal(hit(10, 34), 'decline');
+});
+
+test('Nearly Had Me isn\'t for a dragon that would most likely hit again', () => {
+  const soft = hero('fighter', 17, { name: 'ai-night-soft', wanted: ['champion', 'greatsword'] });
+  const rend = (dealt) => {
+    const before = night(17, ['ME C5', `${soft} D4`], ['adult-red-dragon E5'], { turn: 'adult-red-dragon', mask: false, change: (copy) => {
+      feared(copy, 'adult-red-dragon', dealt);
+    } });
+    const strike = legalOptions(before).find(({ kind, id, target }) => kind === 'attack' && target === soft && id.includes('Rend'));
+    return answers(before, strike.id, [[20, 15]]).given['Nearly Had Me'];
+  };
+  assert.equal(rend(200), 'decline');
+  assert.equal(rend(500), 'use:yes', 'a hit that would drop somebody is worth a try');
+});

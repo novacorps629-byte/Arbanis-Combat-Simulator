@@ -8,6 +8,7 @@ import { placeArea } from '../core/area.js';
 import { distance, key, spaceForSize, spaceSquares, squareName, standBlocked } from '../core/grid.js';
 import { around, castingFor, context, engineCheck, isDead, isDown, memberOf, viewOf } from './fight.js';
 import { beforeWith } from './highest-options.js';
+import { lampLights } from './lamp.js';
 import { spaceOf } from './movement.js';
 
 const averageOf = (dice) => {
@@ -441,6 +442,7 @@ export function lightsOf(state) {
     // Corona of Light (light-domain.json): sunlight for 60 feet, and Dim Light for 30 more.
     if (x.position && x.character !== null && state.characters[x.character].state.active.some((name) => name.endsWith(':corona-of-light'))) shed(from(x), 60, 30, true);
   }
+  lights.push(...lampLights(state));
   return lights.length ? { lights } : {};
 }
 

@@ -240,6 +240,18 @@ test('Interrupting Strike can be tried on any spell, and stops only an arcane on
   assert.equal(saves('priest', { 'spellwise.arcane': 'priest' }), true);
 });
 
+test('innate magic of a species is not arcane, and the magic of an Eldritch Knight is', () => {
+  const saves = (foe, spell) => {
+    const done = casting(10, spell, { foe, dice: HIT, answers: { [REACTION]: 'strike:Greatsword' } });
+    assert.equal(asks(done, 'strike:').length, 1, foe);
+    return only(done.events, 'save').some(({ cause }) => cause === 'Interrupting Strike');
+  };
+  const drow = hero('fighter', 3, { species: 'elf', wanted: ['drow', 'champion'], name: 'drow-3' });
+  assert.equal(saves(drow, 'spell:dancing-lights'), false);
+  const knight = hero('fighter', 3, { wanted: ['eldritch-knight', 'magic-missile', 'burning-hands', 'fire-bolt'], name: 'knight-3' });
+  assert.equal(saves(knight, 'spell:'), true);
+});
+
 test('Interrupting Strike can stop a Shield in the middle of its own attack', () => {
   const me = wise(10);
   const before = duel([`${me} C3`], ['wizard D3'], knowing(me, 'wizard'));

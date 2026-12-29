@@ -27,6 +27,7 @@ const BODY = {
   roots: () => 'takes root again',
   wound: (_, name) => `has a ${name}, and regains no Hit Points from rests until it is treated`,
   stores: (_, spell) => `has ${spell} stored in it`,
+  carries: (_, spell) => `now carries ${spell} in a planted verse`,
 };
 const COVER = { half: 'Half Cover', three_quarters: 'Three-Quarters Cover' };
 /** The name of a condition: "hag-ridden" reads "Hag Ridden". */

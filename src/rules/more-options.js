@@ -307,6 +307,8 @@ function offerSubclass(state, me, feature, entry, { offer, canAimAt }) {
     if (amount > 0) offer({ amount }, { choose: { amount: max - spent }, does: doing({ heal: Math.min(6.5 * amount, most - hp), range: 0, limited: true, share: amount / (max - spent) }) });
   } else if (what === 'rage_of_the_gods') {
     if (me.toggled_on.some((key) => key.endsWith(':rage'))) offer();
+  } else if (what === 'ear_in_every_room') {
+    on(state.encounter.combatants.filter((x) => x.verse?.by === me.id && x.id !== me.id));
   } else if (what === 'battle_magic') {
     if (me.features_used.includes('cast-with-an-action')) offer();
   } else if (what === 'know_your_enemy') {

@@ -1335,6 +1335,9 @@
               "talon_strike",
               "advanced_into_the_wind",
               "master_of_the_nest",
+              "planted_verse",
+              "lifted_lines",
+              "earworm",
               "half_lamp_bite",
               "borrowed_life",
               "never_suffocates",
@@ -1472,6 +1475,7 @@
                 "enum": [
                   "know_your_enemy",
                   "study_opponent",
+                  "ear_in_every_room",
                   "evasive_footwork",
                   "feinting_attack",
                   "lunging_attack",

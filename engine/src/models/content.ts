@@ -628,6 +628,10 @@ export const FEATURE_RULES = [
   "talon_strike",
   "advanced_into_the_wind",
   "master_of_the_nest",
+  // The College of the Cant, Allen's own Bard subclass.
+  "planted_verse",
+  "lifted_lines",
+  "earworm",
   // The half-lamp's Bite, a way to make an Unarmed Strike, and what it can draw from the bitten.
   "half_lamp_bite",
   "borrowed_life",
@@ -787,6 +791,7 @@ export type Charm = (typeof CHARMS)[number];
 export const SUBCLASS_FEATURES = [
   "know_your_enemy",
   "study_opponent",
+  "ear_in_every_room",
   "evasive_footwork",
   "feinting_attack",
   "lunging_attack",

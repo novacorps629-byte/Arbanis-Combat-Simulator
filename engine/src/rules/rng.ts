@@ -277,7 +277,8 @@ export type RollNote =
         | "suffocates"
         | "escapes"
         | "roots"
-        | "stores";
+        | "stores"
+        | "carries";
       readonly count?: number;
       /** The spell that was stored (Spell Storing; P32). */
       readonly label?: string;

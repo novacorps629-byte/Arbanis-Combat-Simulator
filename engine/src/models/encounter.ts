@@ -796,6 +796,9 @@ export const SpellMarkSchema = z.object({
     "doubled",
     // P53: `by` has told its companion `on` what to do on its turn: `any` action, or only a `strike`.
     "heeding",
+    // The Spellwise: `by` has studied `on`; and `by` has +2 AC against the attacks of `on` (Anticipate).
+    "studied",
+    "anticipated",
   ]),
   /** What a `kept` spell needs to do the same again. */
   kept: z
@@ -817,6 +820,8 @@ export const SpellMarkSchema = z.object({
   target: z.string().optional(),
   /** `advantage_against` for anyone but `by` (Distracting Strike; our addition). */
   others: z.boolean().optional(),
+  /** And only for allies of `by` (Expose; our addition). */
+  allies: z.boolean().optional(),
   /** The spell's name: `Guiding Bolt`. */
   label: z.string(),
   by: z.string(),
@@ -1139,6 +1144,8 @@ export const PendingSchema = z.object({
       expects: z.int().optional(),
       /** The conditions a failed save would bring (our addition, P34). */
       against: z.array(z.string()).optional(),
+      /** Whom the spell is about to affect, as declared (Spellwise). */
+      aims: z.array(z.string()).optional(),
       /** And the damage it would do on average. */
       deals: z.number().optional(),
     })
@@ -1319,6 +1326,9 @@ export const EncounterSettingsSchema = z
     /** Who is in any stage of the Deep Mother's hum, and who hums already, so that its brood knows where they are (P38). */
     dreaming: z.array(z.string()).optional(),
     humming: z.array(z.string()).optional(),
+    /** Whose spells are arcane, and whose aren't, against what their stat block suggests (Spellwise). */
+    arcane: z.array(z.string()).optional(),
+    not_arcane: z.array(z.string()).optional(),
     /** Whether a company fights in sight of its banner (P38). */
     banner: z.enum(["none", "flying"]).optional(),
     /** Whether a fight is at an archmage's home (P38). */

@@ -118,6 +118,11 @@ const SETTINGS = {
   'hum.dreaming': { value: [], isRight: someone },
   'hum.humming': { value: [], isRight: someone },
   'hum.answering': { value: [], isRight: someone },
+  // Q66: whose spells are arcane magic, the only ones that a Spellwise's Interrupting Strike stops. A
+  // monster's are when it casts them with Intelligence or Charisma and isn't a Celestial. These name
+  // creatures that go the other way: their ids, with commas between them.
+  'spellwise.arcane': { value: [], isRight: someone },
+  'spellwise.notArcane': { value: [], isRight: someone },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

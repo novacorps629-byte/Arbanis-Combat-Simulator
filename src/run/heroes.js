@@ -51,6 +51,8 @@ const CLASSES = {
 const BREWS = [[17, 7], [13, 6], [9, 5], [5, 4], [3, 3], [1, 2]];
 /** For someone asked for with a bow or a light blade whose class would otherwise rely on Strength. */
 const ARCHER = { main: 'dex', then: 'con', background: 'soldier', back: true, equipment: 'b', wants: ['archery', 'longbow', 'shortsword', 'scimitar', ...MANEUVERS] };
+/** A Spellwise's techniques and Interrupting Strike go by Intelligence. */
+const SPELLWISE = { main: 'str', then: 'int', background: 'soldier', wants: ['defense', 'greatsword', 'flail', 'javelin'] };
 const PREPARES = ['cleric', 'druid', 'paladin', 'ranger', 'witch', 'wizard'];
 export const HERO_CLASSES = Object.keys(CLASSES);
 
@@ -79,13 +81,13 @@ const ordinary = (gear, catalog) => Object.keys(gear).filter((written) => gear[w
   return base ?? (ids?.length === 1 ? ids[0] : item);
 });
 
-function taste({ class: id, wants = [], gear = {} }, catalog) {
+function taste({ class: id, subclass, wants = [], gear = {} }, catalog) {
   const own = CLASSES[id];
   if (!own) throw new Error(`There are no ready-made characters of the class "${id}".`);
   if (own.main !== 'str' || id !== 'fighter') return own;
   const weapons = [...ordinary(gear, catalog), ...wants].map((x) => catalog.weapons[x]).filter(Boolean);
   const isLight = (weapon) => weapon.kind === 'ranged' || weapon.properties?.some((p) => /finesse/i.test(p));
-  return weapons.length && weapons.every(isLight) ? ARCHER : own;
+  return weapons.length && weapons.every(isLight) ? ARCHER : subclass === 'spellwise' ? SPELLWISE : own;
 }
 
 /**
@@ -248,6 +250,7 @@ export function fillHero(initial, initialCarry, catalog, marks) {
 function scoresFor(classId, likes, catalog) {
   const scores = { ...catalog.classes[classId].standard_array };
   if (likes === ARCHER) [scores.str, scores.dex] = [scores.dex, scores.str];
+  if (likes === SPELLWISE) return { str: 15, int: 14, con: 13, dex: 12, wis: 10, cha: 8 };
   return scores;
 }
 

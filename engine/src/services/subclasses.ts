@@ -31,6 +31,7 @@ import { fifthSubclasses } from "./subclasses-fifth";
 import { fourthSubclasses } from "./subclasses-fourth";
 import { secondSubclasses } from "./subclasses-second";
 import { sorcererSubclasses } from "./subclasses-sorcerers";
+import { type SpellwiseTools, spellwiseSubclass } from "./subclasses-spellwise";
 import { thirdSubclasses } from "./subclasses-third";
 import { wardingSubclasses } from "./subclasses-wards";
 import { wildMagic } from "./wild-magic";
@@ -39,12 +40,17 @@ type C = EncounterCombatant;
 type Sheet = ReturnType<typeof computePlaySheet>;
 type Option = { id: string; label: string };
 
-export interface SubclassTools extends HighestTools {
+export interface SubclassTools extends HighestTools, SpellwiseTools {
+  /** Everyone, from the creature whose turn it is. */
+  inTurnOrder(): C[];
+  /** Whose spells the settings call arcane, and whose not. */
+  readonly arcane: readonly string[];
+  readonly notArcane: readonly string[];
   /** The id of the option picked, or `null` for no. */
   pick(d: Decision): string | null;
   sheetOf(c: C): Sheet | null;
-  /** An attack that is part of something else, by `c`, with more dice on a hit. */
-  strikes(c: C, t: C, line: AttackLine, more: readonly DamagePart[], thrown?: boolean): void;
+  /** An attack that is part of something else, by `c`, with more dice on a hit. True when it hits. */
+  strikes(c: C, t: C, line: AttackLine, more: readonly DamagePart[], thrown?: boolean): boolean;
   /** Whether it could make this attack from where it stands. */
   canStrike(c: C, t: C, line: AttackLine, thrown?: boolean): boolean;
   /** "When you take the Attack action": it starts one, or has taken one this turn. */
@@ -113,10 +119,7 @@ export const CAST_ACTION = "cast-with-an-action";
 /** A granted attack "with a weapon": no Unarmed Strike. */
 const WEAPON_ATTACK = "weapon";
 /** Whether an attack is one that a feature granted: `*` for any. */
-export const isGranted = (
-  granted: string,
-  line: Pick<AttackLine, "name" | "unarmed">,
-): boolean =>
+export const isGranted = (granted: string, line: Pick<AttackLine, "name" | "unarmed">): boolean =>
   granted === "*" ||
   granted === line.name ||
   (granted === "Unarmed Strike" && isUnarmed(line)) ||
@@ -329,6 +332,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const wild = wildMagic(tools, kit);
   const fifth = fifthSubclasses(tools, kit);
   const duplicity = duplicitySubclass(tools, kit);
+  const spellwise = spellwiseSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -368,6 +372,7 @@ export function subclassFeatures(tools: SubclassTools) {
     let second: C | null = null;
     let dread: string | null = null;
     const also = later.attack(c, aim, line, facts);
+    const technique = spellwise.attack(c, aim, line);
     const lunar = () => third.lunar(c, line);
 
     const boost = (total: number, ac: number): number => {
@@ -469,6 +474,7 @@ export function subclassFeatures(tools: SubclassTools) {
         }
       }
       parts.push(...dreadful(t, critical), ...also.on_hit(expects(critical).expects), ...lunar());
+      parts.push(...technique.on_hit(expects(critical)));
       parts.push(...fifth.on_hit(c, t, line), ...borrowed(t, critical));
       // Combat Inspiration, Offense: the die goes on the damage.
       const bard = inspirer(c);
@@ -581,7 +587,8 @@ export function subclassFeatures(tools: SubclassTools) {
       third.landed(c, aim(), line, hit);
       avenges(c);
     };
-    return { boost, certain: also.certain, on_hit, done };
+    const { penetrates } = technique;
+    return { boost, certain: also.certain, on_hit, done, penetrates };
   };
 
   /** Allies who could move with their Reaction (Maneuvering Attack). */
@@ -754,6 +761,7 @@ export function subclassFeatures(tools: SubclassTools) {
     fourth.settle();
     fifth.settle();
     duplicity.settle();
+    spellwise.settle();
     wild.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
@@ -825,7 +833,7 @@ export function subclassFeatures(tools: SubclassTools) {
     if (later.feature(c, t, f, amount, more) || third.feature(c, t, f, more)) return;
     if (fourth.feature(c, t, f, amount) || wards.feature(c, t, f, amount, more)) return;
     if (sorcerers.feature(c, f, amount, more) || fifth.feature(c, t, f)) return;
-    if (duplicity.feature(c, t, f, more)) return;
+    if (duplicity.feature(c, t, f, more) || spellwise.feature(c, t, f)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -995,6 +1003,13 @@ export function subclassFeatures(tools: SubclassTools) {
       withstood: fifth.withstood,
       shares: fifth.shares,
       standsIn: duplicity.standsIn,
+      reactTo: spellwise.reactTo,
+      tellsSpells: spellwise.tellsSpells,
+      wary: spellwise.wary,
+      unhindered: spellwise.unhindered,
+      callsOut: spellwise.callsOut,
+      warnsOf: spellwise.warnsOf,
+      studiesAtOnce: spellwise.studiesAtOnce,
     } as const),
     /** An attack roll of `c` that hits, and misses after all. */
     majestic: (c: C, t: C): boolean => third.majestic(c, t) || fifth.duped(c, t),
@@ -1013,6 +1028,7 @@ export function subclassFeatures(tools: SubclassTools) {
     saveModes: (c: C, t: C, spell: SpellDef): ModeReason[] => [
       ...third.saveModes(c, t, spell),
       ...wild.saveModes(c, t),
+      ...spellwise.saveModes(c, t, spell),
     ],
     /** The damage as it comes to `t`, where the table or a ward changes it; `null` if nothing does. */
     absorbs: (t: C, instances: readonly DamageInstance[], defenses: Defenses) => {

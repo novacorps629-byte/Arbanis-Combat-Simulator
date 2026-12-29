@@ -45,6 +45,7 @@ import {
   type EncounterSettingsInput,
   EncounterSettingsSchema,
   type Help,
+  type Lamp,
   type MasteryMark,
   type MetamagicOption,
   type Pending,
@@ -254,7 +255,6 @@ import {
   subclassFeatures,
   superiorityOf,
 } from "./subclasses";
-import type { Way } from "./subclasses-inked-debt";
 import { type Aimed, thresholdsAhead } from "./subclasses-fallen-spire";
 import {
   canTurnPsychic,
@@ -264,6 +264,8 @@ import {
   schoolOf,
   UNBOUND,
 } from "./subclasses-fifth";
+import type { Way } from "./subclasses-inked-debt";
+import { newLamp } from "./subclasses-lampbearer";
 import { ELEMENTS, isRooted, SMITTEN } from "./subclasses-second";
 import { lendsSpell } from "./subclasses-ledger";
 import { burnsOf } from "./subclasses-third";
@@ -1659,6 +1661,7 @@ function run(
     rangeApart: (a, b) => rangeApart(ctx, a, b),
     applyTo: (c, actions) => applyTo(c, actions),
     bySave: (by, t, label, what) => bySave(by, t, label, what),
+    outright: (t, what) => outright(t, what),
     play: (c, action) => play(c, action),
     addEffects: (t, conditions, opts) => addEffects(t, conditions, opts),
     addModifiers: (t, by, label, list, on) => addModifiers(t, by, label, list, on),
@@ -1941,6 +1944,24 @@ function run(
       const cantrip = cantripsAt(c, t).find((x) => x.spell.id === spell.id);
       if (cantrip) castsCantrip(c, t, cantrip);
     },
+    lampSpace: (lamp) => lampSpace(e, ctx, lamp),
+    spaceIfHere: (c) => (c.position && !c.away ? gridSpace(ctx, c) : null),
+    spacesApart: (a, b) =>
+      ctx.grid ? ctx.grid.distance(a, b) : gridDistance(a.position, a.size, b.position, b.size),
+    inLight: (lamp, x) => {
+      if (!x.position || x.away) return false;
+      const by = lamp.at ? null : lamp.bearer;
+      if (by === x.id) return true;
+      // Total Cover, such as that of a Resilient Sphere, blocks it.
+      if (enclosedBy(e, x.id) || (by && enclosedBy(e, by))) return false;
+      return standsIn(lampSquares(e, ctx, lamp) ?? new Set(), x);
+    },
+    clearTo: (c, at) =>
+      coverBetween(e, ctx, c, { ...c, id: "lamp", position: at, altitude: 0 }).degree !== "total",
+    surfaceAt: (at) =>
+      !wider.offMap(at) &&
+      !ctx.grid?.standBlocked(at, 1) &&
+      !e.map.blocked.some(({ x, y }) => x === at.x && y === at.y),
     canStrike: (c, t, line, thrown = false) => {
       if (ctx.empty_handed?.includes(c.id) && line.weapon) return false;
       if (outOfFight(ctx, t) || !canSee(e, ctx, c, t) || indifferent(c)) return false;
@@ -4021,7 +4042,12 @@ function run(
           consumed = witch.lastEmber(c, dealt, source);
           if (consumed) warded = wardOf(c, taken.died);
         }
-        if (!warded && t.hp > 0 && taken.hp === 0) rescued = subclasses.rescues(c, taken.died);
+        if (!warded && t.hp > 0 && taken.hp === 0)
+          rescued = subclasses.rescues(c, taken.died, killing?.hp);
+        // The Lamp Goes Dark also keeps someone at 0 Hit Points from being killed outright.
+        else if (!warded && t.hp === 0 && taken.died && c.character !== null)
+          rescued = subclasses.lamp.darkens(c);
+        if (rescued && killing) killing.saved = true;
         if (warded || rescued) survives = true;
         else if (c.monster !== null && t.hp > 0 && taken.hp === 0) {
           survives =
@@ -4115,6 +4141,7 @@ function run(
         notes.push(message("death_ward.saves", { name: c.name, label: warded.label }));
         warded.end();
       }
+      if (rescued) subclasses.lamp.flares();
       consumed?.();
       if (a.type === "heal" && encounterCombatant(e, c.id, ctx).hp !== before.hp) {
         const to = encounterCombatant(e, c.id, ctx).hp;
@@ -5605,13 +5632,27 @@ function run(
   };
   /** It dies, whatever its Hit Points. */
   const slay = (t: EncounterCombatant, label: string): void => {
+    outright(t, () => slain(t, label));
+  };
+  /** What is killing somebody whatever its Hit Points: how many it had, and whether it was saved. */
+  let killing: { hp: number; saved: boolean } | null = null;
+  const outright = (t: EncounterCombatant, what: () => void): void => {
+    const was = killing;
+    killing = { hp: encounterCombatant(e, t.id, ctx).hp, saved: false };
+    try {
+      what();
+    } finally {
+      killing = was;
+    }
+  };
+  const slain = (t: EncounterCombatant, label: string): void => {
     notes.push(message("item.slays", { name: t.name, item: label }));
     rng.note?.({ kind: "because", by: t.id, dice: [], why: label });
     const { hp, temp_hp, max_hp } = encounterCombatant(e, t.id, ctx);
     // Twice as much, for a creature with Resistance to everything.
     const amount = 2 * (hp + temp_hp + (t.monster === null ? max_hp : 0));
     applyTo(t, [{ type: "damage", instances: [{ amount, type: null }] }]);
-    if (t.monster !== null) t.defeated = true;
+    if (t.monster !== null && !killing?.saved) t.defeated = true;
   };
   /**
    * Vorpal Sword: "The creature dies if it can't survive without the lost head." What has no head,
@@ -14823,9 +14864,7 @@ function run(
     // maintain Concentration, so the save that this damage calls for has it already.
     const first = failed && !instead.length ? effects.filter(distracts) : [];
     if (first.length) special.apply(c, t, first, { ...known, taken: {}, dropped: false });
-    const { taken, dropped } = measured(t, () =>
-      bySave(c, t, label, () => applyTo(t, actions)),
-    );
+    const { taken, dropped } = measured(t, () => bySave(c, t, label, () => applyTo(t, actions)));
     const cause = { ...known, taken, dropped };
     if (instead.length) special.apply(c, t, instead, cause);
     else if (failed) {
@@ -18787,6 +18826,7 @@ function run(
         }
       }
       notes.push(message("mark.moved", { name: c.name, label: mark.label, target: t.name }));
+      if (mark.label === "Hunter's Mark") subclasses.lamp.along(c);
       break;
     }
     case "compulsion_save": {
@@ -18848,6 +18888,20 @@ function run(
       endZone(z, message("why.pulled_up", { name: c.name }));
       // Whoever else pulls it up has it then: its owner is without it for the rest of the fight.
       if (z.by === c.id && z.planted) setAway(c, z.planted, false);
+      break;
+    }
+    case "lamp": {
+      const c = find(action.id);
+      if (action.does === "smother") {
+        takeAction(c, "Utilize");
+        subclasses.lamp.smothers(c, action.lamp);
+        break;
+      }
+      onTurn(c, action.does);
+      canAct(c);
+      if (action.does === "set") subclasses.lamp.sets(c, action.lamp, action.to);
+      else if (action.does === "take") subclasses.lamp.takes(c, action.lamp);
+      else subclasses.lamp.shutters(c, action.lamp, action.does === "shutter");
       break;
     }
     case "end_effect": {
@@ -19866,6 +19920,8 @@ function run(
         if (spell.mechanics?.summon) {
           summonCreatures(c, spell, cast, action.summon, f.cast.summon);
         }
+        // Favored Enemy casts Hunter's Mark without a slot.
+        if (spell.id === "hunters-mark") subclasses.lamp.along(c);
       }
       // Creatures the feature brings itself (a companion).
       if (f.summon) {
@@ -20877,6 +20933,7 @@ function run(
       }
       if (what === "action" && !through) c.features_used.push(CAST_ACTION);
       payUses();
+      if (spell.id === "hunters-mark" && what === "bonus_action") subclasses.lamp.along(c);
       break;
     }
     default:
@@ -21545,7 +21602,7 @@ export const UNHEARING: ReadonlySet<string> = new Set(["deafened", "unconscious"
 /** What a cloud of mist can't do (Gaseous Form; P24). */
 const SOLID: ReadonlySet<string> = new Set([
   ...["attack", "unarmed", "cast", "save_action", "strike", "use_item", "wield", "again", "batter"],
-  ...["utilize", "stabilize", "legendary", "invoke"],
+  ...["utilize", "stabilize", "legendary", "invoke", "lamp"],
 ]);
 
 /** What mist from Shape-Shift can't do either: "the vampire can't take any actions" (P32). */
@@ -23379,6 +23436,34 @@ function wholeZone(e: Encounter, ctx: EncounterContext, z: Zone): Set<string> | 
   const squares = areaSquares(z.area, origin, placement);
   const reached = inLineOfEffect(e, squares, areaOriginPoint(z.area, origin, placement));
   return own.length ? new Set([...reached, ...own]) : reached;
+}
+
+/** Every Lampbearer's lamp, and the flames lit from them. */
+export function lampsOf(e: Encounter, ctx: EncounterContext): Lamp[] {
+  const lamps = e.lamps ?? [];
+  const more = e.combatants.filter(
+    (c) =>
+      c.character !== null &&
+      !lamps.some((l) => l.by === c.id && !l.second) &&
+      encounterCombatant(e, c.id, ctx).rules.includes("kept_lamp"),
+  );
+  return [...lamps, ...more.map((c) => newLamp(c.id))];
+}
+/** Where a lamp stands, or whoever carries it; `null` when that is on no map or another plane. */
+export function lampSpace(e: Encounter, ctx: EncounterContext, lamp: Lamp): GridSpace | null {
+  if (lamp.at) return { position: lamp.at, size: 1 };
+  const by = e.combatants.find((x) => x.id === lamp.bearer);
+  return by?.position && !by.away ? gridSpace(ctx, by) : null;
+}
+/** The Emanation of a kindled lamp, or of the smaller flame lit from it, with the space it is in. */
+export function lampSquares(e: Encounter, ctx: EncounterContext, lamp: Lamp): Set<string> | null {
+  const origin = lampSpace(e, ctx, lamp);
+  if (!origin) return null;
+  const area: SpellArea = { shape: "emanation", size: lamp.second ? 10 : 20, width: 5 };
+  const own = spaceKeys(origin.position, origin.size);
+  if (ctx.grid) return new Set([...ctx.grid.area(area, origin, {}, mapWalls(e)).squares, ...own]);
+  const squares = areaSquares(area, origin, {});
+  return new Set([...inLineOfEffect(e, squares, areaOriginPoint(area, origin, {})), ...own]);
 }
 
 /**

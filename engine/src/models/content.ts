@@ -650,6 +650,11 @@ export const FEATURE_RULES = [
   "first_sign",
   "felt_through_the_floor",
   "the_closed_hand",
+  // The Lampbearer, Allen's own Ranger subclass.
+  "kept_lamp",
+  "come_to_the_light",
+  "light_one_from_another",
+  "lamp_goes_dark",
   // The Ledger-Keeper Patron, Allen's own Warlock subclass.
   "on_credit",
   "stand_surety",
@@ -862,6 +867,7 @@ export const SUBCLASS_FEATURES = [
   "close_the_ring",
   "last_of_the_guard",
   "every_door_is_yours",
+  "kindle_lamp",
   "settle_up",
   "settle_up_with_slot",
   "sell_the_debt",

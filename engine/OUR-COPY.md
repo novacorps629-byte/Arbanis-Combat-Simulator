@@ -1283,6 +1283,19 @@ The tests are in `test/rules/fallen-spire.rules.js` and `test/ai/fallen-spire.ru
 - `src/messages/en.ts`: `refusal.no_silent_strikes`, `refusal.not_on_ground`, `refusal.reads_ground`, `reason.shares_check`, and Muffle in `cunning.save`. `schemas/`: regenerated.
 
 The tests are in `test/rules/stillhand.rules.js` and `test/ai/stillhand.rules.js`, outside the engine.
+
+## The Lampbearer, a Ranger subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-lampbearer.ts`** (new) has most of it. `subclasses.ts` passes it on as `lamp`, and `src/models/content.ts` has its rule names and the feature `kindle_lamp`.
+- **The lamps** are `lamps` in an encounter (`src/models/encounter.ts`), with the second flame as one of its own. A Lampbearer without one there carries an open lamp: `lampsOf` in `src/services/encounter.ts` adds it. `lampSpace` and `lampSquares` say where a lamp is and what its light reaches.
+- **The action `lamp`** sets a lamp down, picks it up, shutters, opens or smothers it. `along` kindles it with Hunter's Mark: after the spell, after Favored Enemy's free casting, and after `move_mark`.
+- **The light that clings** is the marks `revealed` and `no_opportunity_attacks`, with the lamp's owner in `word`.
+- **The Lamp Goes Dark** is the last of `rescues`. `outright` in `src/services/encounter.ts` keeps the Hit Points of someone who is killed by an effect and not by damage, and `src/services/monster-effects.ts` uses it too. `flares` blinds enemies once the creature has its Hit Points.
+- **`spend_hit_die`** in `src/services/play.ts` has `rolled`, for a die that is rolled and heals elsewhere.
+- The note `lamp` in `src/rules/rng.ts` is for the log.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/lampbearer.rules.js` and `test/ai/lampbearer.rules.js`, outside the engine.
 ## The Ledger-Keeper Patron, a Warlock subclass of Allen's own (29 December 2026)
 
 - **`src/services/subclasses-ledger.ts`** (new) has most of it. `subclasses.ts` passes it on as `ledger`, and `src/models/content.ts` has its rule names.

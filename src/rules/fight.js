@@ -28,6 +28,7 @@ import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.j
 import { addFromAfar, addHighest } from './highest-options.js';
 import { BOIL_OVER } from './cauldron.js';
 import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js';
+import { addLamps, CLINGS, lampsSeen } from './lamp.js';
 import { addBatters, addLifts, addPlanted, averageOf, landingsBeside, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
@@ -671,7 +672,7 @@ function glowsOf(state) {
   if (around(state).map.light !== 'dark') return [];
   const lit = encounter.zones.filter(({ light }) => light === 'dim')
     .map(({ id }) => ({ squares: engine.zoneSquares(encounter, id, context(state)).map(({ x, y }) => key(x, y)) }));
-  const shining = new Set(encounter.marks.filter(({ kind }) => kind === 'revealed').map((mark) => mark.on));
+  const shining = new Set(encounter.marks.filter(({ kind, label }) => kind === 'revealed' && label !== CLINGS).map((mark) => mark.on));
   for (const id of shining) {
     if (!memberOf(state, id)?.position) continue;
     const { position: { x, y }, size } = spaceOf(state, id);
@@ -787,6 +788,7 @@ const ALLOWED = {
   lift: ['spell', 'target', 'to'],
   batter: ['zone', 'section', 'attack'],
   pull_up: ['zone'],
+  lamp: ['lamp', 'does', 'to'],
   feature: null,
   save_action: ['ability', 'targets', 'area', 'multiattack', 'replaces', 'path'],
   deed: ['regains', 'ability', 'to', 'target', 'multiattack', 'form', 'targets', 'trees', 'ally', 'attack', 'item'],
@@ -1244,6 +1246,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     addLifts(state, me, { add, canPay });
     addBatters(state, me, { add, canPay });
     addPlanted(state, me, { add, canPay });
+    addLamps(state, me, { add, canPay });
     addHoly(state, me, { add, canPay });
     addShapes(state, me, { add, canPay });
     addNature(state, me, { add, canPay });
@@ -1960,6 +1963,7 @@ export function observe(state, side) {
       ...(memberOf(state, z.by)?.side === side && z.damage.length ? { hurts: z.damage.map(({ dice, bonus, type }) => ({ type, amount: ((dice ? averageOf(dice) : 0) + bonus) * (z.save?.on_success === 'half' ? 0.75 : z.save ? 0.5 : 1) })) } : {}),
       squares: [...(engine.zoneArea(encounter, context(state), z) ?? [])],
     })),
+    ...lampsSeen(state, side),
     fled: state.fled.map(({ id }) => id),
     creatures,
     over: state.over,

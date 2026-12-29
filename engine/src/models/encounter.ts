@@ -1302,6 +1302,35 @@ export const PointOfInterestSchema = z.object({
 });
 export type PointOfInterest = z.infer<typeof PointOfInterestSchema>;
 
+/**
+ * The lamp of a Lampbearer, or the second flame lit from it (our addition). Without one here, a
+ * Lampbearer carries an open lamp that isn't kindled.
+ */
+export const LampSchema = z.object({
+  id: z.string(),
+  /** Whose lamp it is. */
+  by: z.string(),
+  /** Who carries it, or may pick it up. */
+  bearer: z.string(),
+  second: z.boolean().default(false),
+  /** The square where it is set, or `null` while it is carried. */
+  at: z.object({ x: z.int(), y: z.int() }).nullable().default(null),
+  shut: z.boolean().default(false),
+  /** While it is kindled. */
+  kindled: z
+    .object({
+      /** How many more of its owner's turns begin before it ends. */
+      left: z.int().min(1),
+      /** Who has used Safe Ground. */
+      rested: z.array(z.string()).default([]),
+      /** The Call has been used. */
+      called: z.boolean().default(false),
+    })
+    .nullable()
+    .default(null),
+});
+export type Lamp = z.infer<typeof LampSchema>;
+
 export const EncounterSchema = z.object({
   /** The document format (`DOCUMENT_VERSION`); missing means 1. */
   version: DocumentVersionSchema,
@@ -1329,6 +1358,8 @@ export const EncounterSchema = z.object({
   marks: z.array(SpellMarkSchema).default([]),
   /** Spell areas that last (Moonbeam, Spirit Guardians). */
   zones: z.array(ZoneSchema).default([]),
+  /** The lamps of Lampbearers. */
+  lamps: z.array(LampSchema).optional(),
   /** An action waiting for a decision (`decide`); nothing else can happen until it's answered. */
   pending: z
     .preprocess(
@@ -2541,6 +2572,19 @@ export const EncounterActionSchema = z
     z.object({ type: z.literal("end_zone"), zone: z.string() }),
     /** Our addition: a Magic action to pull a planted rod from the ground (Rod of Alertness; P46). */
     z.object({ type: z.literal("pull_up"), force, id: z.string(), zone: z.string() }),
+    /**
+     * Our addition: something done with the lamp of a Lampbearer, or with the flame lit from it. Its
+     * bearer sets it down in the square `to`, takes it up again, shutters or opens it, and an enemy
+     * smothers it.
+     */
+    z.object({
+      type: z.literal("lamp"),
+      force,
+      id: z.string(),
+      lamp: z.string(),
+      does: z.enum(["set", "take", "shutter", "open", "smother"]),
+      to: z.object({ x: z.int(), y: z.int() }).optional(),
+    }),
     /**
      * Move a Hunter's Mark or Hex to a new creature (a Bonus Action), once its target dropped to 0
      * Hit Points; `spell` picks the mark when the caster has several.

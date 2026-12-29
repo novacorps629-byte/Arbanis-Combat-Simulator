@@ -352,6 +352,17 @@ export const heeds = (state, beast) => state.encounter.marks.find(({ kind, on })
 const isLastGuard = (sheet) => sheet.toggles.some(({ key, active }) => active && key.endsWith(':last-of-the-guard'));
 
 const SECOND = {
+  kindle_lamp({ state, me, offer }) {
+    const { play } = sheetOf(state, me);
+    const left = (name) => play.uses.some(({ key: id, max, spent }) => id.endsWith(`:${name}`) && spent < max);
+    // Once it has gone dark there is no kindling it before a rest.
+    if (play.uses.some(({ key: id }) => id.endsWith(':lamp-goes-dark')) && !left('lamp-goes-dark')) return;
+    if (left('kindling')) offer();
+    else {
+      const level = play.spell_slots.find(({ total, spent }) => spent < total)?.level ?? play.pact_magic?.slot_level;
+      if (level) offer({}, { label: `Kindle the Lamp (a level ${level} spell slot)` });
+    }
+  },
   the_reckoning({ state, me, sheet, offer }) {
     if (!sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':rage'))) return;
     const near = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 30;

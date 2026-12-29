@@ -202,6 +202,26 @@ export type RollNote =
       readonly most: number;
       readonly why: string;
     }
+  /** What `by` does with the lamp of a Lampbearer, or what becomes of it. `second`: the flame lit from it. */
+  | {
+      readonly kind: "lamp";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly does:
+        | "kindled"
+        | "passed"
+        | "set"
+        | "drops"
+        | "taken"
+        | "shut"
+        | "opened"
+        | "out"
+        | "clings";
+      readonly on?: string;
+      readonly at?: { readonly x: number; readonly y: number };
+      readonly second?: boolean;
+      readonly why?: string;
+    }
   /** `by` is somewhere else at once (Misty Step). */
   | {
       readonly kind: "teleports";

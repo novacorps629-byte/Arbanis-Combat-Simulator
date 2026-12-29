@@ -14,6 +14,7 @@ import { fallenSpireAnswer } from './fallen-spire.js';
 import { holyAnswer } from './holy.js';
 import { inkedDebtAnswer } from './inked-debt.js';
 import { inquisitorAnswer } from './inquisitor.js';
+import { lampAnswer } from './lampbearer.js';
 import { ledgerAnswer } from './ledger-keeper.js';
 import { legendaryAnswer, putsBack } from './legendary.js';
 import { martialAnswer } from './martial.js';
@@ -35,6 +36,8 @@ export function answerFor(scene, options, ahead = false) {
   const { asked } = scene.view;
   const debt = inkedDebtAnswer(scene, ways);
   if (debt !== undefined) return debt ?? no;
+  const lamp = lampAnswer(scene, ways);
+  if (lamp !== undefined) return lamp ?? no;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
   for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, stillhandAnswer, inquisitorAnswer, bloodHawkAnswer, ledgerAnswer, cantAnswer, fallenSpireAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);

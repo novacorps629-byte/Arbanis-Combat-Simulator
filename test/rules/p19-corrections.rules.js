@@ -5,13 +5,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSquare, squareName } from '../../src/core/grid.js';
 import { applyOption, legalOptions, whoDecides, whyNot } from '../../src/rules/fight.js';
-import { calmly, changed, content, endTurn, fight, onTurnOf, withDice, withDiceIn } from './arena.js';
+import { calmly, changed, content, endTurn, fight, onTurnOf, optionCalled, withDice, withDiceIn } from './arena.js';
 
 const get = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 const at = (state, id) => squareName(get(state, id).position);
 const only = (events, type) => events.filter((e) => e.type === type);
 const ids = (state) => legalOptions(state).map(({ id }) => id);
-const find = (state, id) => legalOptions(state).find((o) => o.id === id);
+const find = (state, id) => optionCalled(state, id);
 const take = (state, id) => {
   if (!find(state, id)) throw new Error(`"${id}" isn't an option: ${ids(state).join(', ')}`);
   return applyOption(state, find(state, id));

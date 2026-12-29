@@ -7,13 +7,13 @@ import { squareName } from '../../src/core/grid.js';
 import { applyOption, isOver, legalOptions, restoreFight, whoDecides, whyNot } from '../../src/rules/fight.js';
 import { addReaction, question } from '../../src/rules/moments.js';
 import { readableLog } from '../../src/log/readable.js';
-import { changed, content, endTurn, fight, homebrew, onTurnOf, strike, withDice } from './arena.js';
+import { changed, content, endTurn, fight, homebrew, onTurnOf, optionCalled, strike, withDice } from './arena.js';
 
 const only = (events, type) => events.filter((event) => event.type === type);
 const at = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 /** The Berserker's Opportunity Attack with a d20 of `roll`. */
 const strikeBack = (state, roll) => answer(withDice(state, [20, roll]), 'opportunity:Greataxe');
-const answer = (state, id) => applyOption(state, legalOptions(state).find((o) => o.id === id));
+const answer = (state, id) => applyOption(state, optionCalled(state, id));
 
 // --- Parry (pp. 262, 337) -------------------------------------------------------------------------
 

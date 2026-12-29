@@ -4,13 +4,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyOption, legalOptions, observe } from '../../src/rules/fight.js';
-import { calmly, changed, content, fight, onTurnOf, strike, withDice } from './arena.js';
+import { calmly, changed, content, fight, onTurnOf, optionCalled, strike, withDice } from './arena.js';
 
 const only = (events, type) => events.filter((event) => event.type === type);
 const at = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 const ids = (state) => legalOptions(state).map(({ id }) => id);
 const option = (state, id) => {
-  const found = legalOptions(state).find((o) => o.id === id);
+  const found = optionCalled(state, id);
   assert.ok(found, `${id} isn't an option`);
   return found;
 };

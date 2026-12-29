@@ -45,6 +45,12 @@ class Refused extends Error {
  */
 export function createStartServer({ results = RESULTS, contentRoot } = {}) {
   let job = null; // The run that is going on, or the last one.
+  let kept = null; // The content, from the first time it is needed.
+  const load = async () => {
+    const { keepContent } = await import('./content.js');
+    kept ??= keepContent(contentRoot);
+    return kept();
+  };
 
   async function startRun({ setup, fights = 20, seed = '1' }) {
     if (job?.state === 'running') throw new Refused(409, `${job.name} is still being played. Stop it first, or wait until it is done.`);
@@ -70,21 +76,20 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
     return own;
   }
 
-  const savedFights = async () => (await runCommand('list', ['setups'], { contentRoot })).data.entries;
+  const savedFights = async () => (await runCommand('list', ['setups'], { contentRoot, load })).data.entries;
 
   async function replayOf(name) {
     const result = listResults(results).find((x) => x.name === name);
     if (!result) throw new Refused(404, 'That result is not in the results folder any more.');
     // The page is one file that needs nothing else, so it is kept beside the result.
     const file = join(result.folder, 'replay.html');
-    await runCommand('page', [name, '--out', file], { root: results, contentRoot });
+    await runCommand('page', [name, '--out', file], { root: results, contentRoot, load });
     return readFileSync(file);
   }
 
   /** Does something with the content as it is on disk now, and with the fight screen's own code. */
   async function build(act) {
-    const [builder, { loadContent }] = await Promise.all([import('./builder.js'), import('./content.js')]);
-    const content = await loadContent(contentRoot);
+    const [builder, content] = await Promise.all([import('./builder.js'), load()]);
     if (content.problems.length) {
       const [{ file, message }] = content.problems;
       throw new Refused(500, `Some content has problems, so nothing can be made or saved. The first is in ${file}: ${message}`);

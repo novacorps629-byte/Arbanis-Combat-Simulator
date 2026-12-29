@@ -6,14 +6,14 @@ import { builder, encounterCombatant } from '../../engine/dist/index.js';
 import { squareName } from '../../src/core/grid.js';
 import { readableLog } from '../../src/log/readable.js';
 import { applyOption, legalOptions, restoreFight, whoDecides, whyNot } from '../../src/rules/fight.js';
-import { calmly, changed, content, endTurn, fight, frozen, onTurnOf, withDice, withDiceIn } from './arena.js';
+import { calmly, changed, content, endTurn, fight, frozen, onTurnOf, optionCalled, withDice, withDiceIn } from './arena.js';
 
 const get = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 const at = (state, id) => squareName(get(state, id).position);
 const only = (events, type) => events.filter((e) => e.type === type);
 const ids = (state) => legalOptions(state).map(({ id }) => id);
 const pick = (state, id) => {
-  const found = legalOptions(state).find((o) => o.id === id);
+  const found = optionCalled(state, id);
   if (!found) throw new Error(`"${id}" isn't an option. The options are: ${ids(state).join(', ')}`);
   return found;
 };

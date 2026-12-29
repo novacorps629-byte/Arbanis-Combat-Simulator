@@ -7,13 +7,13 @@ import { parseSquare, squareName } from '../../src/core/grid.js';
 import { applyOption, legalOptions, observe, restoreFight, whoDecides, whyNot } from '../../src/rules/fight.js';
 import { addReaction } from '../../src/rules/moments.js';
 import { crosses } from '../../src/rules/movement.js';
-import { attack, calmly, changed, content, endTurn, fight, frozen, onTurnOf, withDice } from './arena.js';
+import { attack, calmly, changed, content, endTurn, fight, frozen, onTurnOf, optionCalled, withDice } from './arena.js';
 
 const get = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 const at = (state, id) => squareName(get(state, id).position);
 const only = (events, type) => events.filter((e) => e.type === type);
 const pick = (state, id) => {
-  const found = legalOptions(state).find((o) => o.id === id);
+  const found = optionCalled(state, id);
   if (!found) throw new Error(`"${id}" isn't an option. The options are: ${legalOptions(state).map((o) => o.id).join(', ')}`);
   return found;
 };

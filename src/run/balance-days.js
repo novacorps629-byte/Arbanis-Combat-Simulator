@@ -1,11 +1,11 @@
 // The balance report's adventuring days (P39): four fights in a row with a Short Rest between them,
-// so that what a class spends stays spent. The same four fights are also played one by one, each by
-// a party that is fully rested, to see what the day itself changes.
+// so that what a class spends stays spent. The last of them, which decides nearly every day, can also
+// be played by a party that is fully rested, to see what the day itself changes.
 //
 //   node src/run/balance-days.js --srd              only the SRD casters of the comparison
 //   node src/run/balance-days.js --level 5          one level
 //   node src/run/balance-days.js --days 100         how many days for each class at each level
-//   node src/run/balance-days.js --rested           also each fight by a rested party
+//   node src/run/balance-days.js --rested           only the last fight of each day, by a rested party
 //
 // Everyone else is as in balance.js: the same Fighter, Cleric and Wizard, ready-made characters, the
 // fast tactics and the open field. Each result is a file in results/balance-days with one line a day.
@@ -49,18 +49,19 @@ function outcome(events) {
   };
 }
 
-/** Plays one day, or its four fights by a rested party. */
+/** Plays one day, or only its last fight, by a rested party with the same dice. */
 export function playOne(plan, content, day, rested) {
   const seed = seedOf(SEED, day);
   if (!rested) return playPlan(plan, content, seed, 'fast').filter((events) => events[0]?.type === 'fight').map(outcome);
-  return plan.parts.flatMap((part, i) => (part.rest ? [] : [outcome(playPlan({ ...plan, kind: 'fight', parts: [part] }, content, `${seed}-${i + 1}`, 'fast')[0])]));
+  const last = plan.parts.length;
+  return [outcome(playPlan({ ...plan, kind: 'fight', parts: [plan.parts.at(-1)] }, content, `${seed}-${last}`, 'fast')[0])];
 }
 
 /** Every run: a class at a level, as a day or rested. */
 export function runsOf({ level, srd, rested }) {
   const seats = srd ? DAY_SEATS.srd : [...DAY_SEATS.srd, ...DAY_SEATS.arbanis];
-  return Object.entries(DAY_FIGHTS).filter(([at]) => !level || Number(at) === level).flatMap(([at, fights]) => seats.flatMap((seat) =>
-    [false, ...(rested ? [true] : [])].map((isRested) => ({ name: `day-${at}-${seat.replace('/', '-')}${isRested ? '-rested' : ''}`, level: Number(at), seat, fights, rested: isRested }))));
+  return Object.entries(DAY_FIGHTS).filter(([at]) => !level || Number(at) === level).flatMap(([at, fights]) => seats.map((seat) =>
+    ({ name: `day-${at}-${seat.replace('/', '-')}${rested ? '-rested' : ''}`, level: Number(at), seat, fights, rested: Boolean(rested) })));
 }
 
 async function main() {
@@ -96,8 +97,9 @@ async function main() {
 }
 
 /** One line for a finished run. */
-export function line({ name, fights }, all) {
+export function line({ name, fights, rested }, all) {
   const good = all.filter(({ problem }) => !problem);
+  if (rested) return `${name}: the last fight won ${good.filter((d) => d.fights[0].won).length} of ${good.length}`;
   const each = fights.map((_, i) => {
     const played = good.filter((d) => d.fights[i]);
     return `${played.filter((d) => d.fights[i].won).length}/${played.length}`;

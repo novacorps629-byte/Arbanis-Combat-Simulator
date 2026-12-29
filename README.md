@@ -117,6 +117,7 @@ The saved fights have Ailsa with 2 Healing Draughts and 1 Smoke Pot. The long da
 - `--srd` plays only the SRD's side, `--only class-5` only the runs whose name starts that way, and `--minutes 9` starts nothing new after 9 minutes. `--report` judges what is finished
 - `src/run/balance.js` has the runs, `balance-fights.js` the fights and `balance-limits.js` the limits
 - Everyone is a ready-made character with the tactics of its class (`TACTICS` in `quick.js`), and all runs use the fast tactics
+- `src/run/balance-days.js` plays adventuring days instead: four fights with a Short Rest between them, for the witches, the Sorcerer and the Cleric. `--level 5` plays one level, `--days 100` says how many days, and `--rested` plays only each day's last fight, by a rested party. It writes to `results/balance-days`, starts over each time, and names any day that stopped with an error
 - Each run is a file in `results/balance`, with its totals, its seed, its rules versions and the whole fight. Runs of different versions are never compared: empty that folder after a change to the rules or the tactics
 
 ## Watching fights and marking turns

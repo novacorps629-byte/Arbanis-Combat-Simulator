@@ -65,8 +65,11 @@ export function offerVerses(state, me, entry, offer) {
   if (starts ? begun : !begun) return;
   const { rules } = viewOf(state, me.id);
   const all = present(state, me);
+  // "On a turn when the land repeats a verse, you can't sing that verse."
+  const repeated = begun?.grove.now.find(({ repeat }) => repeat)?.verse;
   const groves = grovesFor(state, me, begun, all).sort((a, b) => b.foes.length - a.foes.length || b.sung - a.sung || a.moved - b.moved || a.off - b.off);
   const sing = (verse, grove, { change = {}, label = '', target, choose = {} } = {}) => {
+    if (verse === repeated) return false;
     const { point, sung, moved } = grove;
     const where = starts ? ` at ${cornerName(point)}` : moved ? `, moving the Grove to ${cornerName(point)}` : '';
     return offer({ verse, ...(starts || moved ? { area: { point } } : {}), ...change }, {

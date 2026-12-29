@@ -255,6 +255,33 @@ test('The Land Sings Back: a verse of the last turn again, but not a repeat of i
   assert.equal(only(lower.events, 'song').length, 0);
 });
 
+test('The Land Sings Back: on a turn when it repeats a verse, you sing neither that verse nor with another voice', () => {
+  const me = singer(14);
+  const first = take(field(14, ['ogre F5'], ['bandit E5']), roots(14), { dice: SAVES, answers: { 'Voices Join In': 'decline' } }).state;
+  const more = (what) => verse(14, MORE, what);
+  const bough = more({ verse: 'bough', target: 'bandit' });
+  const sung = (state) => legalOptions(state).filter(({ song }) => song).map(({ song }) => song.verse);
+  const voices = (done) => done.asked.some((text) => text.includes('Voices Join In'));
+
+  const repeated = again(first, me, { answers: { 'The Land Sings Back': 'roots:ogre' } }).state;
+  assert.deepEqual(grove(repeated).grove.now.map(({ repeat }) => repeat), [true]);
+  assert.ok(refused(repeated, more({ verse: 'roots', target: 'ogre' })));
+  // Nor by starting the song over.
+  assert.ok(refused(repeated, roots(14)));
+  assert.ok(!sung(repeated).includes('roots') && sung(repeated).includes('bough'));
+  assert.ok(!voices(take(repeated, bough)));
+
+  // The land can also stay silent, and then nothing is lost.
+  const silent = again(first, me, { answers: { 'The Land Sings Back': 'decline' } }).state;
+  assert.equal(grove(silent).grove.now.length, 0);
+  assert.ok(!refused(silent, more({ verse: 'roots', target: 'ogre' })) && sung(silent).includes('roots'));
+  assert.ok(voices(take(silent, bough)));
+
+  // It is for that turn only.
+  const later = again(repeated, me).state;
+  assert.ok(!refused(later, more({ verse: 'roots', target: 'ogre' })));
+});
+
 test('When your voice fails: the song goes on, and repeats itself on the same target', () => {
   const me = singer(14);
   // The bandit keeps the fight going, and its Reaction is no use to anyone.

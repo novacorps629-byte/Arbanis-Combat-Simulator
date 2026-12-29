@@ -126,7 +126,7 @@
       "traits": [
         {
           "name": "The Land Sings Back",
-          "text": "At the start of each of your turns while the song lasts, the land repeats one verse you sang on your last turn, with new targets and without an action, but never The Wild Comes In or a repeat. The song no longer ends when you are Incapacitated. While you are, or can't speak, the land can repeat its own repeats. While you are Unconscious it repeats the most recent verse with the same targets."
+          "text": "At the start of each of your turns while the song lasts, the land can repeat one verse you sang on your last turn, with new targets and without an action, but never The Wild Comes In or a repeat. On a turn when it does, you can't sing that verse or use Voices Join In. The song no longer ends when you are Incapacitated. While you are, or can't speak, the land can repeat its own repeats. While you are Unconscious it repeats the most recent verse with the same targets."
         }
       ]
     }

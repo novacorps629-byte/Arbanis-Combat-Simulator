@@ -356,6 +356,10 @@ export function firstSongSubclass(tools: SubclassTools & FirstSongTools, kit: Su
     follow(c, z, picked, {});
   };
 
+  /** "On a turn when the land repeats a verse, you can't sing that verse or use Voices Join In." */
+  const repeatedNow = (c: C): SongVerse | undefined =>
+    groveOf(c)?.grove.now.find((x) => x.repeat)?.verse;
+
   // --- singing in its own turn ------------------------------------------------------------------
   const feature = (
     c: C,
@@ -372,6 +376,9 @@ export function firstSongSubclass(tools: SubclassTools & FirstSongTools, kit: Su
     if (tools.mute(c)) tools.fail(message("refusal.no_song", { name: c.name }));
     const { verse = "roots", target, targets, to } = more;
     if (verse === "thicket" && !knows(c, "thicket_closes")) return no(verse);
+    // Asked before a new song can take the place of the old one.
+    const repeated = repeatedNow(c);
+    if (verse === repeated) return no(verse);
     const begun = f.subclass === "first_song";
     const z = begun ? starts(c, more.point) : groveOf(c);
     if (!z?.grove) return tools.fail(message("refusal.no_grove", { feature: f.name }));
@@ -394,7 +401,7 @@ export function firstSongSubclass(tools: SubclassTools & FirstSongTools, kit: Su
     };
     // "Choose the other verse's targets before the thicket rises."
     sings(c, z, verse, choose, { held: verse === "thicket" });
-    if (verse !== "wild") joins(c, z, verse);
+    if (verse !== "wild" && !repeated) joins(c, z, verse);
     if (verse === "thicket") grove.thicket = true;
     return true;
   };

@@ -156,6 +156,8 @@ export interface CastOptions {
   maximized?: boolean;
   /** Damage that Radiant Soul adds to the Radiant or Fire damage to one target (P53). */
   radiance?: number;
+  /** Added once to one damage or healing roll (Strong Delivery of the College of the Cant). */
+  delivery?: number;
   /** Targets past the spell's own number (Share Spells, P53). */
   more_targets?: number;
 }
@@ -339,6 +341,7 @@ export function castSpell(
     seek,
     maximized = false,
     radiance = 0,
+    delivery = 0,
     more_targets = 0,
   }: CastOptions = {},
 ): SpellCastResult {
@@ -497,6 +500,15 @@ export function castSpell(
       ? [...withBonus, ...extraDice(first).map((dice) => ({ dice, bonus: 0, type }))]
       : withBonus;
   };
+  /** Strong Delivery goes on the first roll that deals damage, for everyone who shares that roll. */
+  let undelivered = delivery;
+  const delivered = (which: DamagePart[]): DamagePart[] => {
+    const [head, ...rest] = which;
+    if (!undelivered || !head) return which;
+    const more = { ...head, bonus: head.bonus + undelivered };
+    undelivered = 0;
+    return [more, ...rest];
+  };
   // Overchannel: "you can deal maximum damage with that spell on the turn you cast it". Nothing is
   // rolled then. Empowered Spell can roll some of the dice again.
   const most: Rng = { ...rng, int: (_, max) => max };
@@ -570,7 +582,8 @@ export function castSpell(
   const results: SpellTargetResult[] = [];
   let shared: RolledDamage | null = null;
   const sharedDamage = () => {
-    shared ??= parts.length && targets.length ? damageRoll(partsFor(true), { rng }) : null;
+    shared ??=
+      parts.length && targets.length ? damageRoll(delivered(partsFor(true)), { rng }) : null;
     return shared;
   };
 
@@ -810,11 +823,14 @@ export function castSpell(
       }
       const rolled =
         (hit || (!decoy && (potent || m.half_on_miss))) && (parts.length || more_on_hit.length)
-          ? damageRoll([...partsFor(beam === 0), ...more_on_hit], {
-              critical: critical_hit,
-              rng,
-              ...(m.bursts ? { bursts: Math.max(0, modifier) } : {}),
-            })
+          ? damageRoll(
+              [...(hit ? delivered(partsFor(beam === 0)) : partsFor(beam === 0)), ...more_on_hit],
+              {
+                critical: critical_hit,
+                rng,
+                ...(m.bursts ? { bursts: Math.max(0, modifier) } : {}),
+              },
+            )
           : null;
       let instances = rolled ? toInstances(rolled, caster) : [];
       if (!hit) instances = instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));
@@ -837,7 +853,7 @@ export function castSpell(
       conditions: conditionsOn("failed_save"),
       ...(m.pushes || m.carries ? { against: [...conditionsOn("failed_save"), "moved"] } : {}),
     };
-    const resolved = resolveSave(effect, partsFor(true), targets, rng, decide, potent, {
+    const resolved = resolveSave(effect, delivered(partsFor(true)), targets, rng, decide, potent, {
       careful,
       heightened,
       magic: !nonmagical,
@@ -861,7 +877,8 @@ export function castSpell(
     // the first dart only.
     shared = parts.length && targets.length ? damageRoll(parts, { rng }) : null;
     for (const [dart, index] of aimed.entries()) {
-      const add = extra(dart === 0);
+      // Everyone who is hit by one of the darts shares their roll.
+      const add = extra(dart === 0) + (aimed.indexOf(index) === dart ? delivery : 0);
       const instances = shared
         ? toInstances(shared, caster).map((d, i) =>
             i === 0 ? { ...d, amount: d.amount + add } : d,
@@ -871,7 +888,7 @@ export function castSpell(
     }
   } else {
     if (critical && parts.length && targets.length) {
-      shared = damageRoll(partsFor(true), { critical: true, rng });
+      shared = damageRoll(delivered(partsFor(true)), { critical: true, rng });
     }
     const rolled = sharedDamage();
     for (const [i, target] of targets.entries()) {
@@ -920,7 +937,7 @@ export function castSpell(
   }
 
   if (m.heal) {
-    const healing = healRoll(healParts(m, modifier, above), caster, rng);
+    const healing = healRoll(healParts(m, modifier, above), caster, rng) + delivery;
     // Disciple of Life: "that creature regains additional Hit Points … 2 plus the spell slot's
     // level", for a spell cast with a spell slot.
     const slotted = slot !== null && !no_slot;
@@ -929,7 +946,7 @@ export function castSpell(
       const current = results[i] ?? targetResult(i, target, {});
       // Beacon of Hope (p. 112): it "regains the maximum number of Hit Points possible".
       const amount =
-        (target.heals_most ? mostOf(healParts(m, modifier, above)) : healing) + disciple;
+        (target.heals_most ? mostOf(healParts(m, modifier, above)) + delivery : healing) + disciple;
       const actions: PlayAction[] = [...current.actions, { type: "heal", amount }];
       results[i] = { ...current, healing: amount, actions };
     }

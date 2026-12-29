@@ -30,7 +30,7 @@ export function listedPowers(state, who, { items }) {
   const found = new Map();
   for (const entry of items) {
     const { action } = entry;
-    const named = `${kinds.get(action.item)}:${action.power}`;
+    const named = `${kinds.get(action.item) ?? action.item}:${action.power}`;
     // Two Flame Tongues are two weapons, but the second of two potions waits for its turn.
     let name = named;
     let isSame = false;

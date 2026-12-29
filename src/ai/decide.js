@@ -23,6 +23,8 @@ import { holySteps } from './holy.js';
 import { itemSteps } from './items.js';
 import { martialSteps } from './martial.js';
 import { bloodHawkSteps } from './blood-hawk.js';
+import { inkedDebtSteps } from './inked-debt.js';
+import { cantSteps } from './cant.js';
 import { spellwiseSteps } from './spellwise.js';
 import { stillhandSteps } from './stillhand.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
@@ -330,7 +332,9 @@ function takeTurn(state, scene, ahead) {
     for (const { first, value, option, why } of [
       ...martialSteps(scene, known),
       ...bloodHawkSteps(scene, known),
+      ...inkedDebtSteps(scene, known),
       ...spellwiseSteps(scene, known),
+      ...cantSteps(scene, known),
       ...stillhandSteps(scene, known),
       ...holySteps(scene, { options: others, wants, unsafe }),
       ...arcaneSteps(scene, { options: others, elsewhere: mainBest, wants }),

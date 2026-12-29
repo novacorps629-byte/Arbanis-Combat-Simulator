@@ -51,8 +51,13 @@ export interface Casting {
 export interface SpellwiseTools {
   /** Where `t` could go on foot with this much movement, without a map nowhere. */
   within(t: C, feet: number): AirPoint[];
-  /** Moves it there, step by step. Nobody gets an Opportunity Attack. `why`: Evade, unless said. */
-  walksTo(t: C, to: AirPoint, feet: number, why?: string): void;
+  /** Moves it there, step by step. Nobody gets an Opportunity Attack. `along`: for something else than Evade. */
+  walksTo(
+    t: C,
+    to: AirPoint,
+    feet: number,
+    along?: { why: string; path?: readonly AirPoint[] },
+  ): void;
 }
 
 export function spellwiseSubclass(tools: SubclassTools & SpellwiseTools, kit: SubclassKit) {

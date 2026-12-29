@@ -53,6 +53,8 @@ const BREWS = [[17, 7], [13, 6], [9, 5], [5, 4], [3, 3], [1, 2]];
 const ARCHER = { main: 'dex', then: 'con', background: 'soldier', back: true, equipment: 'b', wants: ['archery', 'longbow', 'shortsword', 'scimitar', ...MANEUVERS] };
 /** A Spellwise's techniques and Interrupting Strike go by Intelligence. */
 const SPELLWISE = { main: 'str', then: 'int', background: 'soldier', wants: ['defense', 'greatsword', 'flail', 'javelin'] };
+/** Of the College of the Cant: spells that are worth planting with somebody who fights in front. */
+const CANT = { ...CLASSES.bard, wants: ['hypnotic-pattern', 'faerie-fire', 'healing-word'] };
 const PREPARES = ['cleric', 'druid', 'paladin', 'ranger', 'witch', 'wizard'];
 export const HERO_CLASSES = Object.keys(CLASSES);
 
@@ -84,6 +86,7 @@ const ordinary = (gear, catalog) => Object.keys(gear).filter((written) => gear[w
 function taste({ class: id, subclass, wants = [], gear = {} }, catalog) {
   const own = CLASSES[id];
   if (!own) throw new Error(`There are no ready-made characters of the class "${id}".`);
+  if (subclass === 'college-of-the-cant') return CANT;
   if (own.main !== 'str' || id !== 'fighter') return own;
   const weapons = [...ordinary(gear, catalog), ...wants].map((x) => catalog.weapons[x]).filter(Boolean);
   const isLight = (weapon) => weapon.kind === 'ranged' || weapon.properties?.some((p) => /finesse/i.test(p));

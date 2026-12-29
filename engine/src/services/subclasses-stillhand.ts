@@ -133,7 +133,7 @@ export function stillhandSubclass(tools: SubclassTools & StillhandTools, kit: Su
     const place = places.find(({ way }) => way.id === to);
     if (!place) return;
     x.used.reaction = true;
-    tools.walksTo(x, place.at, half(x), SIGNAL);
+    tools.walksTo(x, place.at, half(x), { why: SIGNAL });
   };
   /** Hand Signal, Vanish: who hides along with `c`, settled before its Stealth check is rolled. */
   const vanishes = (c: C): C | null => {
@@ -252,7 +252,7 @@ export function stillhandSubclass(tools: SubclassTools & StillhandTools, kit: Su
       const place = places.find(({ way }) => way.id === use);
       const spell = tools.cantripsAt(x, t).find(({ id }) => `cast:${id}` === use);
       if (one) tools.strikes(x, t, one.line, [], one.thrown);
-      else if (place) tools.walksTo(x, place.at, tools.walks(x), CLOSED);
+      else if (place) tools.walksTo(x, place.at, tools.walks(x), { why: CLOSED });
       else if (spell) tools.castsAt(x, t, spell);
       else hidden.push(x);
     }
@@ -284,7 +284,7 @@ export function stillhandSubclass(tools: SubclassTools & StillhandTools, kit: Su
       if (!ways.length) continue;
       const use = ask(x, FIRST, null, canHide, ways, "initiative_declared");
       const place = places.find(({ way }) => way.id === use);
-      if (place) tools.walksTo(x, place.at, half(x), FIRST);
+      if (place) tools.walksTo(x, place.at, half(x), { why: FIRST });
       else if (use) hidden.push(x);
     }
     vanish(c, hidden);

@@ -874,7 +874,7 @@ function martialPart(state, c) {
     aimsMoving: viewOf(state, c.id).rules.includes('roving_aim'),
     // Vex and Studied Attacks: Advantage on the next attack against these.
     // So has a Vow of Enmity, for a minute, and a Feinting Attack.
-    sureOf: [...marks('vex', 'studied'), ...state.encounter.marks.filter(({ kind, by }) => ['vowed', 'feinted', 'linked'].includes(kind) && by === c.id).map(({ on }) => on)],
+    sureOf: [...marks('vex', 'studied'), ...state.encounter.marks.filter(({ kind, by }) => ['vowed', 'feinted', 'linked', 'answers'].includes(kind) && by === c.id).map(({ on }) => on)],
     dice: superiority(sheetOf(state, c.character), c),
     sapped: marks('sap'),
     isHidden: c.hidden !== null,
@@ -1185,7 +1185,9 @@ export function ownPart(state, id) {
     sent: isSentAway(state, id) || Boolean(c.routed),
     packTactics: traits.some((trait) => trait.pack_tactics),
     // The Berserker's Bloodied Frenzy and the like.
-    attackAdvantage: traits.find((trait) => trait.attack_advantage)?.attack_advantage ?? null,
+    // A Blood Hawk's Answer in Kind is for one attack in a turn.
+    attackAdvantage: traits.find((trait) => trait.attack_advantage)?.attack_advantage
+      ?? (c.character !== null && view.rules?.includes('answer_in_kind') && !c.features_used.includes('Answer in Kind') ? 'avenges' : null),
     // Who has hurt its side since its last turn started (Answer in Kind, P38).
     wronged: [...new Set([...(c.wronged?.now ?? []), ...(c.wronged?.before ?? [])])],
     ...traitPart(state, c),

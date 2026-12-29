@@ -26,6 +26,7 @@ import { message } from "../rules/messages";
 import { type AttackLine, type FeatureActionLine, isUnarmed } from "../rules/sheet";
 import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
+import { bloodHawkSubclass } from "./subclasses-blood-hawk";
 import { duplicitySubclass } from "./subclasses-duplicity";
 import { fifthSubclasses } from "./subclasses-fifth";
 import { fourthSubclasses } from "./subclasses-fourth";
@@ -335,6 +336,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const duplicity = duplicitySubclass(tools, kit);
   const spellwise = spellwiseSubclass(tools, kit);
   const inquisitor = inquisitorSubclass(tools, kit);
+  const hawk = bloodHawkSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -585,6 +587,7 @@ export function subclassFeatures(tools: SubclassTools) {
           c.free_move = "avenger";
         }
       } else if (facts.melee && knows(t, "maneuver_riposte")) strikesBack(t, c, "Riposte", true);
+      if (hit.hit) hawk.strikes(c, aim(), line, facts);
       also.done(hit);
       third.landed(c, aim(), line, hit);
       avenges(c);
@@ -720,6 +723,7 @@ export function subclassFeatures(tools: SubclassTools) {
       ...later.modes(c, t, melee),
       ...fifth.modes(c, t),
       ...duplicity.modes(c, t),
+      ...hawk.modes(c, t),
     ];
     const add = (label: string) =>
       out.push(modeReason("advantage", message("reason.lasting", { name: t.name, label })));
@@ -1054,6 +1058,7 @@ export function subclassFeatures(tools: SubclassTools) {
     },
     feature,
     guard,
+    hawk,
     hovers,
     modes,
     parries,

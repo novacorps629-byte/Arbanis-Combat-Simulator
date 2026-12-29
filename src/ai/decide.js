@@ -21,6 +21,7 @@ import { doorSteps } from './doors.js';
 import { holySteps } from './holy.js';
 import { itemSteps } from './items.js';
 import { martialSteps } from './martial.js';
+import { bloodHawkSteps } from './blood-hawk.js';
 import { spellwiseSteps } from './spellwise.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
 import { wildSteps } from './wild.js';
@@ -325,6 +326,7 @@ function takeTurn(state, scene, ahead) {
     const unsafe = !me.disengaged && best !== here && Boolean(best.place.move?.provokes?.length);
     for (const { first, value, option, why } of [
       ...martialSteps(scene, known),
+      ...bloodHawkSteps(scene, known),
       ...spellwiseSteps(scene, known),
       ...holySteps(scene, { options: others, wants, unsafe }),
       ...arcaneSteps(scene, { options: others, elsewhere: mainBest, wants }),

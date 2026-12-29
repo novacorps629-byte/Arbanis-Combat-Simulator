@@ -1222,3 +1222,16 @@ The tests are in `test/rules/spellwise.rules.js` and `test/ai/spellwise.rules.js
 - `src/messages/en.ts`: `monster.captured`, `subclass.bound` and `subclass.signature`. `schemas/`: regenerated.
 
 The tests are in `test/rules/inquisitor.rules.js` and `test/ai/inquisitor.rules.js`, outside the engine.
+
+## The Warrior of the Blood Hawk, a Monk subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-blood-hawk.ts`** (new) has most of it. `subclasses.ts` passes it on as `hawk`, and `src/models/content.ts` has its rule names.
+- **Hold the Nest** (`nested` in `src/services/encounter.ts`) goes with `steadiedAgainst`, as the stat blocks' version does.
+- **Into the Wind** (`hawkFlies`) is asked where the stat blocks' version is (`takesHitFor`), for weapon attacks and spell attacks. `as_it_is` in `src/rules/combatant.ts` and `src/rules/casting.ts` keeps the hit as it was rolled, with its Critical Hit or without one. `softens` takes the reduction off the damage that hurts the monk the most.
+- **`placeBeside`** can be told which places are allowed, so that a Frightened monk doesn't go closer to what it fears (`fearedBy`).
+- **Answer in Kind**: `wronged` is now kept for these monks too. The question comes before the roll of a weapon attack or a spell attack. The mark `answers` is the Advantage after Into the Wind.
+- **Stoop**: `stoop` on a combatant remembers its run this turn, apart from `run`, which any other action ends. The strike is one of `granted_attacks`.
+- **Master of the Nest**: `nest_spent`, `nest_holds` and `reacted_before` on a combatant keep the extra Reaction apart from the usual one. The extra one is spent first.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/blood-hawk.rules.js` and `test/ai/blood-hawk.rules.js`, outside the engine.

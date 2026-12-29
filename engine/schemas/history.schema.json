@@ -940,6 +940,59 @@
                           "before"
                         ]
                       },
+                      "stoop": {
+                        "type": "object",
+                        "properties": {
+                          "run": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "x": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "y": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "x",
+                                "y"
+                              ]
+                            }
+                          },
+                          "did": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "now": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "run",
+                          "did",
+                          "now"
+                        ]
+                      },
+                      "nest_spent": {
+                        "type": "boolean"
+                      },
+                      "nest_holds": {
+                        "type": "boolean"
+                      },
+                      "reacted_before": {
+                        "type": "boolean"
+                      },
                       "snowed": {
                         "type": "boolean"
                       },
@@ -4042,7 +4095,8 @@
             "studied",
             "anticipated",
             "unstable",
-            "weakened"
+            "weakened",
+            "answers"
           ]
         },
         "spells": {

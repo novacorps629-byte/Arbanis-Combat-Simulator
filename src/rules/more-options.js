@@ -132,8 +132,10 @@ export function cubesBeside(state, me, side, at) {
 export function addFeature(state, me, entry, { add, canAimAt }) {
   const { action, cost } = entry;
   const feature = sheetOf(state, me)?.actions.find(({ key }) => key === action.feature);
+  // Stoop (Blood Hawk): a strike comes with Step of the Wind, after a run.
+  const stoops = feature.key === 'monk:step-of-the-wind' && viewOf(state, me.id).rules.includes('stoop') ? { stoops: { attack: 'Unarmed Strike', feet: 20 } } : {};
   const offer = (change = {}, { label = entry.label, ...more } = {}) =>
-    add({ kind: 'feature', cost, label, ...more, action: { ...action, ...change } });
+    add({ kind: 'feature', cost, label, ...stoops, ...more, action: { ...action, ...change } });
   const enemies = () => others(state, me, { ally: false });
   const types = feature.save?.damage?.types ?? [];
 

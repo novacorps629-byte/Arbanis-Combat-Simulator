@@ -10593,6 +10593,61 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "lamp"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "lamp": {
+              "type": "string"
+            },
+            "does": {
+              "type": "string",
+              "enum": [
+                "set",
+                "take",
+                "shutter",
+                "open",
+                "smother"
+              ]
+            },
+            "to": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "lamp",
+            "does"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "move_mark"
             },
             "id": {
@@ -11679,6 +11734,9 @@
               "type": "integer",
               "minimum": 4,
               "maximum": 12
+            },
+            "rolled": {
+              "type": "boolean"
             }
           },
           "required": [

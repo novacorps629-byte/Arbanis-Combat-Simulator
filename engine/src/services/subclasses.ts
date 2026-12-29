@@ -34,6 +34,7 @@ import { fifthSubclasses } from "./subclasses-fifth";
 import { fourthSubclasses } from "./subclasses-fourth";
 import { type InkedDebtTools, inkedDebtSubclass } from "./subclasses-inked-debt";
 import { type InquisitorTools, inquisitorSubclass } from "./subclasses-inquisitor";
+import { type LampTools, lampbearerSubclass } from "./subclasses-lampbearer";
 import { secondSubclasses } from "./subclasses-second";
 import { sorcererSubclasses } from "./subclasses-sorcerers";
 import { type SpellwiseTools, spellwiseSubclass } from "./subclasses-spellwise";
@@ -53,7 +54,8 @@ export interface SubclassTools
     StillhandTools,
     InkedDebtTools,
     CantTools,
-    FallenSpireTools {
+    FallenSpireTools,
+    LampTools {
   /** A Bardic Inspiration die that was added to a roll is gone. */
   usedInspiration(c: C, rolled: number | null | undefined): void;
   /** Everyone, from the creature whose turn it is. */
@@ -354,6 +356,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const cant = cantSubclass(tools, kit);
   const spire = fallenSpireSubclass(tools, kit);
   const stillhand = stillhandSubclass(tools, kit);
+  const lamp = lampbearerSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -395,6 +398,7 @@ export function subclassFeatures(tools: SubclassTools) {
     const also = later.attack(c, aim, line, facts);
     const technique = spellwise.attack(c, aim, line);
     const debt = ink.attack(c, aim, line);
+    const shows = lamp.attack(c, aim);
     const lunar = () => third.lunar(c, line);
 
     const boost = (total: number, ac: number): number => {
@@ -499,6 +503,7 @@ export function subclassFeatures(tools: SubclassTools) {
       parts.push(...technique.on_hit(expects(critical)));
       parts.push(...fifth.on_hit(c, t, line), ...borrowed(t, critical));
       parts.push(...debt.on_hit(critical, expects(critical)));
+      parts.push(...shows.on_hit(expects(critical)));
       // Combat Inspiration, Offense: the die goes on the damage.
       const bard = inspirer(c);
       if (bard && c.inspiration && rolls) {
@@ -608,6 +613,7 @@ export function subclassFeatures(tools: SubclassTools) {
       } else if (facts.melee && knows(t, "maneuver_riposte")) strikesBack(t, c, "Riposte", true);
       if (hit.hit) hawk.strikes(c, aim(), line, facts);
       if (hit.hit) debt.done();
+      if (hit.hit) shows.done();
       also.done(hit);
       third.landed(c, aim(), line, hit);
       avenges(c);
@@ -713,8 +719,11 @@ export function subclassFeatures(tools: SubclassTools) {
       pays: () => spendDie(t),
     };
   };
-  /** Rage of the Gods: the Hit Points of someone who would drop to 0, or `null`. */
-  const rescues = (t: C, died: boolean): number | null => {
+  /**
+   * Rage of the Gods and others like it: the Hit Points of someone who would drop to 0, or `null`.
+   * `keeps`: what it has left, when something kills it outright without taking them.
+   */
+  const rescues = (t: C, died: boolean, keeps = 1): number | null => {
     if (e.round === 0) return null;
     const broken = wild.breaks(t);
     if (broken !== null) return broken;
@@ -734,7 +743,7 @@ export function subclassFeatures(tools: SubclassTools) {
       notes.push(message("subclass.rescued", { name: by.name, target: t.name, hp }));
       return hp;
     }
-    return null;
+    return lamp.darkens(t, keeps);
   };
 
   /** Advantage on attack rolls against someone: a feint, a vow, the fear of an Avenging Angel. */
@@ -779,6 +788,7 @@ export function subclassFeatures(tools: SubclassTools) {
     later.turnStarts(c);
     third.turnStarts(c);
     wild.turnStarts(c);
+    lamp.turnStarts(c);
   };
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
@@ -792,6 +802,7 @@ export function subclassFeatures(tools: SubclassTools) {
     cant.settle();
     stillhand.settle();
     wild.settle();
+    lamp.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
       const on = e.combatants.find((x) => x.id === m.on);
@@ -872,6 +883,7 @@ export function subclassFeatures(tools: SubclassTools) {
     if (ink.feature(c, f)) return;
     if (cant.feature(c, t, f)) return;
     if (stillhand.feature(c, f)) return;
+    if (lamp.feature(c, f)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -1076,6 +1088,7 @@ export function subclassFeatures(tools: SubclassTools) {
       wild.turnEnds(c);
       ink.turnEnds(c);
       spire.turnEnds(c);
+      lamp.turnEnds(c);
     },
     saveModes: (c: C, t: C, spell: SpellDef): ModeReason[] => [
       ...third.saveModes(c, t, spell),
@@ -1100,6 +1113,7 @@ export function subclassFeatures(tools: SubclassTools) {
     cant,
     hovers,
     ink,
+    lamp,
     modes,
     parries,
     rescues,

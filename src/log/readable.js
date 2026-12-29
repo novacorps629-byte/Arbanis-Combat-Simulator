@@ -78,6 +78,8 @@ function teller(events) {
     const [x, y] = what ? on.split(',').map(Number) : [];
     // The Inked Debt: how many marks, and whose Goats.
     const [, goes, atX, atY, count, who] = /^(?:(go):(\d+),(\d+)|marks-(\d+)|goats:(.+))$/.exec(use) ?? [];
+    const [, hitDice] = /^dice-(\d+)$/.exec(use) ?? [];
+    if (hitDice) return `${hitDice} Hit Point ${hitDice === '1' ? 'Die' : 'Dice'}`;
     if (goes) return `a move to ${squareName({ x: Number(atX), y: Number(atY) })}`;
     if (count) return `${count} ${count === '1' ? 'mark' : 'marks'}`;
     if (who) return `Goats for ${name(who)}`;
@@ -186,6 +188,20 @@ function teller(events) {
     door: (e, turn) => `${e.who === turn ? '' : `${name(e.who)} `}opens the door ${e.where}`,
     drops: (e) => `${name(e.who)} drops what it holds`,
     marks: (e) => `${name(e.who)} gains ${e.gained} ${e.gained === 1 ? 'mark' : 'marks'}, ${e.marks} of ${e.most} now (${e.cause})`,
+    lamp: (e) => {
+      const what = e.second ? 'the flame' : 'the lamp';
+      const whose = `${name(e.who)}'s ${e.second ? 'second flame' : 'lamp'}`;
+      switch (e.does) {
+        case 'kindled': return `${name(e.who)} kindles the lamp`;
+        case 'passed': return `${name(e.who)} lights a second flame for ${name(e.target)}`;
+        case 'set': return `${name(e.who)} sets ${what} down at ${e.at}`;
+        case 'drops': return `${name(e.who)} drops ${what} at ${e.at}, and it burns on`;
+        case 'taken': return `${name(e.who)} picks up ${what}`;
+        case 'clings': return `The light clings to ${name(e.target)}`;
+        case 'out': return `${whose} ${e.second ? 'goes out' : "isn't kindled any more"} (${e.cause})`;
+        default: return `${name(e.who)} ${e.does === 'shut' ? 'shutters' : 'opens'} the lamp`;
+      }
+    },
     shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),
     item: (e) => `${name(e.who)}'s ${e.item} ${e.does}`,
     'spell-stopped': (e) => `${name(e.who)}'s spell fails because of ${e.cause}`,

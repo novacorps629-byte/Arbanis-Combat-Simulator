@@ -1353,6 +1353,10 @@
               "first_sign",
               "felt_through_the_floor",
               "the_closed_hand",
+              "kept_lamp",
+              "come_to_the_light",
+              "light_one_from_another",
+              "lamp_goes_dark",
               "half_lamp_bite",
               "borrowed_life",
               "never_suffocates",
@@ -1539,7 +1543,8 @@
                   "hold_the_threshold",
                   "close_the_ring",
                   "last_of_the_guard",
-                  "every_door_is_yours"
+                  "every_door_is_yours",
+                  "kindle_lamp"
                 ]
               },
               "activates": {

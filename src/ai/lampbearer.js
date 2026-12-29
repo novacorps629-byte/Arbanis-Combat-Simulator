@@ -2,7 +2,8 @@
 // it, who gets the second flame and who comes when it calls. And for its enemies, when putting the
 // lamp out is worth an action.
 
-import { distance, parseSquare } from '../core/grid.js';
+import { placeArea } from '../core/area.js';
+import { distance, key, parseSquare, spaceSquares } from '../core/grid.js';
 import { dangerAt, failChance, price, saveOf, worth, worthOn } from './score.js';
 
 const D6 = 3.5;
@@ -15,6 +16,10 @@ const COMES = 0.4;
 /** The light on somebody who would fall otherwise, as a share of what that friend is worth. */
 const SAVES = 0.15;
 const LITTLE = 0.05;
+/** Being in the light when a blow would drop someone (The Lamp Goes Dark), as a share of what that one is worth. */
+const RESCUE = 0.6;
+/** From this share of its last Hit Points in danger on, someone may need the lamp to go dark. */
+const PERIL = 0.4;
 
 const spotOf = (square) => ({ position: typeof square === 'string' ? parseSquare(square) : square, size: 1, altitude: 0 });
 const ownLamp = ({ me, view }) => view.lamps?.find(({ by, second }) => by === me.id && !second);
@@ -28,12 +33,39 @@ function once(scene, name, what) {
   return all.get(name);
 }
 
+/** The squares that the light reaches from a space: the engine's Emanation, which isn't as wide in the corners as the distance says. */
+const lights = new WeakMap();
+export function lightFrom(grid, { position: { x, y }, size }, feet) {
+  if (!lights.has(grid)) lights.set(grid, new Map());
+  const known = lights.get(grid);
+  const name = `${x},${y},${size},${feet}`;
+  if (!known.has(name)) {
+    const { squares } = placeArea(grid, { shape: 'emanation', size: feet }, { position: { x, y }, size });
+    known.set(name, new Set([...squares, ...spaceSquares({ position: { x, y }, size }).map((at) => key(at.x, at.y))]));
+  }
+  return known.get(name);
+}
+/** Whether any part of a creature's space is in the light from this place. */
+const inLight = (grid, from, space, feet) => {
+  // Most are too far away for it in any case.
+  if (distance(grid, from, { ...space, altitude: 0 }) > feet) return false;
+  const squares = lightFrom(grid, from, feet);
+  return spaceSquares(space).some(({ x, y }) => squares.has(key(x, y)));
+};
+
+/** What the lamp could still save by going dark for somebody in this space (level 15). */
+function rescues(scene, lamp, x, space = x.space) {
+  if (!lamp.saves || x.down || x.summoned || !space) return 0;
+  const danger = dangerAt(scene, x, space) / Math.max(1, x.left);
+  return danger <= PERIL ? 0 : RESCUE * Math.min(1, (danger - PERIL) / (1 - PERIL)) * worth(x);
+}
+
 /** What 1d6 more Radiant damage a turn does to somebody within `feet` of this place. */
 function shows(scene, space, feet) {
   const { me, grid, standing } = scene;
   const blowOn = (x) => once(scene, `blow ${x.id}`, () => Math.max(0, ...me.strikes.map(({ bonus, melee }) =>
     worthOn(scene, { roll: 'attack', bonus, melee, damage: { dice: D6, flat: 0, types: ['radiant'] } }, x))));
-  const near = standing.filter((x) => x.space && distance(grid, space, x.space) <= feet);
+  const near = standing.filter((x) => x.space && inLight(grid, space, x.space, feet));
   // More attacks are more chances for the one hit that it goes with.
   return Math.max(0, ...near.map(blowOn)) * (1 + 0.3 * Math.min(1, me.attacksPerAction - 1));
 }
@@ -42,13 +74,13 @@ function shows(scene, space, feet) {
 const restOf = (scene, lamp, x) => (!x || x.down || !lamp.rests[x.id] ? 0
   : once(scene, `rest ${lamp.by} ${x.id}`, () => Math.max(0, worthOn(scene, { roll: 'none', damage: { dice: 0, flat: 0, types: [] }, heal: lamp.rests[x.id] }, x))));
 
-/** How much better it is to end a turn here, in the light of a friend's set lamp, for whoever can still use the ground. */
+/** How much better it is to end a turn here, in the light of a friend's set lamp, for whoever can still use the ground or may fall. */
 export function groundWorth(scene, space) {
   const { me, view, grid } = scene;
   if (!view.lamps) return 0;
-  const lamps = view.lamps.filter(({ side, lit, at, rests }) => side === me.side && lit && at && rests[me.id]);
-  const near = lamps.find((lamp) => distance(grid, spotOf(lamp.at), space) <= lamp.feet);
-  return near ? STAYS * restOf(scene, near, me) : 0;
+  const lamps = view.lamps.filter(({ side, lit, at, rests, saves }) => side === me.side && lit && at && (rests[me.id] || saves));
+  const near = lamps.filter((lamp) => inLight(grid, spotOf(lamp.at), space, lamp.feet));
+  return Math.max(0, ...near.map((lamp) => STAYS * restOf(scene, lamp, me) + rescues(scene, lamp, me, space)));
 }
 
 /** What the lamp does from now on when it is set in this place. */
@@ -57,15 +89,21 @@ function setWorth(scene, lamp, space) {
   const rests = friends.reduce((sum, x) => {
     if (!x.space) return sum;
     const feet = distance(grid, space, x.space);
-    const share = feet <= lamp.feet ? STAYS : lamp.calls && !x.used?.reaction && feet <= Math.min(60, lamp.feet + x.speed) ? COMES : 0;
+    const share = inLight(grid, space, x.space, lamp.feet) ? STAYS : lamp.calls && !x.used?.reaction && feet <= Math.min(60, lamp.feet + x.speed) ? COMES : 0;
     return sum + (share && share * restOf(scene, lamp, x));
   }, 0);
-  const value = rests + LASTS * shows(scene, space, lamp.feet);
+  const value = rests + LASTS * shows(scene, space, lamp.feet) + rescued(scene, lamp, space);
   // Whoever stands beside it can put it out, though that takes an action.
   const beside = standing.filter((x) => x.space && distance(grid, space, x.space) <= 5).length;
   return value * (1 - Math.min(0.3, 0.1 * beside));
 }
-const carriedWorth = (scene, lamp) => LASTS * shows(scene, scene.me.space, lamp.feet);
+const carriedWorth = (scene, lamp) => LASTS * shows(scene, scene.me.space, lamp.feet) + rescued(scene, lamp, scene.me.space);
+/** It goes dark only once, so whoever needs it most counts. */
+function rescued(scene, lamp, from) {
+  if (!lamp.saves) return 0;
+  return Math.max(0, ...scene.friends.filter((x) => x.space && inLight(scene.grid, from, x.space, lamp.feet))
+    .map((x) => once(scene, `rescue ${x.id}`, () => rescues(scene, lamp, x))));
+}
 
 /** What kindling it now is worth, before what it costs. */
 function kindledWorth(scene, lamp) {
@@ -125,7 +163,7 @@ function smotherWorth(scene, lamp) {
   const { me, foes, standing, profile, grid } = scene;
   if (!lamp || profile.cunning < 0.4) return 0;
   const chance = 1 - failChance(14, saveOf(me, 'wis'));
-  const inside = standing.filter((x) => x.space && distance(grid, spotOf(lamp.at), x.space) <= lamp.feet);
+  const inside = standing.filter((x) => x.space && inLight(grid, spotOf(lamp.at), x.space, lamp.feet));
   // Whoever is hurt can get up to half of its Hit Points from the ground it stands on.
   const rests = inside.filter((x) => x.damage > 0).length * 0.12 * worth({ power: 6 });
   const bearer = foes.find(({ id }) => id === lamp.bearer);
@@ -141,7 +179,7 @@ function comes(scene, ways) {
   if (!lamp) return null;
   const spaceOf = ({ to }) => ({ ...me.space, position: parseSquare(to), altitude: 0 });
   const inside = ways.map((option) => ({ option, space: spaceOf(option) }))
-    .filter(({ space }) => distance(grid, spotOf(lamp.at), space) <= lamp.feet)
+    .filter(({ space }) => inLight(grid, spotOf(lamp.at), space, lamp.feet))
     .map((way) => ({ ...way, danger: dangerAt(scene, me, way.space), feet: distance(grid, me.space, way.space) }));
   if (!inside.length) return null;
   return inside.reduce((a, b) => (b.danger < a.danger - 1e-9 || (b.danger <= a.danger + 1e-9 && b.feet < a.feet) ? b : a)).option;

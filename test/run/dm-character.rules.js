@@ -45,6 +45,32 @@ describe('P44 part c: characters from a dungeon master sheet', () => {
     assert.deepEqual([max, spent], [2, 1]);
   });
 
+  it('reads what a Ledger-Keeper warlock owes, writes it back, and tells what has changed', () => {
+    const sheetWith = (debt) => readSheet({
+      name: 'Odo Tally', class: 'Warlock', subclass: 'Ledger-Keeper Patron', level: 14, species: 'Human', background: 'Sage',
+      scores: { str: 8, dex: 14, con: 14, int: 12, wis: 10, cha: 17 }, now: { debt },
+    }, content);
+    for (const [debt, kept] of [
+      [{ loan: 'reprieve', saved: 'bromley' }, { loan: { kind: 'reprieve', die: 6, called: true, saved: 'bromley' } }],
+      [{ balance: 12 }, { balance: 12 }],
+    ]) {
+      const res = sheetWith(debt);
+      assert.deepEqual(res.problems, []);
+      assert.deepEqual(res.state.debt, kept);
+      assert.deepEqual(sheetNow(res.build, res.state, catalog).now.debt, debt);
+    }
+    for (const wrong of [{ loan: 'favor' }, { balance: 0 }, { loan: 'blow', balance: 3 }, 5]) {
+      assert.ok(sheetWith(wrong).problems.some((p) => p.includes('now.debt')), JSON.stringify(wrong));
+    }
+    const { build, state } = sheetWith({ loan: 'blow' });
+    const owing = sheetNow(build, state, catalog);
+    const { debt, ...rest } = owing.now;
+    const free = { ...owing, now: rest };
+    assert.deepEqual(debt, { loan: 'blow' });
+    assert.ok(tellChanges(free, owing).some((line) => line.includes('A Blow')));
+    assert.ok(tellChanges(owing, free).some((line) => line.includes('nothing any more')));
+  });
+
   it('reads test/run/dm/tamsin.json into a legal level 3 Evoker with exact play state', () => {
     const tamsin = JSON.parse(readFileSync(TAMSIN_PATH, 'utf8'));
     const res = readSheet(tamsin, content);

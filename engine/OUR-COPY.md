@@ -1259,6 +1259,57 @@ The tests are in `test/rules/inked-debt.rules.js` and `test/ai/inked-debt.rules.
 
 The tests are in `test/rules/college-of-the-cant.rules.js` and `test/ai/college-of-the-cant.rules.js`, outside the engine.
 
+## The Oath of the Fallen Spire, a Paladin subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-fallen-spire.ts`** (new) has most of it. `subclasses.ts` passes it on as `spire`, and `src/models/content.ts` has its rule names. `src/index.ts` exports `thresholdsAhead`, `feetToLine`, `gridLines` and `ringLines` for the simulator's movement.
+- **A Threshold** is a zone with `threshold` (its lines, its DC, who has passed and who is held) and no squares. It ends with its paladin's Incapacitated condition (`settle`).
+- **The action `face`** makes the save and asks for The Guard's Blow before a step that would cross. The engine's own moves (the move loop, Evade, Into the Wind, sweeps) ask the same way.
+- **Seal the Passage** goes with `leavesCage`, for teleports by the creature or its own side.
+- **Stand Between**: `Intercept` in `src/rules/casting.ts` is asked after a failed save, in spells with one target, save actions and class features. The engine setting `stand_between` says whether the paladin may be a target too.
+- **Last of the Guard**: `guard_spent` on a combatant keeps the additional Reaction apart from the usual one. The additional one is spent first.
+- `schemas/` and the list of exports in `tests/__snapshots__/api.test.ts.snap`: regenerated.
+
+The tests are in `test/rules/fallen-spire.rules.js` and `test/ai/fallen-spire.rules.js`, outside the engine.
+
+## The Stillhand, a Rogue subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-stillhand.ts`** (new) has most of it. `subclasses.ts` passes it on as `stillhand`, and `src/models/content.ts` has its rule names.
+- **Signals.** Whoever is signalled is asked what it does: `go:x,y`, `attack:<name>`, `cast:<cantrip>` or `hide`. A move goes through `getsAway`, which Evade uses too and which is now told the reason, so nobody gets an Opportunity Attack.
+- **Hiding.** The Hide action is now made of `seesHiding` (who keeps it from hiding), `stealthOf` (the check) and `hides`. A shared check has Disadvantage and no Reliable Talent (`unreliable` in `rollAbilityCheck`) if anyone in it would have Disadvantage (`stealthHindered`).
+- **Point and Muffle** are Cunning Strikes. Point comes after the others. With Muffle, a hidden attacker is revealed only once the damage is dealt, and not when the target drops.
+- **The Closed Hand** comes after an attack that dealt Sneak Attack damage. `cantripsAt` lists the cantrips that harm that one creature, and `castsCantrip` casts one: a Counterspell, an Interrupting Strike and Sanctuary can still stop it.
+- **First Sign** comes right after Initiative is rolled, as Study Opponent does.
+- **Read the Ground**: the marks `grounded` (it is feeling the ground) and `felt` (who has walked there). `feelsThroughGround` is exported. With Felt Through the Floor, `sightModes` and `seenThrough` leave out what not seeing each other does to attack rolls.
+- `src/messages/en.ts`: `refusal.no_silent_strikes`, `refusal.not_on_ground`, `refusal.reads_ground`, `reason.shares_check`, and Muffle in `cunning.save`. `schemas/`: regenerated.
+
+The tests are in `test/rules/stillhand.rules.js` and `test/ai/stillhand.rules.js`, outside the engine.
+
+## The Lampbearer, a Ranger subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-lampbearer.ts`** (new) has most of it. `subclasses.ts` passes it on as `lamp`, and `src/models/content.ts` has its rule names and the feature `kindle_lamp`.
+- **The lamps** are `lamps` in an encounter (`src/models/encounter.ts`), with the second flame as one of its own. A Lampbearer without one there carries an open lamp: `lampsOf` in `src/services/encounter.ts` adds it. `lampSpace` and `lampSquares` say where a lamp is and what its light reaches.
+- **The action `lamp`** sets a lamp down, picks it up, shutters, opens or smothers it. `along` kindles it with Hunter's Mark: after the spell, after Favored Enemy's free casting, and after `move_mark`.
+- **The light that clings** is the marks `revealed` and `no_opportunity_attacks`, with the lamp's owner in `word`.
+- **The Lamp Goes Dark** is the last of `rescues`. `outright` in `src/services/encounter.ts` keeps the Hit Points of someone who is killed by an effect and not by damage, and `src/services/monster-effects.ts` uses it too. `flares` blinds enemies once the creature has its Hit Points.
+- **`spend_hit_die`** in `src/services/play.ts` has `rolled`, for a die that is rolled and heals elsewhere.
+- The note `lamp` in `src/rules/rng.ts` is for the log.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/lampbearer.rules.js` and `test/ai/lampbearer.rules.js`, outside the engine.
+
+## The Ledger-Keeper Patron, a Warlock subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-ledger.ts`** (new) has most of it. `subclasses.ts` passes it on as `ledger`, and `src/models/content.ts` has its rule names.
+- **`debt`** in a character's state is what is owed between fights: a `loan` with its die, or the `balance` of an account. `ledger` on a combatant is what only matters in one fight: the turn of the last loan, whether the Keeper has collected, and the open account.
+- **A Blow** (`lends`) is asked after an attack roll has missed, in `src/rules/combatant.ts` and `src/rules/casting.ts`. **A Word** (`lendsWord`) is asked after an ability check has failed.
+- **A Reprieve** is one of the `rescues`, with the Wishbone. That hook now answers with the name of what turned the save, and is told what the save is against (`how`).
+- **A Spell**: `loan` on the `cast` action, on a readied spell and on a Counterspell. The spell is cast as with a Pact Magic slot, and `lent` in `src/services/encounter.ts` keeps that slot from being spent. `src/services/options.ts` offers it when no slot is left.
+- **Closing an account** loses Hit Points without damage, so there is no save for Concentration and no failed Death Saving Throw, and Temporary Hit Points take none of it. It can bring somebody to 0 Hit Points.
+- **`end_combat`** is a new action: it closes accounts and calls in loans.
+- `src/messages/en.ts`: `subclass.ledger`, and `refusal.no_loan`, `nothing_owed`, `cant_pay`, `borrowed_now`, `no_account` and `no_open_account`. `schemas/`: regenerated.
+
+The tests are in `test/rules/ledger-keeper.rules.js` and `test/ai/ledger-keeper.rules.js`, outside the engine.
+
 ## The Wild Night Domain, a Cleric subclass of Allen's own (29 December 2026)
 
 - **`src/services/subclasses-wild-night.ts`** (new) has the subclass: the mask, what backfires, the first move, the new d20 and the snow. `subclasses.ts` passes it on as `night`, and `src/models/content.ts` has its rule names.

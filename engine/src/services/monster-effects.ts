@@ -126,6 +126,8 @@ export interface MonsterTools {
   find(id: string): C;
   /** Damage of `by` to `t` that comes with a saving throw (Inked Debts). */
   bySave(by: C | null | undefined, t: C, label: string, what: () => void): void;
+  /** What kills `t`, whatever its Hit Points (The Lamp Goes Dark). */
+  outright(t: C, what: () => void): void;
   current(): C | null | undefined;
   view(id: string): Combatant;
   sizeOf(c: C): string;
@@ -325,7 +327,9 @@ export function monsterEffects(tools: MonsterTools) {
     if (hp === 0 && t.monster !== null) return;
     const amount = hp + temp_hp + (how === "dead" ? max_hp : 0);
     if (how === "dead") notes.push(message("monster.slays", { name: t.name }));
-    if (amount) tools.applyTo(t, [{ type: "damage", amount }]);
+    const ends = () => tools.applyTo(t, [{ type: "damage", amount }]);
+    if (amount && how === "dead") tools.outright(t, ends);
+    else if (amount) ends();
   };
   const corrode = (t: C, which: "armor" | "any", label: string) => {
     // "one nonmagical metal object—armor or a weapon" (Antennae); acid eats any armor.

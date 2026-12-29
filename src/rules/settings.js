@@ -51,6 +51,9 @@ const SETTINGS = {
   'counterspell.knows': { value: 'unknown', isRight: (value) => ['unknown', 'known'].includes(value) },
   // Q47: whether Dispel Magic ends a spell on its target alone, or on everyone it is on.
   'dispel.ends': { value: 'target', isRight: (value) => ['target', 'everywhere'].includes(value) },
+  // Stand Between of the Fallen Spire, when its paladin is a target of the same effect: 'never', or
+  // 'unaffected' for as long as the paladin's own save hasn't failed.
+  'standBetween.alsoTarget': { value: 'never', isRight: (value) => ['never', 'unaffected'].includes(value) },
   // D134: whom a Shield Guardian is bound to: the first ally on its side wears the amulet, or nobody.
   'guardian.amulet': { value: 'first_ally', isRight: (value) => ['first_ally', 'nobody'].includes(value) },
   // D135: whether a Mimic starts as the 'object' it looks like, so that whoever touches it sticks.

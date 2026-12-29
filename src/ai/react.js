@@ -10,12 +10,16 @@ import { arbanisAnswer } from './arbanis.js';
 import { bardWarlockAnswer } from './bard-warlock.js';
 import { bloodHawkAnswer } from './blood-hawk.js';
 import { cantAnswer } from './cant.js';
+import { fallenSpireAnswer } from './fallen-spire.js';
 import { holyAnswer } from './holy.js';
 import { inkedDebtAnswer } from './inked-debt.js';
 import { inquisitorAnswer } from './inquisitor.js';
+import { lampAnswer } from './lampbearer.js';
+import { ledgerAnswer } from './ledger-keeper.js';
 import { legendaryAnswer, putsBack } from './legendary.js';
 import { martialAnswer } from './martial.js';
 import { spellwiseAnswer } from './spellwise.js';
+import { stillhandAnswer } from './stillhand.js';
 import { wildAnswer } from './wild.js';
 import { wildNightAnswer } from './wild-night.js';
 import { dangerAt, failChance, hitChance, price, shareLost, wanted, worth, worthOn, returns } from './score.js';
@@ -33,8 +37,10 @@ export function answerFor(scene, options, ahead = false) {
   const { asked } = scene.view;
   const debt = inkedDebtAnswer(scene, ways);
   if (debt !== undefined) return debt ?? no;
+  const lamp = lampAnswer(scene, ways);
+  if (lamp !== undefined) return lamp ?? no;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
-  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, inquisitorAnswer, bloodHawkAnswer, cantAnswer, wildNightAnswer, arcaneAnswer, bardWarlockAnswer]) {
+  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, stillhandAnswer, inquisitorAnswer, bloodHawkAnswer, ledgerAnswer, cantAnswer, wildNightAnswer, fallenSpireAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);
     if (own !== undefined) return own ?? no;
   }
@@ -45,14 +51,20 @@ export function answerFor(scene, options, ahead = false) {
 /** A free move, such as the Champion's after a Critical Hit: to a better place, if there is one.
  * The list says which of them provoke: only Instinctive Pounce's do. */
 function stepAside(scene, ways) {
-  if (!scene.standing.length) return null;
+  return stepGain(scene, ways).move;
+}
+
+/** The best of these moves, and how much better than here that is. No move when it is no better. */
+export function stepGain(scene, ways) {
+  if (!scene.standing.length || !ways.length) return { move: null, gain: 0 };
   const goal = goalOf(scene, usesOf(scene));
   const range = likedRange(scene);
   const [here, ...places] = placesOf(scene, ways).map((place) => ({
     move: place.move, value: placeWorth(scene, place.space, goal, range) - (place.move ? wayHarm(scene, place.move) : 0),
   }));
   const best = places.reduce((a, b) => (b.value > a.value ? b : a));
-  return best.value > here.value + 0.05 ? best.move : null;
+  const gain = best.value - here.value;
+  return gain > 0.05 ? { move: best.move, gain } : { move: null, gain: 0 };
 }
 
 /** Where to come back from the Ethereal Plane (Blink): the best place to stand, or else the nearest. */
@@ -228,6 +240,8 @@ function afterRoll(scene, asked, ways, no, ahead) {
   // Resist Enchantment works once a day, so it isn't for a cantrip.
   if (kind === 'resist_enchantment') return level === 0 && !isDire(me, find(by)) ? null : yes;
   if (kind === 'reflect_enchantment') return worthCastingBack(scene, find(by), asked) ? yes : null;
+  // A borrowed slot costs Hit Points: not when that would leave few.
+  if (kind === 'counterspell' && asked.loan && me.left <= 8 * me.ledger.each) return null;
   if (kind === 'counterspell') return worthCountering(scene, find(by), level) ? yes : null;
   if (kind === 'before_roll' && asked.d20 !== undefined) return foresees(scene, asked) ? yes : null;
   // Tides of Chaos comes back with the next spell, and brings a surge (Wild Magic Sorcery, P53).

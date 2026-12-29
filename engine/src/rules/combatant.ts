@@ -44,7 +44,7 @@ import {
   rollDamageTwice,
   takeDamage,
 } from "./damage";
-import { abilityModifier, roll as rollDice } from "./dice";
+import { abilityModifier, parseDiceExpression, roll as rollDice } from "./dice";
 import { spaceForSize } from "./grid";
 import { message, plainMessage, RuleError, texts } from "./messages";
 import { mathRng, type Rng } from "./rng";
@@ -345,6 +345,8 @@ export interface DecisionAbout {
   /** The spell being cast and its level, when the one who reacts may know them (our addition). */
   readonly spell?: string;
   readonly level?: number;
+  /** The Ledger-Keeper lends the slot for it (our addition). */
+  readonly loan?: boolean;
   /** Whom that spell is about to affect, as declared (Spellwise; our addition). */
   readonly aims?: readonly string[];
   /** What the rest of a hit should do on average (our addition). */
@@ -533,7 +535,23 @@ export type Decide = ((decision: Decision) => boolean) & {
     },
   ) => { by: string; feature: string } | null;
   /** A save that fails is made to succeed (Wishbone). */
-  readonly rescues?: (roller: Combatant, total: number, dc: number) => boolean;
+  readonly rescues?: (
+    roller: Combatant,
+    total: number,
+    dc: number,
+    /** What the save is for, for whoever weighs it. */
+    how?: { against?: readonly string[]; deals?: number; why?: string },
+  ) => string | null;
+  /** An attack roll that misses hits instead, without a Critical Hit (A Blow; the Ledger-Keeper). */
+  readonly lends?: (
+    attacker: Combatant,
+    target: Combatant,
+    total: number,
+    d20: number,
+    expects: number,
+  ) => boolean;
+  /** What is added to an ability check that fails (A Word; the Ledger-Keeper). */
+  readonly lendsWord?: (roller: Combatant, total: number, dc: number) => number;
   /** How a save came out in the end, and the conditions it was to avoid or end. */
   readonly saved?: (roller: Combatant, success: boolean, against: readonly string[]) => void;
 };
@@ -1812,14 +1830,25 @@ export function makeAttack(
     hit = true;
     critical_miss = false;
   }
+  // A Blow (the Ledger-Keeper; our addition), once nothing else helps: "The hit isn't a Critical Hit."
+  const missed = !hit && !decoy && !thwarted && !dodged && !outrun;
+  const lent =
+    missed &&
+    decide.lends?.(attacker, target, total, roll.d20, usualDamage([...line.damage_parts, ...extra])) ===
+      true;
+  if (lent) {
+    hit = true;
+    critical_miss = false;
+  }
   if (decoy) hit = false;
   // Adamantine Armor (our addition): "any Critical Hit against you becomes a normal hit".
-  const doomed = hit && kept === null && decide.dooms?.(attacker, target) === true;
+  const doomed = hit && !lent && kept === null && decide.dooms?.(attacker, target) === true;
   const critical_hit =
     !decoy &&
     !thwarted &&
     !dodged &&
     !outrun &&
+    !lent &&
     (kept ?? (criticalRoll || (hit && (critical_on_hit || doomed)))) &&
     !target.rules.includes("no_criticals");
   decide.attacked?.(attacker, target, { hit, melee: line.kind === "melee" && !options.thrown });
@@ -1925,6 +1954,15 @@ export function makeAttack(
   return { ...base, damage, riders: riderNames, instances, outcome };
 }
 
+/** What the plain parts of some damage come to on average, for whoever weighs a hit (our addition). */
+export function usualDamage(parts: readonly DamagePart[]): number {
+  return parts.filter(usually).reduce((sum, { dice, bonus }) => {
+    if (!dice) return sum + bonus;
+    const { count, sides } = parseDiceExpression(dice);
+    return sum + bonus + (count * (sides + 1)) / 2;
+  }, 0);
+}
+
 /** Whether a part of the damage counts when nothing special is so (P31, our addition). */
 export const usually = (part: DamagePart): boolean => !part.when || part.when.startsWith("unless_");
 
@@ -2010,6 +2048,8 @@ export interface SaveResult {
   /** A witch's charm made it fail, or succeed, whatever was rolled (P35, our additions). */
   readonly undone?: boolean;
   readonly rescued?: boolean;
+  /** And what did that, by name. */
+  readonly rescued_by?: string;
   /** A success through a Staff of Charming's Resist Enchantment (our addition, P46). */
   readonly resisted?: boolean;
   /** Why the roll had Advantage or Disadvantage, if it did. */
@@ -2099,16 +2139,17 @@ export function rollSavingThrow(
   const failing = combatant.condition_rolls.fail_saves[ability];
   if (failing) {
     const resisted = resist(null);
-    const rescued = !resisted && decide.rescues?.(combatant, 0, dc) === true;
+    const how = { against, deals, why };
+    const rescued = resisted ? null : (decide.rescues?.(combatant, 0, dc, how) ?? null);
     const roll = { rolls: [], d20: 0, mode: "normal" as const };
     const failed: SaveResult = {
       ...base,
       roll,
       total: 0,
-      success: resisted || rescued,
+      success: resisted || !!rescued,
       automatic_failure: failing,
       legendary_resistance: resisted,
-      ...(rescued ? { rescued } : {}),
+      ...(rescued ? { rescued: true, rescued_by: rescued } : {}),
       reasons: [],
       reason_messages: [],
       inspiration: null,
@@ -2316,7 +2357,9 @@ export function rollSavingThrow(
     );
   // Wishbone (P35, our addition).
   const rescued =
-    fails && !legendary && !evaded && !turned && decide.rescues?.(combatant, total, dc) === true;
+    fails && !legendary && !evaded && !turned
+      ? (decide.rescues?.(combatant, total, dc, { against, deals, why }) ?? null)
+      : null;
   const saved: SaveResult = {
     ...base,
     roll,
@@ -2329,8 +2372,8 @@ export function rollSavingThrow(
     ...(darkLuck !== null ? { dark_ones_own_luck: darkLuck } : {}),
     ...(countercharmed ? { countercharmed: true } : {}),
     ...(undone ? { undone } : {}),
-    ...(rescued ? { rescued } : {}),
-    success: !fails || legendary || evaded || turned || rescued,
+    ...(rescued ? { rescued: true, rescued_by: rescued } : {}),
+    success: !fails || legendary || evaded || turned || !!rescued,
     automatic_failure: null,
     legendary_resistance: legendary,
     reasons: resolved.reasons,
@@ -2416,8 +2459,9 @@ export function rollDeathSave(
     roll = lucky(c, roll, about, what, decide)?.roll ?? roll;
   }
   // Wishbone (P35): "when she or an ally … fails a saving throw, it succeeds instead".
-  if (fails() && decide.rescues?.(c, total(), dc)) {
-    if (roll.d20 === 1) roll = { ...roll, d20: 2, replaced: "Wishbone" };
+  const rescued = fails() && decide.rescues?.(c, total(), dc, { why: "Death Saving Throw" });
+  if (rescued) {
+    if (roll.d20 === 1) roll = { ...roll, d20: 2, replaced: rescued };
     bonus += dc - total();
   }
   return { d20: roll.d20, dice, bonus };
@@ -2675,6 +2719,29 @@ export interface CheckResult {
   readonly dark_ones_own_luck?: number;
 }
 
+/** What its own features, armor and conditions do to an ability check. */
+function checkModes(combatant: Combatant, skill: Skill | null, ability: Ability): ModeReason[] {
+  const reasons: ModeReason[] = [];
+  if (
+    combatant.advantages.includes(`check.${ability}`) ||
+    ((skill === "athletics" || skill === "stealth") &&
+      combatant.advantages.includes(`check.${skill}`))
+  ) {
+    reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
+  }
+  reasons.push(...armorModes(combatant, ability), ...lastingModes(combatant, "check", ability));
+  for (const c of combatant.condition_rolls.ability_checks) {
+    reasons.push(
+      modeReason(c.mode, message("reason.is", { name: combatant.name, condition: c.condition })),
+    );
+  }
+  return reasons;
+}
+
+/** Whether it would have Disadvantage on a Dexterity (Stealth) check of its own (our addition). */
+export const stealthHindered = (combatant: Combatant): boolean =>
+  resolveMode("normal", checkModes(combatant, "stealth", "dex")).mode === "disadvantage";
+
 /**
  * An ability check (SRD "Ability Check"): with a skill, the skill's bonus (proficiency,
  * Expertise, Jack of All Trades on the sheet; a monster's listed skills), else the ability's.
@@ -2690,7 +2757,15 @@ export function rollAbilityCheck(
     mode = "normal",
     modes = [],
     decide = recommend,
-  }: { rng?: Rng; mode?: RollMode; modes?: readonly ModeReason[]; decide?: Decide } = {},
+    unreliable = false,
+  }: {
+    rng?: Rng;
+    mode?: RollMode;
+    modes?: readonly ModeReason[];
+    decide?: Decide;
+    /** Without Reliable Talent: a check that the Stillhand shares with someone at a Disadvantage. */
+    unreliable?: boolean;
+  } = {},
 ): CheckResult {
   const skill = "skill" in what ? what.skill : null;
   let ability = skill ? SKILL_ABILITY[skill] : (what as { ability: Ability }).ability;
@@ -2701,20 +2776,7 @@ export function rollAbilityCheck(
     const strong = bonus - combatant.modifiers[ability] + combatant.modifiers.str;
     if (strong + 3 >= bonus) [ability, bonus] = ["str", strong];
   }
-  const reasons: ModeReason[] = [...modes];
-  if (
-    combatant.advantages.includes(`check.${ability}`) ||
-    ((skill === "athletics" || skill === "stealth") &&
-      combatant.advantages.includes(`check.${skill}`))
-  ) {
-    reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
-  }
-  reasons.push(...armorModes(combatant, ability), ...lastingModes(combatant, "check", ability));
-  for (const c of combatant.condition_rolls.ability_checks) {
-    reasons.push(
-      modeReason(c.mode, message("reason.is", { name: combatant.name, condition: c.condition })),
-    );
-  }
+  const reasons: ModeReason[] = [...modes, ...checkModes(combatant, skill, ability)];
   const label = message(skill ? `skill.${skill}` : `ability.${ability}`);
   const rolled = message("roll.check", { label });
   const before = reactBefore(
@@ -2728,6 +2790,7 @@ export function rollAbilityCheck(
   // Reliable Talent: "treat a d20 roll of 9 or lower as a 10" with a proficient skill.
   const reliable =
     skill !== null &&
+    !unreliable &&
     combatant.rules.includes("reliable_talent") &&
     combatant.proficient_skills.includes(skill);
   const starry =
@@ -2813,6 +2876,7 @@ export function rollAbilityCheck(
       ? lucky(combatant, roll, { kind: "check", total, target: dc }, rolled, decide)
       : null;
   if (luck) ({ roll, total } = luck);
+  if (dc !== null && total < dc) total += decide.lendsWord?.(combatant, total, dc) ?? 0;
   const result: CheckResult = {
     name: combatant.name,
     ability,

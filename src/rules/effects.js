@@ -226,7 +226,7 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
  * What a spell does. Cast from an item, `from` has the item's numbers: the attack bonus, the save
  * DC and the level it is cast at.
  */
-function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, metamagic, wish }, from = null) {
+function spellEffect(state, me, { spell: id, slot_level: slot, pact, loan, via, free, metamagic, wish }, from = null) {
   const { catalog } = around(state);
   const spell = catalog.spells[id];
   // Wish casts it at its own level, for a level 9 slot.
@@ -321,7 +321,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, 
     ...tricks,
     level,
     ...(above ? { above } : {}),
-    ...(pact ? { pactSlot: true } : {}),
+    // What the Ledger-Keeper lends costs no slot, and Hit Points later on: a turn's interest comes first.
+    ...(loan ? { points: true, pays: (engine.LOANS.spell.opens + 1) * view.proficiency_bonus } : pact ? { pactSlot: true } : {}),
     // The first Command of a Mantle of Majesty is what it concentrates on from then on.
     concentration: (spell.concentration && !casts?.blessed) || Boolean(free?.endsWith(':mantle-command') && state.characters[me.character].state.concentration !== 'Mantle of Majesty'),
     ...witheringCost(state, me, free),
@@ -858,6 +859,18 @@ function wisePart(state, c) {
     },
   };
 }
+/** What a Stillhand goes by: whom it feels by their steps, and whether it can still close the hand. */
+function filePart(state, c) {
+  const { rules } = viewOf(state, c.id);
+  if (!rules.includes('hand_signal')) return {};
+  return {
+    file: {
+      feels: state.encounter.combatants.filter((x) => engine.feelsThroughGround(state.encounter, context(state), c, x, true)).map(({ id }) => id),
+      senses: state.encounter.marks.some(({ kind, by }) => kind === 'grounded' && by === c.id),
+      closes: (poolOf(state, c, 'rogue:closed-hand')?.left ?? 0) > 0,
+    },
+  };
+}
 /** The marks of a Barbarian of the Inked Debt, and whether one of them can still be spent on more than Blood this turn. */
 function debtPart(state, c) {
   const { rules, proficiency_bonus: most } = viewOf(state, c.id);
@@ -923,6 +936,7 @@ function martialPart(state, c) {
     ...feyPart(state, c),
     ...wisePart(state, c),
     ...debtPart(state, c),
+    ...filePart(state, c),
     ...nightPart(state, c),
     // A Warrior of the Elements, whose strikes can be of any element.
     attuned: viewOf(state, c.id).rules.includes('elemental_attunement'),
@@ -1149,6 +1163,22 @@ function companionPart(state, c) {
   return beast ? { companion: { id: beast.id, told: heeds(state, beast) ?? null, trained: Boolean(blockOf(state, beast)?.bonus_actions.length) } } : {};
 }
 
+/** What a Warlock of the Ledger-Keeper owes, and what it could pay with. */
+function ledgerPart(state, c) {
+  if (c.character === null) return {};
+  const sheet = sheetOf(state, c.character);
+  if (!sheet.rules.includes('on_credit')) return {};
+  const { debt } = state.characters[c.character].state;
+  const { pact_magic: pact } = sheet.play;
+  return {
+    ledger: {
+      each: sheet.proficiency_bonus, slots: pact ? pact.slots - pact.spent : 0,
+      loan: debt?.loan ?? null, balance: debt?.balance ?? 0, account: c.ledger?.account ?? null,
+      dc: sheet.spellcasting.find(({ list }) => list === 'warlock')?.save_dc ?? 10,
+    },
+  };
+}
+
 /** How many more Legendary Actions a creature can take before its next turn. */
 export function legendaryLeft(state, me) {
   const { uses = 0, in_lair: inLair = null } = blockOf(state, me)?.legendary_uses ?? {};
@@ -1236,6 +1266,7 @@ export function ownPart(state, id) {
     // A witch's save DC, and her familiar (P35).
     ...witchPart(state, c),
     ...companionPart(state, c),
+    ...ledgerPart(state, c),
     rules: view.rules ?? [],
     // Who its Hunter's Mark or Hex is on, and the damage that adds to each hit.
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)

@@ -1153,6 +1153,10 @@ export function applyAction(
         (action.die ? available.find((d) => d.die === action.die) : available[0]) ??
         fail(message("refusal.no_hit_point_dice", { die: action.die ?? 8 }));
       const spent = s.hit_dice_spent[String(pool.die)] ?? 0;
+      if (action.rolled) {
+        s.hit_dice_spent[String(pool.die)] = spent + 1;
+        break;
+      }
       const d = rng.int(1, pool.die);
       const twice = sheet.rules.includes("wound_closure") ? 2 : 1;
       const gained = twice * Math.max(1, d + sheet.modifiers.con);
@@ -1476,6 +1480,11 @@ export function applyAction(
     case "set_inked": {
       if (action.amount) s.inked = Math.min(action.amount, sheet.proficiency_bonus);
       else delete s.inked;
+      break;
+    }
+    case "set_debt": {
+      if (action.debt) s.debt = action.debt;
+      else delete s.debt;
       break;
     }
     case "make_whole": {

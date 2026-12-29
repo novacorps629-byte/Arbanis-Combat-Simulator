@@ -19231,7 +19231,13 @@ function run(
         action.attack,
       );
       const thrown = action.thrown ? plainWeapon(c, action.attack) : null;
-      result = attackOn(c, t, action.attack, { ...action, from: standing });
+      result = attackOn(c, t, action.attack, {
+        ...action,
+        from: standing,
+        ...(action.from_image
+          ? { changed: (own: AttackLine) => subclasses.mirage.plainer(c, own) }
+          : {}),
+      });
       if (action.from_image) subclasses.mirage.struckFrom(action.from_image);
       // A thrown weapon leaves the hand: one less to throw (our addition).
       if (thrown && !(result as AttackResult).lost) {

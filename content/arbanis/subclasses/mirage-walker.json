@@ -132,7 +132,7 @@
         },
         {
           "name": "Two Places at Once: A Blow from Elsewhere",
-          "text": "When you take the Attack action on your turn, you can make one extra attack with a Melee or Ranged weapon as part of it, from the space of one of your images within 60 feet of you. Reach, range, cover and a clear path count from the image's space, but you must see the target from your own. Right after the attack that image vanishes, hit or miss."
+          "text": "When you take the Attack action on your turn, you can make one extra attack with a Melee or Ranged weapon as part of it, from the space of one of your images within 60 feet of you. Reach, range, cover and a clear path count from the image's space, but you must see the target from your own. Don't add your ability modifier to this attack's damage unless the modifier is negative. Right after the attack that image vanishes, hit or miss."
         }
       ]
     },

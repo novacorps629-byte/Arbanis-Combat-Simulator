@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as engine from '../../engine/dist/index.js';
-import { applyOption, context, legalOptions, observe } from '../../src/rules/fight.js';
+import { applyOption, context, legalOptions, observe, viewOf } from '../../src/rules/fight.js';
 import { changed, content } from './arena.js';
 import { caster } from './casters.js';
 import { duel, get, has, hp, left, lost, only, sheet, take } from './duel.js';
@@ -317,6 +317,28 @@ test('A Blow from Elsewhere is one more attack, from where an image stands, and 
     assert.equal(lost(done.state, blow, 'ogre') > 0, dice === HIT);
     assert.ok(!ids(blow).some((id) => id.startsWith('attack:from-image')), 'one in each Attack action');
   }
+});
+
+test('the Blow goes without the ability modifier, unless that is negative', () => {
+  const me = walker(11);
+  const BLOW = 'attack:from-image:zone-91:Scimitar';
+  const state = mirage(11, ['ME C5'], ['ogre J5'], { images: ['I5'] });
+  const beside = mirage(11, ['ME I5'], ['ogre J5'], { images: ['H9'] });
+  const { dex } = viewOf(state, me).modifiers;
+  assert.ok(dex > 0);
+  // The image beside the ogre adds Strike from the Haze, here a 1.
+  const blow = take(state, BLOW, { dice: [...HIT, [6, 4], [6, 1]] });
+  assert.equal(lost(state, blow, 'ogre'), 4 + 1);
+  assert.equal(lost(beside, take(beside, 'attack:Scimitar:ogre', { dice: [...HIT, [6, 4]] }), 'ogre'), 4 + dex);
+  const longbow = mirage(11, ['ME C5'], ['ogre J5'], { images: ['C9'] });
+  assert.equal(lost(longbow, take(longbow, 'attack:from-image:zone-91:Longbow', { dice: [...HIT, [8, 4]] }), 'ogre'), 4);
+  const weak = hero('ranger', 11, { wanted: ['mirage-walker', 'wis', 'con'], background: 'sage', bonus: { con: 2, wis: 1 }, scores: { dex: 8, wis: 15, con: 14, str: 10, int: 12, cha: 13 }, name: 'walker-weak' });
+  const clumsy = duel([`${weak} C5`], ['ogre J5'], { change: (copy) => {
+    copy.encounter.zones.push({ ...structuredClone(pattern), id: 'zone-91', by: weak, point: spot('C9'), unaffected: [weak], ends: { ...pattern.ends, of: weak } });
+  } });
+  assert.equal(viewOf(clumsy, weak).modifiers.dex, -1);
+  // Too heavy a bow for them, so with Disadvantage.
+  assert.equal(lost(clumsy, take(clumsy, 'attack:from-image:zone-91:Longbow', { dice: [...HIT, ...HIT, [8, 4]] }), 'ogre'), 4 - 1);
 });
 
 test('the Blow needs the Attack action, an image within 60 feet and a target it sees itself', () => {

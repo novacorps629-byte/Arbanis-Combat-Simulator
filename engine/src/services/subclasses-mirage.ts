@@ -359,6 +359,19 @@ export function mirageSubclass(tools: SubclassTools, kit: SubclassKit) {
     says(c, BLOW, t);
     return { ...c, position: { ...(z.point as GridPoint) }, altitude: z.after?.altitude ?? 0 };
   };
+  /** The weapon as it strikes then: "Don't add your ability modifier … unless the modifier is negative." */
+  const plainer = (c: C, line: AttackLine): AttackLine => {
+    const more = line.ability ? Math.max(0, tools.view(c.id).modifiers[line.ability]) : 0;
+    // A fixed amount (Blowgun) never had it.
+    const less = <T extends readonly DamagePart[] | null>(parts: T): T =>
+      (parts?.map((p, i) => (i || p.dice === null ? p : { ...p, bonus: p.bonus - more })) ??
+        null) as T;
+    return {
+      ...line,
+      damage_parts: less(line.damage_parts),
+      two_handed_damage_parts: less(line.two_handed_damage_parts),
+    };
+  };
   /** "Right after the attack is resolved, that image vanishes, whether the attack hits or misses." */
   const struckFrom = (id: string): void => {
     const z = e.zones.find((x) => x.id === id);
@@ -393,6 +406,7 @@ export function mirageSubclass(tools: SubclassTools, kit: SubclassKit) {
     along,
     attack,
     feature,
+    plainer,
     popped,
     reaches,
     rolls,

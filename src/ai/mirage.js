@@ -111,7 +111,9 @@ export function mirageSteps(scene, { options, uses, best, worthOf, bonus, main }
         const x = standing.find(({ id }) => id === option.target);
         const strike = me.strikes.find(({ name, melee }) => name === option.action.attack && (option.action.thrown ? !melee : true));
         if (!x || !strike) return [];
-        const does = { roll: 'attack', bonus: strike.bonus, critical: 20, melee: strike.melee, damage: { dice: strike.damage, flat: 0, types: [] } };
+        // It goes without the ability modifier, which effects.js knows about.
+        const own = view.can.find(({ action }) => action.from_image && action.attack === option.action.attack && Boolean(action.thrown) === Boolean(option.action.thrown))?.does;
+        const does = own ?? { roll: 'attack', bonus: strike.bonus, critical: 20, melee: strike.melee, damage: { dice: strike.damage, flat: 0, types: [] } };
         return [{ option, value: worthOn(scene, does, x) }];
       });
       const blow = blows.reduce((a, b) => (b.value > a.value ? b : a), { value: 0 });

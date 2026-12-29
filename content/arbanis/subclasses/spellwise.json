@@ -1,0 +1,124 @@
+{
+  "id": "spellwise",
+  "name": "Spellwise",
+  "source": "arbanis",
+  "class": "fighter",
+  "description": "A Fighter who has studied how spells are cast, and fights the ones who cast them. Allen's own subclass, from the text approved on 29 December 2026 and revised that day. None of its features is magic.",
+  "features": {
+    "3": {
+      "skills": [
+        "arcana"
+      ],
+      "rules": [
+        "arcane_education",
+        "spellwise_techniques"
+      ],
+      "choices": [
+        {
+          "id": "expertise",
+          "label": "Arcane Education (Expertise)",
+          "kind": "expertise",
+          "count": 1,
+          "allowed": [
+            "arcana"
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "study-opponent",
+          "name": "Study Opponent",
+          "economy": "bonus_action",
+          "subclass": "study_opponent",
+          "target": "other",
+          "range": 60,
+          "needs_sight": true
+        }
+      ],
+      "traits": [
+        {
+          "name": "Arcane Education",
+          "text": "You have proficiency and Expertise in Arcana. Whenever you perceive a creature casting a spell, you know which spell it is and the level it is cast at, but not where its magic comes from. This takes no action."
+        },
+        {
+          "name": "Study Opponent",
+          "text": "As a Bonus Action, you study one creature you can see within 60 feet. You can also do it as a Reaction when you see a creature within 60 feet casting a spell, and for free when you roll Initiative, unless you are Incapacitated. You study one opponent at a time, until you study another, gain the Unconscious condition or finish a Long Rest. Distance and sight don't end it."
+        },
+        {
+          "name": "Spellwise Techniques",
+          "text": "Once per turn, when you hit a studied opponent with a weapon attack, you use one technique, before damage is rolled. Exploit: 1d4 plus your Intelligence modifier (at least +1) extra damage of the weapon's type, 1d6 from level 10 and 1d8 from level 18. Anticipate: +2 AC against that creature's attacks until the start of your next turn. Disrupt: its next Constitution save to keep Concentration before the start of your next turn has Disadvantage, and its DC goes up by your Intelligence modifier (at least 1), this attack's included."
+        }
+      ]
+    },
+    "7": {
+      "rules": [
+        "forewarning"
+      ],
+      "resources": [
+        {
+          "id": "evade",
+          "name": "Evade (Forewarning)",
+          "max": {
+            "ability": "int",
+            "min": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Forewarning",
+          "text": "When you perceive a studied opponent doing one of these, you can take a Reaction to warn another willing creature within 30 feet that can hear you. It makes an attack roll against the creature: Guard, +2 AC against that attack. It casts a spell: the creature chooses Brace or Evade. It uses another ability that forces a save, but not an attack that hits: Brace. Brace is Advantage on the first save against it as it takes effect. Evade: the creature uses its own Reaction to move up to half its Speed without provoking Opportunity Attacks, once the targets and the area are declared. Your warnings can grant Evade as many times as your Intelligence modifier (at least 1) per Long Rest."
+        }
+      ]
+    },
+    "10": {
+      "rules": [
+        "interrupting_strike"
+      ],
+      "resources": [
+        {
+          "id": "interrupting-strike",
+          "name": "Interrupting Strike",
+          "max": {
+            "ability": "int",
+            "min": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Interrupting Strike",
+          "text": "When a studied opponent within your weapon's reach begins casting a spell you can perceive, you can take a Reaction to make one melee attack with that weapon first. If it hits, the creature can still cast and the spell is arcane, it makes a Constitution save (DC 8 plus your Proficiency Bonus and Intelligence modifier). On a failure the spell has no effect, and its slot or use is spent. You can interrupt as many spells as your Intelligence modifier (at least 1) per Long Rest: only a failed save counts. You aren't told whether a spell is arcane."
+        }
+      ]
+    },
+    "15": {
+      "rules": [
+        "unraveling_technique"
+      ],
+      "traits": [
+        {
+          "name": "Unhindered Strikes",
+          "text": "Your weapon attacks against a studied opponent ignore any bonus to AC that a spell gives, a Shield cast in response included, and the weapon's damage ignores its Resistance to Bludgeoning, Piercing and Slashing damage. This isn't a technique."
+        },
+        {
+          "name": "Unraveling Technique",
+          "text": "You have two more techniques. Expose: the next two attack rolls of your allies against the target before the start of your next turn have Advantage. Stagger: the target can't take Reactions until the start of your next turn."
+        }
+      ]
+    },
+    "18": {
+      "rules": [
+        "complete_mastery"
+      ],
+      "traits": [
+        {
+          "name": "Complete Mastery",
+          "text": "You can study two opponents at a time, both of them for free when you roll Initiative. When you study a third, you choose which one to stop studying. You can use two different techniques on the same attack, still only once per turn."
+        }
+      ]
+    }
+  }
+}

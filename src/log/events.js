@@ -57,6 +57,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
   const causes = [];
   /** The last of those, for what nothing else explains. */
   let aside;
+  /** Who strikes in between, in the middle of someone else's action (Interrupting Strike). */
+  let striker = null;
 
   const opening = openingEvent(action, changes, nameOf, owed);
   if (opening) add(opening);
@@ -96,6 +98,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       const copies = duplicates;
       duplicates = null;
       cause = result.attack;
+      if (causes.length && by !== actor) striker = by;
       grazed = !result.hit && line?.mastery === 'Graze' ? target : null;
       add({
         type: 'attack',
@@ -120,6 +123,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         cover: seen && { degree: seen.degree, by: seen.by ?? undefined, ac: COVER_AC[seen.degree] },
         hit: result.hit,
         // It would have hit, but for a Puppet Thread.
+        late: result.outrun,
         thwarted: result.thwarted ? 'Puppet Thread' : result.parry?.misses ? result.parry.feature : undefined,
         critical: result.critical_hit || undefined,
         // The hit fell on one of the target's duplicates instead (Mirror Image).
@@ -134,7 +138,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       const less = takeExtra();
       add({
         type: 'damage',
-        who: cause === FALLING ? undefined : actor,
+        who: cause === FALLING ? undefined : striker ?? actor,
         cause,
         critical: rolled.critical || undefined,
         parts: rolled.parts.map((part) =>
@@ -297,6 +301,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     },
     because_over() {
       cause = causes.pop();
+      striker = null;
     },
     taken({ target, parts, absorbed, critical, from, to }) {
       const isGraze = grazed === target;

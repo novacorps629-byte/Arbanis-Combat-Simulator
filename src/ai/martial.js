@@ -4,6 +4,7 @@
 
 import { distance } from '../core/grid.js';
 import { shinesBetter } from './holy.js';
+import { exploits } from './spellwise.js';
 import { dangerAt, failChance, getsThrough, harm, looksImmune, price, shareLost, TURNS, worth, worthOn } from './score.js';
 
 const D6 = 3.5;
@@ -48,6 +49,7 @@ export function formsOf(scene, does, x, mode, attacks) {
     ...(does.twoHanded ? { two_handed: true } : {}),
   };
   const damage = { ...does.damage, ...does.twoHanded };
+  damage.flat += exploits(scene, does, x, attacks);
   if (change.force_damage) damage.types = ['force'];
   // The first element that isn't known to do nothing.
   if (scene.me.attuned && isFist(scene, does)) {

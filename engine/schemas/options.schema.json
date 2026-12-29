@@ -8467,6 +8467,11 @@
                       "disadvantage"
                     ]
                   },
+                  "concentration_dc": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
                   "speed_times": {
                     "type": "number",
                     "exclusiveMinimum": 0

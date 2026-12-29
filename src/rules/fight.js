@@ -521,6 +521,8 @@ export const context = (state, rng) => ({
     banner: state.settings['company.banner'],
     weak_spot: state.settings['weakSpot.known'],
     home: state.settings['archmage.home'],
+    arcane: listed(state.settings['spellwise.arcane']),
+    not_arcane: listed(state.settings['spellwise.notArcane']),
     marked: listed(state.settings['vampire.marked']),
     sworn: listed(state.settings['dragon.sworn']),
     undeceived: listed(state.settings['falseFace.immune']),
@@ -1100,7 +1102,12 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
       return [...places.slice(1), places[0]];
     }
     return [
-      ...(ways ? ways.map(({ id, label }) => option(`use:${id}`, `Yes, with ${label}: ${asks}`, id)) : [option('use', `Yes: ${asks}`, true)]),
+      ...(ways ? ways.map((way) => {
+        // Evade (Spellwise): the square to go to.
+        const [, x, y] = /^(?:out|to):(\d+),(\d+)$/.exec(way.id) ?? [];
+        const to = x && squareName({ x: Number(x), y: Number(y) });
+        return { ...option(`use:${way.id}`, `Yes, with ${to ? `Evade to ${to}` : way.label}: ${asks}`, way.id), ...(to ? { to } : {}) };
+      }) : [option('use', `Yes: ${asks}`, true)]),
       option('decline', `No: ${asks}`, false),
     ];
   }
@@ -1656,7 +1663,7 @@ function learn(state, events, action) {
     if (event.type === 'damage') dealer = event.who ?? null;
     if (event.type === 'attack' && sideOf(event.who) !== sideOf(event.target)) {
       // A natural 1 or 20 says nothing about AC. Cover is seen, so it is taken off.
-      if (event.d20 === 1 || event.critical || event.parry || event.thwarted || event.decoy) continue;
+      if (event.d20 === 1 || event.critical || event.parry || event.thwarted || event.decoy || event.late) continue;
       const total = event.total - (event.cover?.ac ?? 0);
       update(sideOf(event.who), event.target, (old) => {
         // When the AC has changed, such as after Shield, the newest attack counts.
@@ -1768,9 +1775,11 @@ function askedOf(state, side, { kind, recommended, about, action }) {
   // A charm that turns a save round is told which spell that was against. Everyone saw it cast (P35).
   const against = kind === 'charm' && /^save_/.test(about?.moment ?? '') && action.type === 'cast' ? effectOf(state, action) : null;
   const failed = kind === 'legendary_resistance' ? failedSave(state, about, action) : null;
-  const { dc: _, bonus: __, ...stake } = against ?? failed ?? {};
+  // The Spellwise, and whom one warns, know the spell. It is the one of this action, or an answer to it.
+  const read = about?.aims && action.type === 'cast' && action.id === about.by ? effectOf(state, action) : null;
+  const { dc: _, bonus: __, ...stake } = against ?? failed ?? read ?? {};
   const powers = kind === 'item_hit' ? hitPowers(state, about.by, about.target) : null;
-  return { kind, recommended, ...(powers ? { powers } : {}), ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}), ...(against ?? failed ? { stake } : {}) };
+  return { kind, recommended, ...(powers ? { powers } : {}), ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}), ...(against ?? failed ?? read ? { stake } : {}) };
 }
 
 /** The smoke and fog that stands in this creature's way: not the insects of its own staff (page 246). */
@@ -1809,7 +1818,7 @@ export function observe(state, side) {
       under: [...new Set(encounter.marks.filter(({ on, by, modifier }) => on === c.id && (c.side === side || (modifier && memberOf(state, by)?.side === side))).map(({ label }) => label))],
       // Magic that everyone can see: the next attack on it has Advantage, as after Guiding Bolt.
       // Distracting Strike's is only for others than whoever made it.
-      opened: encounter.marks.some(({ kind, on, by, others }) => on === c.id && ['advantage_against', 'outlined'].includes(kind) && !(others && by === encounter.order[encounter.turn])) || isReckless(state, c),
+      opened: encounter.marks.some(({ kind, on, by, others, allies }) => on === c.id && ['advantage_against', 'outlined'].includes(kind) && !(others && by === encounter.order[encounter.turn]) && !(allies && memberOf(state, by)?.side !== side)) || isReckless(state, c),
       // Anyone can see that a blow would wake it, as after the Rogue's Knock Out or Sleep.
       wakes: encounter.effects.some(({ target, condition, ends_on: ends }) => target === c.id && condition === 'unconscious' && ends.includes('damage')),
       // And a Hypnotic Pattern ends for whoever is hurt.

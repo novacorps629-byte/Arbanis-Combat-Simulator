@@ -340,6 +340,8 @@ export interface DecisionAbout {
   /** The spell being cast and its level, when the one who reacts may know them (our addition). */
   readonly spell?: string;
   readonly level?: number;
+  /** Whom that spell is about to affect, as declared (Spellwise; our addition). */
+  readonly aims?: readonly string[];
   /** What the rest of a hit should do on average (our addition). */
   readonly expects?: number;
   /** The conditions a failed save would bring (our addition, P34). */
@@ -1249,6 +1251,8 @@ export interface AttackResult {
   readonly decoy?: true;
   /** It would have hit, but a charm made it miss (Puppet Thread; P35). */
   readonly thwarted?: true;
+  /** It would have hit, but its target was struck down first (Interrupting Strike; our addition). */
+  readonly outrun?: true;
   /** Peerless Aim made this miss a hit (our addition). */
   readonly peerless_aim?: boolean;
   /** Peerless Skill (SRD p. 35; P26) was used; `true` if it turned a miss into a hit (spends BI). */
@@ -1307,6 +1311,8 @@ export interface AttackOptions {
   bonus?: number;
   /** The target's reaction to being hit by it (Parry): the first of several it agrees to. */
   parry?: ParryReaction | readonly ParryReaction[] | null;
+  /** Whether the target was struck down while it answered the hit, so there is nothing to hit. */
+  outrun?: () => boolean;
   /** What it adds to a roll that misses (Precision Attack; our addition). */
   boost?: (total: number, ac: number) => number;
   /** Whether a miss hits after all, a natural 1 too (Unerring Strike; our addition). */
@@ -1746,6 +1752,8 @@ export function makeAttack(
     tryLuck();
     tryRally();
   }
+  const outrun = canParry && options.outrun?.() === true;
+  if (outrun) hit = false;
   // Someone else takes the hit only when the target's own Reactions haven't turned it aside.
   const instead = hit && !decoy ? options.redirect?.(total) : null;
   if (instead) {
@@ -1758,6 +1766,7 @@ export function makeAttack(
     !hit &&
     !thwarted &&
     !dodged &&
+    !outrun &&
     (aimTrue(attacker, target, total, what, decide) || options.certain?.() === true);
   if (aimed_true) {
     hit = true;
@@ -1770,6 +1779,7 @@ export function makeAttack(
     !decoy &&
     !thwarted &&
     !dodged &&
+    !outrun &&
     (criticalRoll || (hit && (critical_on_hit || doomed))) &&
     !target.rules.includes("no_criticals");
   decide.attacked?.(attacker, target, { hit, melee: line.kind === "melee" && !options.thrown });
@@ -1793,6 +1803,7 @@ export function makeAttack(
     ...(parry ? { parry } : {}),
     ...(decoy ? { decoy } : {}),
     ...(thwarted ? { thwarted } : {}),
+    ...(outrun ? { outrun } : {}),
     ...(aimed_true ? { peerless_aim: true } : {}),
   };
   const dice = [

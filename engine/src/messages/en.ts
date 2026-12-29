@@ -153,6 +153,7 @@ export const MESSAGES_EN = {
   "subclass.dispels": "{feature} ends {spell}.",
   "subclass.regains_slot": "{name} regains a level {level} spell slot.",
   "subclass.steals": "{name} steals {spell} from {from}.",
+  "refusal.studied": "{name} has already studied {target}.",
   "refusal.stolen": "{spell} was stolen from {name}.",
   "refusal.as_action_surges": "{name} can only use {feature} on a turn with Action Surge.",
   "subclass.stands": "Undying Sentinel: {name} stays up with {hp} Hit Points.",

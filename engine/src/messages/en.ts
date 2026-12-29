@@ -165,6 +165,8 @@ export const MESSAGES_EN = {
   "refusal.no_attack_action": "{name} hasn't taken the Attack action this turn.",
   "refusal.cant_switch": "{name} can't switch places with {target}.",
   "refusal.no_reaction_left": "{name} can't take a Reaction now.",
+  "refusal.no_threshold":
+    "{feature}: it needs a place on the ground, near enough, along the lines of the grid",
   "refusal.nobody_in_reach": "{name} has nobody to attack from there.",
   "refusal.none_left": "{name} hasn't that many left for {feature}.",
   "refusal.as_rage_starts": "{name} can only use {feature} on the turn a Rage starts.",

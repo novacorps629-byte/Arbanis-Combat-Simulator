@@ -28,6 +28,7 @@ import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
 import { bloodHawkSubclass } from "./subclasses-blood-hawk";
 import { duplicitySubclass } from "./subclasses-duplicity";
+import { type FallenSpireTools, fallenSpireSubclass } from "./subclasses-fallen-spire";
 import { fifthSubclasses } from "./subclasses-fifth";
 import { fourthSubclasses } from "./subclasses-fourth";
 import { type InquisitorTools, inquisitorSubclass } from "./subclasses-inquisitor";
@@ -42,7 +43,11 @@ type C = EncounterCombatant;
 type Sheet = ReturnType<typeof computePlaySheet>;
 type Option = { id: string; label: string };
 
-export interface SubclassTools extends HighestTools, SpellwiseTools, InquisitorTools {
+export interface SubclassTools
+  extends HighestTools,
+    SpellwiseTools,
+    InquisitorTools,
+    FallenSpireTools {
   /** Everyone, from the creature whose turn it is. */
   inTurnOrder(): C[];
   /** Whose spells the settings call arcane, and whose not. */
@@ -337,6 +342,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const spellwise = spellwiseSubclass(tools, kit);
   const inquisitor = inquisitorSubclass(tools, kit);
   const hawk = bloodHawkSubclass(tools, kit);
+  const spire = fallenSpireSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -762,6 +768,7 @@ export function subclassFeatures(tools: SubclassTools) {
   };
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
+    spire.settle();
     const changed = later.settle();
     third.settle();
     fourth.settle();
@@ -834,8 +841,14 @@ export function subclassFeatures(tools: SubclassTools) {
     t: C,
     f: FeatureActionLine,
     amount: number | undefined,
-    more: { to?: AirPoint; targets: readonly C[] },
+    more: {
+      to?: AirPoint;
+      targets: readonly C[];
+      line?: { from: GridPoint; to: GridPoint };
+      point?: GridPoint;
+    },
   ): void => {
+    if (spire.feature(c, f, more)) return;
     if (later.feature(c, t, f, amount, more) || third.feature(c, t, f, more)) return;
     if (fourth.feature(c, t, f, amount) || wards.feature(c, t, f, amount, more)) return;
     if (sorcerers.feature(c, f, amount, more) || fifth.feature(c, t, f)) return;
@@ -1038,6 +1051,7 @@ export function subclassFeatures(tools: SubclassTools) {
     turnEnds: (c: C) => {
       later.turnEnds(c);
       wild.turnEnds(c);
+      spire.turnEnds(c);
     },
     saveModes: (c: C, t: C, spell: SpellDef): ModeReason[] => [
       ...third.saveModes(c, t, spell),
@@ -1065,6 +1079,7 @@ export function subclassFeatures(tools: SubclassTools) {
     rescues,
     settle,
     spendDie,
+    spire,
     turnStarts,
   };
 }

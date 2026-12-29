@@ -628,6 +628,10 @@ export const FEATURE_RULES = [
   "talon_strike",
   "advanced_into_the_wind",
   "master_of_the_nest",
+  // The Oath of the Fallen Spire, Allen's own Paladin subclass.
+  "guards_blow",
+  "stand_between",
+  "last_of_the_guard",
   // The half-lamp's Bite, a way to make an Unarmed Strike, and what it can draw from the bitten.
   "half_lamp_bite",
   "borrowed_life",
@@ -830,6 +834,10 @@ export const SUBCLASS_FEATURES = [
   "end_duplicity",
   "command_beast",
   "beast_strikes",
+  "hold_the_threshold",
+  "close_the_ring",
+  "last_of_the_guard",
+  "every_door_is_yours",
 ] as const;
 
 /**

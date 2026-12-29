@@ -1365,6 +1365,9 @@
               "talon_strike",
               "advanced_into_the_wind",
               "master_of_the_nest",
+              "guards_blow",
+              "stand_between",
+              "last_of_the_guard",
               "half_lamp_bite",
               "borrowed_life",
               "never_suffocates",
@@ -1544,7 +1547,11 @@
                   "move_duplicity",
                   "end_duplicity",
                   "command_beast",
-                  "beast_strikes"
+                  "beast_strikes",
+                  "hold_the_threshold",
+                  "close_the_ring",
+                  "last_of_the_guard",
+                  "every_door_is_yours"
                 ]
               },
               "activates": {

@@ -103,6 +103,9 @@
             "default": false,
             "type": "boolean"
           },
+          "captured": {
+            "type": "boolean"
+          },
           "regeneration_blocked": {
             "default": false,
             "type": "boolean"
@@ -3632,8 +3635,16 @@
             "doubled",
             "heeding",
             "studied",
-            "anticipated"
+            "anticipated",
+            "unstable",
+            "weakened"
           ]
+        },
+        "spells": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "kept": {
           "type": "object",

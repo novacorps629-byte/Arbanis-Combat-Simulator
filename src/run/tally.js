@@ -362,7 +362,7 @@ export function tallyFight(events) {
         if (e.status === 'dead') {
           person(e.who).died = 1;
           person(e.who).hp = 0;
-        }
+        } else if (e.status === 'knocked-out') person(e.who).hp = 0;
         break;
       case 'condition':
         if (e.gained) {

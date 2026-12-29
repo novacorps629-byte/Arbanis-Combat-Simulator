@@ -11,6 +11,7 @@ const ABILITIES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int:
 const STATUS = {
   dead: 'is dead',
   down: 'drops to 0 HP',
+  'knocked-out': 'is knocked out, and lives',
   stable: 'is Stable',
   up: 'is conscious again',
   treated: 'has the wound treated',
@@ -66,6 +67,9 @@ function teller(events) {
   const answered = (use) => {
     const [, curse, to] = /^pass:(.+)@(.+)$/.exec(use) ?? [];
     if (curse) return `${words(curse)} for ${name(to)}`;
+    // The Inquisitor: which Arcane Interference, and on whom.
+    const [, kind, whom] = /^(broken|weakened|unstable):(.+)$/.exec(use) ?? [];
+    if (kind) return `${{ broken: 'Broken Focus', weakened: 'Weakened Casting', unstable: 'Unstable Casting' }[kind]} on ${name(whom)}`;
     // The Spellwise: Interrupting Strike, whom it warns, and where someone gets away to.
     const [, what, on] = /^(strike|warn|out|to):(.+)$/.exec(use) ?? [];
     if (what === 'strike') return `Interrupting Strike, ${on}`;
@@ -166,7 +170,7 @@ function teller(events) {
     status: (e) => `${name(e.who)} ${e.status === 'dead' && escaped.has(e.who) ? 'is out of the fight' : STATUS[e.status]}`,
     concentration: (e) => `${name(e.who)} ${e.on ? `concentrates on ${e.on}` : `stops concentrating on ${e.ended}`}`,
     choice: (e) => `${name(e.who)} has a choice: ${e.question}`,
-    answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' ? `yes, with ${e.with ?? answered(e.use)}` : e.use ? 'yes' : 'no'}`,
+    answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' && e.use !== 'yes' ? `yes, with ${e.with ?? answered(e.use)}` : e.use ? 'yes' : 'no'}`,
     reaction: (e) => {
       if (e.moment === 'turn_over') return e.used === null ? `${name(e.who)} takes no Legendary Action` : `${name(e.who)} takes a Legendary Action: ${e.label}`;
       // The attack or the move that comes next says it all.

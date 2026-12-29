@@ -518,7 +518,7 @@ function writeChange(change, add, nameOf, changes, cause) {
       add({ type: 'condition', who: change.id, condition, gained: false });
       break;
     case 'status':
-      add({ type: 'status', who: change.id, status: change.status === 'defeated' ? 'dead' : change.status, cause });
+      add({ type: 'status', who: change.id, status: { defeated: 'dead', captured: 'knocked-out' }[change.status] ?? change.status, cause });
       break;
     case 'concentration':
       add({ type: 'concentration', who: change.id, on: change.spell, ended: change.previous });

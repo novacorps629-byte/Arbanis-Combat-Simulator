@@ -608,6 +608,13 @@ export const FEATURE_RULES = [
   "improved_duplicity",
   "bestial_fury",
   "share_spells",
+  // The Spellwise, Allen's own Fighter subclass.
+  "arcane_education",
+  "spellwise_techniques",
+  "forewarning",
+  "interrupting_strike",
+  "unraveling_technique",
+  "complete_mastery",
   // The half-lamp's Bite, a way to make an Unarmed Strike, and what it can draw from the bitten.
   "half_lamp_bite",
   "borrowed_life",
@@ -766,6 +773,7 @@ export type Charm = (typeof CHARMS)[number];
 /** Features of subclasses outside the SRD that you use in a turn (`services/subclasses.ts`). */
 export const SUBCLASS_FEATURES = [
   "know_your_enemy",
+  "study_opponent",
   "evasive_footwork",
   "feinting_attack",
   "lunging_attack",
@@ -1894,6 +1902,8 @@ export const ModifierSchema = z.object({
     .optional(),
   /** Its Constitution saves to maintain Concentration only (Cloud of Insects; P33). */
   concentration_saves: z.enum(["advantage", "disadvantage"]).optional(),
+  /** What it adds to the DC of those saves (Disrupt; our addition). */
+  concentration_dc: z.number().int().positive().optional(),
   /** Its Speed is doubled or halved (Haste: 2, Slow: 0.5). */
   speed_times: z.number().positive().optional(),
   /** Its Speed is 0 (the end of Haste). */

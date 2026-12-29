@@ -178,6 +178,7 @@ test('requests as people say them', () => {
     'level 5 bard with protection from evil and good and a longbow against a dozen wolves': ['1 bard 5 protection-from-evil-and-good 1xlongbow', '12 wolf'],
     'an archer against a level 6 wizard': ['1 fighter 6 1xlongbow', '1 wizard 6'],
     'a level 5 battle master fighter against two ogres': ['1 fighter 5 battle-master', '2 ogre'],
+    'a level 11 spellwise fighter against 2 mages': ['1 fighter 11 spellwise', '2 mage'],
     'a wizard against a wolf': ['1 wizard 3', '1 wolf'],
   };
   for (const [said, wanted] of Object.entries(cases)) assert.deepEqual(sidesOf(said), wanted, said);

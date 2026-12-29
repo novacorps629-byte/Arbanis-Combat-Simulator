@@ -837,6 +837,25 @@ function sorcererPart(state, c) {
   const { save_dc: dc } = spellcasting.find(({ list }) => list === 'sorcerer');
   return { winged, implosion: { roll: 'save', ability: 'str', dc, half: true, range: 30, damage: { dice: 16.5, flat: 0, types: ['force'] } } };
 }
+/** What a Spellwise goes by: whom it has studied, how many it can, and what it can still do. */
+function wisePart(state, c) {
+  const { rules, modifiers } = viewOf(state, c.id);
+  if (!rules.includes('spellwise_techniques')) return {};
+  const uses = poolOf(state, c, 'fighter:interrupting-strike');
+  return {
+    wise: {
+      studied: state.encounter.marks.filter(({ kind, by }) => kind === 'studied' && by === c.id).map(({ on }) => on),
+      most: rules.includes('complete_mastery') ? 2 : 1,
+      int: Math.max(1, modifiers.int),
+      // What Exploit adds on average.
+      exploit: Math.max(1, modifiers.int) + (rules.includes('complete_mastery') ? 4.5 : rules.includes('interrupting_strike') ? 3.5 : 2.5),
+      used: c.features_used.includes('spellwise-technique'),
+      warns: rules.includes('forewarning'),
+      interrupts: (uses?.left ?? 0) > 0,
+      left: uses?.left ?? 0,
+    },
+  };
+}
 /** What a member of a martial class has going for it on its turn, for the tactics. */
 function martialPart(state, c) {
   if (c.character === null) return {};
@@ -867,6 +886,7 @@ function martialPart(state, c) {
     ...druidPart(state, c),
     ...sorcererPart(state, c),
     ...feyPart(state, c),
+    ...wisePart(state, c),
     // A Warrior of the Elements, whose strikes can be of any element.
     attuned: viewOf(state, c.id).rules.includes('elemental_attunement'),
   };

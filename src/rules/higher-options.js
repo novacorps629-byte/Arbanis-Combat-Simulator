@@ -5,7 +5,7 @@ import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { distance, key, spaceSquares, squareName, standBlocked, stepBlocked } from '../core/grid.js';
 import { effectOf } from './effects.js';
-import { around, context, isDead, isDown, memberOf, viewOf } from './fight.js';
+import { around, castingFor, context, isDead, isDown, memberOf, viewOf } from './fight.js';
 import { forcePoints } from './more-options.js';
 import { spaceOf } from './movement.js';
 import { isHiddenFrom } from './senses.js';
@@ -24,7 +24,6 @@ const averageOf = (dice) => {
 };
 const sumOf = (parts = []) => parts.reduce((sum, { dice }) => sum + averageOf(dice), 0);
 const feetOf = ({ range }) => Number.parseInt(range, 10) || 5;
-const castingOf = (state, me) => viewOf(state, me.id).spellcasting[0] ?? {};
 
 /** The damage type to offer first: one that this side hasn't seen the target shrug off. */
 export function typeAgainst(state, me, types, target) {
@@ -57,7 +56,7 @@ function spirits(state, me, { spell, slot }, offer) {
   const one = sumOf(m.damage) + (slot - spell.level) * sumOf(m.upcast?.damage);
   // The hound bites on each of its caster's turns, and needs no Concentration.
   const does = {
-    roll: 'save', ability: m.save.ability, dc: castingOf(state, me).save_dc, half: false, range, level: slot, concentration: spell.concentration,
+    roll: 'save', ability: m.save.ability, dc: castingFor(state, me.id, spell).save_dc, half: false, range, level: slot, concentration: spell.concentration,
     damage: { dice: m.zone.bites ? 2 * one : one, flat: 0, types: m.damage.map(({ type }) => type) },
     ...(m.conditions?.length ? { conditions: [{ condition: 'restrained', repeat_save: true }] } : {}), ...(slot > spell.level ? { above: slot - spell.level } : {}),
   };
@@ -77,7 +76,7 @@ function spirits(state, me, { spell, slot }, offer) {
 
 /** What Arcane Hand's force does on a turn, by its word: its Clenched Fist has none. */
 export function handDoes(state, me, spell, slot, word) {
-  const { save_dc: dc, attack_bonus: bonus, modifier = 0 } = castingOf(state, me);
+  const { save_dc: dc, attack_bonus: bonus, modifier = 0 } = castingFor(state, me.id, spell);
   const act = spell.mechanics.acts[word];
   const m = act?.mechanics ?? spell.mechanics;
   const dice = sumOf(m.damage) + (slot - spell.level) * sumOf(m.upcast?.damage);
@@ -133,7 +132,7 @@ function passages(state, me, spell) {
       }
     }
   }
-  return found.filter(({ from }) => engine.seesSpace(state.encounter, context(state), me, { ...me, position: from, altitude: 0 }));
+  return found.filter(({ from }) => engine.seesPlace(state.encounter, context(state), me, { ...me, position: from, altitude: 0 }));
 }
 
 /** Passwall: first the way that comes out nearest to an enemy, from where its caster stands. */
@@ -150,7 +149,7 @@ function opens(state, me, spell, offer) {
 
 /** Resilient Sphere: around an enemy, or a friend who needs it. */
 function encloses(state, me, { spell, slot, targets }, offer) {
-  const { save_dc: dc } = castingOf(state, me);
+  const { save_dc: dc } = castingFor(state, me.id, spell);
   for (const id of targets.ids) {
     const own = memberOf(state, id).side === me.side;
     if (!own && isHiddenFrom(state, me.id, id)) continue;
@@ -197,9 +196,9 @@ export function offerHigher(state, me, { spell, slot, targets }, offer) {
       .map(({ id }) => id);
     if (seen.length) {
       const does = {
-        roll: 'save', ability: 'wis', dc: castingOf(state, me).save_dc ?? 10, half: false, range, level: slot,
+        roll: 'save', ability: 'wis', dc: castingFor(state, me.id, spell).save_dc ?? 10, half: false, range, level: slot,
         concentration: true, damage: nothing, conditions: [{ condition: 'charmed', repeat_save: true }],
-        parts: seen.map((target) => ({ target, does: { roll: 'save', ability: 'wis', dc: castingOf(state, me).save_dc ?? 10, half: false, damage: nothing, conditions: [{ condition: 'charmed', repeat_save: true }] } })),
+        parts: seen.map((target) => ({ target, does: { roll: 'save', ability: 'wis', dc: castingFor(state, me.id, spell).save_dc ?? 10, half: false, damage: nothing, conditions: [{ condition: 'charmed', repeat_save: true }] } })),
       };
       offer(undefined, { targets: seen }, { way: seen.map((id) => memberOf(state, id).name).join(', '), does, choose: { targets: seen } });
     }

@@ -114,9 +114,7 @@ export function nearsPost(state, me, reach, before, after) {
 function opportunities(state, who, moment) {
   const { mover, from } = moment;
   const me = memberOf(state, who);
-  // Whoever moved may be down already, by the Opportunity Attack of someone asked earlier. A
-  // summoned creature is gone altogether then.
-  if (!memberOf(state, mover)) return [];
+  // Whoever moved may be down already, by the Opportunity Attack of someone asked earlier.
   if (me.side === memberOf(state, mover).side || [me, memberOf(state, mover)].some((c) => isDown(state, c)) || !canReact(state, who) || isCharmedBy(state, who, mover)) return [];
   if (!provokes(state, mover, moment.flies)) return [];
   if (!reachesOf(state, who).some((reach) => crosses(state, who, moment, reach) === 'out')
@@ -204,6 +202,8 @@ function stepsOf(state, id, path, { apart, drags }) {
 addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags, turned }) => {
   const { state } = work;
   const c = memberOf(state, id);
+  // Whoever was called and drops on the way, such as a mephit in Spirit Guardians, is gone at once.
+  if (!c) return;
   const own = { ...(apart === undefined ? {} : { apart }), ...(drags ? { drags } : {}) };
   const rest = { kind, id, from, path, ...own, ...(turned ? { turned } : {}), prone: prone ?? viewOf(state, id).conditions.includes('prone') };
   if (came && samePlace(placeOf(c), from) && wouldAsk(state, { kind: 'enters_reach', ...came })) {
@@ -280,7 +280,7 @@ export function startLift(work, action) {
 
 addTask('lift', (work, { action }) => {
   const c = memberOf(work.state, action.id);
-  if (isDown(work.state, c)) return;
+  if (!c || isDown(work.state, c)) return;
   // The attack may have broken its Concentration, or its Speed may be 0 now.
   if (!engineCheck(work.state, action).length) work.act(action);
 });

@@ -559,11 +559,15 @@ export const EncounterEffectSchema = z.object({
   range: z.int().optional(),
   /** The level of the spell it comes from, while that can be dispelled. */
   level: z.int().optional(),
+  /** Weird Words made it, which are ki and not magic, so Dispel Magic can't end it. */
+  ki: z.boolean().optional(),
   /** It is held in the air meanwhile (Telekinesis). */
   suspended: z.boolean().optional(),
   // Our additions, for what a monster's ability does (P31, `MonsterEffectSchema`).
   /** It ends together with this effect, which has the rest. */
   tied_to: z.string().optional(),
+  /** Those that are tied to it don't depend on its own condition, and stay when only that is cured. */
+  apart: z.boolean().optional(),
   /** Hurt, the target repeats the save without Advantage (Dominate Mind). */
   repeat_plain: z.boolean().optional(),
   /** Damage by its source gives no such save (Luring Song). */
@@ -826,6 +830,8 @@ export const SpellMarkSchema = z.object({
   // Our additions: the level of its spell, while that can be dispelled, and the save `on` repeats
   // at the end of each of its turns to end it (Slow).
   level: z.int().optional(),
+  /** Weird Words made it, which are ki and not magic, so Dispel Magic can't end it. */
+  ki: z.boolean().optional(),
   repeat_save: z
     .object({ ability: z.enum(ABILITIES), dc: z.int(), heightened: z.boolean().optional() })
     .optional(),

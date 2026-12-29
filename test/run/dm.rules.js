@@ -3,8 +3,9 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { runCommand } from '../../src/run/commands.js';
 import { DM_PARTS } from '../../src/run/dm-commands.js';
 import { HOME } from '../../src/run/quick.js';
@@ -12,6 +13,15 @@ import { HOME } from '../../src/run/quick.js';
 const root = mkdtempSync(join(tmpdir(), 'sim-dm-'));
 after(() => rmSync(root, { recursive: true, force: true }));
 let games = 0;
+/** Whether Playwright and a browser for it are on this machine. */
+const hasBrowser = async () => {
+  try {
+    await (await createRequire(import.meta.url)('playwright').chromium.launch()).close();
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /** A new game folder, with the cellar in it, and a way to run commands there. */
 function newGame() {
@@ -87,6 +97,43 @@ test('the marks of a map say where everyone starts, and the rest get a place', a
   assert.match(lines[0], /^The simulator chose a place for guard-4 \([A-Z]\d+\)\.$/);
 });
 
+const bettany = (more = {}) => ({
+  name: 'Bettany', species: 'human', background: 'sage', class: 'witch', level: 1,
+  scores: { str: 8, dex: 14, con: 14, int: 12, wis: 16, cha: 10 }, ...more,
+});
+const wood = { name: 'Wood', map: 'open-field-20x12', seed: 'wood', party: [{ who: 'Bettany', at: 'D6' }], enemies: [{ what: 'tough', at: 'P6' }] };
+
+test('a witch\'s familiar has the form and the name from her sheet, also in commands and pictures', async () => {
+  const { file, folder, run, start } = newGame();
+  await run('character', file('bettany.json', bettany({ familiar: { form: 'Cat', called: 'Pip' } })));
+  const { lines, data } = await start(wood);
+  assert.deepEqual(data.creatures.filter(({ id }) => /familiar|crann/.test(id)).map(({ id, name }) => [id, name]), [['familiar-cat', 'Pip']]);
+  assert.doesNotMatch(lines.join('\n'), /Crann/);
+  const { data: { files = [] }, lines: drawn } = await run('picture');
+  const all = [...drawn, ...readdirSync(folder, { recursive: true }).filter((name) => /\.(?:html|svg)$/.test(name)).map((name) => readFileSync(join(folder, name), 'utf8')), ...files].join('\n');
+  assert.match(all, /Pip/);
+  assert.doesNotMatch(all, /Crann/);
+  await run('rule', 'Pip', '--damage', '1', '--why', 'a test');
+  assert.match((await run('status')).lines.join('\n'), /Pip/);
+  await run('finish', '--why', 'a test');
+  assert.deepEqual(JSON.parse(readFileSync(join(folder, 'characters', 'bettany.json'), 'utf8')).familiar, { form: 'Cat', called: 'Pip' });
+});
+
+test('a familiar that nobody described is a raven, a plan can change it, and a wrong one is refused', async () => {
+  const pet = async (sheet, familiar) => {
+    const { file, run, start } = newGame();
+    await run('character', file('bettany.json', bettany(sheet)));
+    const { data } = await start({ ...wood, party: [{ ...wood.party[0], ...(familiar ? { familiar } : {}) }] });
+    return data.creatures.find(({ id }) => id.startsWith('familiar-')).name;
+  };
+  assert.equal(await pet({}), 'Raven');
+  assert.equal(await pet({ familiar: { called: 'Soot' } }), 'Soot');
+  assert.equal(await pet({ familiar: { form: 'cat', called: 'Pip' } }, { called: 'Pipkin' }), 'Pipkin');
+  await assert.rejects(pet({ familiar: { form: 'owl' } }), /can't be a "owl"\. It can be/);
+  await assert.rejects(pet({ familiar: { colour: 'black' } }), /colour/);
+  await assert.rejects(pet({ familiar: { called: 7 } }), /"called" of the familiar must be some text/);
+});
+
 test('a plan that can\'t be played says why', async () => {
   const { start, run } = newGame();
   await assert.rejects(start({ ...duel, weather: 'rain' }), /"weather" isn't part of a fight/);
@@ -112,6 +159,92 @@ test('several things in one command stop at the first that can\'t be done', asyn
   assert.equal(data.creatures.find(({ id }) => id === 'knight-1').at, 'E6');
   await run('back');
   assert.equal((await run('status')).data.creatures.find(({ id }) => id === 'knight-1').at, 'D6');
+});
+
+test('a whole round goes in one command, each thing with its own settings', async () => {
+  const { file, run, start } = newGame();
+  await run('character', file('wren.json', {
+    name: 'Wren', class: 'Wizard', level: 3, species: 'Human', background: 'Sage', scores: { str: 8, dex: 14, con: 14, int: 17, wis: 13, cha: 10 },
+    prepared: ['Magic Missile', 'Shatter'],
+  }));
+  // Enemies that can't move or strike, so that nothing comes between the turns. One is far from the other, so the fight goes on.
+  const { data: { asks: first } } = await start({ ...duel, party: [{ who: 'Wren', at: 'C6' }, ...duel.party], enemies: [{ what: 'shrieker-fungus', count: 2, at: ['J6', 'S6'] }] });
+  const isWren = first.who === 'wren';
+  const wren = [`${isWren ? '' : 'Wren: '}spell:shatter --at J6 --level 2`, 'move C7', 'end turn'];
+  const aldo = [`${isWren ? 'Aldo: ' : ''}move E6`, 'end turn'];
+  const { lines, data } = await run('do', ...(isWren ? [...wren, ...aldo] : [...aldo, ...wren]));
+  assert.ok(!lines.some((line) => /^NOT DONE/.test(line)), lines.join('\n'));
+  const at = (id) => data.creatures.find((c) => c.id === id)?.at;
+  assert.deepEqual([at('wren'), at('knight-1')], ['C7', 'E6']);
+  assert.ok(data.players.some((line) => /Shatter/.test(line)));
+});
+
+test('the only spell slot there is can be named', async () => {
+  const { file, run, start } = newGame();
+  await run('character', file('cor.json', { name: 'Cor', class: 'Cleric', level: 1, species: 'Human', background: 'Sage', scores: { str: 14, dex: 10, con: 15, int: 10, wis: 17, cha: 8 }, prepared: ['Healing Word', 'Bless'], now: { hp: 3 } }));
+  const { data: { asks } } = await start({ ...duel, party: [{ who: 'Cor', at: 'C6' }], enemies: [{ what: 'shrieker-fungus', at: 'J6' }] });
+  assert.equal(asks.who, 'cor');
+  await assert.rejects(run('do', 'spell:healing-word:cor --level 2'), /can't be chosen|no level 2/);
+  const { data } = await run('do', 'spell:healing-word:cor --level 1');
+  assert.ok(data.creatures.find(({ id }) => id === 'cor').hp > 3);
+});
+
+test('an order never goes to someone it wasn\'t meant for', async () => {
+  const { run, start } = newGame();
+  const guards = [{ what: 'guard', called: 'Ann', at: 'C5', playedBy: 'player' }, { what: 'guard', called: 'Bea', at: 'C7', playedBy: 'player' }];
+  const { data: { asks } } = await start({ ...duel, party: guards, enemies: [{ what: 'shrieker-fungus', at: 'J6' }] });
+  const other = asks.name === 'Ann' ? 'Bea' : 'Ann';
+  await assert.rejects(run('do', `${other}: end turn`), new RegExp(`it is ${asks.name}'s turn`));
+  const { lines, data } = await run('do', 'end turn', 'end turn');
+  assert.match(lines[0], new RegExp(`^NOT DONE: "end turn", because it is ${other}'s turn now\\. Write what ${other} does as "${other}: `));
+  assert.equal(data.asks.name, other);
+});
+
+test('settings that aren\'t known or don\'t fit are refused before anything happens', async () => {
+  const { run, start } = newGame();
+  await start(duel);
+  for (let i = 0; i < 10 && (await run('status')).data.asks.kind !== 'turn'; i++) await run('do', 'no');
+  await assert.rejects(run('do', 'move E6', 'end turn --bogus 3'), /"--bogus 3" that isn't known/);
+  await assert.rejects(run('do', 'move E6 --at'), /"--at" in [^]*needs a value/);
+  await assert.rejects(run('do', 'move E6 --sure yes'), /takes no value/);
+  await assert.rejects(run('do', 'move E6', 'end turn', '--at', 'E6'), /inside its quotes/);
+  assert.equal((await run('status')).data.creatures.find(({ id }) => id === 'knight-1').at, 'D6');
+});
+
+test('every report says what can be done now', async () => {
+  const { run, start } = newGame();
+  await start({ ...duel, enemies: [{ what: 'ogre', at: 'E6' }] });
+  for (let i = 0; i < 10 && (await run('status')).data.asks.kind !== 'turn'; i++) await run('do', 'no');
+  const { lines } = await run('status');
+  assert.ok(lines.some((line) => /^ {2}attack:Greatsword:<ogre-1>/.test(line)));
+  assert.ok(lines.some((line) => /^ {2}Also: .*action:dodge.*end-turn/.test(line)));
+});
+
+test('a Rogue has its Sneak Attack without being asked, and without a bow it fights up close', async () => {
+  const { folder, file, run, start } = newGame();
+  const sly = { name: 'Sly', class: 'Rogue', level: 1, species: 'Human', background: 'Criminal', scores: { str: 8, dex: 17, con: 14, int: 13, wis: 12, cha: 10 } };
+  const profiles = () => JSON.parse(readFileSync(join(folder, 'fights', `${duel.name.toLowerCase().replaceAll(' ', '-')}.json`), 'utf8')).state.profiles;
+  await run('character', file('sly.json', { ...sly, items: [{ item: 'Shortsword', worn: true }] }));
+  await start({ ...duel, party: [{ who: 'Sly', at: 'E5' }, { what: 'guard', at: 'G5', playedBy: 'player' }], enemies: [{ what: 'shrieker-fungus', at: 'F6' }] });
+  assert.equal(profiles().sly, 'front-line');
+  const told = [];
+  for (let i = 0; i < 12; i++) {
+    const { data: { asks, over } } = await run('status');
+    if (over) break;
+    if (asks.who === 'sly') told.push(...(await run('do', 'attack:Shortsword:shrieker-fungus-1')).data.numbers);
+    if ((await run('status')).data.over) break;
+    await run('do', 'end turn');
+  }
+  const hits = told.filter((line) => /piercing/.test(line));
+  assert.ok(hits.length, told.join('\n'));
+  // The guard is beside the enemy, so every hit has it: once a turn.
+  for (const line of hits) assert.match(line, /plus \d+d6/);
+
+  const again = newGame();
+  await again.run('character', file('sly.json', { ...sly, items: [{ item: 'Shortbow', worn: true }, { item: 'Arrows', count: 20 }] }));
+  await again.start({ ...duel, party: [{ who: 'Sly', at: 'E5' }] });
+  const saved = JSON.parse(readFileSync(join(again.folder, 'fights', 'duel-in-the-meadow.json'), 'utf8'));
+  assert.equal(saved.state.profiles.sly, 'archer');
 });
 
 test('a move that lets an enemy strike needs a second yes', async () => {
@@ -189,8 +322,10 @@ test('a sheet and a drawing become a fight, and what changed goes back to the sh
   assert.match(sentence, /^Cellar has begun\. /);
   const saved = JSON.parse(readFileSync(join(folder, 'fights', 'cellar.json'), 'utf8'));
   assert.equal(saved.characters['tamsin-vale'].state.hp.current, sheet.now.hp, 'the Hit Points on the sheet');
-  await run('picture');
-  assert.ok(readdirSync(join(folder, 'fights')).some((name) => name.endsWith('.png')));
+  // A PNG where there is a browser to make it with, and else the drawing itself, as on Allen's PC.
+  const { data } = await run('picture');
+  assert.match(data.file, (await hasBrowser()) ? /\.png$/ : /\.svg$/);
+  assert.deepEqual(readdirSync(join(folder, 'fights')).filter((name) => /\.(png|svg)$/.test(name)), [basename(data.file)]);
   if (!(await run('status')).data.over) await run('auto');
   const { lines } = await run('finish');
   const said = lines.join('\n');

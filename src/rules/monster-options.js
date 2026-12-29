@@ -460,7 +460,7 @@ function treesNear(state, me, { ability }) {
     const [x, y] = name.split(',').map(Number);
     return { x, y };
   }).filter((position) => distance(map, own, { position, size: 1, altitude: 0 }) <= deed.feet
-    && engine.seesSpace(state.encounter, context(state), me, { ...me, size: 'medium', position, altitude: 0 }));
+    && engine.seesPlace(state.encounter, context(state), me, { ...me, size: 'medium', position, altitude: 0 }));
 }
 
 const plainAt = ({ x, y, altitude }) => ({ x, y, ...(altitude ? { altitude } : {}) });

@@ -6,7 +6,7 @@ import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { distance, key, spaceSquares, squareName, standBlocked } from '../core/grid.js';
 import { itemCasting } from './effects.js';
-import { around, context, isDead, memberOf, viewOf } from './fight.js';
+import { around, castingFor, context, isDead, memberOf, viewOf } from './fight.js';
 import { itemPowers } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
 import { placesNear } from './nature.js';
@@ -33,13 +33,15 @@ export function squaresToAppear(state, me, feet, unseen = false, viewer = me, si
     .flatMap((x) => spaceSquares(spaceOf(state, x.id)).map(({ x: a, y: b }) => key(a, b))));
   const found = [];
   const reach = feet / 5;
+  // Blinded, only within its Blindsight.
+  const sees = viewOf(state, viewer.id).conditions.includes('blinded') ? engine.seesPlace : engine.seesSpace;
   for (let x = Math.max(0, position.x - reach); x <= Math.min(map.width - 1, position.x + reach); x++) {
     for (let y = Math.max(0, position.y - reach); y <= Math.min(map.height - 1, position.y + reach); y++) {
       const at = { position: { x, y }, size };
       if ((x === position.x && y === position.y) || standBlocked(map, { x, y }, size)) continue;
       if (spaceSquares(at).some((square) => taken.has(key(square.x, square.y)))) continue;
       if (distance(map, spaceOf(state, me.id), { ...at, altitude: 0 }) > feet) continue;
-      if (unseen || engine.seesSpace(state.encounter, context(state), viewer, { ...me, position: { x, y }, altitude: 0 })) found.push({ x, y });
+      if (unseen || sees(state.encounter, context(state), viewer, { ...me, position: { x, y }, altitude: 0 })) found.push({ x, y });
     }
   }
   return found;
@@ -61,17 +63,17 @@ const nearestFirst = (state, me, list) => {
   return [...list].sort((a, b) => feet(a) - feet(b));
 };
 
-/** What spells there are on a creature that Dispel Magic could end, with the side that cast each. */
+/** What spells there are on a creature that Dispel Magic could end (not Weird Words, which are ki), with the side that cast each. */
 export function spellsOn(state, id) {
   const { marks, effects } = state.encounter;
   const { character } = memberOf(state, id);
   const holds = (by, label) => effects.filter((x) => x.target === id && x.source === by && x.label === label).map(({ condition }) => condition);
   const sideOf = (by) => state.encounter.combatants.find((x) => x.id === by)?.side ?? null;
   const found = new Map();
-  for (const { label, level, by } of [
+  for (const { label, level, by, ki } of [
     ...effects.filter((x) => x.target === id).map(({ source, ...x }) => ({ ...x, by: source })),
     ...marks.filter(({ on }) => on === id),
-  ]) if (level !== undefined) found.set(`${by} ${label}`, { label, level, side: sideOf(by), conditions: holds(by, label) });
+  ]) if (level !== undefined && !ki) found.set(`${by} ${label}`, { label, level, side: sideOf(by), conditions: holds(by, label) });
   if (character !== null) {
     for (const { spell, slot_level: level } of state.characters[character].state.lasting ?? []) {
       found.set(spell, { label: around(state).catalog.spells[spell]?.name ?? spell, level, side: memberOf(state, id).side });
@@ -113,7 +115,7 @@ function burnt(state, me, wall, spell, slot, casting) {
   const { mechanics, level } = spell;
   // Only fire burns on the inside. The other walls hurt whoever is in the wall itself (highest-options.js).
   if (!mechanics.damage.length || !mechanics.wall.side) return undefined;
-  const { save_dc: dc } = casting ?? viewOf(state, me.id).spellcasting[0] ?? {};
+  const { save_dc: dc } = casting ?? castingFor(state, me.id, spell);
   const away = mechanics.wall.round / 5;
   const near = (x) => spaceSquares(spaceOf(state, x.id)).some((at) =>
     Math.hypot(at.x + 0.5 - wall.center.x, at.y + 0.5 - wall.center.y) <= away + 1);

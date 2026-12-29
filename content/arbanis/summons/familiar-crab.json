@@ -1,0 +1,163 @@
+{
+  "id": "familiar-crab",
+  "name": "Crab",
+  "source": "arbanis",
+  "description": "A witch's familiar in the form of a crab (SRD 5.2.1, Crab), with what the Familiar Bond gives it. It is Fey instead of a Beast, as Allen chose for familiars (D245). The bond reaches 100 feet, and what happens beyond that isn't worked out.",
+  "stat_block": {
+    "size": "Tiny",
+    "creature_type": "Fey",
+    "alignment": "Unaligned",
+    "armor_class": 12,
+    "initiative": 0,
+    "hit_points": "=2 + ability_mod + 2 * class_level",
+    "hit_dice": null,
+    "speed": {
+      "walk": 20,
+      "swim": 20
+    },
+    "abilities": {
+      "str": 6,
+      "dex": 11,
+      "con": 12,
+      "int": 1,
+      "wis": 8,
+      "cha": 2
+    },
+    "saving_throws": {
+      "str": "=pb - 2",
+      "dex": "=pb",
+      "con": "=pb + 1",
+      "int": "=pb - 5",
+      "wis": "=pb - 1",
+      "cha": "=pb - 4"
+    },
+    "skills": {
+      "perception": "=pb - 1",
+      "stealth": "=pb"
+    },
+    "immunities": [
+      "poison"
+    ],
+    "condition_immunities": [
+      "poisoned"
+    ],
+    "senses": "Blindsight 30 ft., Darkvision 60 ft.; Passive Perception {pb + 9}",
+    "passive_perception": "=pb + 9",
+    "languages": "None",
+    "cr": "0",
+    "xp": 10,
+    "proficiency_bonus": "=pb",
+    "traits": [
+      {
+        "name": "Amphibious",
+        "text": "The crab can breathe air and water."
+      }
+    ],
+    "actions": [
+      {
+        "name": "Ill-Wishing",
+        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ {if(class_level >= 17, 4, if(class_level >= 11, 3, if(class_level >= 5, 2, 1)))}d6 Necrotic damage. Against a creature under one of its witch's curses it has Advantage and deals 2 (1d4) more Necrotic damage.",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=spell_attack",
+          "reach": 5,
+          "hunts_cursed": true,
+          "spell_attack": true,
+          "damage": [
+            {
+              "average": "=if(class_level >= 17, 14, if(class_level >= 11, 10, if(class_level >= 5, 7, 3)))",
+              "dice": "{if(class_level >= 17, 4, if(class_level >= 11, 3, if(class_level >= 5, 2, 1)))}d6",
+              "bonus": 0,
+              "type": "necrotic"
+            },
+            {
+              "average": 2,
+              "dice": "1d4",
+              "bonus": 0,
+              "type": "necrotic",
+              "when": "cursed"
+            }
+          ]
+        }
+      },
+      {
+        "name": "Claw",
+        "text": "_Melee Attack Roll:_ +2, reach 5 ft. _Hit:_ 1 Bludgeoning damage.",
+        "attack": {
+          "kind": "melee",
+          "bonus": 2,
+          "reach": 5,
+          "damage": [
+            {
+              "average": 1,
+              "dice": null,
+              "bonus": 0,
+              "type": "bludgeoning"
+            }
+          ]
+        }
+      },
+      {
+        "name": "Conduit Spells",
+        "text": "The familiar casts one of these spells, with its witch's save DC: Spare the Dying (at will, 30 feet), Inflict Wounds (from its own spell slots).",
+        "casts": {
+          "ability": "wis",
+          "save_dc": "=spell_dc",
+          "attack_bonus": "=spell_attack",
+          "spells": [
+            {
+              "spell": "spare-the-dying-familiar"
+            },
+            {
+              "spell": "inflict-wounds",
+              "per_day": "=if(class_level >= 3, 2, 1)"
+            }
+          ]
+        }
+      },
+      {
+        "only": "class_level >= 6",
+        "name": "Conduit Spells (level 3 slot)",
+        "per_day": "=if(class_level >= 9, 2, 1)",
+        "text": "The familiar casts one of these spells with one of its own level 3 slots, with its witch's save DC: Feign Death, Remove Curse, or Inflict Wounds at level 3.",
+        "casts": {
+          "ability": "wis",
+          "save_dc": "=spell_dc",
+          "attack_bonus": "=spell_attack",
+          "spells": [
+            {
+              "spell": "feign-death"
+            },
+            {
+              "spell": "remove-curse"
+            },
+            {
+              "spell": "inflict-wounds",
+              "level": 3
+            }
+          ]
+        }
+      },
+      {
+        "only": "class_level >= 13",
+        "name": "Conduit Spells (level 5 slot)",
+        "per_day": 1,
+        "text": "The familiar casts one of these spells with its own level 5 slot, with its witch's save DC: Contagion, or Inflict Wounds at level 5.",
+        "casts": {
+          "ability": "wis",
+          "save_dc": "=spell_dc",
+          "attack_bonus": "=spell_attack",
+          "spells": [
+            {
+              "spell": "contagion"
+            },
+            {
+              "spell": "inflict-wounds",
+              "level": 5
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

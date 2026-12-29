@@ -38,6 +38,11 @@
   "languages": "None",
   "cr": "1",
   "xp": 200,
+  "counts_as": {
+    "cr": "2",
+    "xp": 450,
+    "until": "the party finds its shadow"
+  },
   "proficiency_bonus": 2,
   "actions": [
     {

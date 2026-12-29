@@ -314,9 +314,39 @@
           "summon": {
             "forms": [
               {
+                "id": "crann",
+                "name": "Crann",
+                "summon": "crann"
+              },
+              {
                 "id": "raven",
                 "name": "Raven",
-                "summon": "crann"
+                "summon": "familiar-raven"
+              },
+              {
+                "id": "cat",
+                "name": "Cat",
+                "summon": "familiar-cat"
+              },
+              {
+                "id": "crab",
+                "name": "Crab",
+                "summon": "familiar-crab"
+              },
+              {
+                "id": "frog",
+                "name": "Frog",
+                "summon": "familiar-frog"
+              },
+              {
+                "id": "rat",
+                "name": "Rat",
+                "summon": "familiar-rat"
+              },
+              {
+                "id": "spider",
+                "name": "Spider",
+                "summon": "familiar-spider"
               }
             ],
             "turn": "after_caster",
@@ -1589,7 +1619,7 @@
             {
               "id": "rekindling",
               "name": "Rekindling",
-              "description": "When you or your familiar takes damage while below a quarter of its Hit Point maximum, you regain all your Hit Points, and so does your familiar within 100 feet.",
+              "description": "When you or your familiar takes damage while below a quarter of its Hit Point maximum, you regain all your Hit Points, and so does your familiar within 100 feet. This works even if the damage would reduce either of you to 0 Hit Points.",
               "grants": {
                 "actions": [
                   {
@@ -2738,7 +2768,7 @@
             {
               "id": "rekindling",
               "name": "Rekindling",
-              "description": "When you or your familiar takes damage while below a quarter of its Hit Point maximum, you regain all your Hit Points, and so does your familiar within 100 feet.",
+              "description": "When you or your familiar takes damage while below a quarter of its Hit Point maximum, you regain all your Hit Points, and so does your familiar within 100 feet. This works even if the damage would reduce either of you to 0 Hit Points.",
               "grants": {
                 "actions": [
                   {

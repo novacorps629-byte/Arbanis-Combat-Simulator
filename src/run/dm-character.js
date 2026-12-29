@@ -16,6 +16,9 @@
 //                                Only these, so no starting equipment is added. "worn" is worn or held,
 //                                and one that is magic is written as for "carry" in a setup
 //                                ("flame-tongue:greatsword")
+//   familiar                     { "form": "cat", "called": "Pip" }: which animal it is, and its own name. A
+//                                witch's is a cat, crab, frog, rat, raven (unless said) or spider. Someone
+//                                with Find Familiar has one only when it is written here
 //   expect                       { maxHp, ac, initiative, speed, spellSaveDc, spellAttack }: numbers on
 //                                the sheet to check against. maxHp also sets the Hit Points per level,
 //                                where they were rolled. ac is as things are now, Mage Armor included
@@ -29,6 +32,8 @@
 //     conditions                 ["poisoned"]
 //     concentration              a spell's name
 //     lasting                    spells that last for hours: [{ "spell": "Mage Armor", "level": 1 }]
+//     openWound                  a wound that rests don't heal: { "name": "Gray Wound", "dc": 12 }. The dc is
+//                                for the Medicine check that treats it, and then leave it out
 //     foretold                   Portent dice left, and others like them: [4, 17]
 //
 // This file only works on data. It doesn't read files, print or use the clock.
@@ -48,15 +53,16 @@ const SKILL_TABLE = Object.fromEntries(engine.SKILLS.map((id) => [id, { id, name
 const TOP_KEYS = new Set([
   'name', 'species', 'background', 'class', 'level', 'subclass', 'classes', 'scores',
   'skills', 'expertise', 'feats', 'cantrips', 'spellbook', 'prepared', 'masteries', 'forms',
-  'chose', 'items', 'expect', 'now',
+  'chose', 'items', 'familiar', 'expect', 'now',
 ]);
+const FAMILIAR_KEYS = new Set(['form', 'called', 'type']);
 const CLASS_ENTRY_KEYS = new Set(['class', 'level', 'subclass']);
 const SCORE_KEYS = new Set(ABILITIES);
 const ITEM_KEYS = new Set(['item', 'count', 'worn', 'attuned', 'chargesLeft']);
 const EXPECT_KEYS = new Set(['maxHp', 'ac', 'initiative', 'speed', 'spellSaveDc', 'spellAttack']);
 const NOW_KEYS = new Set([
   'hp', 'tempHp', 'exhaustion', 'isStable', 'isDead', 'inspiration', 'deathSaves',
-  'slots', 'pactSlots', 'hitDice', 'uses', 'conditions', 'concentration', 'lasting', 'foretold',
+  'slots', 'pactSlots', 'hitDice', 'uses', 'conditions', 'concentration', 'lasting', 'foretold', 'openWound',
 ]);
 const DEATH_SAVE_KEYS = new Set(['successes', 'failures']);
 const LASTING_KEYS = new Set(['spell', 'level', 'rolled']);
@@ -69,6 +75,7 @@ const FIGHTING_STYLE_IDS = new Set(['fighting_style', 'style']);
 const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
 
 const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const isWound = (v) => isPlainObject(v) && Object.keys(v).length === 2 && typeof v.name === 'string' && v.name.trim() !== '' && Number.isInteger(v.dc) && v.dc > 0;
 const isInt = (v) => typeof v === 'number' && Number.isInteger(v);
 
 function checkUnknownKeys(obj, allowed, where, problems) {
@@ -838,12 +845,20 @@ export function readSheet(sheet, content) {
   if (!name) problems.push('The character sheet needs a "name".');
   else if (!id) problems.push('The character "name" must have at least one letter or number.');
 
+  if (sheet.familiar !== undefined) {
+    if (!isPlainObject(sheet.familiar)) problems.push('"familiar" must be an object, such as { "form": "cat", "called": "Pip" }.');
+    else {
+      checkUnknownKeys(sheet.familiar, FAMILIAR_KEYS, '"familiar"', problems);
+      for (const [key, value] of Object.entries(sheet.familiar)) if (typeof value !== 'string' || !value.trim()) problems.push(`"${key}" of the familiar must be some text.`);
+    }
+  }
+
   // 2. Species & Background
   let speciesDef = null;
   if (typeof sheet.species !== 'string' || !sheet.species.trim()) {
     problems.push('The character sheet needs a "species".');
   } else {
-    speciesDef = resolveInTable(sheet.species, catalog.species);
+    speciesDef = resolveInTable(/^dhampir$/i.test(sheet.species.trim()) ? 'half-lamp' : sheet.species, catalog.species);
     if (!speciesDef) {
       addMissing(missing, 'species', sheet.species);
       problems.push(`Unknown species "${sheet.species}".`);
@@ -1161,6 +1176,9 @@ export function readSheet(sheet, content) {
       if (!Array.isArray(nowIn.foretold) || nowIn.foretold.some((d) => !isInt(d) || d < 1 || d > 20)) {
         problems.push('"now.foretold" must be a list of d20 rolls from 1 to 20.');
       }
+    }
+    if (nowIn.openWound !== undefined && !isWound(nowIn.openWound)) {
+      problems.push('"now.openWound" must be an object, such as { "name": "Gray Wound", "dc": 12 }.');
     }
   }
 
@@ -1882,6 +1900,7 @@ export function readSheet(sheet, content) {
     if (Array.isArray(nowIn.foretold) && nowIn.foretold.every((d) => isInt(d) && d >= 1 && d <= 20)) {
       state = engine.parseState({ ...state, foretold: [...nowIn.foretold] });
     }
+    if (isWound(nowIn.openWound)) state = engine.parseState({ ...state, open_wound: { ...nowIn.openWound } });
   }
 
   // What the simulator knows, but found no place for. Without this it would be gone without a word.
@@ -2018,6 +2037,7 @@ export function sheetNow(build, state, catalog) {
     concentration: p.concentration ?? null,
     lasting,
     ...(state.foretold !== undefined ? { foretold: [...state.foretold] } : {}),
+    ...(state.open_wound ? { openWound: { ...state.open_wound } } : {}),
   };
 
   const items = state.inventory.map((inst) => {
@@ -2067,6 +2087,10 @@ export function tellChanges(before, after) {
   }
   if ((a.exhaustion ?? 0) !== (b.exhaustion ?? 0)) {
     changes.push(`Exhaustion: ${a.exhaustion ?? 0}, was ${b.exhaustion ?? 0}.`);
+  }
+  if (a.openWound?.name !== b.openWound?.name) {
+    const { name, dc } = a.openWound ?? b.openWound;
+    changes.push(a.openWound ? `${name}: it regains no Hit Points from Short or Long Rests until a DC ${dc} Wisdom (Medicine) check treats the wound.` : `${name}: treated.`);
   }
   if (Boolean(a.inspiration) !== Boolean(b.inspiration)) {
     changes.push(a.inspiration ? 'Heroic Inspiration: gained.' : 'Heroic Inspiration: spent.');

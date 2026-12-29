@@ -7,7 +7,7 @@ import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { distance, key } from '../core/grid.js';
 import { effectOf, typesOf } from './effects.js';
-import { around, comesBack, context, isDead, isDown, memberOf, viewOf } from './fight.js';
+import { around, castingFor, comesBack, context, isDead, isDown, memberOf, viewOf } from './fight.js';
 import { castWays, isHelpful } from './more-options.js';
 import { spaceOf } from './movement.js';
 import { canReact, isHiddenFrom } from './senses.js';
@@ -37,7 +37,7 @@ function typeFor(state, me, types, target) {
  */
 function trueStrikes(state, me, spell, offer) {
   const view = viewOf(state, me.id);
-  const known = view.spellcasting.reduce((best, line) => (!best || line.modifier > best.modifier ? line : best), null);
+  const known = engine.spellcastingFor(view.spellcasting, spell);
   if (!known) return;
   const { type, extra } = spell.mechanics.weapon_attack;
   const more = [5, 11, 17].filter((level) => view.level >= level).length * averageOf(extra);
@@ -107,7 +107,7 @@ function veiled(state, me, point, side) {
 /** Flaming Sphere: in a free space beside each enemy, and not beside one's own side when there is a choice. */
 function spheres(state, me, spell, slot, offer) {
   const { mechanics: m, range, level } = spell;
-  const { save_dc: dc } = viewOf(state, me.id).spellcasting[0] ?? {};
+  const { save_dc: dc } = castingFor(state, me.id, spell);
   const each = m.damage.reduce((sum, part) => sum + averageOf(part.dice), 0) + (slot - level) * (m.upcast?.damage ?? []).reduce((sum, part) => sum + averageOf(part.dice), 0);
   // It burns whoever stays beside it, and can be rolled at someone on every later turn.
   const does = {
@@ -137,7 +137,7 @@ function spheres(state, me, spell, slot, offer) {
 
 /** Enlarge for one's own side, and Reduce for the other. The option can be changed to the other word. */
 function sizes(state, me, spell, targets, slot, offer) {
-  const { save_dc: dc } = viewOf(state, me.id).spellcasting[0] ?? {};
+  const { save_dc: dc } = castingFor(state, me.id, spell);
   for (const id of targets.ids) {
     const own = memberOf(state, id).side === me.side;
     if (!own && isHiddenFrom(state, me.id, id)) continue;
@@ -204,7 +204,7 @@ export function wieldEffect(state, me, { spell: id }) {
   if (!mark) return null;
   const { wields } = mark.modifier;
   const { level, mechanics: m } = around(state).catalog.spells[id];
-  const casting = viewOf(state, me.id).spellcasting[0];
+  const casting = castingFor(state, me.id, around(state).catalog.spells[id]);
   const dice = m.damage.reduce((sum, part) => sum + averageOf(part.dice), 0)
     + (wields.slot_level - level) * (m.upcast?.damage ?? []).reduce((sum, part) => sum + averageOf(part.dice), 0);
   const tier = m.cantrip_scaling ? 1 + [5, 11, 17].filter((at) => viewOf(state, me.id).level >= at).length : 1;

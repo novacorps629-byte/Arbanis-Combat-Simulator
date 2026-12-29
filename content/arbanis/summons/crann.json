@@ -2,10 +2,10 @@
   "id": "crann",
   "name": "Crann",
   "source": "arbanis",
-  "description": "A witch's familiar in the form of a raven (SRD 5.2.1, Raven), with what the Familiar Bond gives it. The bond reaches 100 feet, and what happens beyond that isn't worked out.",
+  "description": "A witch's familiar in the form of a raven (SRD 5.2.1, Raven), with what the Familiar Bond gives it. It is Fey instead of a Beast, as the SRD says of a familiar and Allen chose (D245). The bond reaches 100 feet, and what happens beyond that isn't worked out.",
   "stat_block": {
     "size": "Tiny",
-    "creature_type": "Beast",
+    "creature_type": "Fey",
     "alignment": "Unaligned",
     "armor_class": 13,
     "initiative": 2,

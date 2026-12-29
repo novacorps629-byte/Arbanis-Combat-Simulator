@@ -361,6 +361,7 @@ export {
   type SaveActionLine,
   type SaveResult,
   type SpellDamageBonus,
+  spellcastingFor,
 } from "./rules/combatant";
 export {
   COIN_VALUES,
@@ -447,6 +448,7 @@ export {
   type DerivedSheet,
   explainStat,
   type FeatureActionLine,
+  isUnarmed,
   type PlayContext,
   type ResourceLine,
   type SaveLine,
@@ -507,13 +509,13 @@ export {
   encounterCombatant,
   extraAction,
   feetApart,
-  isVoiceless,
   formLimit,
   formOf,
   hasSwimSpeed,
   inShadow,
   isUnderwater,
   isUnnoticed,
+  isVoiceless,
   isWeaponAttack,
   jumpLimit,
   keepsShape,
@@ -524,6 +526,7 @@ export {
   moverOf,
   namesWeapon,
   reachesFar,
+  seesPlace,
   seesSpace,
   spaceTakenBy,
   spellRangeBonus,
@@ -575,7 +578,7 @@ export {
   reachableSquares,
 } from "./services/previews";
 export { refusalCode } from "./services/refusals";
-export { superiorityOf } from "./services/subclasses";
+export { BORROWED, borrowedDice, superiorityOf } from "./services/subclasses";
 export { isWarlocks } from "./services/subclasses-fifth";
 export { celestialResilience } from "./services/subclasses-fourth";
 export { brewDose } from "./services/witchcraft";

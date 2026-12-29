@@ -646,6 +646,7 @@ export function combatantFromCharacter(
               save_dc: line.save_dc,
               attack_bonus: line.attack_bonus,
               modifier: sheet.modifiers[line.ability],
+              spells: line.spells,
             },
           ],
     ),
@@ -1239,7 +1240,8 @@ export function applyAction(
         if (d < 1 || d > spend.die) fail(message("refusal.roll_between", { die: spend.die }));
         // Periapt of Wound Closure doubles it (our addition).
         const twice = sheet.rules.includes("wound_closure") ? 2 : 1;
-        const gained = twice * Math.max(1, d + sheet.modifiers.con);
+        // Gray Wound (P38): "regains no Hit Points from Short or Long Rests until it is treated".
+        const gained = s.open_wound ? 0 : twice * Math.max(1, d + sheet.modifiers.con);
         const dice = spend.roll === undefined ? [d] : [];
         rng.note?.({ kind: "hit_die", by: undefined, dice, total: gained, why: "Hit Point Die" });
         hp = Math.min(p.hp.max, hp + gained);
@@ -1274,7 +1276,7 @@ export function applyAction(
       // (Long Rest; our addition).
       delete s.max_hp_lost;
       delete s.ability_lost;
-      s.hp = { current: null, temp: 0 };
+      s.hp = { current: s.open_wound && current < p.hp.max ? current : null, temp: 0 };
       s.hit_dice_spent = {};
       s.death_saves = { successes: 0, failures: 0 };
       s.stable = false;
@@ -1460,6 +1462,11 @@ export function applyAction(
         current,
         (sheet.max_hp?.total ?? 0) - s.max_hp_lost - (s.withered ?? 0),
       );
+      break;
+    }
+    case "set_open_wound": {
+      if (action.wound) s.open_wound = action.wound;
+      else delete s.open_wound;
       break;
     }
     case "make_whole": {

@@ -2,5 +2,6 @@
   "id": "cursed",
   "name": "cursed",
   "source": "srd-5.2.1",
-  "description": "Under a curse of a monster, such as a Mummy's Rotting Fist. The monster's own text says what the curse does."
+  "description": "Under a curse of a monster, such as a Mummy's Rotting Fist. The monster's own text says what the curse does.",
+  "curse": true
 }

@@ -210,6 +210,28 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         },
+        "counts_as": {
+          "type": "object",
+          "properties": {
+            "cr": {
+              "type": "string"
+            },
+            "xp": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "until": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "cr",
+            "xp",
+            "until"
+          ],
+          "additionalProperties": false
+        },
         "proficiency_bonus": {
           "type": "integer",
           "minimum": -9007199254740991,
@@ -2267,31 +2289,6 @@
               "properties": {
                 "to": {
                   "type": "string",
-                  "const": "element"
-                },
-                "types": {
-                  "minItems": 1,
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/$defs/__schema19"
-                  }
-                },
-                "dice": {
-                  "$ref": "#/$defs/__schema4"
-                }
-              },
-              "required": [
-                "to",
-                "types",
-                "dice"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "to": {
-                  "type": "string",
                   "const": "miss"
                 },
                 "within": {
@@ -2821,7 +2818,7 @@
               "minItems": 1,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema20"
+                "$ref": "#/$defs/__schema19"
               }
             },
             "damage": {
@@ -3180,7 +3177,7 @@
               "minItems": 1,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema21"
+                "$ref": "#/$defs/__schema20"
               }
             },
             "attack": {
@@ -3283,7 +3280,7 @@
           "minItems": 1,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema22"
+            "$ref": "#/$defs/__schema21"
           }
         },
         "startles": {
@@ -3301,7 +3298,7 @@
           "minItems": 1,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema23"
+            "$ref": "#/$defs/__schema22"
           }
         },
         "sleepless": {
@@ -3351,7 +3348,7 @@
               "minItems": 1,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema24"
+                "$ref": "#/$defs/__schema23"
               }
             },
             "temp_hp": {
@@ -3594,6 +3591,34 @@
           "required": [
             "dc",
             "calm"
+          ],
+          "additionalProperties": false
+        },
+        "tempted": {
+          "type": "object",
+          "properties": {
+            "dc": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "feet": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 9007199254740991
+            },
+            "shuns": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema24"
+              }
+            }
+          },
+          "required": [
+            "dc",
+            "feet",
+            "shuns"
           ],
           "additionalProperties": false
         },
@@ -4352,12 +4377,33 @@
         "becomes": {
           "type": "string"
         },
+        "apart": {
+          "type": "boolean"
+        },
         "corrodes": {
           "type": "string",
           "enum": [
             "armor",
             "any"
           ]
+        },
+        "wounds": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "dc": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "name",
+            "dc"
+          ],
+          "additionalProperties": false
         },
         "controls": {
           "type": "boolean"
@@ -5365,6 +5411,14 @@
     "__schema19": {
       "type": "string",
       "enum": [
+        "attack",
+        "save",
+        "check"
+      ]
+    },
+    "__schema20": {
+      "type": "string",
+      "enum": [
         "acid",
         "bludgeoning",
         "cold",
@@ -5378,14 +5432,6 @@
         "radiant",
         "slashing",
         "thunder"
-      ]
-    },
-    "__schema20": {
-      "type": "string",
-      "enum": [
-        "attack",
-        "save",
-        "check"
       ]
     },
     "__schema21": {
@@ -5407,22 +5453,7 @@
       ]
     },
     "__schema22": {
-      "type": "string",
-      "enum": [
-        "acid",
-        "bludgeoning",
-        "cold",
-        "fire",
-        "force",
-        "lightning",
-        "necrotic",
-        "piercing",
-        "poison",
-        "psychic",
-        "radiant",
-        "slashing",
-        "thunder"
-      ]
+      "type": "string"
     },
     "__schema23": {
       "type": "string"

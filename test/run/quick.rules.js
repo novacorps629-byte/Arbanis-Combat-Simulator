@@ -194,7 +194,6 @@ test('what can\'t be understood is said, and never guessed', () => {
     'four level 21 wizards against a cat': /1 to 20/,
     'a purple wizard against a cat': /purple/,
     'a wizard with a banana against a cat': /banana/,
-    'a level 3 witch against a wolf': /no ready-made Witch/,
     'Halvard at level 5 against a wolf': /sheet of level 3/,
     'two trolls with clubs against a wizard': /stat block/,
     'four characters against two trolls on the moon': /The maps are/,
@@ -219,6 +218,28 @@ for (const classId of HERO_CLASSES) {
     assert.ok(isOver(state));
   });
 }
+
+test('a ready-made witch of each tradition brews as many bottles as she may, and fights to the end', () => {
+  const said = { seer: 'a level 9 Seer', 'cauldron-witch': 'a level 9 Cauldron Witch', 'malefic-witch': 'a level 9 malefic witch' };
+  for (const [subclass, words] of Object.entries(said)) {
+    const [[{ hero }]] = readRequest(`${words} against an ogre`, content).sides;
+    assert.deepEqual([hero.class, hero.subclass, hero.level], ['witch', subclass, 9]);
+    // Build kit rules, part 2: brews at each level, and one more for a Cauldron Witch.
+    for (const [level, count] of [[2, 2], [3, 3], [5, 4], [9, 5], [13, 6], [17, 7], [20, 7]]) {
+      const { build, carry } = makeHero({ class: 'witch', level, subclass }, catalog, coverage);
+      const brews = Object.entries(carry).filter(([id]) => catalog.magic_items[id]?.brew);
+      assert.equal(brews.reduce((sum, [, qty]) => sum + qty, 0), count + Number(subclass === 'cauldron-witch'), `${subclass} ${level}`);
+      const known = Object.values(build.choices).flat();
+      assert.ok(brews.every(([id]) => known.includes(id)), 'only recipes that she knows');
+    }
+    for (const level of [2, 13]) {
+      const plan = planOf(`a level ${level} ${subclass.replace('-', ' ')} and a level ${level} fighter against two ogres`);
+      assert.ok(isOver(playFight(plan.parts[0].setup, contentFor(content, plan), 3).state));
+    }
+  }
+  assert.equal(makeHero({ class: 'witch', level: 3 }, catalog, coverage).recipe.subclass, 'seer');
+  assert.equal(readRequest('a level 3 witch against a wolf', content).sides[0][0].hero.class, 'witch');
+});
 
 test('equipment follows SRD page 24: 500 GP from level 5, 5,000 from 11, and no magic items unless asked for', () => {
   const carry = (level, gear) => makeHero({ class: 'fighter', level, gear }, catalog, coverage).carry;

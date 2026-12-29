@@ -26,6 +26,7 @@ import {
   SKILL_ABILITY,
   type Skill,
   type SpellArea,
+  type SpellDef,
   skillName,
 } from "../models/content";
 import type { Message } from "../models/messages";
@@ -64,6 +65,26 @@ export interface CombatantSpellcasting {
   readonly attack_bonus: number;
   /** The spellcasting ability modifier (added by Cure Wounds and similar). */
   readonly modifier: number;
+  /** The spells that come from this feature, for a character (our addition). */
+  readonly spells?: readonly string[];
+}
+
+/**
+ * The spellcasting feature that a creature casts a spell with: the one that gives it the spell, else
+ * one whose list has it (a scroll), else any. Of several, the one with the highest save DC. So a
+ * subclass's spells use the class's ability, even when a feat's list has them too. Our addition.
+ */
+export function spellcastingFor<T extends Omit<CombatantSpellcasting, "ability">>(
+  lines: readonly T[],
+  spell: Pick<SpellDef, "id" | "lists">,
+): T | undefined {
+  const gives = lines.filter((x) => x.spells?.includes(spell.id));
+  const listed = lines.filter((x) => x.list !== null && spell.lists.includes(x.list));
+  const from = gives.length ? gives : listed.length ? listed : lines;
+  return from.reduce<T | undefined>(
+    (top, x) => (!top || x.save_dc > top.save_dc ? x : top),
+    undefined,
+  );
 }
 
 export interface Combatant {
@@ -1837,6 +1858,7 @@ export function makeAttack(
     amount: p.total,
     type: p.type,
     ...(ignores(p.type) ? { ignores_resistance: true } : {}),
+    ...(p.drains ? { drains: true as const } : {}),
   }));
   const outcome = takeDamage(
     { hp: target.hp, temp: target.temp_hp, max: target.max_hp },

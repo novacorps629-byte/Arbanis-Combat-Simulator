@@ -27,7 +27,7 @@ import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.j
 import { addFromAfar, addHighest } from './highest-options.js';
 import { BOIL_OVER } from './cauldron.js';
 import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js';
-import { addBatters, addLifts, addPlanted, landingsBeside, offerSpell } from './spell-options.js';
+import { addBatters, addLifts, addPlanted, averageOf, landingsBeside, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startLift, startMove } from './movement.js';
@@ -296,9 +296,13 @@ function prepare(state, side, byHand) {
       }
       if (!mechanics?.lasts) continue;
       const { build, state: now } = state.characters[character];
-      const slot = engine.computePlaySheet(build, now, catalog).play.spell_slots.find((x) => x.level >= level && x.spent < x.total);
-      if (!slot) continue;
-      const cast = (targets) => ({ type: 'cast', id, spell, targets, slot_level: slot.level });
+      const { spells, play, limited_uses: uses } = engine.computePlaySheet(build, now, catalog);
+      const slot = spells.some((x) => x.id === spell) && play.spell_slots.find((x) => x.level >= level && x.spent < x.total);
+      // Without a slot for it, a feature that casts it: Heroes' Feast with Withering.
+      const use = !slot && uses.find(({ key, casts }) => casts?.spells?.includes(spell) && play.uses.some((x) => x.key === key && x.spent < x.max));
+      if (!slot && !use) continue;
+      const pays = slot ? { slot_level: slot.level } : { free: use.key, slot_level: level };
+      const cast = (targets) => ({ type: 'cast', id, spell, targets, ...pays });
       // On the caster when it is for one creature, else on those with the fewest Hit Points.
       const wanted = (range === 'Touch' || range === 'Self') && !(mechanics.targets > 1) ? [id] : state.encounter.combatants
         .filter((c) => c.side === side && c.character !== null)
@@ -556,6 +560,9 @@ export function viewOf(state, id) {
   }
   return known.byId.get(id);
 }
+
+/** The spellcasting a creature casts a spell with: its DC, attack bonus and modifier, or nothing. */
+export const castingFor = (state, id, spell) => engine.spellcastingFor(viewOf(state, id).spellcasting, spell) ?? {};
 
 /** Before the fight: an action that rolls nothing. */
 function setUp(state, action) {
@@ -1433,17 +1440,21 @@ export function applyOption(state, option) {
   }
   carryOn(work);
   // Teleport, Plane Shift and the like: gone from this fight, as if they had left the map.
+  const whereFrom = (id) => {
+    const { position } = memberOf(state, id) ?? {};
+    return position ? squareName(position) : undefined;
+  };
   const departed = work.state.encounter.combatants.filter((x) => x.departed && !work.state.fled.some(({ id }) => id === x.id));
   if (work.state.over) {
     // Nobody of theirs is left, so the fight ended there and then.
     for (const { id, side } of departed) {
-      work.events.push({ type: 'left', who: id });
+      work.events.push({ type: 'left', who: id, from: whereFrom(id) });
       work.state.fled = [...work.state.fled, { id, side }];
     }
   } else if (departed.length) {
     const now = engine.currentCombatant(work.state.encounter)?.id;
     for (const { id } of departed) {
-      work.events.push({ type: 'left', who: id });
+      work.events.push({ type: 'left', who: id, from: whereFrom(id) });
       doNext(work, { kind: 'gone', id });
     }
     if (departed.some(({ id }) => id === now)) endTurn(work);
@@ -1618,13 +1629,14 @@ export function isOver(state) {
 /**
  * `damage` is what it has lost, `whole` the most it had lost without being Bloodied and
  * `bloodiedAt` what it had lost when it was. `dealt` is the damage it has done to this side,
- * `deals` how much of each type, `spells` whether it has been seen casting, and `shrugs` the damage types it takes less of.
+ * `deals` how much of each type, `spells` whether it has been seen casting, `shrugs` the damage types it takes less of and
+ * `stops` those that do nothing at all to it.
  * `regrows`, once it has been seen: what stops its wounds from closing, how many Hit Points come
  * back on each of its turns, whether they are stopped for its next one, and how many it has in
  * all, once it has dropped (P28). `saves` counts what it made of its saves with each ability: up by
  * one for each that it made, and down by one for each that it failed.
  */
-const UNKNOWN = { damage: 0, acAbove: null, acAtMost: null, whole: 0, bloodiedAt: null, dealt: 0, deals: {}, spells: false, shrugs: [], takes: [], saves: {} };
+const UNKNOWN = { damage: 0, acAbove: null, acAtMost: null, whole: 0, bloodiedAt: null, dealt: 0, deals: {}, spells: false, shrugs: [], stops: [], takes: [], saves: {} };
 
 /** What the attacks in these events teach each side about the creatures they were aimed at. */
 function learn(state, events, action) {
@@ -1667,6 +1679,8 @@ function learn(state, events, action) {
       const regrowth = hurt.monster !== null && monsterOf(state, hurt).traits.find((trait) => trait.regeneration)?.regeneration;
       const shows = regrowth && !regrowth.needs_life && ((lost < 0 && !event.cause) || (event.to === 0 && !isDead(state, hurt)));
       const shrugs = (event.parts ?? []).filter(({ amount, taken, type }) => taken < amount && !(wet && type === 'fire')).map(({ type }) => type);
+      // Of 1 damage, Resistance leaves nothing either.
+      const stops = (event.parts ?? []).filter(({ amount, taken, type }) => type && amount > 1 && taken === 0 && !(wet && type === 'fire')).map(({ type }) => type);
       // What did all of its damage once: then it has no Resistance to it (P28).
       const takes = (event.parts ?? []).filter(({ amount, taken, type }) => type && amount > 0 && taken >= amount).map(({ type }) => type);
       for (const side of foes(event.who)) {
@@ -1678,6 +1692,7 @@ function learn(state, events, action) {
             ...(bloodied ? { bloodiedAt: old.bloodiedAt ?? damage } : { whole: Math.max(old.whole, damage) }),
             ...(shows ? { regrows: { amount: regrowth.amount, stoppedBy: [...regrowth.stopped_by], max: event.to === 0 ? damage : old.regrows?.max ?? null } } : {}),
             ...(shrugs.length ? { shrugs: [...new Set([...old.shrugs, ...shrugs])] } : {}),
+            stops: [...new Set([...old.stops, ...stops])].filter((type) => !takes.includes(type)),
             ...(takes.length ? { takes: [...new Set([...old.takes, ...takes])] } : {}),
           };
         });
@@ -1712,7 +1727,7 @@ function loreOf(state, side, c, learnt = UNKNOWN) {
   if (!told && !encounter.marks.some(({ kind, on, by, label }) => kind === 'quarry' && on === c.id && label === "Hunter's Mark" && knows(by))) return {};
   const { defenses, condition_immunities: immune } = viewOf(state, c.id);
   const { resistances = [], immunities = [], vulnerabilities = [] } = defenses;
-  return { shrugs: [...new Set([...learnt.shrugs, ...resistances, ...immunities])], weakTo: [...vulnerabilities], immuneTo: [...immune] };
+  return { shrugs: [...new Set([...learnt.shrugs, ...resistances, ...immunities])], stops: [...new Set([...learnt.stops, ...immunities])], weakTo: [...vulnerabilities], immuneTo: [...immune] };
 }
 
 /**
@@ -1726,10 +1741,12 @@ function knownOf(state, side, c) {
     .map(({ id }) => ({ ...UNKNOWN, ...state.learnt[side][id] }));
   if (!alike.length) return own;
   const seen = alike.find(({ regrows }) => regrows)?.regrows;
+  const takes = [...new Set([own, ...alike].flatMap((x) => x.takes))];
   const saves = { ...own.saves };
   for (const other of alike) for (const [ability, count] of Object.entries(other.saves)) saves[ability] = (saves[ability] ?? 0) + count;
   return {
-    ...own, saves, shrugs: [...new Set([own, ...alike].flatMap(({ shrugs }) => shrugs))], takes: [...new Set([own, ...alike].flatMap(({ takes }) => takes))],
+    ...own, saves, shrugs: [...new Set([own, ...alike].flatMap(({ shrugs }) => shrugs))],
+    stops: [...new Set([own, ...alike].flatMap(({ stops }) => stops))].filter((type) => !takes.includes(type)), takes,
     ...(own.regrows || !seen ? {} : { regrows: { ...seen, max: null } }),
   };
 }
@@ -1863,6 +1880,8 @@ export function observe(state, side) {
       side: encounter.combatants.find((c) => c.id === z.by)?.side ?? null,
       harms: z.damage.length > 0 || Boolean(z.save),
       spares: [...z.unaffected],
+      // Of a spell of its own, a side knows how much it hurts: about three quarters, with a save for half.
+      ...(memberOf(state, z.by)?.side === side && z.damage.length ? { hurts: z.damage.map(({ dice, bonus, type }) => ({ type, amount: ((dice ? averageOf(dice) : 0) + bonus) * (z.save?.on_success === 'half' ? 0.75 : z.save ? 0.5 : 1) })) } : {}),
       squares: [...(engine.zoneArea(encounter, context(state), z) ?? [])],
     })),
     fled: state.fled.map(({ id }) => id),

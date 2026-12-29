@@ -103,6 +103,8 @@ export interface AttackLine {
   readonly ability: Ability | null;
   /** A weapon attack (not an Unarmed Strike). */
   readonly weapon: boolean;
+  /** An Unarmed Strike under a name of its own (the half-lamp's Bite; our addition). */
+  readonly unarmed?: true;
   readonly properties: readonly string[];
   /** Extra damage you can add on a hit (automatic riders are already in `damage_parts`). */
   readonly riders: readonly AttackRider[];
@@ -600,6 +602,11 @@ export interface SpellcastingLine {
   readonly attack_bonus: number | null;
   /** How the class's levels count toward spell slots (`full`, `half`, `pact`), if at all. */
   readonly progression: "full" | "half" | "third" | "pact" | "own" | null;
+  /**
+   * The spells this feature gives, itself or through its class: those chosen for it, a subclass's
+   * always prepared ones and those a limited use casts (Withering). Our addition.
+   */
+  readonly spells: readonly string[];
 }
 
 export interface SpellLine {
@@ -973,6 +980,7 @@ export function computeSheet(
   }
   const pactWeapon = allRules.includes("pact_of_the_blade") ? (play?.pact_weapon ?? null) : null;
   const attacks: AttackLine[] = [unarmedStrike(attackContext)];
+  if (allRules.includes("half_lamp_bite")) attacks.push(biteLine(attackContext));
   if (form) {
     // Its own Unarmed Strike goes by the form's Strength.
     attacks.unshift(...formAttacks.filter((a) => a.name !== "Unarmed Strike"));
@@ -1844,6 +1852,7 @@ function spellcastingSummary(
   spellbook: string[];
 } {
   const spellcasting: SpellcastingLine[] = [];
+  const given = spellsGiven(res);
   let casterLevel = 0;
   let pact: DerivedSheet["pact_magic"] = null;
   let own: { level: number; slots: readonly number[] } | null = null;
@@ -1858,6 +1867,7 @@ function spellcastingSummary(
       save_dc: ability ? 8 + pb + mod[ability] + spellSaveBonus : null,
       attack_bonus: ability ? pb + mod[ability] + spellAttackBonus : null,
       progression: sc.progression,
+      spells: [...(given.get(src) ?? [])],
     });
     const classLevel = src.class_id ? (classLevels.get(src.class_id) ?? 0) : 0;
     if (sc.progression === "full") casterLevel += classLevel;
@@ -1879,6 +1889,37 @@ function spellcastingSummary(
     casterLevel > 0 ? [...(catalog.creation.spell_slots[Math.min(casterLevel, 20) - 1] ?? [])] : [];
 
   return { spellcasting, slots, pact, ...spellLines(res, catalog) };
+}
+
+/**
+ * The spells that come from each spellcasting feature. A source without spellcasting of its own gives
+ * them through what it is a part of (a lineage through its species), else through its class (a
+ * subclass). Our addition.
+ */
+function spellsGiven(res: Resolution): Map<ActiveSource, Set<string>> {
+  const casting = res.sources.filter((src) => src.grants.spellcasting);
+  const given = new Map(casting.map((src) => [src, new Set<string>()]));
+  const add = (src: ActiveSource, ids: readonly string[]) => {
+    const through =
+      casting.find((x) => x === src) ??
+      casting.find(
+        (x) => src.key.startsWith(x.key) && "#+@".includes(src.key.charAt(x.key.length)),
+      ) ??
+      casting.find((x) => src.class_id !== null && x.class_id === src.class_id);
+    if (through) for (const id of ids) given.get(through)?.add(id);
+  };
+  for (const src of res.sources) {
+    add(src, src.grants.cantrips);
+    add(src, src.grants.spells);
+    for (const { casts } of src.grants.resources) {
+      add(src, casts?.spells ?? []);
+      add(src, casts?.costs?.flatMap(({ spells }) => spells) ?? []);
+    }
+  }
+  for (const choice of res.choices) {
+    if (choice.definition.kind === "spell") add(choice.source, res.contributed(choice));
+  }
+  return given;
 }
 
 /** The spells a character knows or has prepared, and those in its spellbook. */
@@ -1971,6 +2012,34 @@ function unarmedStrike(ctx: AttackContext): AttackLine {
     "Martial Arts",
     "Bonus Action: one extra Unarmed Strike",
   ]);
+}
+
+/** Whether an attack is an Unarmed Strike, whatever it is called (our addition). */
+export const isUnarmed = (line: Pick<AttackLine, "name" | "unarmed"> | undefined): boolean =>
+  line?.name === "Unarmed Strike" || line?.unarmed === true;
+
+/**
+ * The half-lamp's Bite (Arbanis, Chapter 5; our addition): an Unarmed Strike with "Strength or
+ * Dexterity for the attack and damage rolls", and 1d4 plus that modifier "in place of the strike's
+ * normal damage", so also in place of a Monk's Martial Arts die.
+ */
+function biteLine(ctx: AttackContext): AttackLine {
+  const strMod = abilityModifier(ctx.scores.str);
+  const dexMod = abilityModifier(ctx.scores.dex);
+  const ability = dexMod > strMod ? "dex" : "str";
+  const bonus = Math.max(strMod, dexMod);
+  const parts = [{ dice: "1d4", bonus, type: "piercing" }];
+  return {
+    ...unarmedStrike(ctx),
+    name: "Bite",
+    unarmed: true,
+    ability,
+    attack_bonus: bonus + ctx.pb,
+    damage: formatDamage(parts),
+    damage_type: "piercing",
+    damage_parts: parts,
+    notes: ["an Unarmed Strike"],
+  };
 }
 
 function attackLine(

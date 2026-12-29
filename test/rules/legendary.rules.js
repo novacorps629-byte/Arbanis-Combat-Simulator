@@ -306,6 +306,12 @@ test('Deathly Teleport hurts everyone near the place that the lich has left, wit
   });
 });
 
+test('a Blinded creature sees no space to teleport to', () => {
+  const { state } = ending(scene('lich', 'H5', 'J5', (copy, get) => { get('lich').conditions.push('blinded'); }));
+  assert.deepEqual(waysOf(state, 'Deathly Teleport'), []);
+  assert.ok(legalOptions(state).some(({ line }) => line), 'its other Legendary Actions are still there');
+});
+
 test('Disrupt Life spares the Undead', (t) => {
   each(t, FILE, ({ id, ability: { name } }) => {
     const { state } = ending(fight([`${id} F5`], ['weak H5', 'undead H6']));

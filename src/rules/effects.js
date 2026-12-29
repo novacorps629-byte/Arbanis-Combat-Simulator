@@ -6,7 +6,7 @@ import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { spaceSquares } from '../core/grid.js';
 import { lightAt } from '../core/sight.js';
-import { around, blockOf, context, goesWith, isDown, memberOf, monsterOf, plain, viewOf } from './fight.js';
+import { around, blockOf, castingFor, context, goesWith, isDown, memberOf, monsterOf, plain, viewOf } from './fight.js';
 import { holdsWeapon, readyHands } from './hands.js';
 import { holyEffect, holyPart, isWorthAUse } from './holy.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
@@ -148,7 +148,18 @@ function martialChoices(state, me, action) {
     ...(choose ? { choose: { ...choose, ...(choose.cunning ? { cunning: choose.cunning.filter((id) => id !== 'poison' || kit) } : {}), dc: 8 + bonus + (choose.technique ? modifiers.wis : modifiers.dex) } } : {}),
     used: me.riders_used,
     ...assassinPart(state, me),
+    ...borrowedPart(state, me, action),
   };
+}
+
+/** Borrowed Life (half-lamp.json), as long as it can still be used this turn: what a Bite can draw. */
+function borrowedPart(state, me, { attack }) {
+  const { rules, attacks } = viewOf(state, me.id);
+  if (!rules.includes('borrowed_life') || !attacks.some(({ name, unarmed }) => unarmed && name === attack)) return {};
+  const { classes, play } = sheetOf(state, me.character);
+  const use = play.uses.find(({ key }) => key.endsWith(`:${engine.BORROWED}`));
+  if (!use || use.spent >= use.max || me.features_used.includes(engine.BORROWED)) return {};
+  return { drains: 3.5 * engine.borrowedDice(classes.reduce((sum, { level }) => sum + level, 0)) };
 }
 
 /**
@@ -226,15 +237,15 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, 
   const m = spell?.mechanics;
   if (!m) return null;
   const view = viewOf(state, me.id);
-  const source = me.monster === null ? sheetOf(state, me.character).spells.find((line) => line.id === id)?.source : via;
-  const casting = from?.casting ?? view.spellcasting.find((line) => line.source === source) ?? view.spellcasting[0] ?? {};
+  const casting = from?.casting ?? view.spellcasting.find((line) => line.source === via) ?? castingFor(state, me.id, spell);
   const level = from?.level ?? slot ?? spell.level;
   const above = Math.max(0, level - spell.level);
   // What needs a place, or a spell to end, comes with its options (spell-options.js).
   if (m.wall || m.teleports || m.dispels || m.revives || m.shapes || isHighest(m) || m.forms || m.weapon_attack || m.zone?.image || m.zone?.ram) return null;
   // A smite is cast "immediately after hitting a target with a Melee weapon", so only for that hit.
   const hit = m.after_hit ? me.last_hit : null;
-  if (m.after_hit && !hit?.melee) return null;
+  // Whoever was called is gone at once when that hit takes it to 0 Hit Points.
+  if (m.after_hit && !(hit?.melee && memberOf(state, hit.target))) return null;
   // Nor what needs a place that holy.js finds.
   const holy = holyEffect(state, me, spell, { free, above, casting });
   if (!holy) return null;
@@ -1159,6 +1170,7 @@ export function ownPart(state, id) {
     wronged: [...new Set([...(c.wronged?.now ?? []), ...(c.wronged?.before ?? [])])],
     ...traitPart(state, c),
     immunities: [...view.defenses.immunities],
+    resistances: [...view.defenses.resistances],
     summoned: Boolean(c.summon),
     // The witch whose curses it hunts, as Crann does with Ill-Wishing.
     huntsFor: view.attacks.some((line) => line.hunts_cursed) ? c.summon?.by ?? null : null,
@@ -1173,7 +1185,7 @@ export function ownPart(state, id) {
     strikes: c.summon?.cannot_attack ? [] : view.attacks.filter((line) => !line.granted_only).map((line) => {
       const { dice, flat, types } = damageOf(line.damage_parts);
       return {
-        name: line.name, weapon: Boolean(line.weapon), melee: line.kind === 'melee', bonus: line.attack_bonus, damage: dice + flat, types,
+        name: line.name, weapon: Boolean(line.weapon), ...(engine.isUnarmed(line) ? { unarmed: true } : {}), melee: line.kind === 'melee', bonus: line.attack_bonus, damage: dice + flat, types,
         reach: line.reach ?? 0, range: line.range?.normal ?? 0, ability: line.ability ?? null,
         ...(line.pact_weapon ? { pact: true } : {}),
       };

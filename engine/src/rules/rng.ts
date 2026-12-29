@@ -115,7 +115,11 @@ export type RollNote =
       readonly by: string;
       readonly dice: readonly [];
       readonly why: string;
+      /** Only until the `because_over` that goes with it (our addition). */
+      readonly scoped?: boolean;
     }
+  /** Not a roll: what the last scoped `because` said is over (our addition). */
+  | { readonly kind: "because_over"; readonly by: string; readonly dice: readonly [] }
   /** Not a roll: the turn of `by` starts; what was noted before it belongs to the last turn. */
   | { readonly kind: "turn"; readonly by: string; readonly dice: readonly [] }
   | {
@@ -186,6 +190,8 @@ export type RollNote =
       readonly dice: readonly [];
       readonly from: { readonly x: number; readonly y: number };
       readonly to: { readonly x: number; readonly y: number };
+      /** What did it, when that isn't the action itself (Straw Double). */
+      readonly why?: string;
     }
   /** Not a roll: something that a magic item of `by` does by itself ("is destroyed"; P46). */
   | {
@@ -265,6 +271,7 @@ export type RollNote =
         | "splits"
         | "head_dies"
         | "heads_grow"
+        | "wound"
         | "loses_limb"
         | "turns"
         | "suffocates"
@@ -331,4 +338,15 @@ export function scriptedRng(values: Iterable<number>): Rng {
 /** An `Rng` that always returns `value`. */
 export function fixedRng(value: number): Rng {
   return { int: () => value };
+}
+
+/**
+ * Runs something that happens because of `why`, such as an area or a charm in the middle of a spell.
+ * What comes after it is the action's own again. Our addition.
+ */
+export function becauseOf<T>(rng: Rng, by: string, why: string, run: () => T): T {
+  rng.note?.({ kind: "because", by, dice: [], why, scoped: true });
+  const result = run();
+  rng.note?.({ kind: "because_over", by, dice: [] });
+  return result;
 }

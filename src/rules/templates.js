@@ -119,6 +119,11 @@ function stepUp(beast) {
   const old = beast.proficiency_bonus;
   const by = proficiencyOf(cr) - old;
   const out = { ...structuredClone(beast), cr, xp, proficiency_bonus: old + by };
+  // What it counts as goes up with it (Mirror-Jaguar).
+  if (beast.counts_as) {
+    const [more, points] = RATINGS[RATINGS.findIndex(([x]) => x === beast.counts_as.cr) + 1];
+    out.counts_as = { ...beast.counts_as, cr: more, xp: points };
+  }
   if (!by) return out;
   for (const list of ['traits', 'actions', 'bonus_actions', 'reactions', 'legendary_actions']) out[list] = raised(out[list] ?? [], by);
   for (const [ability, save] of Object.entries(beast.saving_throws)) if (save !== modifier(beast.abilities[ability])) out.saving_throws[ability] = save + by;

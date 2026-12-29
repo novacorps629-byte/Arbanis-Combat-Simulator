@@ -940,7 +940,7 @@ The tests are in `test/rules/stress-corrections.rules.js`, outside the engine.
 What the first ten creatures from the sheets Allen approved (D178) do that no SRD monster does. Their stat blocks are in `content/arbanis/monsters`, outside the engine.
 
 - **Traits:** `save_against` (Advantage on saves against some conditions, with an ally near or in sight of the banner), `breaks` (a save once half the band is down, or it flees), `easily_stopped`, and `avenges` for `attack_advantage`.
-- **Reactions:** `ally_miss` (Rally the Corps), `ally_hit` (Into the Wind), `element` (Absorb Elements) and `miss` (Take Them!).
+- **Reactions:** `ally_miss` (Rally the Corps), `ally_hit` (Into the Wind) and `miss` (Take Them!).
 - **`bind`** as a deed (Manacles), `or` for a second way out of what holds someone, and `or` for a second ability on a save (Seize).
 - **`slips_away`** on a hit (Ricochet).
 - **The setting `banner`**, for a company that sees its banner.
@@ -950,7 +950,6 @@ What the first ten creatures from the sheets Allen approved (D178) do that no SR
   - The banner can't be taken or burned.
   - Half the band is counted by creatures of the same stat block on one side. Whoever fails the save flees for the rest of the fight.
   - Into the Wind and Rally the Corps answer attack rolls. Into the Wind doesn't answer those of spells.
-  - Absorb Elements can't be stopped with Counterspell, and what it adds is always 1d6.
   - Battle Surge is a Bonus Action that adds two attacks to the Multiattack.
   - A spinwheel doesn't bounce off walls. After a hit, the rest of its movement provokes nothing.
   - Doubled jumps (Stoop) and calling a weapon back (Bonded Weapon) do nothing. A Longsword is never swung two-handed, because the knight and the captain carry a Shield.
@@ -958,7 +957,7 @@ What the first ten creatures from the sheets Allen approved (D178) do that no SR
   - Both dice are told when a hit is rerolled after a miss was (Rally the Corps, then a Hagstone). Rally the Corps is also offered when a Shield, a Parry or a Hagstone turns the hit into a miss.
   - Whoever takes a hit for someone else is asked after the target's own Shield or Parry, not before.
   - Advantage against conditions also counts against a Grapple, a Shove, the Topple mastery, the Open Hand Technique and Cunning Strike.
-  - Absorb Elements on its own turn keeps the extra damage for the next turn, and 1 damage is enough for it. Battle Surge adds its attacks to a Multiattack that has begun. Take Them! isn't called at someone too big to seize. A Blinded trooper doesn't see the banner.
+  - Battle Surge adds its attacks to a Multiattack that has begun. Take Them! isn't called at someone too big to seize. A Blinded trooper doesn't see the banner.
 
 - `src/content/catalog.ts`, `src/models/content.ts`, `src/models/encounter.ts`: the new values.
 - `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/rng.ts`, `src/services/encounter.ts`, `src/services/monster-effects.ts`, `src/services/options.ts`: the rules.
@@ -1002,7 +1001,7 @@ The tests are in `test/rules/arbanis-creatures.rules.js` and `test/rules/templat
 What the 19 people of the third batch (D178) and the six that Allen approved on 26 December 2026 do that nothing before them did. Their stat blocks are in `content/arbanis/monsters`.
 
 - **Traits:** `saves_from`, `sleepless`, `more_reactions`, `foresees` (dice rolled before the fight), `attuned`, `last_stand`, `fog_sight`, `save_aura`, `weak_spot`, `lucky`, `focused` and `together` (Fight as One).
-- **Deeds:** `mend` (with a pool for the day), `hallow`, `drink` and `refresh`. `command` can tell only some monsters, more than one of them, or let them move only part of their Speed.
+- **Deeds:** `mend` (with a pool for the day), `hallow`, `drink` and `refresh`. `command` can tell only some monsters, more than one of them, or let them move only part of their Speed. One that is only `called` needs no Reaction, so it still comes when that is spent.
 - **Reactions:** `ally_hit`, `guards` (also as a Shield that lasts), `passes_hit`, `ally_drops`, `wound`, `wounds`, `enters`, `bloodied` and `ally_fails`.
 - **On a hit or a failed save:** `feeds`, `once_a_turn`, `spends_reaction`, `lacks`, `next_hit`, `no_spells`, and the condition flag `no_harm`.
 - **Casting:** `spoken` words are no magic, `when_bloodied`, `pool` for uses that several abilities share, and `at_home`.
@@ -1112,6 +1111,17 @@ A condition that takes a creature's voice, such as Stolen Voice, stopped its spe
 
 The tests are in `test/ai/voiceless.rules.js`.
 
+## What the witch ability test found (27 December 2026)
+
+- A spell uses the ability of what gives it. Each spellcasting line now lists the spells it gives (`spells`, from `spellsGiven` in `src/rules/sheet.ts`), and `spellcastingFor` in `src/rules/combatant.ts` picks the line: one that gives the spell, else one whose list has it, else any. Before, the spells of a witch's tradition and of Withering used the ability of a Magic Initiate whose list had them. `src/index.ts` exports it, so the list of public names in `tests/__snapshots__/api.test.ts.snap` has it too.
+- Whether a creature is Dazed, Slowed or without a Bonus Action is read before an action is resolved, not after it (`limits` in `src/services/encounter.ts`). An action that ends Slow is still one action too many (page 163).
+- A note `because` can be for one part of an action only (`scoped`, ended by `because_over`), with `becauseOf` in `src/rules/rng.ts`. Charms use it, so that the rest of an enemy's spell keeps its own name in the log. The saves and the damage of an area use it as well, so that they name the area. `teleports` can say `why`.
+- An effect can be `apart`: when one of the conditions that came together is cured, the others stay as long as they would have (`leaveRest` in `src/services/encounter.ts`, `src/services/monster-effects.ts`, `src/models/content.ts`, `src/models/encounter.ts`).
+- Rekindling works "even if the damage would reduce either of them to 0 hit points" (Allen, 27 December 2026): `lastEmber` in `src/services/witchcraft.ts` asks before that damage.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules/witch-test-corrections.rules.js`.
+
 ## Legendary Resistance says what the save is for (P34, 27 December 2026)
 
 The question whether to use Legendary Resistance now carries `about`: what the save is for (empty for a spell's own save, or one a blow brings with it), the uses left, `against`, the conditions a failed save would bring, and `deals`, the damage it would do to this creature on average, after its Immunity and Resistance, when that is known. The simulator's tactics weigh that. What happens is the same.
@@ -1122,3 +1132,52 @@ The question whether to use Legendary Resistance now carries `about`: what the s
 - `src/models/encounter.ts`: `against` and `deals` in `PendingSchema`.
 
 The tests are in `test/ai/monster-tactics.rules.js`.
+
+## What the review of the witch corrections found (27 December 2026)
+
+- `seesPlace` in `src/services/encounter.ts` says whether a creature sees a space, to teleport into it say. Blinded, it sees only what its Blindsight reaches (page 177). Every teleport asks it now, and Passwall. Straw Double let a Blinded witch teleport, and a Blinded creature with Blindsight couldn't teleport at all. A familiar that is called back still appears without being able to see. `src/index.ts` exports it, so the list of public names in `tests/__snapshots__/api.test.ts.snap` has it too.
+- Rekindling at 0 Hit Points is asked about once it is known what gets through (`lastEmber`): after wards, Resistance and what ignores it. Before, it went by the damage before Arcane Ward, Bastion of Law and a Shield Guardian, and missed Overcome Defenses (page 88). `toTake`, which Corn Dolly and Straw Double go by, knows Overcome Defenses now (`overcoming`).
+- `spellsGiven` in `src/rules/sheet.ts` also has the spells that a resource casts for different costs (Weird Words), and gives those of a lineage to the species.
+
+The tests are in `test/rules/p100-corrections.rules.js`.
+
+## A second charm on the same attack (27 December 2026)
+
+A Hagstone, like every reaction to a roll, is paid for once the action is over. Until then a witch could be offered another charm with the charge or the use of Marked Fate that the Hagstone had already used up, and saying yes stopped the fight.
+
+- `holders` in `src/services/witchcraft.ts` takes off what is still to be paid (`unpaid`, from `reacted` in `src/services/encounter.ts`, up to `paidFor`).
+- `hasReaction` in `src/services/encounter.ts` no longer counts an answer that took no Reaction. So after a Hagstone with Marked Fate she can still use a charm with her Reaction.
+
+The test is in `test/rules/witch-charms.rules.js`.
+
+## Dispel Magic can't end Weird Words (28 December 2026)
+
+Allen's ruling: Weird Words are ki, not magic, so Dispel Magic can't end what lasts of them. This holds for the monk's (`casts.ki`) and for those of the two Weird Sisters (`casts.spoken`).
+
+- `ki` on an effect or a mark says that Weird Words made it. `castBy` in `src/services/encounter.ts` sets it, and `dispel` passes over it. The `level` stays, so everything else that asks for it is as before.
+- `src/models/encounter.ts`: `ki` in both schemas. `schemas/` is regenerated.
+
+The tests are in `test/rules/weird-sisterhood.rules.js` and `test/rules/arbanis-people.rules.js`, outside the engine.
+
+## The half-lamp's Bite (28 December 2026)
+
+The half-lamp, a dhampir, is a species of Allen's Chapter 5 (`content/arbanis/species/half-lamp.json`, outside the engine). Four rules of its own are in the engine:
+
+- `half_lamp_bite`: `biteLine` in `src/rules/sheet.ts` adds the attack "Bite", an Unarmed Strike with 1d4 plus the better of Strength and Dexterity. It has `unarmed`, and `isUnarmed` is what everything about Unarmed Strikes asks now, instead of the name: Flurry of Blows, Stunning Strike, Empowered Strikes, Elemental Attunement, Hand of Harm, Radiant Strikes and Crusader's Mantle. A spell that changes the strike's own damage (Alter Self) doesn't change the Bite.
+- `borrowed_life`: `borrowed` in `src/services/subclasses.ts` asks once a hit is known, and adds the Necrotic damage to the attack. `drains` on that part of the damage (`src/rules/damage.ts`) gives its dealer as many Hit Points as got through, once the damage is taken.
+- `never_suffocates` (Half-Dead): `neverSuffocates` in `src/services/monster-effects.ts`. What would suffocate it (Engulf, Whelm, Smother) still holds and hurts it.
+- `tracker_of_the_dead`: the Search action in `src/services/encounter.ts` has Advantage when an Undead is hiding. Others who hide at the same time are found by the first d20 alone, as they would be without it. Passive Perception is as before, because it only finds hidden objects.
+- `src/index.ts` exports `isUnarmed`, `BORROWED` and `borrowedDice`, so the list of public names in `tests/__snapshots__/api.test.ts.snap` has them too.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules/half-lamp.rules.js` and `test/ai/half-lamp.rules.js`.
+
+## Five creatures as Chapter 10 has them now (28 December 2026)
+
+- **Easily Tempted (`tempted`).** `tempt` in `src/services/encounter.ts` comes at the start of the turn of a creature that is in a magic item (Nestle). With an item of a higher rarity (`RARITIES`) within 5 feet that works, on anyone, it saves or comes out. `shunned` keeps it out of every item while a Cat is that close: the stat block, a familiar's, or a character in that form.
+- **Gray Wound (`wounds` on an effect).** It has a save of its own, beside any other of the same hit. A failure sets `open_wound` in the character's state (`set_open_wound`), and Short and Long Rests then give no Hit Points back. Only characters get it, because only they rest, and only one at a time.
+- **`counts_as`** on a stat block is what it counts as when a fight is judged. It changes no rule.
+- The Reaction `element` (Absorb Elements) is gone, because no creature has it any more.
+- `src/rules/rng.ts`: the change `wound`, for the log. `schemas/` is regenerated.
+
+The tests are in `test/rules/arbanis-creatures.rules.js` and `test/run/dm-character.rules.js`, outside the engine.

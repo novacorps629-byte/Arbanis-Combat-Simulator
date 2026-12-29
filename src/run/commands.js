@@ -31,7 +31,7 @@ const COMMANDS = {
   ask: { usage: 'sim ask latest --count hagstone --where changed-result', words: [0, 1], options: { about: text, count: text, where: many, who: text, part: text }, act: ask },
   compare: { usage: 'sim compare <result> <result>', words: [2, 2], options: {}, act: compare },
   'import-monster': { usage: 'sim import-monster creature.txt [--save] [--name "New Name"] [--id new-name] [--replace]', words: [1, 1], options: { save: flag, replace: flag, name: text, id: text }, act: importMonster },
-  dm: { usage: 'sim dm status --game <folder>', words: [1, 13], options: DM_OPTIONS, act: dungeonMaster },
+  dm: { usage: 'sim dm status --game <folder>', words: [1, 41], options: DM_OPTIONS, act: dungeonMaster },
 };
 export const isCommand = (name) => Object.hasOwn(COMMANDS, name);
 
@@ -86,7 +86,7 @@ async function list([what = 'setups'], _, { root, contentRoot }) {
     setups: () => table([...[...setups.values()].map(named), ...[...days.values()].map((day) => ({ ...named(day), about: 'a day', isDay: true }))], 'saved fight', 'saved fights and days'),
     creatures: () => table([
       ...[...characters].map(([id, { name }]) => ({ id, name, about: 'character' })),
-      ...Object.values(catalog.monsters).map((c) => ({ ...named(c), about: `CR ${{ 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' }[c.cr] ?? c.cr}` })),
+      ...Object.values(catalog.monsters).map((c) => ({ ...named(c), about: `CR ${{ 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' }[c.cr] ?? c.cr}${c.counts_as ? `, counts as CR ${c.counts_as.cr}` : ''}` })),
     ], 'creature'),
     spells: () => table(Object.values(catalog.spells).filter((s) => !s.item_power && !s.item_version).map((s) => ({ ...named(s), about: s.level ? `level ${s.level}` : 'cantrip' })), 'spell'),
     profiles: () => table([...profiles.values()].map(named), 'tactics profile'),

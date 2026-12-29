@@ -7,7 +7,7 @@ import { placeArea } from '../core/area.js';
 import { key, parseSquare, spaceForSize, spaceSquares, squareName, standBlocked } from '../core/grid.js';
 import { effectOf } from './effects.js';
 import { BOIL_OVER, BOILS_WITHIN, seesPlace } from './cauldron.js';
-import { around, context, introduce, isDead, memberOf, viewOf } from './fight.js';
+import { around, castingFor, context, introduce, isDead, memberOf, viewOf } from './fight.js';
 import { addTask, doNext } from './moments.js';
 import { feetBetween, spaceOf } from './movement.js';
 
@@ -125,8 +125,8 @@ const UNBOUND = { 'summon-aberration': 'create_thrall', 'summon-fey': 'fey_reinf
 function summons(state, me, { spell, slot, range, phantasm }, offer) {
   const { mechanics } = spell;
   const [enemy] = nearestFirst(state, me, enemiesOf(state, me));
-  const { rules, spellcasting } = viewOf(state, me.id);
-  const { attack_bonus: bonus = 0, modifier = 0 } = spellcasting[0] ?? {};
+  const { rules } = viewOf(state, me.id);
+  const { attack_bonus: bonus = 0, modifier = 0 } = castingFor(state, me.id, spell);
   // Beside the nearest enemy, or else beside its caster.
   const placed = (form) => {
     const size = broughtBy(state, spell, { forms: [form.id] });
@@ -309,12 +309,13 @@ function imbues(state, me, { spell }, offer) {
   const { catalog } = around(state);
   const { weapons, dice } = spell.mechanics.imbues;
   if (me.character === null) return;
-  const { attacks, level, modifiers, spellcasting: [casting] } = viewOf(state, me.id);
+  const { attacks, level, modifiers } = viewOf(state, me.id);
+  const casting = castingFor(state, me.id, spell);
   const names = new Set(state.characters[me.character].state.inventory.map(({ item, base }) =>
     weapons.includes(base ?? item) && (catalog.magic_items[item] ?? catalog.weapons[item])?.name));
   const [n, sides] = dice[[5, 11, 17].filter((at) => level >= at).length].split('d').map(Number);
   for (const line of attacks.filter(({ name, kind }) => names.has(name) && kind === 'melee')) {
-    const better = Math.max(0, (casting?.modifier ?? 0) - modifiers[line.ability]);
+    const better = Math.max(0, (casting.modifier ?? 0) - modifiers[line.ability]);
     const strike = { bonus: line.attack_bonus + better, damage: (n * (sides + 1)) / 2 + (line.damage_parts[0]?.bonus ?? 0) + better };
     offer(undefined, { targets: [me.id], weapon: line.name }, { way: line.name, does: { roll: 'none', damage: nothing, range: 0, strike } });
   }

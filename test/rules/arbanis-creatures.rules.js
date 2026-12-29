@@ -8,7 +8,9 @@ import { decide } from '../../src/ai/decide.js';
 import { applyOption, isOver, legalOptions, viewOf } from '../../src/rules/fight.js';
 import { speedsOf } from '../../src/rules/movement.js';
 import { canSee, isHiddenFrom } from '../../src/rules/senses.js';
-import { afterFight } from '../../src/rules/rest.js';
+import * as engine from '../../engine/dist/index.js';
+import { readableLog, readableRest } from '../../src/log/readable.js';
+import { afterFight, shortRest } from '../../src/rules/rest.js';
 import { unfinishedIn } from '../../src/run/unfinished.js';
 import {
   attackWith, away, change, conditionsOf, dice, feetApart, fight, find, from, hitting, hold, hurtBy, roll, standing, taking, turnOf, untilTurnOf, uses, yes,
@@ -197,17 +199,23 @@ test('Battle Surge: two more Longsword attacks this turn, once a day', () => {
   assert.equal(uses(standing(state, 'ravenguard-knight', (_, get) => { get('ravenguard-knight').used.bonus_action = false; }), 'Battle Surge (1/Day)').length, 0);
 });
 
-test('Absorb Elements: half the damage, and more of it on its first melee hit of its next turn', () => {
+test('Shield: three times a day, and nothing else in the way of a hit', () => {
   const start = turnOf(fight(['ravenguard-knight A1'], ['weak B1']), 'weak');
-  const burn = (type, answer) => taking(dice(start, [20, 19]), attackWith('weak', type, 'ravenguard-knight'), answer);
-  const { state, events } = burn('fire', only('Absorb Elements'));
-  assert.equal(hurtBy(events, 'ravenguard-knight'), 5);
-  assert.equal(hurtBy(burn('fire').events, 'ravenguard-knight'), 10);
-  assert.equal(hurtBy(burn('slashing', only('Absorb Elements')).events, 'ravenguard-knight'), 10, 'not a blade');
-  const types = (done) => roll(done.events, 'damage', 'ravenguard-knight').parts.map(({ type }) => type);
-  const first = hitting(untilTurnOf(state, 'ravenguard-knight').state, 'ravenguard-knight', 'Longsword');
-  assert.ok(types(first).includes('fire'));
-  assert.ok(!types(hitting(first.state, 'ravenguard-knight', 'Longsword')).includes('fire'), 'only the first');
+  // 15 on the die is a hit on AC 20 that Shield turns into a miss, or there is nothing to ask.
+  const asked = [];
+  const strike = (state, type = 'slashing') => taking(dice(state, [20, 15]), attackWith('weak', type, 'ravenguard-knight'), (answers) => {
+    asked.push(...answers.map(({ label }) => label));
+    return answers.find(({ label }) => /Shield/.test(label));
+  }).state;
+  let state = start;
+  const spent = [];
+  for (let i = 0; i < 4; i++) {
+    state = strike(turnOf(state, 'weak', (_, get) => { get('ravenguard-knight').used.reaction = false; get('weak').used.action = false; }));
+    spent.push(find(state, 'ravenguard-knight').used.reaction);
+  }
+  assert.deepEqual(spent, [true, true, true, false]);
+  strike(start, 'fire');
+  assert.ok(!asked.some((label) => /Absorb/.test(label)));
 });
 
 test('Rally the Corps: an ally within 30 feet rolls a miss again', () => {
@@ -567,6 +575,18 @@ test('Call the Stalkers: one of them moves its Speed toward her, and keeps its R
   assert.ok(!find(state, 'deep-stalker').used.reaction);
   assert.equal(calls(after(brood('L5', ['deep-chewer T1'])), 'Call the Stalkers').length, 0, 'there is no stalker');
 });
+test('Call the Stalkers: one that has used its Reaction can still come, but not one that is Incapacitated or banished', () => {
+  const way = (set) => {
+    const asked = after(brood('L5', ['deep-stalker S1'], set));
+    return { asked, call: calls(asked, 'Call the Stalkers')[0] };
+  };
+  const { asked, call } = way((_, get) => { get('deep-stalker').used = { ...get('deep-stalker').used, reaction: true }; });
+  assert.ok(call);
+  const { state } = taking(asked, call);
+  assert.ok(feetApart(state, 'deep-mother', 'deep-stalker') < feetApart(asked, 'deep-mother', 'deep-stalker'));
+  assert.equal(way((_, get) => { get('deep-stalker').conditions = ['incapacitated']; }).call, undefined);
+  assert.equal(way((_, get) => { Object.assign(get('deep-stalker'), { away: { ...get('deep-stalker').position, altitude: 0, spell: 'Banishment', by: 'weak' }, position: null }); }).call, undefined);
+});
 test("the Mimic of the SRD bites the same way: 7 (1d8 + 3) Piercing, or 12 (2d8 + 3) against whom it holds (page 308)", () => {
   const free = standing(fight(['mimic A1'], ['weak B1'], { changes: { 'mimic.form': 'own_form' } }), 'mimic');
   const held = change(free, (copy) => hold(copy, 'mimic', 'weak'));
@@ -657,6 +677,93 @@ test('The computer hides a wickmite in an item only while others of its side fig
   assert.equal(chosen(alone).action.type, 'let_go');
 });
 
+// Easily Tempted, from Chapter 10 as it was on 28 December 2026.
+const temptedBy = (state, face) => {
+  // From somebody else's turn into its own.
+  const { state: after, events } = untilTurnOf(dice(state, [20, face]), 'wickmite');
+  return { save: events.find((e) => e.type === 'save' && e.who === 'wickmite'), isIn: conditionsOf(after, 'fighter').includes('nestled') };
+};
+/** Nestled in one item, with these others about, and the Fighter's turn. */
+const beside = (inItem, items, others = []) => turnOf(nestled(inItem, (copy, get) => {
+  copy.characters.fighter.state.inventory = items;
+  if (others.length) get('cat').position = { x: 0, y: 2 };
+}, others), 'fighter');
+const sword = magic('sword', 'weapon-1', 'greatsword');
+
+test('Easily Tempted: a rarer item within 5 feet at the start of its turn draws it out, unless it saves', () => {
+  const state = beside('sword', [sword, magic('ring', 'ring-of-protection')]);
+  const failed = temptedBy(state, 2);
+  assert.equal(failed.save.dc, 10);
+  assert.equal(failed.save.ability, 'wis');
+  assert.equal(failed.isIn, false);
+  assert.equal(temptedBy(state, 15).isIn, true);
+});
+test('Easily Tempted: nothing draws it out of the rarest item, or toward one just as rare', () => {
+  for (const [item, items] of [['ring', [sword, magic('ring', 'ring-of-protection')]], ['sword', [sword, magic('wand', 'wand-of-magic-missiles')]], ['sword', [sword]]]) {
+    const { save, isIn } = temptedBy(beside(item, items), 2);
+    assert.equal(save, undefined, item);
+    assert.ok(isIn);
+  }
+});
+test('Nestle: not within 5 feet of a cat, a familiar included', () => {
+  const near = (id, place) => turnOf(change(fight(['wickmite B1'], ['fighter C1', `${id} ${place}`]), (copy) => { copy.characters.fighter.state.inventory = [sword]; }), 'wickmite');
+  assert.equal(uses(near('cat', 'A1'), 'Nestle').length, 0);
+  assert.equal(uses(near('cat', 'B3'), 'Nestle').length, 1, '10 feet away');
+  assert.equal(uses(near('rat', 'A1'), 'Nestle').length, 1, 'only a cat');
+  assert.equal(uses(change(near('cat', 'A1'), (_, get) => Object.assign(get('cat'), { hp: 0, defeated: true })), 'Nestle').length, 1, 'a dead cat');
+});
+
+// --- Grey Ghoul -----------------------------------------------------------------------------------
+
+const clawed = (face, attack = 'Bite', foe = 'fighter') => {
+  const begun = fight(['grey-ghoul A1'], [`${foe} B1`]);
+  const start = turnOf(begun, 'grey-ghoul');
+  return { opening: begun.opening, ...taking(dice(start, [20, 19], ...(attack === 'Bite' ? [[6, 3], [6, 3]] : [[4, 2], [20, 19]]), [20, face]), attackWith('grey-ghoul', attack, foe)) };
+};
+const savesIn = (events) => events.filter(({ type }) => type === 'save').map(({ cause }) => cause);
+test('Gray Wound: a hit with Bite or Claw, and a failed save of its own', () => {
+  const bitten = clawed(2);
+  assert.deepEqual(bitten.state.characters.fighter.state.open_wound, { name: 'Gray Wound', dc: 12 });
+  assert.deepEqual(savesIn(bitten.events), ['Gray Wound']);
+  assert.match(readableLog([...bitten.opening, ...bitten.events]), /has a Gray Wound, and regains no Hit Points from rests/);
+  assert.equal(clawed(19).state.characters.fighter.state.open_wound, undefined);
+  assert.deepEqual(savesIn(clawed(2, 'Claw').events), ['Claw', 'Gray Wound'], 'beside the Claw\'s own save');
+  // One wound is enough, and an ogre never rests.
+  const again = taking(dice(turnOf(bitten.state, 'grey-ghoul', (_, get) => { get('grey-ghoul').used.action = false; }), [20, 19]), attackWith('grey-ghoul', 'Bite', 'fighter'));
+  assert.deepEqual(savesIn(again.events), []);
+  assert.deepEqual(savesIn(clawed(2, 'Bite', 'ogre').events), []);
+});
+test('Gray Wound: rests give no Hit Points back until a DC 12 Medicine check treats it', () => {
+  const party = afterFight(clawed(2).state, 'right');
+  assert.ok(party.fighter.state.open_wound, 'it outlasts the fight');
+  party.fighter.state = { ...party.fighter.state, hp: { current: 5, temp: 0 } };
+  const { catalog } = from;
+  const seen = new Set();
+  for (let seed = 0; seed < 30; seed++) {
+    const { party: rested, events } = shortRest(party, catalog, seed);
+    const { success, dc } = events.find((e) => e.type === 'check' && e.cause === 'Gray Wound');
+    assert.equal(dc, 12);
+    seen.add(success);
+    const { open_wound: wound, hp, hit_dice_spent: dice } = rested.fighter.state;
+    assert.equal(/Fighter has the wound treated/i.test(readableRest(events, new Map([['fighter', 'Fighter']]))), success);
+    if (success) assert.ok(!wound && (hp.current === null || hp.current > 5));
+    else assert.ok(wound && hp.current === 5 && !Object.keys(dice).length, 'no Hit Dice are wasted');
+  }
+  assert.deepEqual([...seen].sort(), [false, true]);
+  const long = (state) => engine.applyAction(party.fighter.build, state, catalog, { type: 'long_rest' }).state;
+  assert.equal(long(party.fighter.state).hp.current, 5);
+  assert.equal(long(engine.applyAction(party.fighter.build, party.fighter.state, catalog, { type: 'set_open_wound', wound: null }).state).hp.current, null);
+});
+
+// --- what they count as ---------------------------------------------------------------------------
+
+test('Pollens is CR 7, and a Mirror-Jaguar counts as CR 2 but is still CR 1', () => {
+  const { monsters } = from.catalog;
+  assert.deepEqual([monsters['steward-pollens'].cr, monsters['steward-pollens'].xp], ['7', 2900]);
+  const { cr, xp, counts_as: counts } = monsters['mirror-jaguar'];
+  assert.deepEqual([cr, xp, counts.cr, counts.xp], ['1', 200, '2', 450]);
+});
+
 // --- what the review of 26 December 2026 found ------------------------------------------------------
 
 const noStrayDice = (events) => assert.ok(!events.some(({ type }) => type === 'unexplained-dice'));
@@ -688,22 +795,6 @@ test('Rally the Corps comes after a Shield that turns the hit into a miss as wel
 
 test('the Inquisitors have Mage Armor on, as the casters of the SRD do', () => {
   for (const id of ['junior-inquisitor', 'experienced-inquisitor']) assert.equal(viewOf(fight([`${id} A1`], ['weak F1']), id).armor_class, 15);
-});
-
-test('Absorb Elements on its own turn: the melee hit is that of its next turn, and 1 damage is enough', () => {
-  const start = turnOf(fight(['ravenguard-knight A1'], ['weak B1', 'tough D4']), 'ravenguard-knight');
-  // It walks away from one and to the other, and the Opportunity Attack burns it.
-  const away = legalOptions(start).find(({ kind, to }) => kind === 'move' && to === 'C3');
-  const { state } = taking(dice(start, [20, 19]), away, (answers) => answers.find(({ action, label }) => action?.attack === 'fire' || /^Opportunity Attack: fire|Absorb Elements/.test(label)));
-  assert.ok(find(state, 'ravenguard-knight').used.reaction, 'it took its Reaction');
-  const types = (at) => roll(hitting(at, 'ravenguard-knight', 'Longsword', 'tough').events, 'damage', 'ravenguard-knight').parts.map(({ type }) => type);
-  assert.ok(!types(state).includes('fire'), 'not this turn');
-  assert.ok(types(untilTurnOf(state, 'ravenguard-knight').state).includes('fire'));
-  // An Ice Mephit's Claw with 1 Cold damage.
-  const chill = turnOf(fight(['ravenguard-knight A1'], ['ice-mephit B1']), 'ice-mephit');
-  const asked = [];
-  taking(dice(chill, [20, 19], [4, 2], [4, 1]), attackWith('ice-mephit', 'Claw', 'ravenguard-knight'), (answers) => { asked.push(...answers.map(({ label }) => label)); });
-  assert.ok(asked.some((label) => label.includes('Absorb Elements')));
 });
 
 test('Battle Surge after the first Longsword attack still gives two more', () => {

@@ -11,6 +11,7 @@ const STATUS = {
   down: 'drops to 0 HP',
   stable: 'is Stable',
   up: 'is conscious again',
+  treated: 'has the wound treated',
 };
 const BODY = {
   splits: () => 'splits in two',
@@ -21,6 +22,7 @@ const BODY = {
   turns: () => 'turns into a monster',
   escapes: () => 'turns to mist and gets away',
   roots: () => 'takes root again',
+  wound: (_, name) => `has a ${name}, and regains no Hit Points from rests until it is treated`,
   stores: (_, spell) => `has ${spell} stored in it`,
 };
 const COVER = { half: 'Half Cover', three_quarters: 'Three-Quarters Cover' };
@@ -94,7 +96,7 @@ function teller(events) {
       creatures.set(c.id, { ...c });
       return `${c.name} appears at ${c.at} (AC ${c.ac}, ${c.hp}/${c.max} HP)`;
     },
-    left: (e) => `${name(e.who)} leaves the map from ${e.from}`,
+    left: (e) => `${name(e.who)} leaves the map${e.from ? ` from ${e.from}` : ''}`,
     stopped: (e) => `${name(e.who)} stops at ${e.at} on the way to ${e.short}`,
     action: (e, turn) => {
       const at = [e.target, ...(e.targets ?? [])].filter((id) => id && id !== e.who).map(name);

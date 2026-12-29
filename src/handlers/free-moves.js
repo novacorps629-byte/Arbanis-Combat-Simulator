@@ -62,7 +62,6 @@ function landings(state, who) {
   const me = memberOf(state, who);
   if (!me?.blinks || me.attacks_left > 0 || !canGo(state, me)) return [];
   const { build, state: now } = state.characters[me.character];
-  if (viewOf(state, who).conditions.includes('blinded')) return [];
   const feature = engine.computePlaySheet(build, now, around(state).catalog).actions.find(({ teleports }) => teleports);
   if (!feature) return [];
   const { encounter } = state;
@@ -77,7 +76,7 @@ function landings(state, who) {
       if ((x === me.position.x && y === me.position.y) || feetBetween(state, own, space) > feature.teleports) continue;
       if (grid.standBlocked(at, own.size) || engine.spaceTakenBy(encounter, context(state), me, at)) continue;
       // "to an unoccupied space you can see"
-      if (!engine.seesSpace(encounter, context(state), me, { ...me, position: at, altitude: 0 })) continue;
+      if (!engine.seesPlace(encounter, context(state), me, { ...me, position: at, altitude: 0 })) continue;
       found.push({ to: squareName(at), feet: feetBetween(state, own, space), action: { type: 'feature', id: who, feature: feature.key, area: { point: at } } });
     }
   }

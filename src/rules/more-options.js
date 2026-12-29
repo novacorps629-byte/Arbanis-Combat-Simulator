@@ -8,9 +8,9 @@ import { placeArea } from '../core/area.js';
 import { parseDice } from '../core/dice.js';
 import { key, spaceSquares, squareName } from '../core/grid.js';
 import { fromDouble } from './double.js';
-import { offerCauldron } from './cauldron.js';
+import { laidBy, offerCauldron } from './cauldron.js';
 import { effectOf, itemCasting } from './effects.js';
-import { around, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
+import { around, castingFor, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
 import { otherWeapons } from './hands.js';
 import { handWords, typeAgainst } from './higher-options.js';
 import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
@@ -46,11 +46,9 @@ export const GRIPPED = { condition: 'grappled', until: null, escape: 'either' };
 
 /** A lasting force's attack (Spiritual Weapon) with the slot it was cast with. */
 function forceDoes(state, me, spell, zone) {
-  const known = sheetOf(state, me)?.spells.find(({ id }) => id === spell.id);
-  const { spellcasting } = viewOf(state, me.id);
   const [item, power] = spell.id.split('--');
   const casting = spell.item_power ? itemCasting(state, me.id, around(state).catalog.magic_items[item].powers.find(({ id }) => id === power))
-    : spellcasting.find(({ source }) => source === known?.source) ?? spellcasting[0];
+    : castingFor(state, me.id, spell);
   const { damage, upcast, attack, save, drags, grips } = spell.mechanics;
   const above = zone.force.slot_level - spell.level;
   return doing({
@@ -171,10 +169,15 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
     }
     return;
   }
+  // A summoned creature that such a hit took to 0 Hit Points is gone already.
+  const isFoeStill = (id) => {
+    const x = memberOf(state, id);
+    return Boolean(x) && x.side !== me.side && !isDead(state, x);
+  };
   if (feature.eldritch_smite) {
     const hitIds = [...new Set((me.pact_hits ?? []).map((x) => x.on))];
     for (const id of hitIds) {
-      if (memberOf(state, id)?.side !== me.side && !isDead(state, memberOf(state, id))) {
+      if (isFoeStill(id)) {
         offer({ target: id }, { label: `${entry.label} on ${byName(state, id)}`, target: id, choose: { prone: [true, false] } });
       }
     }
@@ -183,7 +186,7 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   if (feature.lifedrinker) {
     const hitIds = [...new Set((me.pact_hits ?? []).map((x) => x.on))];
     for (const id of hitIds) {
-      if (memberOf(state, id)?.side !== me.side && !isDead(state, memberOf(state, id))) {
+      if (isFoeStill(id)) {
         offer({ target: id, damage_type: 'necrotic' }, { label: `${entry.label} on ${byName(state, id)}`, target: id, choose: { damage_type: ['necrotic', 'psychic', 'radiant'], heal: [true, false] } });
       }
     }
@@ -192,7 +195,7 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   if (feature.hurls_through_hell) {
     const hitIds = [...new Set(me.hits ?? [])];
     for (const id of hitIds) {
-      if (memberOf(state, id)?.side !== me.side && !isDead(state, memberOf(state, id))) {
+      if (isFoeStill(id)) {
         offer({ target: id }, { label: `${entry.label} on ${byName(state, id)}`, target: id });
       }
     }
@@ -600,14 +603,15 @@ export function attackChoices(state, me, { attack, granted }) {
   const level = sheetOf(state, me).classes.find(({ class_id: id }) => id === 'barbarian')?.level ?? 0;
   const cunning = line.riders.some(({ id }) => id === 'sneak-attack') && unused('sneak-attack') ? from(CUNNING) : [];
   const brutal = line.ability === 'str' && unused('brutal-strike') && toggled('reckless-attack') ? from(BRUTAL) : [];
-  const attuned = attack === 'Unarmed Strike' && knows('elemental_attunement');
+  const fist = engine.isUnarmed(line);
+  const attuned = fist && knows('elemental_attunement');
   const moonlit = knows('improved_circle_forms') && sheetOf(state, me).form;
   const choose = {
     ...(cunning.length ? { cunning, cunningCount: knows('improved_cunning_strike') ? 2 : 1 } : {}),
     ...(brutal.length ? { brutal, brutalCount: level >= 17 ? 2 : 1 } : {}),
     ...(granted && knows('open_hand_technique') && me.granted_attacks?.feature?.endsWith(':flurry-of-blows') ? { technique: ['addle', 'push', 'topple'] } : {}),
     ...(knows('tactical_master') && line.mastery ? { mastery: ['push', 'sap', 'slow'] } : {}),
-    ...(knows('empowered_strikes') && attack === 'Unarmed Strike' ? { force_damage: [true, false] } : {}),
+    ...(knows('empowered_strikes') && fist ? { force_damage: [true, false] } : {}),
     ...(attuned ? { damage_type: ELEMENTS } : {}),
     ...(moonlit ? { damage_type: [...new Set([line.damage_type, 'radiant'])] } : {}),
     ...(line.pact_weapon ? { damage_type: [...new Set([line.damage_type, 'necrotic', 'psychic', 'radiant'])] } : {}),
@@ -626,8 +630,10 @@ export function attackChoices(state, me, { attack, granted }) {
  * What goes with any hit, also in a Reaction: Force damage for a Monk's Unarmed Strike (page 51).
  * Frenzy is only for its own turn.
  */
-export const always = (state, id, attack) =>
-  (attack === 'Unarmed Strike' && viewOf(state, id).rules?.includes('empowered_strikes') ? { force_damage: true } : {});
+export function always(state, id, attack) {
+  const { attacks, rules } = viewOf(state, id);
+  return rules?.includes('empowered_strikes') && engine.isUnarmed(attacks.find(({ name }) => name === attack)) ? { force_damage: true } : {};
+}
 
 /** Everyone alive on a side who has a place on the map, the creature itself too. */
 const sideOf = (state, me, ally) => [...(ally ? [me] : []), ...others(state, me, { ally })];
@@ -870,7 +876,7 @@ export function addMore(state, me, { add, canPay }) {
     for (const item of usable((id) => catalog.magic_items[id]?.brew && !catalog.magic_items[id].throws && !catalog.magic_items[id].heal && !catalog.magic_items[id].temp_hp)) {
       const { removes, all, modifiers } = doseOf(state, me, item);
       const { variant } = items.find((x) => x.item === item);
-      const lays = modifiers.map((x) => ({ ...x, on: 'target', ...(x.resists?.includes('$variant') ? { resists: [variant] } : {}) }));
+      const lays = laidBy(state, me, modifiers, variant);
       const kind = catalog.magic_items[item].variants.find(({ id }) => id === variant)?.name;
       for (const x of [me, ...allies]) {
         const label = `${x === me ? 'Drink' : 'Give'} a ${nameOf(item)}${kind ? ` (${kind})` : ''}${x === me ? '' : ` to ${x.name}`}`;

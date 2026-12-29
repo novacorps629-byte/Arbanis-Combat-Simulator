@@ -6,7 +6,7 @@ import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { placeArea } from '../core/area.js';
 import { distance, key, spaceForSize, spaceSquares, squareName, standBlocked } from '../core/grid.js';
-import { around, context, engineCheck, isDead, isDown, memberOf, viewOf } from './fight.js';
+import { around, castingFor, context, engineCheck, isDead, isDown, memberOf, viewOf } from './fight.js';
 import { beforeWith } from './highest-options.js';
 import { spaceOf } from './movement.js';
 
@@ -139,18 +139,13 @@ const isCursed = (state, id) => cursesOn(state, id).length + cursedItems(state, 
 export const isPlaced = (m) => Boolean(m.picks || m.clears_fog || m.zone?.flat_damage || m.zone?.aura?.modifier?.revives || typeof m.zone?.light === 'object' || m.zone?.water || m.zone?.bursts || m.zone?.keeps_out);
 
 const inSquares = (state, squares) => (x) => spaceSquares(spaceOf(state, x.id)).some(({ x: a, y: b }) => squares.has(key(a, b)));
-const castingOf = (state, me, spell) => {
-  const { spellcasting } = viewOf(state, me.id);
-  const source = sheetOf(state, me)?.spells.find(({ id }) => id === spell.id)?.source;
-  return spellcasting.find((line) => line.source === source) ?? spellcasting[0] ?? {};
-};
 
 /** Mass Cure Wounds (page 147): the Sphere that helps the most, and the six who need it most. */
 function massHealing(state, me, spell, { level, limited, ...cost }, range, offer) {
   const m = spell.mechanics;
   const hurt = friendsOf(state, me).filter((x) => viewOf(state, x.id).hp < viewOf(state, x.id).max_hp);
   const disciple = viewOf(state, me.id).rules.includes('disciple_of_life') ? 2 + level : 0;
-  const heal = averageOf(m.heal.dice) + (level - spell.level) * averageOf(m.upcast?.heal ?? '0') + (castingOf(state, me, spell).modifier ?? 0) + disciple;
+  const heal = averageOf(m.heal.dice) + (level - spell.level) * averageOf(m.upcast?.heal ?? '0') + (castingFor(state, me.id, spell).modifier ?? 0) + disciple;
   const part = (x) => viewOf(state, x.id).hp / viewOf(state, x.id).max_hp;
   let best = null;
   for (const x of hurt) {
@@ -177,7 +172,7 @@ function guardians(state, me, spell, cost, range, offer) {
   const size = zone.space;
   const taken = new Set(present(state).flatMap((x) => spaceSquares(spaceOf(state, x.id)).map(({ x: a, y: b }) => key(a, b))));
   const does = doing({
-    roll: 'save', ability: save.ability, dc: castingOf(state, me, spell).save_dc, half: true, ...cost,
+    roll: 'save', ability: save.ability, dc: castingFor(state, me.id, spell).save_dc, half: true, ...cost,
     damage: { dice: 0, flat: zone.flat_damage.amount, types: [zone.flat_damage.type] },
   });
   const enemies = nearestFirst(state, me, enemiesOf(state, me));
@@ -209,7 +204,7 @@ function waters(state, me, spell, cost, range, offer) {
   const m = spell.mechanics;
   const enemies = nearestFirst(state, me, enemiesOf(state, me));
   const does = doing({
-    roll: 'save', ability: m.save.ability, dc: castingOf(state, me, spell).save_dc, half: true, ...cost,
+    roll: 'save', ability: m.save.ability, dc: castingFor(state, me.id, spell).save_dc, half: true, ...cost,
     damage: { dice: averageOf(m.damage[0].dice), flat: 0, types: [m.damage[0].type] },
   });
   const [aim = me] = enemies.filter((x) => spaceSquares(spaceOf(state, x.id)).some(({ x: a, y: b }) => map.water.has(key(a, b))));
@@ -349,7 +344,7 @@ export function addHoly(state, me, { add, canPay }) {
   if (spell) {
     const { types } = spell.mechanics.invokes;
     const kin = (id) => types.some((type) => type.toLowerCase() === engine.creatureTypeOf(context(state), memberOf(state, id)).toLowerCase());
-    const { save_dc: dc } = castingOf(state, me, spell);
+    const { save_dc: dc } = castingFor(state, me.id, spell);
     for (const x of friendsOf(state, me)) {
       const ends = [...new Set(encounter.effects.filter((y) => y.target === x.id && ['charmed', 'frightened'].includes(y.condition) && y.source && kin(y.source)).map(({ condition }) => condition))];
       if (ends.length) add({ kind: 'spell', cost: 'action', label: `${held}: free ${x.name}`, target: x.id, does: doing({ removes: ends, range: 5 }), action: { type: 'invoke', id: me.id, spell: spell.id, use: 'break_enchantment', target: x.id } });

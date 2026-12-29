@@ -23,9 +23,9 @@ const WORKING = ['attack', 'save', 'casts', 'aura', 'save_advantage', 'attack_ad
   // The end of a Legendary Action.
   'wave', 'regains',
   // The creatures of Arbanis (P38).
-  'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'senses_moving', 'saves_from', 'sleepless', 'more_reactions', 'foresees', 'attuned', 'bloodied_open', 'upsets', 'last_stand', 'fog_sight', 'save_aura', 'weak_spot', 'stoops', 'lucky', 'focused', 'together', 'honors', 'stands_guard', 'undaunted', 'feigns', 'estranged', 'weakening', 'dims'];
+  'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'senses_moving', 'saves_from', 'sleepless', 'more_reactions', 'foresees', 'attuned', 'bloodied_open', 'upsets', 'last_stand', 'fog_sight', 'save_aura', 'weak_spot', 'stoops', 'lucky', 'focused', 'together', 'honors', 'stands_guard', 'undaunted', 'feigns', 'estranged', 'weakening', 'dims', 'tempted'];
 /** Text that changes nothing in a fight on these maps, or that is handled without data. */
-const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Vampiric Connection|Forbiddance|Bonded Weapon|Grey Wounds|Hive Node|Nothing Else to Eat|Stone Eater|Trained Nose|Ricochet|Borrowed Voice|Shared Dream|Secrets|Heart Sight|Truth Sense|Uncanny Observation|Inscrutable|.* Restoration)(?: \(.*)?$/;
+const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Vampiric Connection|Forbiddance|Bonded Weapon|Gray Wound|Hive Node|Nothing Else to Eat|Stone Eater|Trained Nose|Ricochet|Borrowed Voice|Shared Dream|Secrets|Heart Sight|Truth Sense|Uncanny Observation|Inscrutable|.* Restoration)(?: \(.*)?$/;
 /** What was left out of a creature that Allen approved (P38, D236), and is told instead of missed. */
 const LEFT_OUT = {
   'loose-shadow:Shies from Light': 'Nobody carries a light in the simulator, so nobody can drive it away with one.',
@@ -115,7 +115,8 @@ function ofCharacter(build, who, carry, { catalog, coverage }, found) {
   for (const [id, entry] of Object.entries(coverage.options)) if (chosen.has(id)) judge(entry, catalog.features[id].name);
   for (const { id } of sheet.spells) judge(coverage.spells[id], `the spell ${catalog.spells[id].name}`, `the spell ${catalog.spells[id].name}`);
   const species = catalog.species[build.species_id];
-  if (species && species.id !== 'human') found.unlisted.push({ who, what: `the ${species.name}'s traits` });
+  // A human's traits are feats and a skill, and the half-lamp's are all built and tested.
+  if (species && !['human', 'half-lamp'].includes(species.id)) found.unlisted.push({ who, what: `the ${species.name}'s traits` });
   ofItems(carry, who, { catalog, coverage }, found);
 }
 

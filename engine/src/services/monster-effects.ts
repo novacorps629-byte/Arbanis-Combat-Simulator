@@ -174,11 +174,15 @@ export interface MonsterTools {
   saveText(save: SaveResult): Message;
   dealt(parts: readonly { amount: number; type: string | null }[]): Message[];
   abilityScore(c: C, ability: (typeof ABILITIES)[number]): number;
+  /** A character's wound that rests don't heal (Gray Wound; P38). */
+  woundOf(c: C): { name: string; dc: number } | undefined;
   /** Its Hit Point maximum "can't be reduced" (Aura of Life). */
   keepsMaximum(c: C): boolean;
   concentrate(c: C, label: string): void;
   exhaustion(c: C): number;
   breathesWater(c: C): boolean;
+  /** It "can't suffocate or drown" (a half-lamp's Half-Dead). */
+  neverSuffocates(c: C): boolean;
   /** A melee attack that it makes at once against whoever is near it. */
   lashOut(c: C, why: string): void;
   /** The nonmagical armor it wears; with `metal`, only when it's of metal. */
@@ -493,12 +497,15 @@ export function monsterEffects(tools: MonsterTools) {
       ...(x.place ? { place: x.place } : {}),
       ...(x.spits ? { spits: x.spits } : {}),
       ...(x.lets_out ? { lets_out: true } : {}),
-      ...(x.suffocates && !(x.suffocates === "air" && tools.breathesWater(t))
+      ...(x.suffocates &&
+      !tools.neverSuffocates(t) &&
+      !(x.suffocates === "air" && tools.breathesWater(t))
         ? { suffocates: true }
         : {}),
       ...(x.lures ? { lures: true } : {}),
       ...(x.shares_damage ? { shares_damage: true } : {}),
       ...(x.becomes ? { becomes: x.becomes } : {}),
+      ...(x.apart && rest.length ? { apart: true } : {}),
       ...(x.controls ? { controls: true } : {}),
       ...(x.others_hurt ? { repeat_spares: true } : {}),
       ...(lasting ? { with_marks: true } : {}),
@@ -583,15 +590,17 @@ export function monsterEffects(tools: MonsterTools) {
       }
       const down = t.monster !== null && tools.outOfFight(t);
       if (down && !x.drains) continue;
+      // Gray Wound (P38): it matters for rests, so only for a character who hasn't got one yet.
+      if (x.wounds && (t.character === null || tools.woundOf(t))) continue;
       if (x.save) {
         if (x.immune && immuneTo(c, t, label)) continue;
-        const key = `${x.save.ability} ${x.save.dc}`;
+        const key = `${x.wounds?.name ?? ""} ${x.save.ability} ${x.save.dc}`;
         let save = saves.get(key);
         if (!save) {
           save = rollSavingThrow(tools.guarded(c, t), x.save.ability, x.save.dc, {
             rng,
             decide: tools.decide,
-            why: label,
+            why: x.wounds?.name ?? label,
             against: threatens(x),
           });
           saves.set(key, save);
@@ -700,6 +709,11 @@ export function monsterEffects(tools: MonsterTools) {
         const [d8] = roll("1d8", rng).rolls;
         rng.note?.({ kind: "chance", by: t.id, dice: [d8 ?? 1], total: d8 ?? 1, why: label });
         if ((d8 ?? 1) >= 7) tools.lashOut(t, label);
+      }
+      if (x.wounds) {
+        tools.play(t, { type: "set_open_wound", wound: x.wounds });
+        rng.note?.({ kind: "changes", by: t.id, dice: [], what: "wound", label: x.wounds.name });
+        notes.push(message("monster.wounds", { name: t.name, label: x.wounds.name }));
       }
       if (x.corrodes) corrode(t, x.corrodes, label);
       // Remember (P38): "loses its next Reaction".

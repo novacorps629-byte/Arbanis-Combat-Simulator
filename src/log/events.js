@@ -499,7 +499,6 @@ function openingEvent(action, changes, nameOf, owed) {
   }
   // What its bearer does with a lamp is told by a note of its own.
   if (type === 'lamp' && action.does !== 'smother') return null;
-  if (['attack', 'batter', 'sever', 'effects', 'use', 'land', 'face', 'next_turn', 'place', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
   if (['attack', 'batter', 'sever', 'effects', 'use', 'land', 'face', 'next_turn', 'place', 'remove', 'end_combat', 'roll_initiative', 'start'].includes(type)) return null;
   const does = causeOf(action, nameOf);
   const item = type === 'cast' && action.item !== undefined ? nameOf('item', action.item) : undefined;

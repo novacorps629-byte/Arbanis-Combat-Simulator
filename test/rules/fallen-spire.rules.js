@@ -11,7 +11,8 @@ import { hero } from './heroes.js';
 
 const guard = (level) => hero('paladin', level, { wanted: ['oath-of-the-fallen-spire', 'longsword', 'defense'], background: 'soldier', bonus: { str: 2, con: 1 }, scores: { str: 15, cha: 14, con: 13, wis: 12, dex: 10, int: 8 }, name: `spire-${level}` });
 const friend = hero('fighter', 5, { name: 'spire-friend', wanted: ['defense', 'champion'] });
-content.characters.set('hexer', caster('Hexer', 'wizard', 9, ['fire-bolt', 'hold-person', 'fear', 'misty-step', 'fireball', 'banishment', 'mind-spike', 'dissonant-whispers']));
+content.characters.set('hexer', caster('Hexer', 'wizard', 9, ['fire-bolt', 'hold-person', 'fear', 'misty-step', 'fireball', 'banishment', 'mind-spike', 'dissonant-whispers', 'mind-sliver', 'phantasmal-killer', 'charm-person']));
+content.characters.set('mocker', caster('Mocker', 'bard', 15, ['vicious-mockery', 'befuddlement']));
 
 const HOLD = 'feature:paladin:hold-the-threshold';
 const RING = 'feature:paladin:close-the-ring';
@@ -301,15 +302,21 @@ test('Stand Between: not against an area, nor when the paladin is immune', () =>
 
 test('Stand Between: not when the paladin is immune to all of the damage, and nothing else comes of it', () => {
   const me = guard(7);
-  const spiked = (spell, immune) => asks(take(
-    duel([`${me} G5`, `${friend} H5`], ['hexer L5'], { turn: 'hexer', map: 'open-field-20x12', change: (copy) => {
-      if (immune) copy.encounter.marks.push({ kind: 'modifier', on: me, by: me, label: 'Mind Blank', ends: null, damage: null, modifier: { rolls: [], abilities: [], immunities: ['psychic'] } });
+  const spiked = (spell, immune, by = 'hexer') => asks(take(
+    duel([`${me} G5`, `${friend} H5`], [`${by} L5`], { turn: by, map: 'open-field-20x12', change: (copy) => {
+      if (immune) copy.encounter.marks.push({ kind: 'modifier', on: me, by: me, label: 'Mind Blank', ends: null, damage: null, modifier: { rolls: [], abilities: [], immunities: ['psychic'], unaffected_by: ['charmed'] } });
     } }),
     `spell:${spell}:${friend}`, { dice: [[20, 1], [20, 1]], answers: { [BETWEEN]: 'yes' } },
   ), BETWEEN).length;
   assert.equal(spiked('mind-spike', false), 1);
   assert.equal(spiked('mind-spike', true), 0);
   assert.equal(spiked('dissonant-whispers', true), 1, 'it would still have to run');
+  // Each of these does something besides its damage.
+  for (const spell of ['mind-sliver', 'phantasmal-killer']) assert.equal(spiked(spell, true), 1, spell);
+  for (const spell of ['vicious-mockery', 'befuddlement']) assert.equal(spiked(spell, true, 'mocker'), 1, spell);
+  // The terms of a charm are only a part of the Charmed condition.
+  assert.equal(spiked('charm-person', false), 1);
+  assert.equal(spiked('charm-person', true), 0);
 });
 
 // --- Close the Ring ------------------------------------------------------------------------------
@@ -362,6 +369,43 @@ test('Close the Ring: whoever teleports out of it saves too, and a slot is lost 
   const stuck = hop(20, [], ['hexer']).done;
   assert.equal(saves(stuck, 'hexer').length, 0);
   assert.equal(spot(stuck.state, 'hexer'), 'G5');
+});
+
+test('Close the Ring: its power ends 10 feet up, and an enemy of any size saves when some of it would leave', () => {
+  const me = guard(15);
+  const lines = [...upright(5, 3, 7), ...upright(9, 3, 7)];
+  const ring = drawn(me, lines, { ring: true, point: { x: 7, y: 5 } });
+  const jump = (at, altitude, to, d20 = 1) => {
+    const before = duel([`${me} C5`], [`balor ${at}`], { turn: 'balor', map: 'open-field-20x12', change: (copy, find) => { ring(copy); find('balor').altitude = altitude; } });
+    const option = legalOptions(before).find(({ label }) => /Teleport/.test(label));
+    return take(before, option, { change: { to }, dice: [[20, d20]] });
+  };
+  // From above, it isn't in the ring at all.
+  const above = jump('F4', 20, { x: 12, y: 4, altitude: 20 });
+  assert.equal(saves(above, 'balor').length, 0);
+  assert.equal(get(above.state, 'balor').position.x, 12);
+  // A Huge creature that would stand across the edge.
+  const across = jump('F4', 0, { x: 8, y: 3, altitude: 0 });
+  assert.equal(saves(across, 'balor').length, 1);
+  assert.equal(spot(across.state, 'balor'), 'F4');
+  // From the ground to a place above its power is out of it.
+  const up = jump('F4', 0, { x: 8, y: 3, altitude: 20 });
+  assert.equal(saves(up, 'balor').length, 1);
+  assert.equal(get(up.state, 'balor').altitude, 0);
+  const free = jump('F4', 0, { x: 8, y: 3, altitude: 0 }, 20);
+  assert.equal(get(free.state, 'balor').position.x, 8);
+});
+
+test('Hold the Threshold: from 5 feet up in the air, and no higher', () => {
+  const me = guard(3);
+  const from = (altitude) => {
+    const before = duel([`${me} C5`], ['ogre I5'], { map: 'open-field-20x12', change: (_, find) => { find(me).altitude = altitude; } });
+    const option = legalOptions(before).find(({ id }) => id.startsWith(HOLD));
+    return option ? whyNot(before, option).length === 0 : false;
+  };
+  assert.equal(from(0), true);
+  assert.equal(from(5), true);
+  assert.equal(from(10), false);
 });
 
 test('Close the Ring: it lasts while its paladin ends the turn within 60 feet of its middle', () => {

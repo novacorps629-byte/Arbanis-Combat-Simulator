@@ -4547,6 +4547,8 @@ function run(
   ): void => {
     const done = new Set<string>();
     for (const effect of effects) {
+      // Something else at the end of its turn, such as Spirit Guardians, may have finished it.
+      if (outOfFight(ctx, c)) return;
       const from = `${effect.source} ${effect.label}`;
       if (!effect.repeat_save || done.has(from) || !e.effects.includes(effect)) continue;
       done.add(from);
@@ -11401,6 +11403,11 @@ function run(
                 // Mind Blank, which keeps the damage of Mind Spike off, hides from its caster as well.
                 more:
                   !!m?.on_failed_save.some((x) => x !== "tracked") ||
+                  // What only goes with a condition, such as a charm's terms, isn't more than that.
+                  !!m?.modifiers?.some(
+                    (x) => x.on === "failed_save" && !x.tied && !x.with_condition && !x.charmed,
+                  ) ||
+                  !!m?.banishes ||
                   spell.id === "dissonant-whispers",
                 fits: (x) => {
                   const type = creatureTypeOf(ctx, x).toLowerCase();

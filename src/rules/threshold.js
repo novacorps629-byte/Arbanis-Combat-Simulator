@@ -102,23 +102,34 @@ function ringsFor(state, me) {
       if (point.x >= 0 && point.y >= 0 && engine.feetToLine(me.position, size, { from: point, to: point }) <= RANGE) points.set(`${point.x},${point.y}`, point);
     }
   }
-  const inside = (x, point) => Math.abs(x.position.x + 0.5 - point.x) < 2 && Math.abs(x.position.y + 0.5 - point.y) < 2;
-  return [...points.values()].map((point) => {
+  const { grid } = around(state);
+  const beside = foes.filter((x) => friends.some((y) => grid.distance(spaceOf(state, x.id), spaceOf(state, y.id)) <= NEAR)).map(({ id }) => id);
+  const inside = (x, point) => {
+    const { position: at, size: wide } = spaceOf(state, x.id);
+    return at.x >= point.x - 2 && at.y >= point.y - 2 && at.x + wide <= point.x + 2 && at.y + wide <= point.y + 2;
+  };
+  const all = [...points.values()].map((point) => {
     const keeps = kept(state, me, { lines: engine.ringLines(point) });
-    const caught = foes.filter((x) => inside(x, point)).length;
-    return { point, keeps, caught, kind: `${caught} ${keeps.map(({ id }) => id).join()}`, off: Math.hypot(point.x - me.position.x, point.y - me.position.y) };
-  }).filter(({ keeps }) => keeps.length).sort((a, b) => b.keeps.length - a.keeps.length || b.caught - a.caught || a.off - b.off);
+    // Up in the air nothing holds them.
+    const caught = foes.filter((x) => x.altitude < 10 && inside(x, point)).map(({ id }) => id);
+    return { point, keeps, caught, kind: `${caught.join()} ${keeps.map(({ id }) => id).join()}`, off: Math.hypot(point.x - me.position.x, point.y - me.position.y) };
+  });
+  const held = ({ caught }) => caught.filter((id) => beside.includes(id)).length;
+  // In turn: those that keep the most enemies off, and those that keep the most in who are beside somebody.
+  const off = all.filter(({ keeps }) => keeps.length).sort((a, b) => b.keeps.length - a.keeps.length || b.caught.length - a.caught.length || a.off - b.off);
+  const seal = all.filter((x) => held(x)).sort((a, b) => held(b) - held(a) || b.caught.length - a.caught.length || b.keeps.length - a.keeps.length || a.off - b.off);
+  return Array.from({ length: Math.max(off.length, seal.length) }, (_, i) => [off[i], seal[i]]).flat().filter(Boolean);
 }
 
 /**
- * Offers the best few places that the rules allow, from the first list that has enough. `keeps`: the enemies it stands against, `now`: how
- * many the one that is there already does, `dc`: that of the save, and `fresh`: there is a line that
+ * Offers the best few places that the rules allow, from the first list that has enough. `keeps`: the enemies it stands against, `caught`:
+ * those inside a ring, `now`: whom the one that is there already stands against, `dc`: that of the save, and `fresh`: there is a line that
  * nobody has got past yet.
  */
 function offerBest(state, me, lists, offer, change, more) {
   const old = state.encounter.zones.find(({ threshold, by }) => threshold && by === me.id);
   const there = old && (old.threshold.ring || old.threshold.lines.some((w) => engine.feetToLine(me.position, sizeOf(state, me), w) <= LEASH));
-  const known = { ...(there && !old.threshold.ring && !old.threshold.passed.length ? { fresh: true } : {}), now: there ? kept(state, me, old.threshold).length : 0, dc: viewOf(state, me.id).spellcasting.find((x) => x.list === 'paladin')?.save_dc ?? 10 };
+  const known = { ...(there && !old.threshold.ring && !old.threshold.passed.length ? { fresh: true } : {}), now: there ? kept(state, me, old.threshold) : [], dc: viewOf(state, me.id).spellcasting.find((x) => x.list === 'paladin')?.save_dc ?? 10 };
   let offered = 0;
   const kinds = new Set();
   for (const list of lists) {
@@ -126,7 +137,7 @@ function offerBest(state, me, lists, offer, change, more) {
       if (offered >= OFFERED) return;
       // One of several that are much the same is enough.
       if (kinds.has(place.kind)) continue;
-      if (offer(change(place), { ...more(place), threshold: { keeps: place.keeps, ...known } })) {
+      if (offer(change(place), { ...more(place), threshold: { keeps: place.keeps, caught: place.caught ?? [], ...known } })) {
         offered += 1;
         kinds.add(place.kind);
       }

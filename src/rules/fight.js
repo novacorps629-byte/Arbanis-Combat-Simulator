@@ -1681,6 +1681,10 @@ function learn(state, events, action) {
   for (const event of events) {
     if (!isHere(event.who) || !isHere(event.target)) continue;
     if (event.type === 'damage') dealer = event.who ?? null;
+    // Everyone sees who can be somewhere else at once: a move of no feet, by its own doing.
+    if (event.type === 'move' && event.feet === 0 && event.who === action.id && event.from && event.to && event.from !== event.to) {
+      for (const side of foes(event.who)) update(side, event.who, (old) => ({ ...old, hops: true }));
+    }
     if (event.type === 'attack' && sideOf(event.who) !== sideOf(event.target)) {
       // A natural 1 or 20 says nothing about AC. Cover is seen, so it is taken off.
       if (event.d20 === 1 || event.critical || event.parry || event.thwarted || event.decoy || event.late) continue;

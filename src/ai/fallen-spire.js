@@ -2,6 +2,7 @@
 // Threshold, when to be the Last of the Guard, and whom to stand in for. The Guard's Blow is a free
 // strike, so it does as the engine recommends.
 
+import { distance } from '../core/grid.js';
 import { failChance, price, saveOf, worth, worthOn } from './score.js';
 
 /** Many enemies find a way around a line, or have something else to do than to walk over it. */
@@ -33,6 +34,30 @@ function lineWorth(scene, { keeps, dc }) {
   return WALKS * LASTS * (lost + blow);
 }
 
+/** How likely an enemy is to teleport away when it is pressed: one that has done so, and any spellcaster. */
+const SLIPS = { hops: 0.6, spells: 0.25 };
+
+/**
+ * What a ring is worth for the enemies in it (Seal the Passage): when one can't slip away, everyone
+ * beside it goes on striking it, and the paladin may strike it as it tries.
+ */
+function sealWorth(scene, { caught = [], dc }) {
+  const { friends, standing, grid, profile, me } = scene;
+  let kept = 0;
+  let blow = 0;
+  for (const id of caught) {
+    const x = standing.find((y) => y.id === id);
+    const slips = x?.hops ? SLIPS.hops : x?.spells ? SLIPS.spells : 0;
+    if (!slips || x.conditions.some((y) => HELPLESS.includes(y))) continue;
+    const beside = friends.filter((y) => y !== me && !y.down && y.space && distance(grid, x.space, y.space) <= 5);
+    // Nobody does more to it than it has left.
+    const harm = Math.min(x.left, blowOn(scene, x) * (x.near <= 5 ? 1 : 0) + beside.reduce((sum, y) => sum + y.power, 0) * (0.5 + 0.5 * profile.teamwork));
+    kept += slips * failChance(dc, saveOf(x, 'wis')) * harm;
+    if (x.near <= 5) blow = Math.max(blow, slips * blowOn(scene, x));
+  }
+  return LASTS * (kept + blow);
+}
+
 /** After moving and striking, because it can be moved only once in a turn. */
 const LATER = 0.2;
 
@@ -49,15 +74,18 @@ export function fallenSpireSteps(scene, { options }) {
     const { threshold } = option;
     // A line that can go where it is needed isn't worth another use of Channel Divinity.
     if (feature.endsWith(':hold-the-threshold') && (canMove || threshold.fresh)) continue;
-    const better = threshold && threshold.keeps.length > threshold.now;
-    let value = better ? lineWorth(scene, threshold) : 0;
+    // Worth as much as it does beyond what the one that is there does, and not for next to nothing.
+    const whole = threshold ? lineWorth(scene, threshold) + sealWorth(scene, threshold) : 0;
+    const gain = threshold ? whole - lineWorth(scene, { ...threshold, keeps: threshold.now }) : 0;
+    const better = gain > 0.1 * whole;
+    let value = better ? gain : 0;
     if (last) {
       // Worth it as soon as there is somebody to stand against.
       const near = standing.filter((x) => x.near <= 60 && !x.conditions.some((y) => HELPLESS.includes(y)));
       if (near.length > 1 || near.some((x) => x.power >= me.power)) value += RELIEF * Math.max(0, ...near.map((x) => blowOn(scene, x)));
     }
     if (value <= 0) continue;
-    if (moves) value *= LATER * (1 - threshold.now / threshold.keeps.length);
+    if (moves) value *= LATER;
     // One more line of the Last of the Guard costs nothing.
     if (!moves && !feature.endsWith(':every-door-is-yours')) value -= price(scene, { limited: true, share: last ? 1 : 0.4 });
     // It lasts ten minutes, so it comes before what helps in this turn, while there is somebody to keep off.

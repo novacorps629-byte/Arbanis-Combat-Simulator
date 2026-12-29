@@ -116,6 +116,10 @@ export function feetToLine(position: GridPoint, size: number, { from, to }: Line
   return 5 * Math.max(gap(from.x, to.x, position.x), gap(from.y, to.y, position.y));
 }
 
+/** The same from the air, or from under the ground. */
+const feetTo = (altitude: number, position: GridPoint, size: number, line: Line): number =>
+  Math.max(Math.abs(altitude), feetToLine(position, size, line));
+
 /** A straight line as grid lines of one square each, or `null` when it isn't along the grid. */
 export function gridLines({ from, to }: Line): Line[] | null {
   const [dx, dy] = [to.x - from.x, to.y - from.y];
@@ -205,7 +209,8 @@ export function fallenSpireSubclass(tools: SubclassTools & FallenSpireTools, kit
     if (!lines || !c.position || 5 * lines.length > LONGEST) return no(label);
     const { position } = c;
     const size = tools.spaceOf(c);
-    if (c.altitude !== 0 || !lines.some((w) => feetToLine(position, size, w) <= 5))
+    // From the air too: "some part of the line must be within 5 feet of you".
+    if (c.altitude < 0 || !lines.some((w) => feetTo(c.altitude, position, size, w) <= 5))
       return no(label);
     if (!lines.every((w) => sidesOf(w).some(tools.standable))) return no(label);
     // It doesn't go on behind a wall.
@@ -239,7 +244,7 @@ export function fallenSpireSubclass(tools: SubclassTools & FallenSpireTools, kit
     );
     if (!corners.some(tools.standable) || !c.position) return no(RING);
     const middle = { from: center, to: center };
-    if (feetToLine(c.position, tools.spaceOf(c), middle) > 30) return no(RING);
+    if (feetTo(c.altitude, c.position, tools.spaceOf(c), middle) > 30) return no(RING);
     if (!corners.some((at) => tools.seesAt(c, c, at))) return no(RING);
     const lines = ringLines(center).filter((w) => sidesOf(w).some(tools.standable));
     const across = inTheWay(lines);
@@ -374,9 +379,14 @@ export function fallenSpireSubclass(tools: SubclassTools & FallenSpireTools, kit
       const by = e.combatants.find((x) => x.id === z.by);
       if (!z.threshold?.ring || !z.point || !by || by.side === t.side) continue;
       const { point: center, threshold } = z;
-      const inside = (at: GridPoint) => spaceCells(at, size).some((x) => within(center, x));
-      if (threshold.passed.includes(t.id) || !inside(position)) continue;
-      if (to && inside(to)) continue;
+      // Above its power, a creature is out of the ring.
+      const low = (altitude: number) => altitude >= 0 && altitude < HEIGHT;
+      const inside = spaceCells(position, size).map((x) => within(center, x));
+      if (threshold.passed.includes(t.id) || !low(t.altitude) || !inside.includes(true)) continue;
+      // "When any part of its space would pass through": none of what is inside may end up outside.
+      const there = to && low(to.altitude ?? 0) ? spaceCells(to, size) : null;
+      if (there && inside.every((was, i) => !was || within(center, there[i] as GridPoint)))
+        continue;
       if (threshold.held.includes(t.id) || !saves(t, z)) return true;
     }
     return false;
@@ -434,8 +444,8 @@ export function fallenSpireSubclass(tools: SubclassTools & FallenSpireTools, kit
     const { position } = c;
     const size = tools.spaceOf(c);
     const far = z.point
-      ? feetToLine(position, size, { from: z.point, to: z.point }) > 60
-      : z.threshold.lines.every((w) => feetToLine(position, size, w) > 30);
+      ? feetTo(c.altitude, position, size, { from: z.point, to: z.point }) > 60
+      : z.threshold.lines.every((w) => feetTo(c.altitude, position, size, w) > 30);
     if (far) tools.endZone(z, message("why.out_of_reach"));
   };
   const settle = (): void => {

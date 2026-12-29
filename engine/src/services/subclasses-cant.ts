@@ -34,6 +34,8 @@ export interface CantTools {
   provides(c: C, item: string): boolean;
   /** What a stat block says about its languages. `null` for a character, who always speaks Common. */
   languagesOf(c: C): string | null;
+  /** Whether the shape it has now can't speak. */
+  mute(c: C): boolean;
 }
 
 export function cantSubclass(tools: SubclassTools & CantTools, kit: SubclassKit) {
@@ -57,11 +59,12 @@ export function cantSubclass(tools: SubclassTools & CantTools, kit: SubclassKit)
     });
 
   /** Whether it can speak at all: a stat block may say that it only understands a language. */
-  const speaks = (c: C): boolean => canSpeak(tools.languagesOf(c) ?? "Common");
+  const speaks = (c: C): boolean => !tools.mute(c) && canSpeak(tools.languagesOf(c) ?? "Common");
   /** Whether `t` speaks a language that `c` knows, or with `heard` only has to understand one. */
   const shares = (c: C, t: C, heard: boolean): boolean => {
     const theirs = tools.languagesOf(t);
     const known = Object.keys(tools.sheetOf(c)?.languages ?? {});
+    if (!heard && tools.mute(t)) return false;
     return theirs === null || sharesLanguage(known, theirs, heard);
   };
 

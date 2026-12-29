@@ -113,7 +113,7 @@ test('Answer in Kind: what an ally has lost on an earlier turn of somebody else 
 });
 
 const debtor = hero('barbarian', 14, { wanted: ['path-of-the-inked-debt', 'greataxe', 'handaxe', 'persuasion'], background: 'soldier', bonus: { str: 2, con: 1 }, name: 'sixth-debtor' });
-const raging = (foes, more = () => {}) => duel([`${debtor} G5`], foes, { change: (copy, find) => {
+const raging = (foes, more = () => {}, how = {}) => duel([`${debtor} G5`], foes, { ...how, change: (copy, find) => {
   Object.assign(copy.characters[debtor].state, { active: ['barbarian:rage'], inked: 3 });
   more(copy, find);
 } });
@@ -176,4 +176,43 @@ test('Arcane Forensics: Detect Magic is in the spellbook, and another spell only
   build.choices[key] = ['grease'];
   assert.deepEqual(choice().fixed, ['detect-magic']);
   assert.ok(resolve(build, content.catalog).spells().has('detect-magic'));
+});
+
+test('Service: a swimmer only gets as far as its Swim Speed takes it, which is nowhere on dry land', () => {
+  const asked = (foe) => take(raging([`${foe} H5`]), 'attack:Greataxe', { dice: [[20, 19]] }).asked.some((text) => text.includes('Goats, Iron') && text.includes('service'));
+  for (const foe of ['reef-shark', 'giant-shark', 'shrieker-fungus']) assert.equal(asked(foe), false, foe);
+  assert.equal(asked('will-o-wisp'), true);
+  // In the water it swims away, half its Swim Speed at most.
+  const field = content.maps.get('open-field-20x12');
+  const lake = [...'HIJKLMNOPQRST'].flatMap((column) => Array.from({ length: 12 }, (_, i) => `${column}${i + 1}`));
+  content.maps.set('sixth-lake', { ...field, id: 'sixth-lake', squares: { water: lake } });
+  const wet = raging(['reef-shark H5'], () => {}, { map: 'sixth-lake' });
+  const asks = take(wet, 'attack:Greataxe', { dice: [[20, 19]], answers: { 'Goats, Iron': 'use:service' } }).asked.find((text) => text.includes('use:go:'));
+  const { x, y } = get(wet, 'reef-shark').position;
+  const far = [...asks.matchAll(/use:go:(\d+),(\d+)/g)].map(([, a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)));
+  assert.equal(Math.max(...far), 3);
+});
+
+test('Planted Verse: nobody releases one in a shape that can not speak or cast spells', () => {
+  const releases = (who, change) => {
+    const state = scene([{ use: cant(5, 'shatter'), at: 'B2', verses: plants('shatter', 2, who) }, `${who} D5`], ['ogre H5'], { turn: who, change });
+    return ids(state).some((id) => id.startsWith(VERSE));
+  };
+  const shaped = (who, source) => releases(who, (copy) => { copy.characters[who].state.shape = { form: 'wolf', source }; });
+  const druid = (level) => hero('druid', level, { name: `sixth-druid-${level}` });
+  assert.equal(releases(soldier), true);
+  assert.equal(shaped(soldier, 'polymorph'), false);
+  // "You can't cast spells" (Wild Shape), until Beast Spells.
+  assert.equal(shaped(druid(5), 'wild-shape'), false);
+  assert.equal(shaped(druid(18), 'wild-shape'), true);
+  // "Common (can't speak in wolf form)".
+  assert.equal(releases('werewolf', (_, find) => { find('werewolf').form = 'wolf'; }), false);
+  assert.equal(releases('werewolf', (_, find) => { find('werewolf').form = 'hybrid'; }), true);
+});
+
+test('Planted Verse: a bard with lifted spells still plants with everyone but itself', () => {
+  const bard = hero('bard', 14, { wanted: ['college-of-the-cant', 'hypnotic-pattern', 'healing-word', 'dissonant-whispers'], name: 'sixth-lifted' });
+  const state = scene([{ use: bard, at: 'B5', lifted: ['fireball'] }, 'guard I5', 'guard I6'], ['ogre N5']);
+  const carriers = state.encounter.combatants.filter(({ verse }) => verse).map(({ id }) => id);
+  assert.deepEqual(carriers, ['guard-1', 'guard-2']);
 });

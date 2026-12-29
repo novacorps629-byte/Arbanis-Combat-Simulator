@@ -27,6 +27,9 @@ const canSpeak = (state, bard, c) => (c.character === null
   ? engine.sharesLanguage(Object.keys(sheetOf(state, bard).languages), around(state).catalog.monsters[c.monster].languages)
   : !sheetOf(state, c).toggles.some((toggle) => toggle.no_spells));
 
+/** What the engine doesn't let speak: a shape that a spell gave it, except by its own Shapechange. */
+const isBeast = (state, { character }) => character !== null && ['polymorph', 'true-polymorph', 'animal-shapes'].includes(state.characters[character].state.shape?.source);
+
 /** The verses that `bard` plants when nobody says which: `[{ to, spell, level }]`. */
 export function usualVerses(state, bard) {
   const { catalog: { spells } } = around(state);
@@ -34,7 +37,7 @@ export function usualVerses(state, bard) {
   const own = view.spellcasting.find(({ list }) => list === 'bard')?.spells ?? [];
   const left = Object.fromEntries(sheetOf(state, bard).play.spell_slots.map(({ level, total, spent }) => [level, total - spent]));
   const carried = state.encounter.combatants.filter(({ verse }) => verse?.by === bard.id);
-  const free = state.encounter.combatants.filter((c) => c.side === bard.side && c !== bard && !c.summon && !c.verse && !isDown(state, c.id) && canSpeak(state, bard, c));
+  const free = state.encounter.combatants.filter((c) => c.side === bard.side && c !== bard && !c.summon && !c.verse && !isDown(state, c.id) && !isBeast(state, c) && canSpeak(state, bard, c));
   // Whoever casts spells of its own has better uses for its slot of the turn and its Concentration.
   const casters = new Set(free.filter(({ id }) => viewOf(state, id).spellcasting.length).map(({ id }) => id));
   free.sort((a, b) => casters.has(a.id) - casters.has(b.id));
@@ -69,8 +72,8 @@ export function plantVerses(state, members, byHand, act) {
   const old = new Map(members.filter(({ kept }) => kept).map(({ id, kept: { verse, lifted } }) => [id, { ...(lifted ? { lifted } : {}), ...(verse && memberOf(state, verse.by) ? { verse } : {}) }]));
   if (old.size) state.encounter = { ...state.encounter, combatants: state.encounter.combatants.map((c) => ({ ...c, ...old.get(c.id) })) };
   for (const { id, verses, lifted, earworm } of members) {
-    const bard = memberOf(state, id);
     if (lifted) act({ type: 'lift_lines', id, spells: lifted });
+    const bard = memberOf(state, id);
     const isBard = bard.character !== null && viewOf(state, id).rules.includes('planted_verse');
     const plan = verses ?? (isBard && !byHand.includes(id) ? usualVerses(state, bard) : []);
     for (const { to, spell, level } of plan) act({ type: 'plant', id, target: to, spell, level: level ?? around(state).catalog.spells[spell]?.level });

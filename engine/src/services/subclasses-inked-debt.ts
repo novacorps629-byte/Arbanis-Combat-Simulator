@@ -171,7 +171,7 @@ export function inkedDebtSubclass(tools: SubclassTools & InkedDebtTools, kit: Su
       const ways = [
         ...goats,
         ...(here ? [{ id: "iron", label: "Iron" }] : []),
-        ...(here && tools.moves(t) >= 10 ? [{ id: "service", label: "Service" }] : []),
+        ...(here && canServe(t) ? [{ id: "service", label: "Service" }] : []),
       ];
       const picked = ways.length ? ask(c, COLLECT, t, true, ways) : null;
       const way = ways.find(({ id }) => id === picked);
@@ -190,6 +190,12 @@ export function inkedDebtSubclass(tools: SubclassTools & InkedDebtTools, kit: Su
       } else serves(c, t);
     };
     return { on_hit, done };
+  };
+  /** Whether half its Speed takes it anywhere. A shark on dry land hardly moves. */
+  const canServe = (t: C): boolean => {
+    const speed = tools.moves(t);
+    if (speed < 10) return false;
+    return tools.walks(t) >= 10 || tools.waysOf(t, Math.floor(speed / 2), true).length > 0;
   };
   /** Service: `t` moves along a path that `c` picks, "up to half its Speed". */
   const serves = (c: C, t: C): void => {

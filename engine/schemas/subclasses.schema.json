@@ -1351,6 +1351,8 @@
               "come_to_the_light",
               "light_one_from_another",
               "lamp_goes_dark",
+              "on_credit",
+              "stand_surety",
               "half_lamp_bite",
               "borrowed_life",
               "never_suffocates",
@@ -1539,6 +1541,11 @@
                   "last_of_the_guard",
                   "every_door_is_yours",
                   "kindle_lamp",
+                  "settle_up",
+                  "settle_up_with_slot",
+                  "sell_the_debt",
+                  "open_account",
+                  "close_account",
                   "first_song",
                   "sing_on"
                 ]

@@ -34,6 +34,7 @@ import { fifthSubclasses } from "./subclasses-fifth";
 import { type FirstSongTools, firstSongSubclass } from "./subclasses-first-song";
 import { fourthSubclasses } from "./subclasses-fourth";
 import { type InkedDebtTools, inkedDebtSubclass } from "./subclasses-inked-debt";
+import { ledgerSubclass, type LedgerTools } from "./subclasses-ledger";
 import { type InquisitorTools, inquisitorSubclass } from "./subclasses-inquisitor";
 import { type LampTools, lampbearerSubclass } from "./subclasses-lampbearer";
 import { secondSubclasses } from "./subclasses-second";
@@ -57,7 +58,8 @@ export interface SubclassTools
     CantTools,
     FallenSpireTools,
     FirstSongTools,
-    LampTools {
+    LampTools,
+    LedgerTools {
   /** A Bardic Inspiration die that was added to a roll is gone. */
   usedInspiration(c: C, rolled: number | null | undefined): void;
   /** Everyone, from the creature whose turn it is. */
@@ -359,6 +361,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const spire = fallenSpireSubclass(tools, kit);
   const stillhand = stillhandSubclass(tools, kit);
   const lamp = lampbearerSubclass(tools, kit);
+  const ledger = ledgerSubclass(tools, kit);
   const song = firstSongSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
@@ -797,7 +800,8 @@ export function subclassFeatures(tools: SubclassTools) {
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
     spire.settle();
-    const changed = later.settle();
+    let changed = later.settle();
+    if (ledger.settle()) changed = true;
     third.settle();
     fourth.settle();
     fifth.settle();
@@ -884,6 +888,7 @@ export function subclassFeatures(tools: SubclassTools) {
     },
   ): void => {
     if (spire.feature(c, f, more)) return;
+    if (ledger.feature(c, t, f, amount)) return;
     if (later.feature(c, t, f, amount, more) || third.feature(c, t, f, more)) return;
     if (fourth.feature(c, t, f, amount) || wards.feature(c, t, f, amount, more)) return;
     if (sorcerers.feature(c, f, amount, more) || fifth.feature(c, t, f)) return;
@@ -1123,6 +1128,7 @@ export function subclassFeatures(tools: SubclassTools) {
     hovers,
     ink,
     lamp,
+    ledger,
     modes,
     parries,
     rescues,

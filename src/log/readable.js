@@ -204,6 +204,7 @@ function teller(events) {
     },
     shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),
     item: (e) => `${name(e.who)}'s ${e.item} ${e.does}`,
+    ledger: (e) => `${name(e.who)} ${e.does}`,
     'spell-stopped': (e) => `${name(e.who)}'s spell fails because of ${e.cause}`,
     song: (e) => `${e.repeat ? `The land repeats ${name(e.who)}'s verse` : `${name(e.who)} sings`} ${e.verse}${e.target ? ` on ${name(e.target)}` : ''} (the Grove reaches ${e.feet} feet)`,
     'aims-at': (e) => `${e.cause} makes ${name(e.who)} aim at ${name(e.target)} instead`,

@@ -341,6 +341,11 @@ export const beastOf = (state, me) => state.encounter.combatants.find((x) => x.s
 export const heeds = (state, beast) => state.encounter.marks.find(({ kind, on }) => kind === 'heeding' && on === beast.id)?.word;
 
 const SECOND = {
+  the_reckoning({ state, me, sheet, offer }) {
+    if (!sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':rage'))) return;
+    const near = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 30;
+    if (others(state, me, { ally: false }).some((x) => x.position && near(x) && engine.canSee(state.encounter, context(state), me, x))) offer();
+  },
   surge_teleport({ state, me, offer }) {
     if (!surging(state, me, 'hops')) return;
     const squares = squaresToAppear(state, me, 20);

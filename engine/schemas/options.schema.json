@@ -11267,6 +11267,25 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "set_inked"
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "type",
+            "amount"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "make_whole"
             },
             "what": {

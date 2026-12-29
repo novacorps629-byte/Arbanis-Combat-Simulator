@@ -846,6 +846,8 @@ export const SpellMarkSchema = z.object({
     "weakened",
     // The Blood Hawk: `by` has taken a hit of `on`'s, and has Advantage against them (Answer in Kind).
     "answers",
+    // The Inked Debt: the next hit of `on` deals half damage (Iron).
+    "ironed",
     // The College of the Cant: `by` hears what its carrier `on` hears (An Ear in Every Room).
     "listens",
   ]),

@@ -628,6 +628,12 @@ export const FEATURE_RULES = [
   "talon_strike",
   "advanced_into_the_wind",
   "master_of_the_nest",
+  // The Path of the Inked Debt, Allen's own Barbarian subclass.
+  "inked_debts",
+  "name_the_price",
+  "no_debt_outrun",
+  "goats_iron_service",
+  "unpaid_debts",
   // The College of the Cant, Allen's own Bard subclass.
   "planted_verse",
   "lifted_lines",
@@ -835,6 +841,7 @@ export const SUBCLASS_FEATURES = [
   "end_duplicity",
   "command_beast",
   "beast_strikes",
+  "the_reckoning",
 ] as const;
 
 /**

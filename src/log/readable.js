@@ -76,6 +76,11 @@ function teller(events) {
     if (what === 'strike') return `Interrupting Strike, ${on}`;
     if (what === 'warn') return `a warning for ${name(on)}`;
     const [x, y] = what ? on.split(',').map(Number) : [];
+    // The Inked Debt: how many marks, and whose Goats.
+    const [, goes, atX, atY, count, who] = /^(?:(go):(\d+),(\d+)|marks-(\d+)|goats:(.+))$/.exec(use) ?? [];
+    if (goes) return `a move to ${squareName({ x: Number(atX), y: Number(atY) })}`;
+    if (count) return `${count} ${count === '1' ? 'mark' : 'marks'}`;
+    if (who) return `Goats for ${name(who)}`;
     return what ? `Evade to ${squareName({ x, y })}` : name(use);
   };
   /** The damage rolled last, and who has made a save against it: a creature can take half of it. */
@@ -180,6 +185,7 @@ function teller(events) {
     },
     door: (e, turn) => `${e.who === turn ? '' : `${name(e.who)} `}opens the door ${e.where}`,
     drops: (e) => `${name(e.who)} drops what it holds`,
+    marks: (e) => `${name(e.who)} gains ${e.gained} ${e.gained === 1 ? 'mark' : 'marks'}, ${e.marks} of ${e.most} now (${e.cause})`,
     shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),
     item: (e) => `${name(e.who)}'s ${e.item} ${e.does}`,
     'spell-stopped': (e) => `${name(e.who)}'s spell fails because of ${e.cause}`,

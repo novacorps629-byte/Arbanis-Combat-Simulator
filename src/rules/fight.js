@@ -1118,10 +1118,10 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     }
     return [
       ...(ways ? ways.map((way) => {
-        // Evade (Spellwise): the square to go to.
-        const [, x, y] = /^(?:out|to):(\d+),(\d+)$/.exec(way.id) ?? [];
+        // Evade (Spellwise) and the moves of an Inked Debt: the square to go to.
+        const [, x, y] = /^(?:out|to|go):(\d+),(\d+)$/.exec(way.id) ?? [];
         const to = x && squareName({ x: Number(x), y: Number(y) });
-        return { ...option(`use:${way.id}`, `Yes, with ${to ? `Evade to ${to}` : way.label}: ${asks}`, way.id), ...(to ? { to } : {}) };
+        return { ...option(`use:${way.id}`, `Yes, with ${to ? way.label.replace(/\d+,\d+$/, to) : way.label}: ${asks}`, way.id), ...(to ? { to } : {}) };
       }) : [option('use', `Yes: ${asks}`, true)]),
       option('decline', `No: ${asks}`, false),
     ];
@@ -1673,7 +1673,11 @@ function learn(state, events, action) {
   const foes = (id) => Object.keys(learnt).filter((side) => side !== sideOf(id));
   // Somebody who was called and has vanished again has nothing left to be learnt.
   const isHere = (id) => id === undefined || id === null || Boolean(memberOf(state, id));
-  if (action.type === 'cast') for (const side of foes(action.id)) update(side, action.id, (old) => ({ ...old, spells: true }));
+  if (action.type === 'cast') {
+    // Whoever has seen it cast a spell that needs "a creature you can see" knows that smoke would stop the next.
+    const aims = /you can see/.test(around(state).catalog.spells[action.spell]?.description ?? '');
+    for (const side of foes(action.id)) update(side, action.id, (old) => ({ ...old, spells: true, ...(aims ? { aims: true } : {}) }));
+  }
   for (const event of events) {
     if (!isHere(event.who) || !isHere(event.target)) continue;
     if (event.type === 'damage') dealer = event.who ?? null;
@@ -1877,7 +1881,9 @@ export function observe(state, side) {
     if (known.regrows) known.regrows = { ...known.regrows, stopped: c.regeneration_blocked === true };
     // Being Invisible from hiding would say more than the side knows.
     if (lost) shared.conditions = [];
-    return { ...shared, own: false, seen: sees(c), ...known };
+    // Once it has hurt someone, anyone can see that it fights better beside its own.
+    const packs = known.dealt > 0 && Boolean(engine.statBlockOf(context(state), c)?.traits.some((trait) => trait.pack_tactics));
+    return { ...shared, own: false, seen: sees(c), ...known, ...(packs ? { packTactics: true } : {}) };
   });
   const who = whoDecides(state);
   const mine = who !== null && memberOf(state, who).side === side;

@@ -1196,6 +1196,7 @@ The tests are in `test/rules/other-plane.rules.js`, `test/rules/arbanis-creature
 ## The Spellwise, a Fighter subclass of Allen's own (29 December 2026)
 
 - **`src/services/subclasses-spellwise.ts`** (new) has all of it. `subclasses.ts` calls it at the same moments as its own subclasses, and `src/models/content.ts` has its rule names and `study_opponent`.
+- **`src/services/arcane.ts`** (new): `isArcane`, whether a spell is arcane by where it comes from.
 - **New marks** in `src/models/encounter.ts`: `studied`, which lasts until it is replaced or its owner is Unconscious (`lifetimes.ts`), and `anticipated`, +2 AC against one creature. `allies` on `advantage_against` keeps Expose to the allies of who made it, and there are two of them, one for each attack roll.
 - **When it rolls Initiative** (`roll_initiative`), it can study somebody for free: `studiesAtOnce`, once everyone has rolled.
 - **`spellStopped`** in `src/services/encounter.ts` is told the level, the action and the targets of the spell, and asks the Spellwise first: `reactTo`. A cast spell looks at its targets again after that, because Forewarning can have moved somebody out of its area or its range. What the caster paid stays paid.

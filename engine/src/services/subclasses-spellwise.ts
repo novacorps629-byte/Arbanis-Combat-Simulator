@@ -7,18 +7,13 @@
 import type { SpellDef } from "../models/content";
 import { ModifierSchema } from "../models/content";
 import type { EncounterCombatant, SpellMark } from "../models/encounter";
-import {
-  type DecisionOption,
-  decision,
-  type ModeReason,
-  modeReason,
-  spellcastingFor,
-} from "../rules/combatant";
+import { type DecisionOption, decision, type ModeReason, modeReason } from "../rules/combatant";
 import type { DamagePart } from "../rules/damage";
 import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
 import { becauseOf } from "../rules/rng";
 import type { AttackLine, FeatureActionLine } from "../rules/sheet";
+import { isArcane } from "./arcane";
 import type { SubclassTools } from "./subclasses";
 import type { SubclassKit } from "./subclasses-second";
 
@@ -36,7 +31,6 @@ const STRIKES = "interrupting-strike";
 const EVADES = "evade";
 /** The bonus to AC of Anticipate, and of Guard. */
 const WARY = 2;
-const ARCANE = ["wizard", "sorcerer", "warlock", "bard", "witch"];
 const PHYSICAL = ["bludgeoning", "piercing", "slashing"];
 
 /** A spell as it is being cast, for whoever can react to that. */
@@ -218,20 +212,6 @@ export function spellwiseSubclass(tools: SubclassTools & SpellwiseTools, kit: Su
     e.marks.some((m) => m.kind === "anticipated" && m.by === t.id && m.on === c.id) ? WARY : 0;
 
   // --- while someone casts a spell --------------------------------------------------------------
-  /**
-   * Whether a spell is arcane magic. A character's goes by the class list it comes from. A monster's
-   * is when it casts it with Intelligence or Charisma and isn't a Celestial, unless the settings say
-   * otherwise.
-   */
-  const isArcane = (c: C, { spell, action }: Casting): boolean => {
-    if (tools.arcane.includes(c.id)) return true;
-    if (tools.notArcane.includes(c.id)) return false;
-    const { spellcasting } = tools.view(c.id);
-    if (c.character !== null)
-      return ARCANE.includes(spellcastingFor(spellcasting, spell)?.list ?? "");
-    const line = spellcasting.find((x) => x.source === action) ?? spellcasting[0];
-    return (line?.ability === "int" || line?.ability === "cha") && tools.typeOf(c) !== "Celestial";
-  };
   /** What is left of a limited use, and its key. */
   const poolOf = (c: C, use: string) => {
     const found = tools.sheetOf(c)?.play.uses.find((u) => u.key.endsWith(`:${use}`));
@@ -382,7 +362,7 @@ export function spellwiseSubclass(tools: SubclassTools & SpellwiseTools, kit: Su
     if (!hit) return false;
     // "If it isn't [arcane], your attack resolves normally, the spell isn't interrupted, and you
     // don't expend a use." Nobody is told why the spell goes on.
-    if (!isArcane(c, how)) return false;
+    if (!isArcane(tools, c, how)) return false;
     const { proficiency_bonus: bonus } = tools.view(x.id);
     if (!fails(x, c, "con", 8 + bonus + cunning(x), STRIKE)) return false;
     const pool = poolOf(x, STRIKES);

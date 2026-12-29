@@ -240,14 +240,15 @@ export function firstSongSubclass(tools: SubclassTools & FirstSongTools, kit: Su
 
   /**
    * One verse, sung or repeated. The Grove grows first, so whoever it reaches now can be chosen.
-   * `held`: the thicket waits for the verse that comes with it.
+   * `held`: the thicket waits for the verse that comes with it. `on`: the target that the land
+   * remembers, also while that isn't in the Grove.
    */
   const sings = (
     c: C,
     z: Zone,
     verse: SongVerse,
     choose: () => Chosen | null,
-    how: { repeat?: boolean; held?: boolean } = {},
+    how: { repeat?: boolean; held?: boolean; on?: string | null } = {},
   ): void => {
     const { grove } = z;
     if (!grove) return;
@@ -269,7 +270,7 @@ export function firstSongSubclass(tools: SubclassTools & FirstSongTools, kit: Su
     says(c, VERSE_NAMES[verse], verse === "wild" ? null : (on ?? null));
     const sung: SungVerse = { verse, on: on?.id ?? null, repeat };
     grove.now.push(sung);
-    if (verse !== "wild") grove.recent = sung;
+    if (verse !== "wild") grove.recent = { ...sung, on: sung.on ?? how.on ?? null };
     becauseOf(rng, c.id, VERSE_NAMES[verse], () => {
       if (verse === "thicket") grove.thicket = !held;
       else if (verse === "wild") comesIn(c, targets, on);
@@ -416,7 +417,7 @@ export function firstSongSubclass(tools: SubclassTools & FirstSongTools, kit: Su
     if (tools.conditionsOf(c).has("unconscious")) {
       const again = recent;
       if (!again) return;
-      const how = { repeat: true };
+      const how = { repeat: true, on: again.on };
       const on = e.combatants.find((x) => x.id === again.on);
       sings(
         c,

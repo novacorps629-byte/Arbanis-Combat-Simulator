@@ -1,7 +1,8 @@
 // The tactics of the Circle of the First Song, Allen's own Druid subclass: which verse to sing and
 // where, whether an ally joins in, what the land repeats, and where a bough sets somebody down.
 
-import { distance, parseSquare, standBlocked } from '../core/grid.js';
+import { areaSquares } from '../core/area.js';
+import { distance, parseSquare, spaceSquares, standBlocked } from '../core/grid.js';
 import { caution, dangerAt, failChance, harm, has, price, saveOf, worth, worthOn } from './score.js';
 
 const D6 = 3.5;
@@ -51,6 +52,18 @@ function thicketWorth(scene, inside) {
   return BLIND * (gained - 1.2 * lost);
 }
 
+const shelters = new WeakMap();
+/** What it is worth to its druid to be in this space, in a thicket that stands: nobody outside sees it there. */
+export function shelterAt(scene, space) {
+  const { thicket, inside } = songOf(scene);
+  if (!thicket || !spaceSquares(space).some(({ x, y }) => thicket.has(`${x},${y}`))) return 0;
+  if (!shelters.has(scene)) {
+    const others = inside.filter((id) => id !== scene.me.id);
+    shelters.set(scene, Math.max(0, thicketWorth(scene, new Set([...others, scene.me.id])) - thicketWorth(scene, new Set(others))));
+  }
+  return shelters.get(scene);
+}
+
 function verseWorth(scene, { verse, foes, friends }, target) {
   const { standing } = scene;
   if (verse === 'thicket') return thicketWorth(scene, new Set([...foes, ...friends]));
@@ -69,21 +82,41 @@ function verseWorth(scene, { verse, foes, friends }, target) {
   return hits + Math.max(0, heals);
 }
 
-/** A verse as a Bonus Action. */
-export function firstSongSteps(scene, { options }) {
+/** The Grove is at its widest with the third verse, which can also be the last. */
+const WIDEST = 3;
+/** What a verse is worth for the ones after it: until the third one, each makes the Grove grow. */
+const growth = (scene, sung) => (sung > WIDEST ? 0 : 0.05 * nextWorth(scene));
+/** What The Roots Wake would do to the best of the enemies near it. */
+const nextWorth = (scene) => Math.max(0, ...scene.standing.filter((x) => x.near <= 60).map((x) => rootsWorth(scene, x)));
+
+/** Whoever will be in the Grove: its druid isn't when it is about to walk out. */
+function staysIn(scene, { point, sung, friends }, space) {
+  const { me, grid } = scene;
+  if (!point || !space || space === me.space) return friends;
+  const squares = areaSquares(grid, { shape: 'cylinder', size: 5 * Math.min(WIDEST, sung), height: 20 }, null, { point });
+  const isIn = spaceSquares(space).some(({ x, y }) => squares.has(`${x},${y}`));
+  return [...friends.filter((id) => id !== me.id), ...(isIn ? [me.id] : [])];
+}
+
+/** A verse as a Bonus Action. `best` is where it wants to be at the end of its turn. */
+export function firstSongSteps(scene, { options, best }) {
   const { standing } = scene;
   const verses = options.filter(({ song }) => song);
   if (!verses.length || !standing.length) return [];
   const { left } = songOf(scene);
   const steps = [];
-  const next = Math.max(0, ...standing.filter((x) => x.near <= 60).map((x) => rootsWorth(scene, x)));
+  const next = nextWorth(scene);
   for (const option of verses) {
     const { song, target, action } = option;
-    let value = verseWorth(scene, song, target ?? action.target);
+    const there = song.verse === 'thicket' ? { ...song, friends: staysIn(scene, song, best?.place.space) } : song;
+    let value = verseWorth(scene, there, target ?? action.target);
+    // A thicket around nobody is a waste of a Wild Shape.
+    if (song.verse === 'thicket' && song.starts && value <= 0) continue;
     // Any verse makes it grow, and the last one gives up those that could still follow.
     if (song.starts) value += LASTS * next - price(scene, { limited: true, share: 1 / Math.max(1, left) });
     else if (song.verse === 'wild') value -= 0.6 * next;
-    else value += 0.05 * next;
+    // Nobody is carried off for that alone.
+    else if (song.verse !== 'bough' || value > 0) value += growth(scene, song.sung);
     if (value > 0) steps.push({ value, option, why: song.starts ? 'to wake the wild' : 'for the song' });
   }
   return steps;
@@ -110,9 +143,13 @@ export function firstSongAnswer(scene, ways) {
   }
   if (feature !== 'Voices Join In' && feature !== 'The Land Sings Back') return undefined;
   const inside = new Set(songOf(scene).inside);
+  // What the land repeats is free, and makes the Grove grow like any other verse. It would be a waste
+  // to say no to it, and then to pay a Bonus Action for the same verse.
+  const more = feature === 'The Land Sings Back' ? growth(scene, songOf(scene).sung + 1) : 0;
   const valued = ways.map((option) => {
     const [, verse, target] = /^use:(roots|bough|thicket)(?::(.*))?$/.exec(option.id) ?? [];
-    return { option, value: verse ? verseWorth(scene, { verse, foes: [...inside], friends: [] }, target) : 0 };
+    const value = verse ? verseWorth(scene, { verse, foes: [...inside], friends: [] }, target) : 0;
+    return { option, value: verse && (verse !== 'bough' || value > 0) ? value + more : value };
   });
   const best = valued.reduce((a, b) => (b.value > a.value ? b : a));
   return best.value > 0 ? best.option : null;

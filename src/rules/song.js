@@ -76,7 +76,7 @@ export function offerVerses(state, me, entry, offer) {
       label: `${entry.label}: ${VERSES[verse]}${label}${where}`,
       ...(target ? { target } : {}),
       choose: { area: { point: true, range: starts ? RANGE : 5 * DRIFT }, ...choose },
-      song: { verse, starts, sung, foes: grove.foes.map(({ id }) => id), friends: grove.friends.map(({ id }) => id) },
+      song: { verse, starts, sung, point, foes: grove.foes.map(({ id }) => id), friends: grove.friends.map(({ id }) => id) },
     });
   };
   const firstThat = (list, how) => list.slice(0, TRIED).some(how);
@@ -95,12 +95,19 @@ export function offerVerses(state, me, entry, offer) {
     firstThat(sheltering, (grove) => sing('thicket', grove));
   }
   // The last verse, for whoever it catches and whoever needs it most.
-  firstThat(groves.filter(({ sung, foes }) => sung >= WIDEST && foes.length), (grove) => {
+  const last = groves.filter(({ sung }) => sung >= WIDEST);
+  const wild = (grove) => {
     const healed = [...grove.friends].sort((a, b) => part(a) - part(b))[0];
     const targets = grove.foes.map(({ id }) => id);
     const change = { targets, ...(healed ? { target: healed.id } : {}) };
-    return sing('wild', grove, { change, label: ` on ${grove.foes.map(({ name }) => name).join(', ')}${healed ? `, healing ${healed.name}` : ''}`, choose: { targets } });
-  });
+    const words = [targets.length ? `on ${grove.foes.map(({ name }) => name).join(', ')}` : '', healed ? `healing ${healed.name}` : ''].filter(Boolean);
+    return sing('wild', grove, { change, label: ` ${words.join(', ')}`, choose: { targets } });
+  };
+  firstThat(last.filter(({ foes }) => foes.length), wild);
+  // It heals with nobody to catch as well, or for somebody whom the Grove doesn't reach where it catches the most.
+  const [worst] = [...all.friends].filter((x) => part(x) < 1).sort((a, b) => part(a) - part(b));
+  const most = last.find(({ foes }) => foes.length);
+  if (worst && !most?.friends.includes(worst)) firstThat(last.filter(({ friends }) => friends.includes(worst)), wild);
 }
 
 /** What a side knows of its own singers: how hard their verses are to resist, and who is in the Grove now. */
@@ -121,6 +128,9 @@ export function songsSeen(state, side) {
         dc: spellcasting.find(({ list }) => list === 'druid')?.save_dc ?? 10,
         dice: level >= 14 ? 4 : level >= 10 ? 3 : 2,
         left: shape ? shape.max - shape.spent : 0,
+        sung: zone?.grove.sung ?? 0,
+        // The squares of The Thicket Closes, while it stands.
+        thicket: zone?.grove.thicket ? squares : null,
         inside: squares ? state.encounter.combatants.filter(isIn).map(({ id }) => id) : [],
       }];
     })),

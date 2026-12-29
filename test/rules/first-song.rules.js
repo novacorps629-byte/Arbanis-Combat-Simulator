@@ -315,3 +315,37 @@ test('its spells are always prepared', () => {
   const names = sheet(field(9), singer(9)).spells.map(({ id }) => id);
   for (const id of ['entangle', 'shatter', 'spike-growth', 'plant-growth', 'conjure-woodland-beings', 'stone-shape', 'commune-with-nature', 'tree-stride']) assert.ok(names.includes(id), id);
 });
+
+test('When your voice fails: the land remembers a target that is out of the Grove for a while', () => {
+  const me = singer(14);
+  const start = changed(field(14, ['ogre F5'], ['bandit A12']), (copy, find) => find('bandit').conditions.push('deafened'));
+  const fallen = changed(take(start, roots(14), { dice: SAVES }).state, (copy, find) => {
+    copy.characters[me].state.conditions.push('unconscious');
+    find('ogre').position = { x: 15, y: 4 };
+  });
+  const without = again(fallen, me);
+  assert.deepEqual(only(without.events, 'song').map(({ verse: v, target, repeat }) => [v, target, repeat]), [['The Roots Wake', undefined, true]]);
+  assert.equal(lost(fallen, without, 'ogre'), 0);
+  const back = changed(without.state, (_, find) => { find('ogre').position = { x: 5, y: 4 }; });
+  const next = again(back, me);
+  assert.deepEqual(only(next.events, 'song').map(({ target }) => target), ['ogre']);
+  assert.equal(only(next.events, 'save').filter(({ target, who, by }) => [target, who, by].includes('ogre')).length > 0 || lost(back, next, 'ogre') > 0, true);
+});
+
+test('The Wild Comes In is also there to heal, with no enemy in the Grove', () => {
+  const me = singer(3);
+  const sung = sungBefore(again(take(field(3, ['ogre F5'], ['bandit E5']), roots(3), { dice: SAVES }).state, me).state, 2);
+  const wilds = (hurt, ogre) => legalOptions(changed(sung, (_, find) => {
+    if (hurt) find('bandit').hp = 10;
+    find('ogre').position = ogre;
+  })).filter(({ song }) => song?.verse === 'wild');
+  const away = { x: 17, y: 4 };
+  const [heals, ...more] = wilds(true, away);
+  assert.deepEqual([heals.action.targets, heals.action.target, more.length], [[], 'bandit', 0]);
+  assert.match(heals.label, /The Wild Comes In healing Bandit/);
+  const healed = take(changed(sung, (_, find) => { find('bandit').hp = 10; find('ogre').position = away; }), heals);
+  assert.ok(hp(healed.state, 'bandit') >= 12);
+  assert.equal(grove(healed.state), undefined);
+  assert.deepEqual(wilds(false, away), [], 'nobody needs it');
+  assert.ok(wilds(true, { x: 5, y: 4 }).some(({ action }) => action.targets.includes('ogre')));
+});

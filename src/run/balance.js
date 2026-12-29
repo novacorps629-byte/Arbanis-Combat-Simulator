@@ -86,14 +86,14 @@ const heroOf = (words, level) => {
   return { hero: { class: id, level, ...(subclass && level >= 3 ? { subclass } : {}) } };
 };
 
-/** A run as a plan. */
-export function planOf({ name, seat = FOURTH, level, enemies }, content) {
+/** A run as a plan. `party` names all four, for a run that isn't about the fourth seat. */
+export function planOf({ name, seat = FOURTH, party = [...PARTY, seat], level, enemies }, content) {
   const setup = {
     id: name, name, type: 'setup', source: 'quick fight', request: name, map: 'open-field-20x12',
     sides: [{ name: 'party', members: [] }, { name: 'enemies', members: [] }],
     limits: { maxRounds: 30 }, options: { attackDowned: false },
   };
-  joinMembers(setup, 'party', [...PARTY, seat].map((words) => heroOf(words, level)), content);
+  joinMembers(setup, 'party', party.map((words) => heroOf(words, level)), content);
   for (const [use, count] of Object.entries(enemies)) {
     joinMembers(setup, 'enemies', Array.from({ length: count }, () => ({ use, profile: tacticsOf(content.catalog.monsters[use]) })), content);
   }

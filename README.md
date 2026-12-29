@@ -118,6 +118,7 @@ The saved fights have Ailsa with 2 Healing Draughts and 1 Smoke Pot. The long da
 - `src/run/balance.js` has the runs, `balance-fights.js` the fights and `balance-limits.js` the limits. `CASTER_FIGHTS` there is a fight against spellcasters at each level, which isn't one of the three that D247 judges
 - Everyone is a ready-made character with the tactics of its class (`TACTICS` in `quick.js`), and all runs use the fast tactics
 - `src/run/balance-days.js` plays adventuring days instead: four fights with a Short Rest between them, for the witches, the Sorcerer, the Cleric and the Warlock. `--level 5` plays one level, `--days 100` says how many days, and `--rested` plays only each day's last fight, by a rested party. It writes to `results/balance-days`, starts over each time, and names any day that stopped with an error
+- `node src/run/balance-parties.js` compares whole parties instead: four classes with the SRD's subclasses, and the same four with Allen's own, against the same enemies. `--pair wild` plays one of the four pairs, `--swaps` changes one character at a time to see where a difference comes from, `--srd` plays only the classic parties, and `--report` only says what the finished runs came to. It writes to `results/balance-parties` and goes on where it was
 - Each run is a file in `results/balance`, with its totals, its seed, its rules versions and the whole fight. Runs of different versions are never compared: empty that folder after a change to the rules or the tactics
 
 ## Watching fights and marking turns

@@ -634,6 +634,11 @@ export const FEATURE_RULES = [
   "no_debt_outrun",
   "goats_iron_service",
   "unpaid_debts",
+  // The Lampbearer, Allen's own Ranger subclass.
+  "kept_lamp",
+  "come_to_the_light",
+  "light_one_from_another",
+  "lamp_goes_dark",
   // The half-lamp's Bite, a way to make an Unarmed Strike, and what it can draw from the bitten.
   "half_lamp_bite",
   "borrowed_life",
@@ -837,6 +842,7 @@ export const SUBCLASS_FEATURES = [
   "command_beast",
   "beast_strikes",
   "the_reckoning",
+  "kindle_lamp",
 ] as const;
 
 /**

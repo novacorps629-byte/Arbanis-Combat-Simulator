@@ -7,6 +7,7 @@ import { distance, inWater, key, parseSquare, spaceSquares } from '../core/grid.
 import { coverFrom, lineClear, look } from '../core/sight.js';
 import { sparing, transmuted, twins } from './arcane.js';
 import { auraWorth } from './holy.js';
+import { groundWorth } from './lampbearer.js';
 import { formsOf } from './martial.js';
 import { bestBlow, bestWeapon, brokenWorth, burns, burstHarm, burstsBeside, caution, dangerAt, endsLater, feetLeft, feetTo, getsThrough, groundHarm, harm, heldWorth, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, wasted, worth, worthOn } from './score.js';
 
@@ -311,7 +312,7 @@ export function placeWorth(scene, space, goal, range = likedRange(scene), aid = 
   for (const zone of view.zones) {
     if (zone.harms && !zone.spares.includes(me.id) && holds(zone, space.position)) sum -= zoneHarm(scene, zone, 7);
   }
-  sum += auraWorth(scene, space);
+  sum += auraWorth(scene, space) + groundWorth(scene, space);
   // Someone sturdy stands between the enemy and those behind them.
   const wards = friends.filter((x) => x !== me && !x.down && x.space && x.left < me.left);
   if (wards.length && range[1] <= 10) {

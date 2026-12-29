@@ -951,6 +951,9 @@
           "minimum": 4,
           "maximum": 12,
           "$ref": "#/$defs/__schema1"
+        },
+        "rolled": {
+          "type": "boolean"
         }
       },
       "required": [

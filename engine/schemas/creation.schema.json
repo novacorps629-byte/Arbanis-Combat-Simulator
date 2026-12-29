@@ -1370,6 +1370,10 @@
               "no_debt_outrun",
               "goats_iron_service",
               "unpaid_debts",
+              "kept_lamp",
+              "come_to_the_light",
+              "light_one_from_another",
+              "lamp_goes_dark",
               "half_lamp_bite",
               "borrowed_life",
               "never_suffocates",
@@ -1550,7 +1554,8 @@
                   "end_duplicity",
                   "command_beast",
                   "beast_strikes",
-                  "the_reckoning"
+                  "the_reckoning",
+                  "kindle_lamp"
                 ]
               },
               "activates": {

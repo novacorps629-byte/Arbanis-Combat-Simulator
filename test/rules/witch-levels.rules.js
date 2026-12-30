@@ -129,11 +129,11 @@ test('curses, recipes and charms open at the levels and tiers of the build kit',
 // --- her spells (part 3) ------------------------------------------------------------------------
 
 test('her spell list is the one of the build kit, at every level', () => {
-  // Pins and Needles is Allen's own, added on 29 December 2026.
+  // Pins and Needles and Witchfire are Allen's own, added on 29 and 30 December 2026.
   const LIST = [
     'chill-touch poison-spray spare-the-dying thorn-whip vicious-mockery',
     'animal-friendship bane charm-person command disguise-self dissonant-whispers entangle expeditious-retreat faerie-fire fog-cloud grease hideous-laughter inflict-wounds sleep speak-with-animals',
-    'blindness-deafness calm-emotions crown-of-madness darkness detect-thoughts enthrall hold-person invisibility moonbeam pass-without-trace phantasmal-force pins-and-needles ray-of-enfeeblement spike-growth web',
+    'blindness-deafness calm-emotions crown-of-madness darkness detect-thoughts enthrall hold-person invisibility moonbeam pass-without-trace phantasmal-force pins-and-needles ray-of-enfeeblement spike-growth web witchfire',
     'fear feign-death gaseous-form hunger-of-hadar hypnotic-pattern plant-growth remove-curse sleet-storm slow speak-with-dead stinking-cloud',
     'banishment black-tentacles confusion dominate-beast grasping-vine greater-invisibility phantasmal-killer polymorph',
     'cloudkill contagion dominate-person dream geas hold-monster modify-memory scrying',

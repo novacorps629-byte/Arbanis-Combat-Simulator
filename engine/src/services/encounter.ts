@@ -76,7 +76,9 @@ import {
   type SpellTargetResult,
   saveAgainst,
   threatens,
+  upcastFeet,
   useSaveAction,
+  withUpcastDamage,
 } from "../rules/casting";
 import {
   type AttackResult,
@@ -1004,7 +1006,7 @@ function asCastBy(ctx: EncounterContext, c: EncounterCombatant, spell: SpellDef)
     mechanics: {
       ...mechanics,
       damage: swap(mechanics.damage),
-      upcast: upcast && { ...upcast, damage: swap(upcast.damage) },
+      upcast: upcast && withUpcastDamage(upcast, swap),
     },
   };
   SPELLS_AWAY.set(spell, made);
@@ -8938,7 +8940,7 @@ function run(
   /** The size of a spell's area, larger with a higher slot for some (Fog Cloud). */
   const spellSize = (spell: SpellDef, slot: number | null | undefined): SpellArea => {
     const area = spell.mechanics?.area as SpellArea;
-    const more = (spell.mechanics?.upcast?.area ?? 0) * ((slot ?? spell.level) - spell.level);
+    const more = upcastFeet(spell.mechanics, (slot ?? spell.level) - spell.level);
     return more ? { ...area, size: area.size + more } : area;
   };
   /** A zone's point out of a positioned caster's spell range is refused. */
@@ -14162,7 +14164,7 @@ function run(
     }
     if (m.clears_fog && options.point && m.area) {
       // Create or Destroy Water (p. 121): "you destroy fog in a 30-foot Cube within range".
-      const area = { ...m.area, size: m.area.size + (m.upcast?.area ?? 0) * (level - spell.level) };
+      const area = { ...m.area, size: m.area.size + upcastFeet(m, level - spell.level) };
       const squares = areaSquares(area, gridSpace(ctx, c), { point: options.point });
       for (const z of e.zones.filter((x) => x.gas)) {
         const gone = [...(zoneSquares(z) ?? [])].filter((x) => squares.has(x));

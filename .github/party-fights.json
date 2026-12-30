@@ -1,1 +1,1 @@
-{ "options": "--fights 100 --only party-wild-,party-hunters-,party-martial-classic-3-,party-martial-arbanis-3-,party-martial-classic-5-,party-martial-arbanis-5-,party-sworn-classic-3-,party-sworn-arbanis-3-", "goesOnFrom": 52658037697 }
+{ "options": "--swaps --fights 100 --only party-sworn-,party-hunters-arbanis-wyrmguard-", "goesOnFrom": 52658037697 }

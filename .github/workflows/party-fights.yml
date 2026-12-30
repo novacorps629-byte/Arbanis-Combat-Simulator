@@ -14,8 +14,8 @@ permissions:
   actions: read
 
 concurrency:
-  group: party-fights
-  cancel-in-progress: true
+  group: party-fights-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   fights:

@@ -7,6 +7,7 @@
 //   node src/run/balance-parties.js --pair martial     one pair, and --level 5 one level
 //   node src/run/balance-parties.js --swaps            also the classic parties with one of Allen's subclasses at a time
 //   node src/run/balance-parties.js --singles          each of Allen's subclasses alone in one classic party, without trolls
+//   node src/run/balance-parties.js --sizes 0.7,1,1.4  only the classic parties against the other enemies, to choose how many
 //   node src/run/balance-parties.js --fights 40        how often each fight is played, 100 unless told otherwise
 //   node src/run/balance-parties.js --minutes 9        starts no new run after 9 minutes
 //   node src/run/balance-parties.js --only party-wild-seer-3,party-wild-classic-3    only runs whose names start so
@@ -25,7 +26,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { play } from './balance.js';
-import { PARTY_FIGHTS, SINGLE_FIGHTS } from './balance-fights.js';
+import { OTHER_SIZES, OTHERS, otherFight, PARTY_FIGHTS, SINGLE_FIGHTS } from './balance-fights.js';
 import { pool } from './balance-limits.js';
 import { loadContent } from './content.js';
 import { better } from './limits.js';
@@ -57,14 +58,16 @@ const LEVELS = [3, 5, 11, 17];
 const COUNTED = ['crowd', 'group', 'boss'];
 
 /** Each of Allen's own subclasses to try alone, in the classic party of the first pair that has its class. The
- * Lampbearer names its pair, because the third pair has a ranger too. The witch, the Ledger-Keeper and the
- * Spellwise are left out (Allen, 30 December 2026). */
+ * Lampbearer names its pair, because the third pair has a ranger too. A witch takes the Sorcerer's place. The
+ * Ledger-Keeper and the Spellwise are left out (Allen, 30 December 2026). */
 export const SINGLES = [
   { words: 'fighter/wyrmguard' }, { words: 'rogue/stillhand' }, { words: 'cleric/wild-night-domain' }, { words: 'wizard/inquisitor' },
   { words: 'barbarian/path-of-the-inked-debt' }, { words: 'monk/warrior-of-the-blood-hawk' }, { words: 'monk/warrior-of-the-weird-sisterhood' }, { words: 'druid/circle-of-the-first-song' },
   { words: 'bard/college-of-the-cant' }, { words: 'paladin/oath-of-the-fallen-spire' }, { words: 'ranger/mirage-walker' }, { words: 'ranger/lampbearer', pair: 'hunters' },
+  { words: 'witch/seer' }, { words: 'witch/cauldron-witch' }, { words: 'witch/malefic-witch' },
 ];
-const classOf = (words) => words.split('/')[0];
+/** Whose place it takes. */
+const classOf = (words) => words.split('/')[0].replace('witch', 'sorcerer');
 
 /** The parties of a pair by name: the classic one first, then Allen's, and with `swaps` the classic one with a single change. */
 export function partiesOf({ classic, arbanis }, { swaps = false, singles = false } = {}) {
@@ -95,11 +98,22 @@ export function shareOf(runs, part) {
   return shares[which - 1].runs;
 }
 
+/** The fights without trolls, and those against the other kinds of enemies. */
+const singleFights = (pair) => Object.fromEntries(Object.entries(SINGLE_FIGHTS[pair]).map(([level, kinds]) => [level,
+  { ...kinds, ...Object.fromEntries(Object.entries(OTHER_SIZES[pair]?.[level] ?? {}).map(([kind, size]) => [kind, otherFight(level, kind, size)])) }]));
+
 /** Every run by name. */
-export function runsOf({ swaps, singles, srd, pair, level, fights = 100 } = {}) {
+export function runsOf({ swaps, singles, srd, pair, level, sizes, fights = 100 } = {}) {
   const runs = [];
+  // Only the classic parties against the other enemies in several numbers, to choose fair ones.
+  if (sizes) {
+    for (const [id, { classic: party }] of Object.entries(PAIRS)) for (const at of LEVELS) for (const kind of OTHERS) for (const size of sizes.split(',')) {
+      runs.push({ name: `sizes-${id}-${at}-${kind}-x${size.replace('.', '-')}`, pair: id, who: 'classic', party, level: at, fight: `${kind} x${size}`, enemies: otherFight(at, kind, Number(size)), fights });
+    }
+    return runs;
+  }
   for (const [id, both] of Object.entries(PAIRS)) for (const [who, party] of Object.entries(partiesOf(both, { swaps, singles }))) {
-    for (const [at, kinds] of Object.entries((singles ? SINGLE_FIGHTS : PARTY_FIGHTS)[id])) for (const [fight, enemies] of Object.entries(kinds)) {
+    for (const [at, kinds] of Object.entries(singles ? singleFights(id) : PARTY_FIGHTS[id])) for (const [fight, enemies] of Object.entries(kinds)) {
       if ((pair && pair !== id) || (level && String(level) !== at) || (srd && who !== 'classic')) continue;
       runs.push({ name: `party-${id}-${who}-${at}-${fight}`, pair: id, who, party, level: Number(at), fight, enemies, fights });
     }
@@ -120,7 +134,7 @@ export function comparisons(results) {
   const rows = [];
   for (const { pair, who, level } of new Map(good.map((run) => [`${run.pair} ${run.who} ${run.level}`, run])).values()) {
     if (who === 'classic') continue;
-    for (const [part, fights] of [['all three', COUNTED], ...[...COUNTED, 'casters'].map((fight) => [fight, [fight]])]) {
+    for (const [part, fights] of [['all three', COUNTED], ['the other enemies', OTHERS], ...[...COUNTED, 'casters', ...OTHERS].map((fight) => [fight, [fight]])]) {
       const mine = found(pair, who, level, fights);
       const classic = found(pair, 'classic', level, fights);
       if (mine && classic) rows.push({ pair, who, level, part, mine, classic, ...better(mine, classic) });
@@ -142,7 +156,7 @@ const shown = ({ won, fights, hp }) => `won ${percent(won / fights)} with ${perc
 
 async function main() {
   const { values } = parseArgs({ options: {
-    srd: { type: 'boolean' }, swaps: { type: 'boolean' }, singles: { type: 'boolean' }, report: { type: 'boolean' }, print: { type: 'boolean' }, pair: { type: 'string' }, level: { type: 'string' },
+    srd: { type: 'boolean' }, swaps: { type: 'boolean' }, singles: { type: 'boolean' }, sizes: { type: 'string' }, report: { type: 'boolean' }, print: { type: 'boolean' }, pair: { type: 'string' }, level: { type: 'string' },
     fights: { type: 'string', default: '100' }, minutes: { type: 'string' }, part: { type: 'string' }, only: { type: 'string', default: '' }, results: { type: 'string', default: join(RESULTS, 'balance-parties') },
   } });
   const all = runsOf({ ...values, fights: Number(values.fights) }).filter(({ name }) => values.only.split(',').some((start) => name.startsWith(start)));

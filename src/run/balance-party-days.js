@@ -7,6 +7,7 @@
 //   node src/run/balance-party-days.js --only day-wild   only runs whose names start so
 //   node src/run/balance-party-days.js --harder 1.5,2     only the classic parties, on days of these sizes
 //   node src/run/balance-party-days.js --singles         each of Allen's subclasses alone in a classic party
+//   node src/run/balance-party-days.js --mixed           the day with undead, fiends, fliers and people
 //   node src/run/balance-party-days.js --swaps           Allen's parties, and the classic ones with one change
 //   node src/run/balance-party-days.js --report a,b      what the days in those files came to
 //
@@ -19,7 +20,7 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
-import { DAY_FIGHTS, partyDay } from './balance-fights.js';
+import { DAY_FIGHTS, mixedDay, partyDay } from './balance-fights.js';
 import { PAIRS, partiesOf } from './balance-parties.js';
 import { limitsOf } from './totals.js';
 
@@ -32,13 +33,22 @@ const HARDER = {
   hunters: { 3: 1.2, 5: 1.2, 11: 1.2, 17: 1.1 },
 };
 
+/** The same for the day with other enemies (mixedDay). */
+const HARDER_MIXED = {
+  martial: { 3: 1, 5: 1, 11: 1, 17: 1 },
+  wild: { 3: 1, 5: 1, 11: 1, 17: 1 },
+  sworn: { 3: 1, 5: 1, 11: 1, 17: 1 },
+  hunters: { 3: 1, 5: 1, 11: 1, 17: 1 },
+};
+
 /** Every party at every level, or with `harder` the classic ones on days of several sizes, to choose a fair one. */
-export function runsOf({ only = '', harder, swaps, singles } = {}) {
+export function runsOf({ only = '', harder, swaps, singles, mixed } = {}) {
+  const [start, table, dayFor] = mixed ? ['mixed', HARDER_MIXED, mixedDay] : ['day', HARDER, partyDay];
   const sizes = harder?.split(',').map(Number);
   return Object.entries(PAIRS).flatMap(([pair, both]) => Object.entries(partiesOf(both, { swaps, singles })).filter(([who]) => !sizes || who === 'classic').flatMap(([who, party]) =>
-    Object.keys(DAY_FIGHTS).map(Number).flatMap((level) => (sizes ?? [HARDER[pair][level]]).map((size) =>
-      ({ name: `day-${pair}-${who}-${level}${sizes ? `-x${String(size).replace('.', '-')}` : ''}`, pair, who, party, level, fights: partyDay(level, size) })))))
-    .filter(({ name }) => only.split(',').some((start) => name.startsWith(start)));
+    Object.keys(DAY_FIGHTS).map(Number).flatMap((level) => (sizes ?? [table[pair][level]]).map((size) =>
+      ({ name: `${start}-${pair}-${who}-${level}${sizes ? `-x${String(size).replace('.', '-')}` : ''}`, pair, who, party, level, fights: dayFor(level, size) })))))
+    .filter(({ name }) => only.split(',').some((words) => name.startsWith(words)));
 }
 
 /** One of several shares of the days: each has every party at every level, so all take about as long. */
@@ -60,7 +70,7 @@ export function sumOf(days) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { days: { type: 'string', default: '250' }, part: { type: 'string' }, from: { type: 'string', default: '1' }, only: { type: 'string' }, harder: { type: 'string' }, swaps: { type: 'boolean' }, singles: { type: 'boolean' }, report: { type: 'string' } } });
+  const { values } = parseArgs({ options: { days: { type: 'string', default: '250' }, part: { type: 'string' }, from: { type: 'string', default: '1' }, only: { type: 'string' }, harder: { type: 'string' }, swaps: { type: 'boolean' }, singles: { type: 'boolean' }, mixed: { type: 'boolean' }, report: { type: 'string' } } });
   if (values.report) {
     const all = values.report.split(',').flatMap((file) => readFileSync(file, 'utf8').split('\n').filter((text) => text.includes('DAY {')).map((text) => JSON.parse(text.slice(text.indexOf('DAY {') + 4))));
     for (const [name, days] of Map.groupBy(all, (day) => day.name)) {

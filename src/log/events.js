@@ -15,6 +15,11 @@ const compact = (event) => {
   for (const key in event) if (event[key] === undefined || event[key] === null) delete event[key];
   return event;
 };
+/** What the marks do that a feature leaves without a lasting effect of its own to say it. */
+const MARKED = {
+  'Unstable Casting': 'Disadvantage on its spell attack rolls for arcane spells',
+  'Weakened Casting': 'Advantage on saves against its arcane spells',
+};
 /** The engine's word for what a fall's damage comes from. */
 const FALLING = 'Falling';
 const mod = (source, value) => ({ source, value });
@@ -240,7 +245,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       const last = events.at(-1);
       if (events.some(({ type, who, does }) => type === 'action' && who === by && does === feature)) return;
       if (last && last.who === by && [last.used, last.cause, last.feature].includes(feature)) return;
-      add({ type: 'uses', who: by, feature, target: target === by ? undefined : target });
+      add({ type: 'uses', who: by, feature, target: target === by ? undefined : target, means: MARKED[feature] });
     },
     empowered: ({ dice: rolled, rolled: { total } }) => add({ type: 'roll', who: actor, cause: 'Empowered Spell', dice: rolled, total }),
     hit_die: ({ dice: rolled, total, why }) => add({ type: 'roll', who: actor, cause: why, dice: rolled, total }),

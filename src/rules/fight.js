@@ -630,6 +630,7 @@ function run(state, action, settings = {}) {
  * says so: the ones after it belong to the same action.
  */
 function duringOf(action, named) {
+  if (action.type === 'roll_initiative') return { during: { does: 'Initiative', how: 'initiative' } };
   if (!action.id || ['decide', 'effects', 'next_turn', 'react', 'move', 'place'].includes(action.type)) return {};
   const does = causeOf(action, named);
   if (!does) return {};

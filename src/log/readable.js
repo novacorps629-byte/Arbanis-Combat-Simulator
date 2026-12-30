@@ -227,7 +227,7 @@ function teller(events) {
       const made = e.parts?.length > 1 ? `, ${whole}${madeOf(e.parts)}` : whole === null || (e.dice.length === 1 && e.dice[0] === whole) ? '' : `, ${e.total}`;
       return `${e.cause}, rolls ${listing(e.dice)}${made}`;
     },
-    uses: (e) => `${name(e.who)} uses ${e.feature}${e.target ? ` on ${name(e.target)}` : ''}`,
+    uses: (e) => `${name(e.who)} uses ${e.feature}${e.target ? ` on ${name(e.target)}` : ''}${e.means ? ` (${e.means})` : ''}`,
     condition: (e) => moot.has(e) ? null : `${name(e.who)} ${e.gained ? 'is now' : 'is no longer'} ${e.condition}`,
     effect: (e) => moot.has(e) ? null : `${e.effect} ${e.gained ? 'now affects' : 'no longer affects'} ${name(e.who)}${e.means ? ` (${e.means})` : ''}`,
     // A vampire that has turned to mist isn't dead (Misty Escape).
@@ -237,7 +237,7 @@ function teller(events) {
     choice: (e) => {
       const own = `${name(e.who)}: `;
       const asks = e.question.startsWith(own) ? e.question.slice(own.length) : e.question;
-      return `${e.during ? `as ${name(e.during.who)} ${doing(e.during, name)}, ` : ''}${name(e.who)} has a choice: ${asks}`;
+      return `${e.during ? `as ${e.during.who ? `${name(e.during.who)} ${doing(e.during, name)}` : 'Initiative is rolled'}, ` : ''}${name(e.who)} has a choice: ${asks}`;
     },
     answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' && e.use !== 'yes' ? `yes, with ${e.with ?? answered(e.use)}` : e.use ? 'yes' : 'no'}`,
     reaction: (e) => {

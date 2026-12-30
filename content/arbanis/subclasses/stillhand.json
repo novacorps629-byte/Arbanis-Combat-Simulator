@@ -7,6 +7,14 @@
   "features": {
     "3": {
       "rules": ["quiet_file", "hand_signal", "read_the_ground"],
+      "choices": [
+        {
+          "id": "language",
+          "label": "Quiet File (language)",
+          "kind": "language",
+          "unless_known": "stillhand"
+        }
+      ],
       "actions": [
         {
           "id": "read-the-ground",
@@ -19,7 +27,7 @@
       "traits": [
         {
           "name": "Quiet File",
-          "text": "In an hour you can teach your basic signs to any willing creature. Those who know them are your file. Before Initiative is rolled, you can make one Stealth check for yourself and up to as many members of your file as your Proficiency Bonus, while each stays within 30 feet, moves at half Speed or slower, and can see or touch you or another of them. Whenever you share a Stealth check, decide who takes part before you roll. If any of them would have Disadvantage on their own check, the shared check has Disadvantage and can't use Reliable Talent."
+          "text": "You know stillhand, or one other language if you knew it already. In an hour you can teach your basic signs to any willing creature. Those who know them are your file. Before Initiative is rolled, you can make one Stealth check for yourself and up to as many members of your file as your Proficiency Bonus, while each stays within 30 feet, moves at half Speed or slower, and can see or touch you or another of them. Whenever you share a Stealth check, decide who takes part before you roll. If any of them would have Disadvantage on their own check, the shared check has Disadvantage and can't use Reliable Talent."
         },
         {
           "name": "Read the Ground",

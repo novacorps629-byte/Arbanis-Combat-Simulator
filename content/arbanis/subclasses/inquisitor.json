@@ -32,7 +32,7 @@
         },
         {
           "name": "Containment Specialist",
-          "text": "Nonlethal Spellcasting: when damage from a Wizard spell you cast brings a creature from 1 Hit Point or more to 0, you can have it be Unconscious and Stable instead of dying of that damage. Arcane Restraint: when a creature fails a saving throw against a Wizard spell you cast, you can expend one use to give it the Restrained condition until the start of your next turn. It takes no action and no Concentration, each creature takes a use of its own, and Immunity to the condition still applies. You have as many uses as your Intelligence modifier (at least 1) per Long Rest."
+          "text": "Nonlethal Spellcasting: when damage from a Wizard spell you cast brings a creature from 1 Hit Point or more to 0, you can have it be Unconscious and Stable instead of dying of that damage. Arcane Restraint: when a creature fails a saving throw against a Wizard spell you cast, you can expend one use to give it the Restrained condition until the start of your next turn. It takes no action and no Concentration, each creature takes a use of its own, only once for each casting of a spell, and Immunity to the condition still applies. You have as many uses as your Intelligence modifier (at least 1) per Long Rest."
         }
       ]
     },
@@ -60,6 +60,14 @@
     },
     "14": {
       "rules": ["inescapable_binding"],
+      "resources": [
+        {
+          "id": "ley-pursuit",
+          "name": "Ley Pursuit",
+          "max": { "value": 1 },
+          "recharge": "long"
+        }
+      ],
       "traits": [
         {
           "name": "Signature Mastery",

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planOf, play } from '../../src/run/balance.js';
-import { comparisons, PAIRS, partiesOf, runsOf } from '../../src/run/balance-parties.js';
+import { comparisons, PAIRS, partiesOf, runsOf, shareOf } from '../../src/run/balance-parties.js';
 import { loadContent } from '../../src/run/content.js';
 
 const content = await loadContent();
@@ -37,6 +37,14 @@ test('with --swaps each party is the classic one with one change', () => {
   for (const pair of Object.values(PAIRS)) for (const [who, party] of Object.entries(partiesOf(pair, { swaps: true }))) {
     assert.equal(party.filter((words, i) => words !== pair.classic[i]).length, who === 'classic' ? 0 : 1, who);
   }
+});
+
+test('the shares for several computers have every run once', () => {
+  const runs = runsOf();
+  const shares = Array.from({ length: 18 }, (_, i) => shareOf(runs, `${i + 1}/18`));
+  assert.deepEqual(shares.flat().map(({ name }) => name).sort(), runs.map(({ name }) => name).sort());
+  assert.ok(shares.every(({ length }) => length > 0));
+  for (const part of ['0/3', '4/3', 'one']) assert.throws(() => shareOf(runs, part), /written like/);
 });
 
 test('a party given by name plays as it was named', () => {

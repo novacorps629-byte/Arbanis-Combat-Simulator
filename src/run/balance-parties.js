@@ -8,6 +8,7 @@
 //   node src/run/balance-parties.js --swaps            the classic parties with one of Allen's subclasses at a time
 //   node src/run/balance-parties.js --fights 40        how often each fight is played, 100 unless told otherwise
 //   node src/run/balance-parties.js --minutes 9        starts no new run after 9 minutes
+//   node src/run/balance-parties.js --part 3/18        one of 18 shares of about the same length, for several computers
 //   node src/run/balance-parties.js --report           says what the finished runs came to, without playing
 //
 // Both parties of a pair meet the same enemies on the same map, with ready-made characters, the tactics
@@ -56,6 +57,23 @@ export function partiesOf({ classic, arbanis }, { swaps = false } = {}) {
   return { classic, ...Object.fromEntries(changed) };
 }
 
+/** How long a run takes beside the others, roughly, from the trial fights. */
+const LENGTH = { 3: 1, 5: 1.2, 11: 2, 17: 4 };
+const lengthOf = ({ level, fight }) => LENGTH[level] * (fight === 'crowd' ? 1.8 : fight === 'group' ? 1.3 : 1);
+
+/** One of several shares of the runs, such as "3/18": the longest first, each to the share with the least to do. */
+export function shareOf(runs, part) {
+  const [, which, count] = /^(\d+)\/(\d+)$/.exec(part)?.map(Number) ?? [];
+  if (!(which >= 1 && which <= count)) throw new Error(`A part is written like "3/18", not "${part}".`);
+  const shares = Array.from({ length: count }, () => ({ total: 0, runs: [] }));
+  for (const run of runs.toSorted((a, b) => lengthOf(b) - lengthOf(a))) {
+    const least = shares.reduce((a, b) => (b.total < a.total ? b : a));
+    least.total += lengthOf(run);
+    least.runs.push(run);
+  }
+  return shares[which - 1].runs;
+}
+
 /** Every run by name. */
 export function runsOf({ swaps, srd, pair, level, fights = 100 } = {}) {
   const runs = [];
@@ -96,9 +114,10 @@ const shown = ({ won, fights, hp }) => `won ${percent(won / fights)} with ${perc
 async function main() {
   const { values } = parseArgs({ options: {
     srd: { type: 'boolean' }, swaps: { type: 'boolean' }, report: { type: 'boolean' }, pair: { type: 'string' }, level: { type: 'string' },
-    fights: { type: 'string', default: '100' }, minutes: { type: 'string' }, results: { type: 'string', default: join(RESULTS, 'balance-parties') },
+    fights: { type: 'string', default: '100' }, minutes: { type: 'string' }, part: { type: 'string' }, results: { type: 'string', default: join(RESULTS, 'balance-parties') },
   } });
-  const runs = runsOf({ ...values, fights: Number(values.fights) });
+  const all = runsOf({ ...values, fights: Number(values.fights) });
+  const runs = values.part ? shareOf(all, values.part) : all;
   mkdirSync(values.results, { recursive: true });
   const file = ({ name }) => join(values.results, `${name}.json`);
   const read = (run) => (existsSync(file(run)) ? JSON.parse(readFileSync(file(run), 'utf8')) : undefined);

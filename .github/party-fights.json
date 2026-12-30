@@ -1,1 +1,1 @@
-{"script": "balance-party-days.js", "options": "--singles --mixed --days 500 --from 251 --only mixed-martial-classic-3,mixed-martial-with-inquisitor-3,mixed-hunters-classic-3,mixed-hunters-classic-17,mixed-hunters-with-lampbearer-3,mixed-hunters-with-lampbearer-17,mixed-wild-classic-3,mixed-wild-classic-11,mixed-wild-with-seer-3,mixed-wild-with-seer-11,mixed-wild-with-cauldron-witch-3,mixed-wild-with-cauldron-witch-11,mixed-wild-with-malefic-witch-3,mixed-wild-with-malefic-witch-11"}
+{"script": "balance-parties.js --print", "options": "--mastery --fights 200"}

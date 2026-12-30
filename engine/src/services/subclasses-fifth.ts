@@ -154,7 +154,8 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     if (c.features_used.includes(told)) return [];
     c.features_used.push(told);
     const level = tools.sheetOf(c)?.classes.find((x) => x.class_id === "ranger")?.level ?? 0;
-    return [{ dice: level >= 11 ? "1d6" : "1d4", bonus: 0, type: "psychic" }];
+    const dice = level >= 11 ? "1d6" : "1d4";
+    return [{ dice, bonus: 0, type: "psychic", from: "Dreadful Strikes" }];
   };
   // --- Beast Master ----------------------------------------------------------------------------
   /** Whom `c` commands: the companion it brought to the fight. */
@@ -191,7 +192,7 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     );
     if (!by || !mark?.damage || !knows(by, "bestial_fury")) return [];
     c.features_used.push(FURY);
-    return [{ dice: mark.damage.dice, bonus: 0, type: mark.damage.type }];
+    return [{ dice: mark.damage.dice, bonus: 0, type: mark.damage.type, from: "Bestial Fury" }];
   };
   /** Share Spells: the companion that a spell cast on `c` itself also affects. */
   const shares = (c: C, spell: SpellDef, targets: readonly string[]): string | undefined => {
@@ -218,7 +219,7 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     if (!by || !hex?.damage || !knows(by, "create_thrall")) return [];
     c.features_used.push(THRALL);
     // "extra Psychic damage … equal to the bonus damage of that spell", whatever type that has.
-    return [{ dice: hex.damage.dice, bonus: 0, type: "psychic" }];
+    return [{ dice: hex.damage.dice, bonus: 0, type: "psychic", from: "Create Thrall" }];
   };
   /** Thought Shield: whoever deals Psychic damage takes as much. */
   const reflects = (c: C, by: C, psychic: number): void => {

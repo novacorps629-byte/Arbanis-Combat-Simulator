@@ -57,6 +57,8 @@ export function bloodHawkSubclass(tools: SubclassTools, kit: SubclassKit) {
   const paysToFly = (x: C): void => {
     if (knows(x, "master_of_the_nest") && !x.nest_spent) {
       x.nest_spent = true;
+      const does = "uses the extra Reaction of Master of the Nest";
+      rng.note?.({ kind: "tells", by: x.id, dice: [], does });
       // Until this turn is over it can take no other.
       if (!x.used.reaction) x.nest_holds = true;
     }
@@ -104,8 +106,12 @@ export function bloodHawkSubclass(tools: SubclassTools, kit: SubclassKit) {
     const level = levelOf(x);
     const { modifiers, defenses } = tools.view(x.id);
     const rolled = rng.int(1, martialDie(level));
-    rng.note?.({ kind: "bonus_die", by: x.id, dice: [rolled], total: rolled, why: WIND });
     let cut = Math.max(0, rolled + modifiers.wis + level);
+    const parts = [
+      { source: "Wisdom", value: modifiers.wis },
+      { source: "Monk level", value: level },
+    ];
+    rng.note?.({ kind: "bonus_die", by: x.id, dice: [rolled], total: cut, why: WIND, parts });
     const amount = Math.min(cut, total);
     notes.push(message("reaction.reduces", { name: x.name, reaction: WIND, amount }));
     const weight = (d: DamageInstance) => adjustDamage({ ...d, amount: 100 }, defenses).amount;

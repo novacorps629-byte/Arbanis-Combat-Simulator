@@ -386,7 +386,7 @@ export function monsterCastLine(
 /** The dice Cunning Strike and Brutal Strike change on an attack (`AttackOptions`). */
 export interface StrikeDice {
   forgo: { rider: string; dice: number }[];
-  extra_damage: { dice: string; type: string }[];
+  extra_damage: { dice: string; type: string; from?: string }[];
   forgo_advantage: boolean;
 }
 
@@ -461,7 +461,8 @@ export function strikeDice(
     const most = levelIn("barbarian") >= 17 ? 2 : 1;
     if (brutal.length > most) fail(message("refusal.brutal_strike_count", { name, most }));
     out.forgo_advantage = true;
-    out.extra_damage.push({ dice: levelIn("barbarian") >= 17 ? "2d10" : "1d10", type: "weapon" });
+    const dice = levelIn("barbarian") >= 17 ? "2d10" : "1d10";
+    out.extra_damage.push({ dice, type: "weapon", from: "Brutal Strike" });
   }
   return out;
 }

@@ -51,7 +51,7 @@ describe("Rage (a toggle)", () => {
     const plainAxe = attack(before.attacks, "Greataxe");
     expect(axe.damage_parts).toEqual([
       ...plainAxe.damage_parts,
-      { dice: null, bonus: 2, type: "slashing" },
+      { dice: null, bonus: 2, type: "slashing", from: "Rage Damage" },
     ]);
     expect(axe.notes).toContain("Rage Damage +2");
     // An Unarmed Strike uses Strength too.

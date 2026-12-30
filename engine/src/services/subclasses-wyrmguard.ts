@@ -181,7 +181,7 @@ export function wyrmguardSubclass(tools: SubclassTools & WyrmguardTools, kit: Su
       if (!by || (by !== c && !tools.allied(c.id, by))) continue;
       const had = m.shared ?? [];
       if (had.includes(c.id)) continue;
-      parts.push({ dice: m.word, bonus: 0, type });
+      parts.push({ dice: m.word, bonus: 0, type, from: m.label });
       // "Everyone Kills It Together": as many creatures as its Proficiency Bonus, each once.
       const most = knows(by, "everyone_kills_it") ? tools.view(by.id).proficiency_bonus : 1;
       if (had.length + 1 >= most) e.marks = e.marks.filter((x) => x !== m);

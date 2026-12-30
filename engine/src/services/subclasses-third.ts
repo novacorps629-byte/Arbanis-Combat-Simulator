@@ -250,7 +250,7 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
     if (!line || !knows(c, "lunar_form") || c.features_used.includes(LUNAR)) return [];
     if (!tools.sheetOf(c)?.form) return [];
     c.features_used.push(LUNAR);
-    return [{ dice: "2d10", bonus: 0, type: "radiant" }];
+    return [{ dice: "2d10", bonus: 0, type: "radiant", from: "Lunar Form" }];
   };
   /** Who has been hurt by whom in this action, while a Fount of Moonlight is around someone. */
   let wounds: { on: C; by: C }[] = [];

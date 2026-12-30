@@ -1,0 +1,52 @@
+name: Party fights
+
+# Plays the comparison of whole parties (src/run/balance-parties.js, or another "script") on GitHub's computers, split over 18 of them.
+# It starts when .github/party-fights.json changes on the branch below, and only while the repository is public,
+# because the minutes are free then. With "goesOnFrom", the number of an earlier run, it adds to that run's fights.
+# Nothing here ever goes to Allen's PC.
+on:
+  push:
+    branches: [claude/project-thread-rzqnkz]
+    paths: [.github/party-fights.json]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: party-fights-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  fights:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm run engine:install
+      - run: npm run engine:build
+      - id: request
+        run: echo "from=$(node -p "require('./.github/party-fights.json').goesOnFrom ?? ''")" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v8
+        if: steps.request.outputs.from != ''
+        with:
+          run-id: ${{ steps.request.outputs.from }}
+          github-token: ${{ github.token }}
+          pattern: party-fights-*
+          merge-multiple: true
+          path: results/balance-parties
+      - run: node src/run/$(node -p "const { script = 'balance-parties.js --print' } = require('./.github/party-fights.json'); script") $(node -p "require('./.github/party-fights.json').options") --part ${{ matrix.part }}/18
+      - uses: actions/upload-artifact@v7
+        if: always() && hashFiles('results/balance-parties/*.json') != ''
+        with:
+          name: party-fights-${{ matrix.part }}
+          path: results/balance-parties
+          retention-days: 7

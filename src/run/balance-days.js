@@ -26,12 +26,20 @@ import { tallyFight } from './tally.js';
 export const DAY_SEATS = { arbanis: ['witch/seer', 'witch/cauldron-witch', 'witch/malefic-witch'], srd: ['sorcerer', 'cleric', 'warlock'] };
 
 /** A day as a plan: four fights with the same party, and a Short Rest between them. */
-export function dayOf({ name, seat, level, fights }, content) {
-  const plans = fights.map((enemies, i) => planOf({ name: `${name}-${i + 1}`, seat, level, enemies }, content));
+export function dayOf({ name, seat, party, level, fights }, content) {
+  const plans = fights.map((enemies, i) => planOf({ name: `${name}-${i + 1}`, seat, party, level, enemies }, content));
   const parts = plans.flatMap(({ parts: [part] }, i) => (i ? [{ rest: 'short' }, part] : [part]));
   // Both Clerics can cast Cure Wounds and Prayer of Healing between fights.
-  const healers = seat === 'cleric' ? ['cleric', 'cleric-2'] : ['cleric'];
+  // In a party of its own (balance-party-days.js) that is anyone who knows the spells.
+  const healers = party ? healersOf(plans[0].parts[0].setup) : seat === 'cleric' ? ['cleric', 'cleric-2'] : ['cleric'];
   return { ...plans[0], id: name, name, kind: 'day', parts, healers, profiles: Object.assign({}, ...plans.map(({ profiles }) => profiles)) };
+}
+
+const HEALERS = ['cleric', 'druid', 'bard', 'witch', 'paladin', 'ranger'];
+/** Everyone in a party who may know Cure Wounds, the best healers first. The rest passes over whoever doesn't. */
+function healersOf({ sides: [{ members }], characters }) {
+  const place = ({ use }) => HEALERS.indexOf(characters[use].class);
+  return members.filter((member) => place(member) >= 0).sort((a, b) => place(a) - place(b)).map(({ id, use }) => id ?? use);
 }
 
 const partyOf = ({ creatures }) => Object.values(creatures).filter(({ side, owner }) => side === 'party' && !owner);
@@ -46,6 +54,7 @@ function outcome(events) {
     hp: all.reduce((sum, { hp }) => sum + hp, 0) / all.reduce((sum, { max }) => sum + max, 0),
     from: start.reduce((sum, { hp }) => sum + hp, 0) / start.reduce((sum, { max }) => sum + max, 0),
     dead: all.filter(({ died }) => died).length,
+    spent: Object.fromEntries(start.map(({ id, has = {} }) => [id, Object.fromEntries(Object.entries(has).filter(([, { max, left }]) => left < max).map(([what, { max, left }]) => [what, max - left]))])),
   };
 }
 

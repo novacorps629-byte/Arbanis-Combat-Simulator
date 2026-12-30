@@ -22,6 +22,50 @@ export const CASTER_FIGHTS = {
 };
 
 /**
+ * The fights of each pair of parties (balance-parties.js). They were chosen on 29 December 2026 with the
+ * classic parties only, 20 fights each, so that the classic party wins roughly between a third and four fifths of
+ * them. The same enemies would be far too easy for one classic party and hopeless for another.
+ */
+export const PARTY_FIGHTS = {
+  martial: {
+    3: { ...CLASS_FIGHTS[3], boss: { 'stone-giant': 1 }, casters: CASTER_FIGHTS[3] },
+    5: { ...CLASS_FIGHTS[5], casters: CASTER_FIGHTS[5] },
+    11: { crowd: { troll: 10 }, group: { 'fire-giant': 4 }, boss: { 'adult-green-dragon': 1, 'fire-giant': 1 }, casters: { mage: 4 } },
+    17: { ...CLASS_FIGHTS[17], casters: CASTER_FIGHTS[17] },
+  },
+  wild: {
+    3: { ...CLASS_FIGHTS[3], group: { ogre: 6 }, casters: { 'cultist-fanatic': 3, priest: 1, druid: 1 } },
+    5: { crowd: { ogre: 17 }, group: { troll: 5 }, boss: { 'storm-giant': 1 }, casters: { mage: 1, priest: 4, 'cultist-fanatic': 3 } },
+    11: { crowd: { troll: 16 }, group: { 'fire-giant': 6 }, boss: { 'adult-red-dragon': 1 }, casters: { mage: 6 } },
+    17: { crowd: { 'fire-giant': 12 }, group: { 'storm-giant': 4 }, boss: { 'ancient-green-dragon': 1 }, casters: { archmage: 4, mage: 2 } },
+  },
+  sworn: {
+    3: { crowd: { 'goblin-warrior': 15, 'goblin-boss': 1 }, group: { ogre: 5 }, boss: { 'frost-giant': 1 }, casters: CASTER_FIGHTS[3] },
+    5: { crowd: { ogre: 14 }, group: { troll: 3 }, boss: { 'storm-giant': 1 }, casters: CASTER_FIGHTS[5] },
+    11: { crowd: { troll: 7 }, group: { 'fire-giant': 4 }, boss: { 'adult-green-dragon': 1, 'fire-giant': 1 }, casters: { mage: 5 } },
+    17: { crowd: { 'fire-giant': 8 }, group: { 'storm-giant': 3, 'fire-giant': 1 }, boss: { 'ancient-green-dragon': 1 }, casters: { archmage: 2, mage: 2 } },
+  },
+  hunters: {
+    3: { ...CLASS_FIGHTS[3], group: { ogre: 5 }, casters: CASTER_FIGHTS[3] },
+    5: { ...CLASS_FIGHTS[5], casters: CASTER_FIGHTS[5] },
+    11: { crowd: { troll: 11 }, group: { 'fire-giant': 5 }, boss: { 'adult-green-dragon': 1, 'fire-giant': 1 }, casters: { mage: 4 } },
+    17: { crowd: { 'fire-giant': 9 }, group: { 'storm-giant': 4 }, boss: { 'ancient-blue-dragon': 1 }, casters: CASTER_FIGHTS[17] },
+  },
+};
+
+/** The same fights without trolls, which test mostly who has fire (Allen, 30 December 2026). Hill Giants take their
+ * place, as many as the classic party beat nearest to half the time in 16 fights. */
+const HILL_GIANTS = {
+  martial: { 5: { group: 5 }, 11: { crowd: 10 } },
+  wild: { 5: { group: 6 }, 11: { crowd: 14 } },
+  sworn: { 5: { group: 5 }, 11: { crowd: 8 } },
+  hunters: { 5: { group: 4 }, 11: { crowd: 10 } },
+};
+export const SINGLE_FIGHTS = Object.fromEntries(Object.entries(PARTY_FIGHTS).map(([pair, levels]) => [pair,
+  Object.fromEntries(Object.entries(levels).map(([level, kinds]) => [level, { ...kinds,
+    ...Object.fromEntries(Object.entries(HILL_GIANTS[pair][level] ?? {}).map(([fight, count]) => [fight, { 'hill-giant': count }])) }]))]));
+
+/**
  * For each Challenge Rating that Allen's creatures have, the party's level and how many of a creature
  * it meets. At 19 and 22 one is a little easy and two are far too hard. One Tarrasque beats the party
  * at level 20 every time.
@@ -42,3 +86,13 @@ export const DAY_FIGHTS = {
   11: [{ troll: 4 }, { 'fire-giant': 2 }, { troll: 5 }, { 'fire-giant': 2, troll: 1 }],
   17: [{ 'fire-giant': 4 }, { 'storm-giant': 2 }, { 'fire-giant': 5 }, { 'storm-giant': 2, 'fire-giant': 1 }],
 };
+
+/**
+ * The same days for whole parties (balance-party-days.js), `harder` times as many enemies in each fight, with a
+ * Hill Giant wherever a Troll stood. Both are Challenge Rating 5, but a fight with Trolls mostly tests who has
+ * fire (Allen, 29 December 2026).
+ */
+export function partyDay(level, harder = 1) {
+  return DAY_FIGHTS[level].map((fight) => Object.fromEntries(Object.entries(fight).map(([id, count]) =>
+    [id === 'troll' ? 'hill-giant' : id, Math.max(1, Math.round(count * harder))])));
+}

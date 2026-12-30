@@ -81,23 +81,42 @@ export function runsFor(content) {
   return runs;
 }
 
+/** "paladin/oath-of-devotion" as a hero. What follows a colon is a change to their spells, see `withSpells`. */
 const heroOf = (words, level) => {
-  const [id, subclass] = words.split('/');
+  const [id, subclass] = words.split(':')[0].split('/');
   return { hero: { class: id, level, ...(subclass && level >= 3 ? { subclass } : {}) } };
 };
 
-/** A run as a plan. */
-export function planOf({ name, seat = FOURTH, level, enemies }, content) {
+/** "paladin/oath-of-devotion:command>searing-smite" plays with the second spell in place of the first. Only for
+ * tests: the ready-made characters stay as they are. A level at which the first isn't chosen is an error. */
+function withSpells(plan, party) {
+  for (const words of party.filter((text) => text.includes(':'))) {
+    const [hero, change] = words.split(':');
+    const [from, to] = change.split('>');
+    for (const { setup } of plan.parts) {
+      const character = Object.values(setup.characters).find(({ class: id, subclass }) => `${id}/${subclass}` === hero);
+      const lists = Object.values(character.build.choices);
+      if (lists.some((list) => list.includes(to))) throw new Error(`${hero} already has ${to}.`);
+      const list = lists.find((ids) => ids.includes(from));
+      if (!list) throw new Error(`${hero} doesn't have ${from}.`);
+      list[list.indexOf(from)] = to;
+    }
+  }
+  return plan;
+}
+
+/** A run as a plan. `party` names all four, for a run that isn't about the fourth seat. */
+export function planOf({ name, seat = FOURTH, party = [...PARTY, seat], level, enemies }, content) {
   const setup = {
     id: name, name, type: 'setup', source: 'quick fight', request: name, map: 'open-field-20x12',
     sides: [{ name: 'party', members: [] }, { name: 'enemies', members: [] }],
     limits: { maxRounds: 30 }, options: { attackDowned: false },
   };
-  joinMembers(setup, 'party', [...PARTY, seat].map((words) => heroOf(words, level)), content);
+  joinMembers(setup, 'party', party.map((words) => heroOf(words, level)), content);
   for (const [use, count] of Object.entries(enemies)) {
     joinMembers(setup, 'enemies', Array.from({ length: count }, () => ({ use, profile: tacticsOf(content.catalog.monsters[use]) })), content);
   }
-  return preparePlan({ ...content, setups: new Map([[name, setup]]), days: new Map() }, name);
+  return withSpells(preparePlan({ ...content, setups: new Map([[name, setup]]), days: new Map() }, name), party);
 }
 
 /** The share of its Hit Points that the party had left, without familiars and the like. */

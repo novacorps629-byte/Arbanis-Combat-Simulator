@@ -117,7 +117,7 @@ function fitOne(content, { level, kind, place }) {
       return Object.values(TEAMS).reduce((sum, party) => sum + playGroup(content, { party, group: { id: `fit-${level}-${kind}-${place}`, level, enemies, map }, from: first, to: first + half - 1, tactics: 'full' }).filter(Boolean).length, 0);
     } catch (error) {
       // Too many for the map.
-      if (/can't be run like this|no room|place/i.test(error.message)) return null;
+      if (/too small for this many creatures/.test(error.message)) return null;
       throw error;
     }
   });

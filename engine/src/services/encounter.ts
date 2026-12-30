@@ -9370,7 +9370,8 @@ function run(
         lost: true,
       };
     }
-    if (aim !== t) {
+    const elsewhere = aim !== t;
+    if (elsewhere) {
       t = aim;
       announced = aim;
       spatial = geometry();
@@ -9675,7 +9676,8 @@ function run(
             (options.damage_type === "necrotic" || options.damage_type === "radiant")))
           ? { damage_type: options.damage_type }
           : {}),
-        redirected: t !== announced,
+        // Past a Sanctuary too, a Sneak Attack that doesn't fit the new target is left out.
+        redirected: elsewhere || t !== announced,
         redirect: (total) => {
           const ally = redirectAttack(c, t, attackName, total);
           if (ally) {
@@ -9989,7 +9991,9 @@ function run(
     if (root && line) applyMastery(c, t, attacker, { ...line, mastery: root }, hit, true);
     if (muffled && hit.hit && !options.cunning?.includes("stealth_attack") && standing(t))
       unhide(c, message("why.attack_roll"));
-    if (hit.hit) applyStrikes(c, t, attacker, options);
+    // A Cunning Strike is paid for with Sneak Attack dice, so it goes where they go.
+    const paid = !elsewhere || hit.riders.length > 0;
+    if (hit.hit) applyStrikes(c, t, attacker, paid ? options : { ...options, cunning: [] });
     own.done(hit);
     if (would && !ctx.trial) {
       const feet = melee ? (line?.reach ?? 5) : (line?.range?.long ?? line?.range?.normal ?? 5);
@@ -12287,6 +12291,7 @@ function run(
         : undefined;
     const SIZES_ORDERED = ["tiny", "small", "medium", "large", "huge", "gargantuan"];
     const whole = blowOn(r.targets, targets);
+    const stood = new Set(targets.filter((x) => !outOfFight(ctx, x)).map((x) => x.id));
     for (const hit of r.targets) {
       const t = targets[hit.target] as EncounterCombatant;
       useInspiration(c, hit.attack?.inspiration);
@@ -12294,7 +12299,8 @@ function run(
       notes.push(targetNote(t.name, hit, views[hit.target]?.armor_class));
       // Darts and rays after the one that defeated it (Magic Missile, Scorching Ray) are lost. So are
       // those after the one that killed a character, who can still be hit at 0 Hit Points.
-      if (struck.has(t.id) && outOfFight(ctx, t)) continue;
+      // And a Shield Guardian can fall to its share of its wearer's damage before its own comes.
+      if ((struck.has(t.id) || stood.has(t.id)) && outOfFight(ctx, t)) continue;
       struck.add(t.id);
       if (hit.attack?.hit) c.hits.push(t.id);
       const { rules } = encounterCombatant(e, t.id, ctx);

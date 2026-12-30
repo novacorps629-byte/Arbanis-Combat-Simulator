@@ -10,7 +10,9 @@ import { hero } from './heroes.js';
 
 const wise = hero('fighter', 10, { wanted: ['spellwise', 'greatsword', 'defense'], background: 'soldier', bonus: { str: 2, con: 1 }, scores: { str: 15, int: 14, con: 13, dex: 12, wis: 10, cha: 8 }, name: 'wise-10' });
 const barbarian = hero('barbarian', 11, { wanted: ['berserker', 'greataxe'] });
-content.characters.set('wizard', caster('Wizard', 'wizard', 9, ['slow', 'haste', 'hold-person', 'counterspell']));
+content.characters.set('wizard', caster('Wizard', 'wizard', 9, ['slow', 'haste', 'hold-person', 'counterspell', 'fireball']));
+content.characters.set('leaver', caster('Leaver', 'wizard', 13, ['plane-shift']));
+hero('rogue', 5, { wanted: ['thief', 'dagger', 'shortbow', 'shortsword'], name: 'rogue-5' });
 
 const modifier = (label, by, on, how) => ({
   kind: 'modifier', label, by, on, ends: null, damage: null, concentration: false,
@@ -68,4 +70,36 @@ test("Sanctuary doesn't hide that a target has Total Cover", () => {
     assert.match(whyNot(at(ward, around), hit).join(), /Total Cover/, `DC ${sanctuary}`);
     assert.deepEqual(whyNot(at(ward), hit), [], `DC ${sanctuary}`);
   }
+});
+
+// Three more, from sizing the enemy groups of the fairer tests.
+
+test('a Shield Guardian that falls to its share of the damage is no target any more', () => {
+  const start = duel(['wizard C9'], ['mage J3', 'shield-guardian L3'], {
+    change: (_, find) => { find('shield-guardian').hp = 5; },
+  });
+  const { state, events } = take(start, 'spell:fireball', { change: { area: { point: { x: 10, y: 2 } } }, dice: [[20, 2], [20, 2]] });
+  assert.equal(get(state, 'shield-guardian').defeated, true);
+  assert.deepEqual(only(events, 'save').map(({ who }) => who), ['mage', 'shield-guardian']);
+});
+
+test('Sanctuary: a Sneak Attack that does not fit the new target is left out', () => {
+  const start = duel(['rogue-5 A3', 'guard L3'], ['ogre J3', 'bandit H8'], {
+    change: (copy) => { copy.encounter.marks.push(modifier('Sanctuary', 'ogre', 'ogre', { sanctuary: 30 })); },
+  });
+  const sneaks = { change: { riders: [{ rider: 'sneak-attack' }] } };
+  const { events } = take(start, 'attack:Shortbow:ogre', { ...sneaks, dice: [[20, 2], [20, 19]], answers: { 'new target': 'use:bandit' } });
+  assert.deepEqual(only(events, 'attack').map(({ target }) => target), ['bandit']);
+  assert.ok(only(events, 'damage').length);
+  assert.ok(!JSON.stringify(only(events, 'damage')).includes('Sneak Attack'));
+  // Without the ward it goes along, for the guard is next to the ogre.
+  const open = duel(['rogue-5 A3', 'guard L3'], ['ogre J3', 'bandit H8']);
+  assert.ok(JSON.stringify(take(open, 'attack:Shortbow:ogre', { ...sneaks, dice: [[20, 19]] }).events).includes('Sneak Attack'));
+});
+
+test('whoever leaves while a legendary creature may act leaves once', () => {
+  const start = duel(['leaver C3', 'guard D3', 'fighter L5'], ['sphinx-of-lore L3']);
+  const { state, asked } = take(start, 'spell:plane-shift', { answers: { 'Arcane Prowl': 'legendary' } });
+  assert.ok(asked.length, 'the sphinx may act after that turn');
+  assert.deepEqual(state.fled.map(({ id }) => id).toSorted(), ['guard', 'leaver']);
 });

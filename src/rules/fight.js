@@ -1719,6 +1719,8 @@ addTask('rolls', (work, { ids }) => {
 
 addTask('gone', (work, { id }) => {
   const { state } = work;
+  // A question can come between leaving and this, and then it is noticed twice that somebody left.
+  if (!memberOf(state, id)) return;
   state.fled = [...state.fled, { id, side: memberOf(state, id).side }];
   work.act({ type: 'remove', id });
 });

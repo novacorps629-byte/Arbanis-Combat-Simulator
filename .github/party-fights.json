@@ -1,1 +1,1 @@
-{ "script": "balance-party-days.js", "options": "--mixed --harder 0.6,0.8,1,1.3,1.7 --days 36" }
+{ "script": "balance-parties.js", "options": "--singles --fights 12 --only party-martial-classic,party-martial-with-inquisitor,party-martial-with-wild-night-domain,party-wild-classic,party-wild-with-circle-of-the-first-song,party-wild-with-warrior-of-the-weird-sisterhood,party-wild-with-seer,party-wild-with-cauldron-witch,party-wild-with-malefic-witch,party-hunters-classic,party-hunters-with-lampbearer" }

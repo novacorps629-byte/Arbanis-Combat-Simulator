@@ -7,6 +7,7 @@
 import type { DamageType, FeatureRule, SpellDef } from "../models/content";
 import type { EncounterCombatant } from "../models/encounter";
 import { ZoneSchema } from "../models/encounter";
+import { withUpcastDamage } from "../rules/casting";
 import { type Combatant, type ModeReason, modeReason } from "../rules/combatant";
 import type { DamagePart } from "../rules/damage";
 import type { AirPoint } from "../rules/grid";
@@ -63,7 +64,7 @@ export function psychicSpell(spell: SpellDef): SpellDef {
       // Hex, and what Hunger of Hadar does at the start of a turn.
       ...(m.mark ? { mark: swap(m.mark) } : {}),
       ...(m.zone && starts ? { zone: { ...m.zone, starts: swap(starts) } } : {}),
-      ...(m.upcast ? { upcast: { ...m.upcast, damage: m.upcast.damage.map(swap) } } : {}),
+      ...(m.upcast ? { upcast: withUpcastDamage(m.upcast, (parts) => parts.map(swap)) } : {}),
     },
   };
 }

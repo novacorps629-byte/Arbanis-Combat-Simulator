@@ -1,0 +1,61 @@
+{
+  "id": "witchfire",
+  "name": "Witchfire",
+  "source": "arbanis",
+  "level": 2,
+  "school": "evocation",
+  "lists": [
+    "witch"
+  ],
+  "casting_time": "Action",
+  "range": "60 feet",
+  "components": "V, S, M (a pinch of ash from a cold hearth)",
+  "duration": "Instantaneous",
+  "concentration": false,
+  "description": "Our own summary. Fire bursts from a point you choose within range. Each creature in a 10-foot-radius Sphere centered on that point makes a Dexterity save. On a failed save it takes 3d6 Fire damage, and it subtracts 1d4 from its attack rolls and saving throws until the end of your next turn. On a successful one it takes half as much damage only. Flammable objects there that nobody wears or carries start burning. With a level 3 slot the damage is 6d6 and the radius 20 feet. The damage is 1d6 more for each slot level above 3. It isn't one of your curses, and it isn't the Witchfire Flask, which is a brew.",
+  "mechanics": {
+    "save": {
+      "ability": "dex",
+      "on_success": "half"
+    },
+    "damage": [
+      {
+        "dice": "3d6",
+        "type": "fire"
+      }
+    ],
+    "upcast": {
+      "damage": [
+        {
+          "dice": "1d6",
+          "type": "fire"
+        }
+      ],
+      "first": {
+        "damage": [
+          {
+            "dice": "2d6",
+            "type": "fire"
+          }
+        ],
+        "area": 10
+      }
+    },
+    "area": {
+      "shape": "sphere",
+      "size": 10
+    },
+    "modifiers": [
+      {
+        "on": "failed_save",
+        "rolls": [
+          "attack",
+          "save"
+        ],
+        "dice": "1d4",
+        "sign": "subtract",
+        "until": "end_of_your_next_turn"
+      }
+    ]
+  }
+}

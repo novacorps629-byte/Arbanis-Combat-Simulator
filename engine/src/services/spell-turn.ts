@@ -8,6 +8,7 @@
 import type { DamageType, SpellDef } from "../models/content";
 import { METAMAGIC_COST, type MetamagicOption } from "../models/encounter";
 import type { Message } from "../models/messages";
+import { withUpcastDamage } from "../rules/casting";
 import { message } from "../rules/messages";
 
 /** Transmuted Spell's types: "Acid, Cold, Fire, Lightning, Poison, Thunder". */
@@ -138,7 +139,7 @@ export function planMetamagic(
           ...m,
           damage: m.damage.map(swap),
           damage_types: m.damage_types.map((t) => (TRANSMUTABLE.includes(t) ? to : t)),
-          upcast: m.upcast && { ...m.upcast, damage: m.upcast.damage.map(swap) },
+          upcast: m.upcast && withUpcastDamage(m.upcast, (parts) => parts.map(swap)),
           follow_up: m.follow_up && {
             ...m.follow_up,
             damage: m.follow_up.damage.map(swap),

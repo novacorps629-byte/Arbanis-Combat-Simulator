@@ -53,6 +53,18 @@ export const PARTY_FIGHTS = {
   },
 };
 
+/** The same fights without trolls, which test mostly who has fire (Allen, 30 December 2026). Hill Giants take their
+ * place, as many as the classic party beat nearest to half the time in 16 fights. */
+const HILL_GIANTS = {
+  martial: { 5: { group: 5 }, 11: { crowd: 10 } },
+  wild: { 5: { group: 6 }, 11: { crowd: 14 } },
+  sworn: { 5: { group: 5 }, 11: { crowd: 8 } },
+  hunters: { 5: { group: 4 }, 11: { crowd: 10 } },
+};
+export const SINGLE_FIGHTS = Object.fromEntries(Object.entries(PARTY_FIGHTS).map(([pair, levels]) => [pair,
+  Object.fromEntries(Object.entries(levels).map(([level, kinds]) => [level, { ...kinds,
+    ...Object.fromEntries(Object.entries(HILL_GIANTS[pair][level] ?? {}).map(([fight, count]) => [fight, { 'hill-giant': count }])) }]))]));
+
 /**
  * For each Challenge Rating that Allen's creatures have, the party's level and how many of a creature
  * it meets. At 19 and 22 one is a little easy and two are far too hard. One Tarrasque beats the party

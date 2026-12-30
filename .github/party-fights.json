@@ -1,1 +1,1 @@
-{ "script": "balance-party-days.js", "options": "--days 250" }
+{ "script": "balance-parties.js --print", "options": "--singles --fights 100" }

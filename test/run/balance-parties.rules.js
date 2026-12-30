@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planOf, play } from '../../src/run/balance.js';
-import { comparisons, PAIRS, partiesOf, runsOf, shareOf } from '../../src/run/balance-parties.js';
+import { comparisons, PAIRS, partiesOf, runsOf, shareOf, SINGLES } from '../../src/run/balance-parties.js';
 import { loadContent } from '../../src/run/content.js';
 
 const content = await loadContent();
@@ -69,4 +69,21 @@ test('a comparison needs both parties and refuses two versions', async () => {
   const everywhere = [3, 5, 11, 17].flatMap((level) => [...results, ...same].map((run) => ({ ...run, level })));
   assert.equal(comparisons(everywhere).at(-1).mine.fights, 4 * 3 * 5);
   assert.throws(() => comparisons([...results, ...same.map((run) => ({ ...run, simulator: '0.0.1' }))]), /different versions/);
+});
+
+test('with --singles each subclass is alone in one classic party, and a changed spell is really there', () => {
+  const runs = runsOf({ singles: true });
+  const tried = new Map(runs.filter(({ who }) => who !== 'classic').map(({ who, pair, party }) => [who, { pair, party }]));
+  assert.equal(tried.size, SINGLES.length);
+  for (const [who, { pair, party }] of tried) assert.equal(party.filter((words, i) => words !== PAIRS[pair].classic[i]).length, 1, who);
+  assert.equal(tried.get('with-lampbearer').pair, 'hunters');
+  assert.equal(tried.get('with-mirage-walker').pair, 'sworn');
+  assert.ok(!JSON.stringify(runs.map(({ enemies }) => enemies)).includes('troll'));
+  for (const [who, id, spell, levels] of [['with-oath-of-the-fallen-spire', 'paladin', 'searing-smite', [3, 5]], ['with-college-of-the-cant', 'bard', 'fireball', [11, 17]]]) {
+    for (const run of runs.filter((one) => one.who === who && one.fight === 'boss')) {
+      const chosen = (plan) => JSON.stringify(Object.values(plan.parts[0].setup.characters).find((character) => character.class === id).build.choices).includes(`"${spell}"`);
+      const plain = { ...run, party: run.party.map((words) => words.split(':')[0]) };
+      assert.equal(chosen(planOf(run, content)) && !chosen(planOf(plain, content)), levels.includes(run.level), `${who} ${run.level}`);
+    }
+  }
 });

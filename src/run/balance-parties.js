@@ -6,6 +6,7 @@
 //   node src/run/balance-parties.js --srd              only the classic parties
 //   node src/run/balance-parties.js --pair martial     one pair, and --level 5 one level
 //   node src/run/balance-parties.js --swaps            also the classic parties with one of Allen's subclasses at a time
+//   node src/run/balance-parties.js --singles          each of Allen's subclasses alone in one classic party, without trolls
 //   node src/run/balance-parties.js --fights 40        how often each fight is played, 100 unless told otherwise
 //   node src/run/balance-parties.js --minutes 9        starts no new run after 9 minutes
 //   node src/run/balance-parties.js --only party-wild-seer-3,party-wild-classic-3    only runs whose names start so
@@ -24,7 +25,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { play } from './balance.js';
-import { PARTY_FIGHTS } from './balance-fights.js';
+import { PARTY_FIGHTS, SINGLE_FIGHTS } from './balance-fights.js';
 import { pool } from './balance-limits.js';
 import { loadContent } from './content.js';
 import { better } from './limits.js';
@@ -55,8 +56,30 @@ export const PAIRS = {
 const LEVELS = [3, 5, 11, 17];
 const COUNTED = ['crowd', 'group', 'boss'];
 
+/** Each of Allen's own subclasses to try alone, in the classic party of the first pair that has its class. The
+ * Lampbearer names its pair, because the third pair has a ranger too. The witch, the Ledger-Keeper and the
+ * Spellwise are left out (Allen, 30 December 2026). `spells` changes a spell at some levels, for the test
+ * only: the classic twin has that fire spell, and without it the choice of spells would hide the subclass. */
+export const SINGLES = [
+  { words: 'fighter/wyrmguard' }, { words: 'rogue/stillhand' }, { words: 'cleric/wild-night-domain' }, { words: 'wizard/inquisitor' },
+  { words: 'barbarian/path-of-the-inked-debt' }, { words: 'monk/warrior-of-the-blood-hawk' }, { words: 'monk/warrior-of-the-weird-sisterhood' }, { words: 'druid/circle-of-the-first-song' },
+  { words: 'bard/college-of-the-cant', spells: { 11: 'cone-of-cold>fireball', 17: 'cone-of-cold>fireball' } },
+  { words: 'paladin/oath-of-the-fallen-spire', spells: { 3: 'command>searing-smite', 5: 'command>searing-smite' } },
+  { words: 'ranger/mirage-walker' }, { words: 'ranger/lampbearer', pair: 'hunters' },
+];
+const classOf = (words) => words.split('/')[0];
+/** A party as it plays at a level, with the spells that `SINGLES` changes. */
+export const atLevel = (party, level) => party.map((words) => {
+  const change = SINGLES.find((single) => single.words === words)?.spells?.[level];
+  return change ? `${words}:${change}` : words;
+});
+
 /** The parties of a pair by name: the classic one first, then Allen's, and with `swaps` the classic one with a single change. */
-export function partiesOf({ classic, arbanis }, { swaps = false } = {}) {
+export function partiesOf({ classic, arbanis }, { swaps = false, singles = false } = {}) {
+  if (singles) {
+    const own = SINGLES.filter(({ words, pair }) => classic === (pair ? PAIRS[pair] : Object.values(PAIRS).find((one) => one.classic.some((other) => classOf(other) === classOf(words)))).classic);
+    return { classic, ...Object.fromEntries(own.map(({ words }) => [`with-${words.split('/')[1]}`, classic.with(classic.findIndex((other) => classOf(other) === classOf(words)), words)])) };
+  }
   if (!swaps) return { classic, ...arbanis };
   const changed = Object.values(arbanis).flatMap((party) => party.map((words, i) => [`with-${words.split('/')[1]}`, classic.with(i, words)]))
     .filter(([, party]) => party.some((words, i) => words !== classic[i]));
@@ -81,12 +104,12 @@ export function shareOf(runs, part) {
 }
 
 /** Every run by name. */
-export function runsOf({ swaps, srd, pair, level, fights = 100 } = {}) {
+export function runsOf({ swaps, singles, srd, pair, level, fights = 100 } = {}) {
   const runs = [];
-  for (const [id, both] of Object.entries(PAIRS)) for (const [who, party] of Object.entries(partiesOf(both, { swaps }))) {
-    for (const [at, kinds] of Object.entries(PARTY_FIGHTS[id])) for (const [fight, enemies] of Object.entries(kinds)) {
+  for (const [id, both] of Object.entries(PAIRS)) for (const [who, party] of Object.entries(partiesOf(both, { swaps, singles }))) {
+    for (const [at, kinds] of Object.entries((singles ? SINGLE_FIGHTS : PARTY_FIGHTS)[id])) for (const [fight, enemies] of Object.entries(kinds)) {
       if ((pair && pair !== id) || (level && String(level) !== at) || (srd && who !== 'classic')) continue;
-      runs.push({ name: `party-${id}-${who}-${at}-${fight}`, pair: id, who, party, level: Number(at), fight, enemies, fights });
+      runs.push({ name: `party-${id}-${who}-${at}-${fight}`, pair: id, who, party: singles ? atLevel(party, at) : party, level: Number(at), fight, enemies, fights });
     }
   }
   return runs;
@@ -127,7 +150,7 @@ const shown = ({ won, fights, hp }) => `won ${percent(won / fights)} with ${perc
 
 async function main() {
   const { values } = parseArgs({ options: {
-    srd: { type: 'boolean' }, swaps: { type: 'boolean' }, report: { type: 'boolean' }, print: { type: 'boolean' }, pair: { type: 'string' }, level: { type: 'string' },
+    srd: { type: 'boolean' }, swaps: { type: 'boolean' }, singles: { type: 'boolean' }, report: { type: 'boolean' }, print: { type: 'boolean' }, pair: { type: 'string' }, level: { type: 'string' },
     fights: { type: 'string', default: '100' }, minutes: { type: 'string' }, part: { type: 'string' }, only: { type: 'string', default: '' }, results: { type: 'string', default: join(RESULTS, 'balance-parties') },
   } });
   const all = runsOf({ ...values, fights: Number(values.fights) }).filter(({ name }) => values.only.split(',').some((start) => name.startsWith(start)));
@@ -138,7 +161,7 @@ async function main() {
   if (!values.report) {
     const content = await loadContent();
     if (content.problems.length) throw new Error('Some content has problems. Run "sim check" to see them.');
-    const missing = [...new Set(runs.flatMap(({ party }) => party))].filter((words) => !content.catalog.subclasses[words.split('/')[1]]);
+    const missing = [...new Set(runs.flatMap(({ party }) => party))].filter((words) => !content.catalog.subclasses[words.split(':')[0].split('/')[1]]);
     if (missing.length) throw new Error(`This version doesn't have ${missing.join(', ')} yet.`);
     const wanted = runs.map((run) => ({ ...run, upTo: run.fights, before: read(run) })).filter(({ before, fights }) => !before?.problem && (before?.totals.fights ?? 0) < fights);
     await play(wanted, content, (result) => {

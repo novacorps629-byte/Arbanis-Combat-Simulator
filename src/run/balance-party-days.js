@@ -5,8 +5,11 @@
 //   node src/run/balance-party-days.js --part 3/18       one of 18 equal shares of the days, for several computers
 //   node src/run/balance-party-days.js --only day-wild   only runs whose names start so
 //   node src/run/balance-party-days.js --harder 1.5,2     only the classic parties, on days of these sizes
+//   node src/run/balance-party-days.js --singles         each of Allen's subclasses alone in a classic party
+//   node src/run/balance-party-days.js --swaps           Allen's parties, and the classic ones with one change
 //   node src/run/balance-party-days.js --report a,b      what the days in those files came to
 //
+// `spent` in a fight is what each character had used up when it began.
 // It prints one line of JSON for each day, so that the shares can be put together from their logs. A day ends
 // at the first fight that is lost. Everything else is as in balance-days.js.
 
@@ -16,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
 import { DAY_FIGHTS, partyDay } from './balance-fights.js';
-import { PAIRS, partiesOf } from './balance-parties.js';
+import { atLevel, PAIRS, partiesOf } from './balance-parties.js';
 import { limitsOf } from './totals.js';
 
 /** How much harder than the witch's days each pair's are. Chosen from 36 days of the classic party at each of
@@ -29,11 +32,11 @@ const HARDER = {
 };
 
 /** Every party at every level, or with `harder` the classic ones on days of several sizes, to choose a fair one. */
-export function runsOf({ only = '', harder } = {}) {
+export function runsOf({ only = '', harder, swaps, singles } = {}) {
   const sizes = harder?.split(',').map(Number);
-  return Object.entries(PAIRS).flatMap(([pair, both]) => Object.entries(partiesOf(both)).filter(([who]) => !sizes || who === 'classic').flatMap(([who, party]) =>
+  return Object.entries(PAIRS).flatMap(([pair, both]) => Object.entries(partiesOf(both, { swaps, singles })).filter(([who]) => !sizes || who === 'classic').flatMap(([who, party]) =>
     Object.keys(DAY_FIGHTS).map(Number).flatMap((level) => (sizes ?? [HARDER[pair][level]]).map((size) =>
-      ({ name: `day-${pair}-${who}-${level}${sizes ? `-x${String(size).replace('.', '-')}` : ''}`, pair, who, party, level, fights: partyDay(level, size) })))))
+      ({ name: `day-${pair}-${who}-${level}${sizes ? `-x${String(size).replace('.', '-')}` : ''}`, pair, who, party: singles ? atLevel(party, level) : party, level, fights: partyDay(level, size) })))))
     .filter(({ name }) => only.split(',').some((start) => name.startsWith(start)));
 }
 
@@ -56,7 +59,7 @@ export function sumOf(days) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { days: { type: 'string', default: '250' }, part: { type: 'string' }, only: { type: 'string' }, harder: { type: 'string' }, report: { type: 'string' } } });
+  const { values } = parseArgs({ options: { days: { type: 'string', default: '250' }, part: { type: 'string' }, only: { type: 'string' }, harder: { type: 'string' }, swaps: { type: 'boolean' }, singles: { type: 'boolean' }, report: { type: 'string' } } });
   if (values.report) {
     const all = values.report.split(',').flatMap((file) => readFileSync(file, 'utf8').split('\n').filter((text) => text.includes('DAY {')).map((text) => JSON.parse(text.slice(text.indexOf('DAY {') + 4))));
     for (const [name, days] of Map.groupBy(all, (day) => day.name)) {

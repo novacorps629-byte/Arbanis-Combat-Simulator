@@ -54,6 +54,7 @@ function outcome(events) {
     hp: all.reduce((sum, { hp }) => sum + hp, 0) / all.reduce((sum, { max }) => sum + max, 0),
     from: start.reduce((sum, { hp }) => sum + hp, 0) / start.reduce((sum, { max }) => sum + max, 0),
     dead: all.filter(({ died }) => died).length,
+    spent: Object.fromEntries(start.map(({ id, has = {} }) => [id, Object.fromEntries(Object.entries(has).filter(([, { max, left }]) => left < max).map(([what, { max, left }]) => [what, max - left]))])),
   };
 }
 

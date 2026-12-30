@@ -40,6 +40,9 @@ label{display:grid;gap:4px;font-size:15px}
 .fights select{width:100%;padding:3px 8px}
 .level{display:flex;gap:8px;flex-wrap:wrap}.level label{display:flex;align-items:center;gap:6px}.level input{width:70px}.level select,.level input,.fights select,.carry input{min-height:36px}
 .carry{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:15px}.carry label{display:flex;gap:6px;align-items:center}.carry input{width:64px;padding:3px 6px}
+.cant{background:var(--panel);border-radius:8px;padding:10px 12px;display:grid;gap:10px}.cant ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.cant select{width:100%;min-height:36px;padding:3px 8px}.cant .verse{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;border-top:1px solid var(--line);padding-top:10px}.cant .verse>:first-child{grid-column:1/-1}
+.cant .verse .row{flex-wrap:nowrap}.cant .verse .row label{flex:1}.cant .verse button{align-self:end}.cant h3{font-size:16px;margin:0}
 .board{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--ground);margin:10px 0 8px}
 .board svg{display:block;width:100%;height:auto;user-select:none}
 .token{cursor:grab;touch-action:none;outline:none}.token:focus-visible .ring{stroke:var(--ink);stroke-width:4}
@@ -183,6 +186,7 @@ function change(act, where) {
     now = await ask('/api/fight', { setup, ...(step?.do ? { step } : {}) });
     isChanged = true;
     draw();
+    if (now.gone.length) $('told').textContent = `No longer planted or lifted, because it doesn't fit any more: ${now.gone.join(', ')}.`;
     return true;
   }).catch((error) => {
     complain(error, where);
@@ -247,8 +251,109 @@ function lineOf(group, g, isSplit) {
     <div class="fights"><select data-strategy aria-label="Strategy of ${name}">${strategyOptions(member.profile)}</select><button class="small" data-tune>Adjust</button></div>
     <p class="soft">${esc(inWords(strategy ?? {}))}</p>
     ${isMonster && parts.monsters.find((x) => x.id === member.use).lair ? `<label class="tick"><input type="checkbox" data-lair${member.lair ? ' checked' : ''}> In its lair, with more Legendary Actions and Legendary Resistance</label>` : ''}
+    ${cantOf(side, all[0].i)}
     ${member.carry ? `<div class="carry">${Object.entries(member.carry).map(([item, n]) => `<label><input type="number" min="0" max="1000" value="${n}" data-item="${esc(item)}">${esc(now.items[item] ?? item)}</label>`).join('')}</div>` : ''}
   </li>`;
+}
+
+// --- a Bard of the College of the Cant ---------------------------------------------------------------
+
+const cantAt = (side, i) => now.cants.find(({ member }) => member[0] === side && member[1] === i);
+const calledId = (id) => now.creatures.find((c) => c.id === id)?.name ?? id;
+const option = (value, words, selected, more = '') => `<option value="${esc(String(value))}"${selected ? ' selected' : ''}${more}>${esc(words)}</option>`;
+const spellWords = ({ name, concentration }) => `${name}${concentration ? ' (Concentration)' : ''}`;
+/** Spells in groups by level. One that was chosen and isn't offered any more is still shown. */
+const spellOptions = (spells, selected) => [1, 2, 3].map((level) => {
+  const own = spells.filter((x) => x.level === level);
+  return own.length ? `<optgroup label="Level ${level}">${own.map((x) => option(x.id, spellWords(x), x.id === selected)).join('')}</optgroup>` : '';
+}).join('');
+/** The slots that a spell can take: those with one left, and the one it has. */
+const slotOptions = (cant, { spell, level }) => {
+  const least = cant.spells.find(({ id }) => id === spell)?.level ?? 1;
+  return cant.slots.filter((x) => x.level >= least && (x.level === level || leftOf(cant, x.level) > 0)).map((x) => option(x.level, `Level ${x.level}`, x.level === level)).join('');
+};
+function leftOf({ slots, verses, isOwn, earworm }, level) {
+  return (slots.find((x) => x.level === level)?.left ?? 0) - (isOwn ? verses : []).concat(earworm ?? []).filter((x) => x.level === level).length;
+}
+const wormSpells = ({ spells }) => spells.filter(({ concentration }) => !concentration);
+/** The lowest slot that is left for a spell, or nothing. */
+const slotFor = (cant, spell) => cant.slots.find(({ level }) => level >= spell.level && leftOf(cant, level) > 0)?.level;
+/** A verse to begin with: the first spell and carrier that are free, or nothing. */
+function nextVerse(cant) {
+  const to = cant.carriers.find((id) => !cant.verses.some((x) => x.to === id));
+  const spell = cant.spells.find((x) => !x.concentration && slotFor(cant, x)) ?? (cant.verses.length ? undefined : cant.spells.find((x) => slotFor(cant, x)));
+  return to && spell && cant.verses.length < cant.most ? { to, spell: spell.id, level: slotFor(cant, spell) } : null;
+}
+function firstWorm(cant) {
+  const spell = wormSpells(cant).find((x) => slotFor(cant, x));
+  return spell && cant.worm.targets.length ? { to: cant.worm.targets[0], spell: spell.id, level: slotFor(cant, spell) } : null;
+}
+
+function cantOf(side, i) {
+  const cant = cantAt(side, i);
+  if (!cant) return '';
+  const { isOwn, verses, spells, carriers, lines, lifted, worm, earworm, most } = cant;
+  const nameIn = (id) => spells.find((x) => x.id === id)?.name ?? id;
+  const verse = (x, v) => `<li class="verse"><label>Spell <select data-verse="${v}" data-part="spell">${spellOptions(spells, x.spell)}</select></label>
+    <div class="row"><label>Carried by <select data-verse="${v}" data-part="to">${carriers.map((id) => option(id, calledId(id), id === x.to)).join('')}</select></label>
+    <label>Slot <select data-verse="${v}" data-part="level">${slotOptions(cant, x)}</select></label></div>
+    <button class="small" data-unplant="${v}" aria-label="Remove ${esc(nameIn(x.spell))}">Remove</button></li>`;
+  const first = worm && (earworm ?? firstWorm(cant));
+  return `<div class="cant"><h3>Planted Verses</h3>
+    <label>Who picks them <select data-verses>${option('auto', 'The computer', !isOwn)}${option('own', 'I do', isOwn)}</select></label>
+    ${isOwn ? `${verses.length ? `<ul>${verses.map(verse).join('')}</ul>` : '<p class="soft">No verses are planted.</p>'}
+      <div><button class="small" data-plant${nextVerse(cant) ? '' : ' disabled'}>Add a verse</button></div>
+      <p class="soft">${carriers.length ? `Up to ${most}, one for each carrier, and one with Concentration. Each takes a spell slot.` : 'Nobody else on this side can carry a verse yet.'}</p>`
+    : `<p class="soft">${verses.length ? `${esc(verses.map((x) => `${nameIn(x.spell)} with ${calledId(x.to)}`).join(', '))}.` : 'It plants none in this fight.'}</p>`}
+    ${lines ? `<h3>Lifted Spells</h3>
+      ${[0, 1].map((n) => `<label>${n ? 'Second' : 'First'} spell <select data-lifted="${n}"${n && !lifted.length ? ' disabled' : ''}>${option('', 'None', !lifted[n])}${spellOptions(lines.filter(({ id }) => id !== lifted[1 - n]), lifted[n])}</select></label>`).join('')}
+      <p class="soft">Learned from others before the fight. ${isOwn ? 'They are in the lists of spells to plant.' : 'The computer doesn\'t plant them, so pick the verses yourself to use them.'}</p>` : ''}
+    ${worm ? `<h3>Earworm</h3>
+      <label>Spell <select data-worm="spell"${first ? '' : ' disabled'}>${option('', 'None', !earworm)}${spellOptions(wormSpells(cant), earworm?.spell)}</select></label>
+      ${earworm ? `<div class="row"><label style="flex:1">Planted with <select data-worm="to">${worm.targets.map((id) => option(id, calledId(id), id === earworm.to)).join('')}</select></label>
+        <label>Slot <select data-worm="level">${slotOptions(cant, earworm)}</select></label></div>` : ''}
+      <p class="soft">${!worm.targets.length ? 'No enemy here understands this Bard.' : first ? 'The enemy makes a Wisdom save in each fight, so it doesn\'t always work.' : 'There is no spell or spell slot left for it.'}</p>` : ''}
+  </div>`;
+}
+
+/** A click or a choice in that part of the page. `true` when it was one. */
+function changeCant(target, [side, i]) {
+  const cant = cantAt(side, i);
+  const { dataset, value } = target;
+  if (!cant) return false;
+  const send = (what) => change(() => ({ do: 'cant', at: [side, i], ...what }));
+  const plain = cant.verses.map(({ to, spell, level }) => ({ to, spell, level }));
+  /** Another spell keeps its slot when that is high enough. */
+  const withSpell = (old, id) => {
+    const spell = cant.spells.find((x) => x.id === id);
+    return { ...old, spell: id, level: old.level >= spell.level ? old.level : slotFor(cant, spell) ?? spell.level };
+  };
+  if ('verses' in dataset) send({ verses: value === 'own' ? plain : null });
+  else if ('plant' in dataset) send({ verses: [...plain, nextVerse(cant)] });
+  else if ('unplant' in dataset) send({ verses: plain.filter((_, v) => v !== Number(dataset.unplant)) });
+  else if ('verse' in dataset) {
+    const v = Number(dataset.verse);
+    const { part } = dataset;
+    const old = plain[v];
+    if (part === 'spell') plain[v] = withSpell(old, value);
+    if (part === 'level') plain[v] = { ...old, level: Number(value) };
+    if (part === 'to') {
+      // Someone who carries another one takes this one in exchange.
+      const other = plain.find((x) => x.to === value);
+      if (other) other.to = old.to;
+      old.to = value;
+    }
+    send({ verses: plain });
+  } else if ('lifted' in dataset) {
+    const lifted = [...cant.lifted];
+    lifted[Number(dataset.lifted)] = value;
+    send({ lifted: lifted.filter(Boolean) });
+  } else if ('worm' in dataset) {
+    const old = cant.earworm;
+    if (dataset.worm === 'spell') send({ earworm: value ? withSpell(old ?? { ...firstWorm(cant), level: 0 }, value) : null });
+    else send({ earworm: { ...old, [dataset.worm]: dataset.worm === 'level' ? Number(value) : value } });
+  } else return false;
+  return true;
 }
 
 /** A strategy in a sentence or two. */
@@ -415,15 +520,16 @@ $('make').addEventListener('click', (e) => {
   if (dataset.add) return openAdd(Number(dataset.add));
   if ('party' in dataset) return change(() => ({ do: 'add', side: 0, who: { party: true } }));
   if ('gone' in dataset) {
-    const [side, i] = now.creatures.find(({ id }) => id === chosen).member;
-    return change((setup) => { setup.sides[side].members.splice(i, 1); });
+    const { member: at } = now.creatures.find(({ id }) => id === chosen);
+    return change(() => ({ do: 'remove', at }));
   }
   if (dataset.pick) return pick(dataset.pick);
   const group = groupAt(e.target);
   if (!group) return;
   const { side, member, all } = group;
   if ('more' in dataset) change(() => ({ do: 'add', side, who: { use: member.use, ...(member.lair ? { lair: true } : {}) }, profile: member.profile }));
-  if ('less' in dataset || 'drop' in dataset) change((setup) => { setup.sides[side].members.splice(all.at(-1).i, 1); });
+  if ('less' in dataset || 'drop' in dataset) change(() => ({ do: 'remove', at: [side, all.at(-1).i] }));
+  if (!group.isMonster) changeCant(e.target.closest('button'), [side, all[0].i]);
   if ('tune' in dataset) openTune(group);
 });
 function groupAt(element) {
@@ -439,6 +545,7 @@ $('make').addEventListener('change', (e) => {
   if (!group) return;
   const { side, all } = group;
   const at = [side, all[0].i];
+  if (!group.isMonster && changeCant(e.target, at)) return;
   if ('lair' in dataset) {
     const { checked } = e.target;
     return change((setup) => { for (const { i } of all) { if (checked) setup.sides[side].members[i].lair = true; else delete setup.sides[side].members[i].lair; } });

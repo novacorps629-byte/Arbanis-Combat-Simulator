@@ -63,6 +63,39 @@ export function usualVerses(state, bard) {
   return plan;
 }
 
+/** What can't be planted usefully: nothing in a fight offers a planted Hellish Rebuke yet. */
+const NOT_OFFERED = ['hellish-rebuke'];
+
+/**
+ * What the player of `bard` can choose before a fight, for the fight screen: `null` for anyone who isn't of the
+ * College of the Cant. Only what does something in a fight is offered, and the engine has the last word.
+ * @returns {null | { most: number, slots: { level: number, left: number }[], spells: string[], carriers: string[],
+ *   lines: string[] | null, worm: { targets: string[] } | null }} `lines` are the spells that it
+ *   could have lifted (from level 6), and `worm` is there from level 14
+ */
+export function verseChoices(state, bard) {
+  if (bard.character === null) return null;
+  const view = viewOf(state, bard.id);
+  if (!view.rules.includes('planted_verse')) return null;
+  const { catalog } = around(state);
+  const sheet = sheetOf(state, bard);
+  const known = Object.keys(sheet.languages);
+  const fits = ({ id, level, mechanics, ...spell }) => level >= 1 && level <= 3 && mechanics && engine.verseTime(spell) && !NOT_OFFERED.includes(id);
+  const spells = (view.spellcasting.find(({ list }) => list === 'bard')?.spells ?? []).filter((id) => fits(catalog.spells[id]));
+  const shares = (c, heard) => c.character !== null || engine.sharesLanguage(known, catalog.monsters[c.monster].languages, heard);
+  const others = state.encounter.combatants.filter((c) => c !== bard && !c.summon);
+  return {
+    most: view.proficiency_bonus,
+    slots: sheet.play.spell_slots.filter(({ level }) => level <= 3).map(({ level, total, spent }) => ({ level, left: total - spent })),
+    spells,
+    carriers: others.filter((c) => c.side === bard.side && shares(c, false)).map(({ id }) => id),
+    lines: view.rules.includes('lifted_lines')
+      ? Object.values(catalog.spells).filter((spell) => fits(spell) && spell.lists.some((list) => engine.ARCANE.includes(list)) && !spells.includes(spell.id)).map(({ id }) => id)
+      : null,
+    worm: view.rules.includes('earworm') ? { targets: others.filter((c) => c.side !== bard.side && shares(c, true)).map(({ id }) => id) } : null,
+  };
+}
+
 /**
  * Plants what everyone of the College of the Cant plants before a fight. `members` says for each who
  * was in the setup what it says about it: `verses`, `lifted`, `earworm`, and what is `kept` from an

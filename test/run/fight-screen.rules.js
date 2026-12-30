@@ -237,3 +237,67 @@ test('two monsters of the same name can be told apart in the list', async () => 
     [['bandit-captain', 'Bandit Captain'], ['bandit-captain-hand-crossbow', 'Bandit Captain (hand crossbow)']]);
   assert.equal(new Set(monsters.map(({ name }) => name)).size, monsters.length);
 });
+
+/** A Bard of the College of the Cant, a Fighter and a Rogue against two Mages. */
+const cantFight = async (level) => steps(await start(), { do: 'add', side: 0, who: { class: 'bard', level, subclass: 'college-of-the-cant' } },
+  { do: 'add', side: 0, who: { class: 'fighter', level } }, { do: 'add', side: 0, who: { class: 'rogue', level } }, { do: 'add', side: 1, who: { use: 'mage' }, count: 2 });
+const cantStep = (what) => ({ do: 'cant', at: [0, 0], ...what });
+const bardOf = ({ setup }) => setup.sides[0].members[0];
+
+test('planted verses, lifted spells and an Earworm are chosen on the fight screen, saved and played', async () => {
+  let now = await cantFight(14);
+  const [auto] = now.cants;
+  assert.equal(auto.isOwn, false);
+  assert.ok(auto.verses.length > 0); // What the computer picks is shown.
+  assert.equal(bardOf(now).verses, undefined);
+  assert.deepEqual(auto.carriers, ['fighter', 'rogue']);
+  assert.deepEqual(auto.worm.targets, ['mage-1', 'mage-2']);
+  assert.ok(auto.lines.some(({ id }) => id === 'fireball') && !auto.lines.some(({ id }) => ['cure-wounds', 'detect-magic', 'hellish-rebuke'].includes(id)));
+
+  now = await steps(now, cantStep({ lifted: ['fireball'] }), cantStep({ verses: [{ to: 'rogue', spell: 'fireball', level: 3 }] }), cantStep({ earworm: { to: 'mage-2', spell: 'shatter', level: 2 } }));
+  const [own] = now.cants;
+  assert.ok(own.isOwn && own.spells.some(({ id }) => id === 'fireball'));
+  // The slots are those before anything is planted.
+  assert.deepEqual(own.slots, auto.slots);
+  await post('api/fight/save', { setup: now.setup, name: 'Verses' });
+  const bard = saved('setups/verses.json').sides[0].members[0];
+  assert.deepEqual([bard.lifted, bard.verses, bard.earworm], [['fireball'], [{ to: 'rogue', spell: 'fireball', level: 3 }], { to: 'mage-2', spell: 'shatter', level: 2 }]);
+  assert.deepEqual((await get('api/fight/verses')).cants[0].verses, own.verses);
+  await post('api/run', { setup: 'verses', fights: 1 });
+  let job;
+  do { await new Promise((resolve) => setTimeout(resolve, 40)); job = await get('api/run'); } while (job.state === 'running');
+  assert.equal(job.state, 'done', job.problem);
+
+  assert.equal(bardOf(await steps(now, cantStep({ verses: null }))).verses, undefined);
+});
+
+test('a verse that the rules do not allow is refused with the reason', async () => {
+  const now = await cantFight(5);
+  const no = (verses, words) => refused('api/fight', { setup: now.setup, step: cantStep({ verses }) }, words);
+  await no([{ to: 'fighter', spell: 'fireball', level: 3 }], /nor one it has lifted/);
+  await no([{ to: 'fighter', spell: 'healing-word', level: 1 }, { to: 'fighter', spell: 'healing-word', level: 1 }], /only one verse/);
+  await no([{ to: 'mage-1', spell: 'healing-word', level: 1 }], /can't carry it/);
+  const [cant] = now.cants;
+  assert.equal(cant.lines, null);
+  assert.equal(cant.worm, null);
+});
+
+test('verses follow their carriers, and those that no longer fit are taken out and named', async () => {
+  let now = await steps(await cantFight(14), cantStep({ lifted: ['fireball'] }), cantStep({ verses: [{ to: 'fighter', spell: 'healing-word', level: 1 }, { to: 'rogue', spell: 'fireball', level: 3 }] }), cantStep({ earworm: { to: 'mage-2', spell: 'shatter', level: 2 } }));
+  // The other Mage has gone, so this one has no number any more.
+  now = await steps(now, { do: 'remove', at: [1, 0] });
+  assert.equal(bardOf(now).earworm.to, 'mage');
+  now = await steps(now, { do: 'add', side: 1, who: { use: 'mage' } });
+  assert.equal(bardOf(now).earworm.to, 'mage-1');
+  assert.deepEqual(now.gone, []);
+
+  const without = await steps(now, { do: 'remove', at: [0, 1] });
+  assert.deepEqual([bardOf(without).verses, without.gone], [[{ to: 'rogue', spell: 'fireball', level: 3 }], ['Healing Word']]);
+  const forgot = await steps(now, cantStep({ lifted: [] }));
+  assert.deepEqual([bardOf(forgot).verses.map(({ spell }) => spell), forgot.gone], [['healing-word'], ['Fireball']]);
+  const younger = await steps(now, { do: 'hero', at: [0, 0], field: 'level', value: 5 });
+  assert.deepEqual([bardOf(younger).lifted, bardOf(younger).earworm], [undefined, undefined]);
+  assert.ok(younger.gone.includes('Fireball') && younger.gone.includes('Shatter'));
+  const other = await steps(now, { do: 'hero', at: [0, 0], field: 'subclass', value: 'college-of-lore' });
+  assert.deepEqual([other.cants, bardOf(other).verses, bardOf(other).lifted, bardOf(other).earworm], [[], undefined, undefined, undefined]);
+});

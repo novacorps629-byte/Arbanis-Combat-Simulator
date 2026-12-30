@@ -1443,3 +1443,7 @@ The tests are in `test/log/screens-review.rules.js`, outside the engine, and `te
 - `schemas/`: regenerated.
 
 The tests are in `test/rules/screens-corrections.rules.js`, `test/rules/screens-choices.rules.js` and `test/rules/inquisitor.rules.js`, outside the engine.
+
+## Choosing the verses of the College of the Cant on the fight screen (30 December 2026)
+
+- **`src/index.ts`** also exports `ARCANE` and `verseTime`, so that the screen offers only spells that can be lifted and planted. No rule has changed.

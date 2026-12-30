@@ -7,6 +7,7 @@ import { CONDITIONS, DEEDS, TARGETS } from '../ai/profile.js';
 import { companionForms } from '../rules/familiars.js';
 import { createFight } from '../rules/fight.js';
 import { itemTitle } from '../rules/gear.js';
+import { verseChoices } from '../rules/verses.js';
 import { cautions } from './caution.js';
 import { profileChecker } from './content.js';
 import { problemsIn, preparePlan } from './fight.js';
@@ -116,6 +117,25 @@ const STEPS = {
     if (!Object.keys(member.carry).length) delete member.carry;
     rememberItem(setup, member, item, count);
   },
+  remove(setup, { at }) {
+    const { members } = setup.sides[at?.[0]] ?? {};
+    if (!members?.[at[1]]) refuse('Nobody is there any more.');
+    members.splice(at[1], 1);
+  },
+  /** What a Bard of the College of the Cant planted and lifted before the fight. `null` for the verses leaves them to the computer. */
+  cant(setup, { at, verses, lifted, earworm }) {
+    const member = memberAt(setup, at);
+    const put = (key, value, isNone) => {
+      if (value === undefined) return;
+      if (value === null || isNone) delete member[key];
+      else member[key] = value;
+    };
+    put('verses', verses);
+    put('lifted', lifted, !lifted?.length);
+    put('earworm', earworm);
+    const carriers = (member.verses ?? []).map(({ to } = {}) => to);
+    if (new Set(carriers).size !== carriers.length) refuse('Each creature can carry only one verse.');
+  },
   map(setup, { map }, content) {
     if (!content.maps.has(map)) refuse('That map is not there any more.');
     setup.map = map;
@@ -135,12 +155,110 @@ const memberAt = ({ sides }, [side, i] = []) => sides[side]?.members[i] ?? refus
 export function changeFight(sent, step, content) {
   const setup = structuredClone(sent);
   if (!Array.isArray(setup?.sides) || !setup.sides.every((side) => Array.isArray(side?.members)) || !content.maps.has(setup.map)) refuse("This fight can't be read. Open it again.");
+  const before = idsIn(setup);
   if (step) (Object.hasOwn(STEPS, step.do) ? STEPS[step.do] : refuse('There is no such change.'))(setup, step, content);
-  return look(setup, content);
+  const gone = followIds(setup, before);
+  // Another verse is refused when it can't be. A verse that no longer fits after any other change is left out.
+  const isStrict = step?.do === 'cant' && step.lifted === undefined;
+  return look(setup, content, { isStrict, gone });
+}
+
+const CANT = ['verses', 'lifted', 'earworm'];
+const spellName = (id, { catalog }) => catalog.spells[id]?.name ?? id;
+
+/** "troll-2" is "troll-1" once the first has gone, and the verses go along. Returns those whose carrier has gone. */
+function followIds({ sides }, before) {
+  const after = idsIn({ sides });
+  const now = new Map([...before].map(([member, id]) => [id, after.get(member)]));
+  const gone = [];
+  const follow = (verse) => {
+    // An id that was never there is for the engine to refuse.
+    if (!now.has(verse?.to)) return verse;
+    if (now.get(verse.to)) return { ...verse, to: now.get(verse.to) };
+    gone.push(verse.spell);
+    return null;
+  };
+  for (const member of sides.flatMap(({ members }) => members)) {
+    if (Array.isArray(member.verses)) member.verses = member.verses.map(follow).filter(Boolean);
+    if (member.earworm) member.earworm = follow(member.earworm) ?? undefined;
+    if (!member.earworm) delete member.earworm;
+  }
+  return gone;
+}
+
+/**
+ * Starts the fight, to see how it looks. Verses that a Bard can't plant any more, such as after a change of
+ * level, are taken out of the setup, and their spells go into `gone`. The engine says what can't be.
+ */
+function started(setup, content, { isStrict, gone }) {
+  const start = () => createFight(setup, content, '1');
+  const bards = setup.sides.flatMap(({ members }) => members).filter((member) => CANT.some((key) => member[key]));
+  try {
+    return start();
+  } catch (error) {
+    if (isStrict || !bards.length) throw error;
+  }
+  const said = bards.map((member) => ({ member, ...Object.fromEntries(CANT.map((key) => [key, member[key]])) }));
+  for (const { member, verses } of said) {
+    for (const key of CANT) delete member[key];
+    if (verses) member.verses = [];
+  }
+  // Whatever is wrong without them is no fault of theirs.
+  let fight = start();
+  const attempt = (member, key, value, spells) => {
+    const old = member[key];
+    member[key] = value;
+    try {
+      fight = start();
+    } catch {
+      if (old === undefined) delete member[key];
+      else member[key] = old;
+      gone.push(...spells);
+    }
+  };
+  for (const { member, verses = [], lifted, earworm } of said) {
+    if (lifted) attempt(member, 'lifted', lifted, lifted);
+    for (const verse of verses) attempt(member, 'verses', [...member.verses, verse], [verse.spell]);
+    if (earworm) attempt(member, 'earworm', earworm, [earworm.spell]);
+  }
+  return fight;
+}
+
+/** What the page shows for each Bard of the College of the Cant: what there is to choose, and what is chosen. */
+function cantsIn(setup, fight, all, places) {
+  const isBard = (c) => c.character !== null && verseChoices(fight, c);
+  if (!fight?.encounter.combatants.some(isBard)) return [];
+  // What is planted has taken its slots, so the choices come from a fight without any of it.
+  const bare = structuredClone(setup);
+  for (const member of bare.sides.flatMap(({ members }) => members)) {
+    for (const key of CANT) delete member[key];
+    member.verses = [];
+  }
+  const state = createFight(bare, all, '1');
+  const { spells } = all.catalog;
+  const told = (id) => ({ id, name: spells[id].name, level: spells[id].level, ...(spells[id].concentration ? { concentration: true } : {}) });
+  // Detect Magic and the like do nothing in a fight. One that is already chosen still shows.
+  const isUseful = (id) => all.coverage.spells[id]?.mark !== 'no combat use';
+  const inOrder = (ids) => ids.map(told).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, 'en'));
+  return state.encounter.combatants.flatMap((bard) => {
+    const choices = verseChoices(state, bard);
+    if (!choices) return [];
+    const [side, i] = places.get(bard.id);
+    const { verses, lifted = [], earworm = null } = setup.sides[side].members[i];
+    const inUse = [...(verses ?? []), ...(earworm ? [earworm] : [])].map(({ spell }) => spell);
+    const planted = fight.encounter.combatants.filter(({ verse }) => verse?.by === bard.id && !verse.earworm).map(({ id, verse: { spell, level } }) => ({ to: id, spell, level }));
+    return [{
+      ...choices, member: [side, i],
+      spells: inOrder([...new Set([...choices.spells.filter(isUseful), ...lifted, ...inUse])]),
+      lines: choices.lines && inOrder([...new Set([...choices.lines.filter(isUseful), ...lifted])]),
+      isOwn: Boolean(verses), verses: verses ? verses.map((x) => ({ ...x, level: x.level ?? spells[x.spell].level })) : planted, lifted,
+      earworm: earworm && { ...earworm, level: earworm.level ?? spells[earworm.spell].level },
+    }];
+  });
 }
 
 /** The setup, with a place for everyone, and what the page shows about it. */
-function look(setup, content) {
+function look(setup, content, { isStrict = false, gone = [] } = {}) {
   prune(setup);
   arrange(setup, content);
   const isFull = setup.sides.every(({ members }) => members.length);
@@ -149,7 +267,7 @@ function look(setup, content) {
   if (problems.length) refuse(problems.join('\n'));
   const all = withCharacters(content, [setup]);
   const isEmpty = setup.sides.every(({ members }) => !members.length);
-  const fight = isEmpty ? null : createFight(setup, all, '1');
+  const fight = isEmpty ? null : started(setup, all, { isStrict, gone });
   const creatures = fight?.opening[0].creatures ?? [];
   /** What a familiar is now and what else it could be, for the page to offer. */
   const formsOf = (id, owner) => {
@@ -160,12 +278,19 @@ function look(setup, content) {
   };
   const ids = idsIn(setup);
   const places = new Map(setup.sides.flatMap(({ members }, side) => members.map((member, i) => [ids.get(member), [side, i]])));
+  const cants = cantsIn(setup, fight, all, places);
+  // Someone who isn't of the college any more has nothing to plant.
+  setup.sides.forEach(({ members }, side) => members.forEach((member, i) => {
+    if (!cants.some((x) => x.member.join() === `${side},${i}`)) for (const key of CANT) delete member[key];
+  }));
   const unfinished = unfinishedIn(setup, all);
   const carried = setup.sides.flatMap(({ members }) => members.flatMap(({ carry = {} }) => Object.keys(carry)));
   return {
     setup,
     called: isFull ? nameOf(setup, content) : '',
     creatures: creatures.map(({ id, name, side, at, size = 1, hp, max, ac, owner }) => ({ id, name, side, at, size, hp, max, ac, member: places.get(owner ?? id), isFamiliar: Boolean(owner), ...(owner ? formsOf(id, owner) : {}) })),
+    cants,
+    gone: [...new Set(gone)].map((id) => spellName(id, content)),
     items: Object.fromEntries([...new Set(carried)].map((id) => [id, itemTitle(id, content.catalog)])),
     missing: [...Map.groupBy(unfinished.missing, ({ who }) => who)].map(([who, all]) => ({ who, what: listing(all.map(({ what }) => what)) })),
     // The first line is about the results, and there are none yet.

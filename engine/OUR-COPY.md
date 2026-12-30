@@ -1406,3 +1406,12 @@ The tests are in `test/rules/wyrmguard.rules.js` and `test/ai/wyrmguard.rules.js
 - `schemas/` and `src/content/data/srd-5.2.1.json`: regenerated.
 
 The tests are in `test/rules/sixth-corrections.rules.js` and `test/ai/sixth-corrections.rules.js`, outside the engine.
+
+## Fixes from the second review of Allen's subclasses (29 December 2026)
+
+- **The range of a magic weapon** that has one of its own, such as the Warden's Knotted Spear, comes before the range in a stat block (`src/services/items.ts`).
+- **`in_hand`** in the encounter's context (`src/services/encounter.ts`) says whether a creature has an item in hand, or can still draw it. `steadies` only works while it does. Without `in_hand` the item counts as held.
+- **A power whose zone `halts`** needs its user on the ground: `refusal.not_on_ground` in `src/messages/en.ts`. `src/services/options.ts` doesn't offer it in the air.
+- **The Ledger-Keeper's credit limit** is half the Hit Point maximum (`src/services/subclasses-ledger.ts`).
+
+The tests are in `test/rules/second-review-weapons.rules.js` and `test/rules/ledger-keeper.rules.js`, outside the engine.

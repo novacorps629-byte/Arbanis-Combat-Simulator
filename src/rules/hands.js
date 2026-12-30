@@ -101,6 +101,17 @@ export function holdsWeapon(state, who, action) {
 }
 
 /**
+ * Whether a creature has the weapon that is this item in hand. As for an Opportunity Attack, one that it
+ * can still draw this turn counts, because it could have ended its turn with that one.
+ */
+export function hasInHand(state, who, item) {
+  // Before the fight, while everybody is still being put on the map.
+  if (!memberOf(state, who)) return true;
+  const line = viewOf(state, who).attacks.find((x) => x.item === item);
+  return Boolean(line) && holdsWeapon(state, who, { attack: line.name, opportunity: true });
+}
+
+/**
  * Remembers what an attack was made with. `before` is the state it was made in, since it may have
  * changed what is asked here.
  */

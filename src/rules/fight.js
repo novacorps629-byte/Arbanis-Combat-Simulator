@@ -35,7 +35,7 @@ import { addBatters, addLifts, addPlanted, averageOf, landingsBeside, offerSpell
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startLift, startMove } from './movement.js';
-import { carriesShield, dropWeapons, holdsWeapon, readyHands, useWeapon } from './hands.js';
+import { carriesShield, dropWeapons, hasInHand, holdsWeapon, readyHands, useWeapon } from './hands.js';
 import { doorsBroken, doorsLeft, rootsRefusal } from './arbanis-spells.js';
 import { addDoors, hasShutDoors, openDoor, openRefusal, opensDoors } from './doors.js';
 import { changesTo, farther, quickened } from './metamagic.js';
@@ -553,6 +553,7 @@ export const context = (state, rng) => ({
   },
   empty_handed: state.dropped ?? [],
   other_weapons: Object.keys(state.hands ?? {}).filter((id) => state.hands[id].hinders),
+  in_hand: (id, item) => hasInHand(state, id, item),
   ...(rng ? { rng } : {}),
 });
 

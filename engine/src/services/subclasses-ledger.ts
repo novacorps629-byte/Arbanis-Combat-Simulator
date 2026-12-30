@@ -67,7 +67,8 @@ export function lends(
   const account = c.ledger?.account;
   if (account) {
     const total = account.total + LOANS[kind].opens;
-    return c.ledger?.borrowed !== turnOf(e) && total * bonus <= play.hp.max;
+    // The credit limit: the total times the Proficiency Bonus can't exceed half the Hit Point maximum (D271).
+    return c.ledger?.borrowed !== turnOf(e) && 2 * total * bonus <= play.hp.max;
   }
   return kind !== "spell" || left(sheet, "a-spell");
 }

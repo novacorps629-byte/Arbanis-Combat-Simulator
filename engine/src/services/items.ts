@@ -320,7 +320,8 @@ function attacksWith(
         ...own,
         damage_type: type,
         damage_parts: own.damage_parts.map((p, n) => (n === 0 ? { ...p, type } : p)),
-        range: own.range ?? parseRange(weapon.range),
+        // A range of its own counts before the stat block's: the Knotted Spear flies 60 feet for a Guard too.
+        range: magic.weapon.range ? parseRange(weapon.range) : (own.range ?? parseRange(weapon.range)),
       };
     }
     const { attack, damage } = magic.bonus;

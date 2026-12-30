@@ -80,7 +80,7 @@ const roundsLeft = ({ standing, friends }) => {
  * What to do about its debts on its own turn: sell a dear one, pay a cheap one while there is a Bonus
  * Action for it, and close an account while it can still be paid.
  */
-export function ledgerSteps(scene, { options }) {
+export function ledgerSteps(scene, { options, bonus = 0 }) {
   const { me, standing } = scene;
   const { ledger } = me;
   if (!ledger) return [];
@@ -89,6 +89,9 @@ export function ledgerSteps(scene, { options }) {
   const { loan, each, account, slots, balance } = ledger;
   const slotCost = price(scene, { pactSlot: true, level: 1 });
   const goesOn = roundsLeft(scene) > 1.5;
+  // Moving Hex comes before the attacks that it helps, and would take the Bonus Action every turn. What is
+  // worth more than that comes first.
+  const early = (value) => value > bonus && bonus > 0;
 
   if (loan) {
     const now = loan.die * each;
@@ -100,7 +103,7 @@ export function ledgerSteps(scene, { options }) {
       const does = { roll: 'save', ability: 'cha', dc: ledger.dc, half: false, damage: { dice: now, flat: 0, types: ['force'] }, range: 60, limited: true };
       const value = worthOn(scene, does, foe) + 0.5 * dear - 0.4 * harm(scene, (6 - loan.die) * each);
       // A cheap debt is better paid, and the sale kept for a dear one.
-      if (loan.die >= 4 || !goesOn) steps.push({ value, option, why: `to make ${foe.name} pay the debt` });
+      if (loan.die >= 4 || !goesOn) steps.push({ first: early(value), value, option, why: `to make ${foe.name} pay the debt` });
     }
     // Paid now it costs less than when it is called in at 6, but those Hit Points are gone sooner.
     const saves = 0.6 * harm(scene, (6 - loan.die) * each) + (goesOn ? FREE : 0);
@@ -108,7 +111,7 @@ export function ledgerSteps(scene, { options }) {
       const cost = die * each;
       if (cost >= 0.5 * me.left || (extra && !slots)) continue;
       const value = saves - 0.4 * harm(scene, cost) - extra;
-      for (const option of all(id)) steps.push({ value, option, why: 'to pay the Ledger-Keeper before it costs more' });
+      for (const option of all(id)) steps.push({ first: early(value), value, option, why: 'to pay the Ledger-Keeper before it costs more' });
     }
   } else if (balance && !goesOn && balance < 0.4 * me.left) {
     // Without a balance it can borrow again. That can wait until the fight is nearly won.
@@ -118,15 +121,21 @@ export function ledgerSteps(scene, { options }) {
   if (account) {
     const owed = account.total * each;
     const least = Math.max(0, account.total - 3 * slots) * each;
-    // Each turn adds interest, so it closes while it still stands after paying. When it no longer would, it has nothing to gain by that.
-    const wise = account.total > 0 && least < me.left && (least + 2 * each >= 0.45 * me.left || (!goesOn && owed < me.left));
+    // Each turn adds interest, so it closes while paying still leaves it enough to fight on. When it no
+    // longer would, it waits: those Hit Points are worth more in the fight than after it.
+    const stands = me.left - least >= Math.max(0.4 * me.left, 0.25 * me.max);
+    const wise = account.total > 0 && stands && (least + 2 * each >= 0.45 * me.left || (!goesOn && owed < me.left));
     const [close] = all('close-account');
     if (close && wise) steps.push({ first: true, value: harm(scene, 2 * each) + 0.1, option: close, why: 'to pay while it still can' });
   } else {
-    // Several loans at once are for a long, hard fight, and for someone with Hit Points to pay with.
+    // Several loans at once are for a long, hard fight, and for someone with Hit Points to pay with. While
+    // it still has slots of its own to cast with, that can wait.
     const [open] = all('open-account');
     const hard = roundsLeft(scene) >= 3 && standing.length > 0;
-    if (open && hard && me.left > 0.6 * me.max) steps.push({ value: 0.05 * TURNS * me.power + FREE - price(scene, { limited: true, share: 0.4 }), option: open, why: 'to borrow more than once in a hard fight' });
+    // An ordinary loan keeps the account shut, so it is opened before anything is borrowed, unless something
+    // else wants the Bonus Action more.
+    const value = 0.05 * TURNS * me.power + FREE - price(scene, { limited: true, share: 0.4 });
+    if (open && hard && slots <= 1 && me.left > 0.6 * me.max) steps.push({ first: value > bonus, value, option: open, why: 'to borrow more than once in a hard fight' });
   }
   return steps;
 }

@@ -315,6 +315,8 @@ export interface EncounterContext {
   readonly empty_handed?: readonly string[];
   /** Combatants that hold a weapon that isn't a Monk weapon, likewise: Martial Arts doesn't work. */
   readonly other_weapons?: readonly string[];
+  /** Whether someone has this weapon that it carries in hand, or can still draw it this turn; yes without it. */
+  readonly in_hand?: (id: string, item: string) => boolean;
   /** Only whether an action is allowed is asked: nobody casts Counterspell on it. */
   readonly trial?: boolean;
 }
@@ -5215,7 +5217,10 @@ function run(
       canAct(c);
     } else if (power.economy === "bonus_action") takeAction(c, name, true);
     else if (power.economy === "attack") {
-      // Cut a Furrow: "When you take the Attack action, you can replace one of your attacks".
+      // Cut a Furrow: "When you take the Attack action, you can replace one of your attacks with
+      // dragging the blade across the ground".
+      if (power.does?.mechanics?.zone?.halts && c.altitude > 0)
+        fail(message("refusal.not_on_ground", { name: c.name, power: name }));
       canAct(c);
       spendAttack(c, false);
     } else {
@@ -6654,8 +6659,8 @@ function run(
     // Incapacitated condition, you and your allies within 10 feet".
     const steady = e.combatants.flatMap((c) => {
       if (outOfFight(ctx, c) || conditionsOf(ctx, c).has("incapacitated")) return [];
-      return magicOn(c).flatMap(({ magic }) =>
-        magic?.steadies ? [{ c, steadies: magic.steadies }] : [],
+      return magicOn(c).flatMap(({ id, magic }) =>
+        magic?.steadies && (ctx.in_hand?.(c.id, id) ?? true) ? [{ c, steadies: magic.steadies }] : [],
       );
     });
     const others = zones.length + hushed.length + steady.length;

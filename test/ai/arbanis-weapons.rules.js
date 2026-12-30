@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decide } from '../../src/ai/decide.js';
 import { applyOption, legalOptions, observe } from '../../src/rules/fight.js';
-import { withDice } from '../rules/arena.js';
-import { carrying, choose, optionsOf } from '../rules/items.js';
+import { changed, withDice } from '../rules/arena.js';
+import { carrying, choose, nextTurn, optionsOf } from '../rules/items.js';
 
 const share = (options) => carrying({ 'ploughwifes-share': 1 }, options);
 const first = (options) => decide(share(options));
@@ -50,4 +50,15 @@ test('a whole fight with each of the weapons comes to an end', () => {
     for (; !state.over && steps < 500; steps++) ({ state } = applyOption(state, decide(state)));
     assert.ok(state.over, item);
   }
+});
+
+test('whoever a furrow stops does not Dash, which would add nothing to a Speed of 0', () => {
+  const { state } = choose(share({ foe: 'berserker M3' }), 'item:ploughwifes-share:furrow', { area: { toward: { x: 12, y: 2 } } });
+  // Held where it stands, with nobody in reach.
+  const held = changed(nextTurn(state, 'berserker'), (copy, get) => {
+    get('berserker').moved = 10;
+    copy.encounter.marks.push({ kind: 'modifier', label: "The Ploughwife's Share", by: 'fighter', on: 'berserker', ends: { at: 'end', of: 'berserker', count: 1, skip_current: false }, damage: null, modifier: { rolls: [], abilities: [], dice: null, bonus: 0, sign: 'add', mode: null, against: false, ac: 0, ac_min: null, speed: 0, speed_zero: true } });
+  });
+  assert.ok(legalOptions(held).some(({ id }) => id.startsWith('action:dash')));
+  assert.ok(!decide(held).id.includes('dash'), decide(held).id);
 });

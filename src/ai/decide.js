@@ -286,7 +286,8 @@ function takeTurn(state, scene, ahead) {
     const wantsMore = runs || (goal && !reached && feetWanted(scene, goal, range) > 0);
     const spent = me.moved > 0 || !moves.length;
     for (const cost of ['bonus_action', 'action']) {
-      if (!wantsMore || !spent || (cost === 'action' && (!mayAct || reached))) continue;
+      // With a Speed of 0, a Dash adds nothing (page 179).
+      if (!wantsMore || !spent || !me.speed || (cost === 'action' && (!mayAct || reached))) continue;
       // Expeditious Retreat is a Dash as well, for a spell slot.
       const option = others.find((o) => o.action.type === 'dash' && o.cost === cost) ?? others.find((o) => o.dashes && o.cost === cost);
       if (option) add((option.dashes ? -price(scene, { level: 1, concentration: true }) : 0) + (worth(me) / 12) * (runs ? 3 : 0.4 + profile.aggression) + 0.2, option, runs ? 'to run away' : `to reach ${goal.name}`);
@@ -347,7 +348,7 @@ function takeTurn(state, scene, ahead) {
       ...fallenSpireSteps(scene, known),
       ...firstSongSteps(scene, { ...known, best }),
       ...lampSteps(scene, { options: others, bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
-      ...ledgerSteps(scene, known),
+      ...ledgerSteps(scene, { ...known, bonus: Math.max(0, ...[best, here].map(({ does }) => does.bonus?.value ?? 0)) }),
       ...mirageSteps(scene, { options: others, uses, best, plans, worthOf, main: mainHere, bound: boundFor(me, steps), bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
       ...spellwiseSteps(scene, known),
       ...wyrmguardSteps(scene, known),

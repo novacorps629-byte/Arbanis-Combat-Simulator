@@ -16,7 +16,7 @@ import * as engine from '../../engine/dist/index.js';
 import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
-import { credit, describeAction } from '../log/events.js';
+import { causeOf, credit, describeAction } from '../log/events.js';
 import { abilitiesOf, castBack, cursersOf, effectOf, failedSave, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart, turnsPsychic, witheringCost } from './effects.js';
 import { feels, isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
 import { addTask, answer, answerRefusal, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
@@ -604,22 +604,86 @@ function run(state, action, settings = {}) {
   const view = (id) => viewOf(memberOf(state, id) ? state : joined, id);
   // An action that stops for a choice starts again once it is answered, with the same dice. So
   // only the last time, when it goes through, says what happened.
+  const named = (kind, id) => (kind === 'item' ? itemNamed(state, action, id) : nameOf(state, kind, id, action.id));
   const events = result.pending
-    ? [{ type: 'choice', who: result.pending.combatant, kind: result.pending.kind, question: result.pending.question }]
+    ? [{ type: 'choice', who: result.pending.combatant, kind: result.pending.kind, question: result.pending.question, ...duringOf(action, named) }]
     : describeAction({
         action: releasedAction(state, action.type === 'decide' ? pending.action : action),
         notes,
         changes: result.events,
         dice: [...(pending?.rolls ?? []), ...result.rolls],
         view,
-        nameOf: (kind, id) => (kind === 'item' ? itemNamed(state, action, id) : nameOf(state, kind, id, action.id)),
+        nameOf: named,
+        startsWith: startsWithTurn(state.encounter),
         ending: engine.currentCombatant(state.encounter)?.id ?? null,
         owed: memberOf(state, action.id)?.legendary_owed ?? null,
       });
   credit(events, state.encounter, result.encounter);
   if (!result.pending) events.push(...suppliesSpent(state, result, events));
   sayWhere(events, state, result.encounter);
+  if (!result.pending) events.push(...shownOnMap(state, joined, result.states));
   return { result, events, dice };
+}
+
+/**
+ * In the middle of what somebody has to choose, for the log. Only the first choice of an action
+ * says so: the ones after it belong to the same action.
+ */
+function duringOf(action, named) {
+  if (action.type === 'roll_initiative') return { during: { does: 'Initiative', how: 'initiative' } };
+  if (!action.id || ['decide', 'effects', 'next_turn', 'react', 'move', 'place'].includes(action.type)) return {};
+  const does = causeOf(action, named);
+  if (!does) return {};
+  const target = action.target ?? (action.targets?.length === 1 ? action.targets[0] : undefined);
+  return { during: { who: action.id, does, how: action.type, ...(target && target !== action.id ? { target } : {}) } };
+}
+
+/** Whether an effect that has ended was to last until the start of a turn, and not until the end of one. */
+const startsWithTurn = ({ effects, marks }) => (change) =>
+  (change.type === 'modifier_ended' ? marks.filter((x) => x.on === change.target && x.label === change.label)
+    : effects.filter((x) => (change.type === 'condition_removed' ? x.target === change.id && x.condition === change.condition : x.target === change.target && x.label === change.label)))
+    .some(({ ends }) => ends?.at === 'start');
+
+/** What the replay shows on a creature besides its conditions and effects: the marks that features leave. */
+const BADGES = ['anticipated', 'answers', 'backfired', 'felt', 'gap', 'grounded', 'ironed', 'read', 'snowing', 'unstable', 'weakened'];
+function badgesOf({ encounter: { combatants, marks, zones }, characters }, states = {}) {
+  const inkedOf = ({ character }) => (character === null ? 0 : (states[character] ?? characters[character]?.state)?.inked ?? 0);
+  const nameIs = (id) => combatants.find((c) => c.id === id)?.name ?? id;
+  return new Map(combatants.map((c) => [c.id, [...new Set([
+    ...(c.inspiration ? [`Bardic Inspiration (d${c.inspiration.die})`] : []),
+    ...(inkedOf(c) ? [`Inked Marks: ${inkedOf(c)}`] : []),
+    ...(c.verse ? ['Planted Verse'] : []),
+    ...marks.filter(({ kind, on }) => kind === 'studied' && on === c.id).map(({ by }) => `studied by ${nameIs(by)}`),
+    ...marks.filter(({ kind, on }) => BADGES.includes(kind) && on === c.id).map(({ label }) => label),
+    ...zones.filter(({ by, threshold }) => threshold && by === c.id).map(({ label }) => label),
+  ])]]));
+}
+
+/** Lit lamps, with the squares of their light. */
+function lampsLit(state) {
+  if (!state.encounter.lamps?.length) return [];
+  const { map } = around(state);
+  const all = engine.lampsOf(state.encounter, context(state));
+  return all.filter((lamp) => !lamp.shut && all.find(({ by, second }) => by === lamp.by && !second)?.kindled).flatMap((lamp) => {
+    const space = engine.lampSpace(state.encounter, context(state), lamp);
+    if (!space) return [];
+    const squares = [...engine.lampSquares(state.encounter, context(state), lamp) ?? []]
+      .map((at) => at.split(',').map(Number)).filter(([x, y]) => x >= 0 && y >= 0 && x < map.width && y < map.height)
+      .map(([x, y]) => squareName({ x, y }));
+    return [{ by: lamp.by, ...(lamp.second ? { second: true } : {}), at: squareName(space.position), ...(lamp.at ? {} : { bearer: lamp.bearer }), feet: lamp.second ? 10 : 20, squares }];
+  });
+}
+
+/** Events without words of their own, so that a replay can show the lamps and the marks from the log alone. */
+function shownOnMap(before, after, states) {
+  const events = [];
+  const [had, has] = [lampsLit(before), lampsLit(after)];
+  if (JSON.stringify(had) !== JSON.stringify(has)) events.push({ type: 'lights', lamps: has });
+  const [were, are] = [badgesOf(before), badgesOf(after, states)];
+  for (const [who, badges] of are) {
+    if (JSON.stringify(were.get(who) ?? []) !== JSON.stringify(badges)) events.push({ type: 'badges', who, badges });
+  }
+  return events;
 }
 
 /** What an action took from the things somebody carries, as events. */
@@ -1437,6 +1501,14 @@ const optionId = ({ kind, named, target, action }) =>
 
 // --- taking an option ---------------------------------------------------------------------------
 
+/** What lets somebody make a move of its own in free-moves.js, for the log. */
+const FREE_MOVES = {
+  pounce: 'Instinctive Pounce', shift: 'Tactical Shift', withdraw: 'Withdraw', forceful: 'Forceful Blow', avenger: 'Relentless Avenger',
+  inspired: 'Inspiring Movement', mantle: 'Mantle of Inspiration', maneuver: 'Maneuvering Attack',
+};
+/** An answer that is only the engine's own word for it, such as "exploit", and no creature. */
+const isWord = (state, use) => typeof use === 'string' && !['yes', 'ground', 'snow'].includes(use) && /^(?:[a-z][a-z_-]*|roots:.+)$/.test(use) && !memberOf(state, use);
+
 /**
  * Takes an option from legalOptions, or one changed as its `choose` allows. The dice come from
  * the state, so the same option on the same state always gives the same result.
@@ -1453,7 +1525,8 @@ export function applyOption(state, option) {
   if (action.type === 'react') {
     const { who, moment, choices } = question(state);
     const { label, line } = choices.find(({ id }) => id === action.with) ?? {};
-    work.events.push({ type: 'reaction', who, moment: moment.kind, used: action.with, ...(label ? { label } : {}), ...(line ? { line } : {}) });
+    const feature = moment.kind === 'free_move' ? FREE_MOVES[moment.why] : undefined;
+    work.events.push({ type: 'reaction', who, moment: moment.kind, used: action.with, ...(label ? { label } : {}), ...(line ? { line } : {}), ...(feature ? { feature } : {}) });
     const { type, with: used, ...how } = action;
     answer(work, used, how);
   } else if (action.type === 'decide') {
@@ -1462,7 +1535,7 @@ export function applyOption(state, option) {
     // So does what an ally does on a sign of the Stillhand.
     const goes = goesTo(action.use);
     const signed = /^(attack:.+|cast:.+|hide)$/.test(action.use);
-    const used = goes ? `a move to ${goes}` : kind === 'item_hit' || signed ? ways?.find(({ id }) => id === action.use)?.label : undefined;
+    const used = goes ? `a move to ${goes}` : kind === 'item_hit' || signed || isWord(state, action.use) ? ways?.find(({ id }) => id === action.use)?.label : undefined;
     work.events.push({ type: 'answer', who, kind, use: action.use, ...(used ? { with: used } : {}) });
     work.act(action);
   } else if (action.type === 'next_turn') endTurn(work);
@@ -1513,7 +1586,19 @@ export function applyOption(state, option) {
     carryOn(work);
   }
   if (work.state.over) work.events.push(...closeBooks(work.state), { type: 'end', ...work.state.over });
+  work.state.trail = trailOf(state, action);
   return { state: work.state, events: stamp(work.state, work.events, before) };
+}
+
+/**
+ * Where a creature has been since it last did something other than move, for the tactics: nobody goes
+ * straight back to where it just came from. Null once anyone has done anything else.
+ */
+function trailOf({ trail, encounter }, action) {
+  const me = action.type === 'move' && encounter.combatants.find(({ id }) => id === action.id);
+  if (!me?.position) return null;
+  const been = trail?.who === me.id ? trail.been : [];
+  return { who: me.id, been: [...been, { to: squareName(me.position), altitude: me.altitude ?? 0 }] };
 }
 
 /**
@@ -1533,6 +1618,7 @@ export function intervene(state, actions, why) {
   for (const action of actions) if (!work.state.over) work.act(action);
   carryOn(work);
   if (work.state.over) work.events.push(...closeBooks(work.state), { type: 'end', ...work.state.over });
+  work.state.trail = null;
   return { state: work.state, events: stamp(work.state, work.events, before) };
 }
 
@@ -1924,7 +2010,7 @@ export function observe(state, side) {
       dodging: c.dodging,
       // The spells, potions and other lasting magic on it, by name. Of an enemy, a side knows only
       // the spells that it cast itself.
-      under: [...new Set(encounter.marks.filter(({ on, by, modifier }) => on === c.id && (c.side === side || (modifier && memberOf(state, by)?.side === side))).map(({ label }) => label))],
+      under: [...new Set(encounter.marks.filter(({ kind, on, by, modifier }) => on === c.id && kind !== 'bound_once' && (c.side === side || (modifier && memberOf(state, by)?.side === side))).map(({ label }) => label))],
       // Magic that everyone can see: the next attack on it has Advantage, as after Guiding Bolt.
       // Distracting Strike's is only for others than whoever made it.
       opened: encounter.marks.some(({ kind, on, by, others, allies }) => on === c.id && ['advantage_against', 'outlined'].includes(kind) && !(others && by === encounter.order[encounter.turn]) && !(allies && memberOf(state, by)?.side !== side)) || isReckless(state, c),
@@ -1962,7 +2048,7 @@ export function observe(state, side) {
       ...hookedPart(state, c, side),
     };
     if (c.side === side) {
-      return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, ...ownPart(state, c.id), ...(shut && opensDoors(state, c.id) ? { opens: true } : {}) };
+      return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, been: state.trail?.who === c.id ? state.trail.been : [], ...ownPart(state, c.id), ...(shut && opensDoors(state, c.id) ? { opens: true } : {}) };
     }
     const learnt = knownOf(state, side, c);
     const known = { ...learnt, ...loreOf(state, side, c, learnt) };

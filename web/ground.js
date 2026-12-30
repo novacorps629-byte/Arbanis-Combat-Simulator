@@ -63,7 +63,7 @@ export function boardOf(map) {
   const names = [...Array(w).keys()].map((x) => `<text x="${(x + .5) * SIZE}" y="-7" text-anchor="middle">${columnName(x)}</text>`).join('')
     + [...Array(h).keys()].map((y) => `<text x="-6" y="${(y + .5) * SIZE + 4}" text-anchor="end">${y + 1}</text>`).join('');
   // On a small screen a large map keeps squares big enough to read, and scrolls.
-  return `<svg viewBox="${-EDGE} ${-EDGE} ${w * SIZE + EDGE + 4} ${h * SIZE + EDGE + 4}" style="min-width:${w * 21}px" role="img" aria-label="The map">
+  return `<svg viewBox="${-EDGE} ${-EDGE} ${w * SIZE + EDGE + 4} ${h * SIZE + EDGE + 4}" style="min-width:${w * 16}px" role="img" aria-label="The map">
       <defs><pattern id="rough" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M2 7l3 -4l3 4" fill="none" stroke="var(--rough)" stroke-opacity=".55"/></pattern>
       <marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink)"/></marker>
       <clipPath id="edge"><rect width="${w * SIZE}" height="${h * SIZE}"/></clipPath></defs>

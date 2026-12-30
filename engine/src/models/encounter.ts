@@ -876,6 +876,8 @@ export const SpellMarkSchema = z.object({
     // The Inquisitor: Unstable Casting and Weakened Casting, on `on`.
     "unstable",
     "weakened",
+    // The Inquisitor: `by` has used Arcane Restraint on `on` for its latest casting of each of `spells`.
+    "bound_once",
     // The Blood Hawk: `by` has taken a hit of `on`'s, and has Advantage against them (Answer in Kind).
     "answers",
     // The Inked Debt: the next hit of `on` deals half damage (Iron).
@@ -897,7 +899,7 @@ export const SpellMarkSchema = z.object({
   ]),
   /** How far a spell has come on `on`: payments made, turns healed (Compound Interest, Witch's Vigil). */
   stage: z.int().optional(),
-  /** The spells that `on` has cast since it is `weakened`, by name. */
+  /** The spells that `on` has cast since it is `weakened`, by name; or those of a `bound_once`. */
   spells: z.array(z.string()).optional(),
   /** What a `kept` spell needs to do the same again. */
   kept: z

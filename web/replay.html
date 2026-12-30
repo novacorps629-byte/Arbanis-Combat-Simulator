@@ -72,7 +72,7 @@ footer{margin-top:32px;color:var(--soft);font-size:14px}a{color:var(--ours)}
     </div>
     <input type="range" id="slider" min="0" value="0" aria-label="Step of the fight">
     <p id="where"></p>
-    <p class="soft">Blue is the party and red the enemies. The green ring is Hit Points left. A yellow ring marks whose turn it is, and a yellow dot someone with a condition. ½ and ¾ are cover, +5 is raised ground, and small peaks are Difficult Terrain. A dashed arrow is a miss.</p>
+    <p class="soft">Blue is the party and red the enemies. The green ring is Hit Points left. A yellow ring marks whose turn it is, a yellow dot someone with a condition, and a dark dot someone with a mark or a die from a feature. Yellow squares are the light of a Lampbearer's lamp. ½ and ¾ are cover, +5 is raised ground, and small peaks are Difficult Terrain. A dashed arrow is a miss.</p>
   </div>
   <div>
     <div class="now">
@@ -148,6 +148,8 @@ function open(i) {
   const { simulator, tactics, seed, fight, rules } = show.reference;
   $('made').textContent = `Seed ${seed}, number ${fight}, the ${tactics} tactics${tactics === 'full' ? ', which look ahead' : ", which don't look ahead"}. Simulator ${simulator}. Rules versions: ${Object.entries(rules).map((x) => x.join(' ')).join(', ')}.`;
   writeLog();
+  // Another fight's log starts at its top, and stays open if it was open.
+  $('log').scrollTop = 0;
   draw();
 }
 
@@ -166,12 +168,13 @@ function token(c, turn) {
   const left = Math.max(0, c.hp / c.max);
   const text = shortName(c.name);
   return `<g>
-    <title>${esc(c.name)}, ${c.hp} of ${c.max} Hit Points${c.conditions.length ? `, ${esc(c.conditions.join(', '))}` : ''}</title>
+    <title>${esc(c.name)}, ${c.hp} of ${c.max} Hit Points${[...c.conditions, ...c.badges].map((x) => `, ${esc(x)}`).join('')}</title>
     ${turn ? `<circle cx="${x}" cy="${y}" r="${r + 4}" fill="var(--mark)"/>` : ''}
     <circle cx="${x}" cy="${y}" r="${r}" fill="${c.hp ? color : 'var(--ground)'}" stroke="var(--line)" stroke-width="4"/>
     <circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="var(--good)" stroke-width="4" stroke-dasharray="${round * left} ${round}" transform="rotate(-90 ${x} ${y})"/>
-    <text x="${x}" y="${y + 5}" text-anchor="middle" font-size="${c.size > 1 ? 18 : text.length > 2 ? 12 : 14}" font-weight="700" fill="${c.hp ? 'var(--on)' : color}">${esc(text)}</text>
+    <text x="${x}" y="${y + 5}" text-anchor="middle" font-size="${c.size > 1 ? 18 : text.length > 3 ? 10 : text.length > 2 ? 12 : 14}" font-weight="700" fill="${c.hp ? 'var(--on)' : color}">${esc(text)}</text>
     ${c.up ? `<text x="${x}" y="${y - r + 1}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ink)">${c.up < 0 ? '↓' : '↑'}${Math.abs(c.up)}</text>` : ''}
+    ${c.badges.length && c.hp ? `<circle cx="${x - r * .75}" cy="${y - r * .75}" r="5" fill="var(--ink)" stroke="var(--bg)"/>` : ''}
     ${c.conditions.length && c.hp ? `<circle cx="${x + r * .75}" cy="${y - r * .75}" r="6" fill="var(--mark)" stroke="var(--ink)"/>` : ''}
   </g>`;
 }
@@ -223,7 +226,20 @@ function drawMap({ frame, drawn }) {
     const { x, y } = placeOf(inside[0]);
     return inside.map((s) => box(s, `fill="${color}" fill-opacity=".2"`)).join('') + `<text x="${x * SIZE + 3}" y="${y * SIZE + 13}" font-size="12" font-weight="700" fill="${color}" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${esc(zone.label)}</text>`;
   }).join('');
-  $('live').innerHTML = areas + creatures.map((c) => token(c, c.id === frame.turn)).join('') + overlay(drawn);
+  // A lamp's light lies under the creatures, and a lamp that has been set down is drawn in its square.
+  const lamps = (frame.lamps ?? []).map((lamp) => {
+    const light = lamp.squares.map((s) => box(s, 'fill="var(--mark)" fill-opacity=".22"')).join('');
+    const whose = `${possessive(nameOf(lamp.by))} ${lamp.second ? 'second flame' : 'lamp'}`;
+    const { x, y } = lamp.bearer && frame.creatures[lamp.bearer] ? middleOf({ square: lamp.at, size: frame.creatures[lamp.bearer].size }) : middleOf({ square: lamp.at });
+    const far = lamp.bearer ? (frame.creatures[lamp.bearer]?.size ?? 1) * SIZE / 2 - 6 : 0;
+    const [cx, cy] = [x - far, y + far];
+    return { light, lamp: `<g><title>${esc(whose)}, ${lamp.bearer ? `carried by ${esc(nameOf(lamp.bearer))}` : `set down at ${lamp.at}`}. It lights ${lamp.feet} feet around it.</title>
+      <circle cx="${cx}" cy="${cy}" r="${lamp.bearer ? 7 : 10}" fill="var(--mark)" stroke="var(--ink)" stroke-width="1.5"/>
+      <path d="M${cx} ${cy - 5}c4 4 3 9 0 9s-4 -5 0 -9" fill="var(--theirs)"/>
+      ${lamp.bearer ? '' : `<text x="${cx}" y="${cy + 21}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${lamp.second ? 'Flame' : 'Lamp'}</text>`}</g>` };
+  });
+  const [onGround, carried] = [false, true].map((held) => lamps.filter((_, i) => Boolean(frame.lamps[i].bearer) === held).map(({ lamp }) => lamp).join(''));
+  $('live').innerHTML = lamps.map(({ light }) => light).join('') + areas + onGround + creatures.map((c) => token(c, c.id === frame.turn)).join('') + carried + overlay(drawn);
 }
 
 // --- beside the map ----------------------------------------------------------------------------------
@@ -276,6 +292,8 @@ function draw() {
     const more = [
       state, ...c.conditions.filter((x) => !(c.hp === 0 && ['Unconscious', 'Prone'].includes(x))), ...c.effects,
       c.concentration && `concentrating on ${c.concentration}`, c.temporary && `${c.temporary} Temporary HP`,
+      ...c.badges,
+      ...(frame.lamps ?? []).filter(({ by, bearer }) => c.id === (bearer ?? by)).map((lamp) => `${lamp.second ? 'second flame' : 'lamp'} ${lamp.bearer ? 'carried' : `set down at ${lamp.at}`}, lights ${lamp.feet} feet`),
       isOurs(c) && c.hp > 0 && Object.values(c.has).filter(({ name }) => !/Hit Dice|Healer/.test(name)).map(({ name, left, max }) => `${name} ${left}/${max}`).join(', '),
     ].filter(Boolean).join(' · ');
     return `<li class="${c.dead || c.gone ? 'out' : ''}"><span style="color:var(--${isOurs(c) ? 'ours' : 'theirs'})"><b>${esc(c.name)}</b></span><span>${c.hp}/${c.max} HP, AC ${c.ac}</span>

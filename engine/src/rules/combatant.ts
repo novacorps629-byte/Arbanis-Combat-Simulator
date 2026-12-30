@@ -1286,6 +1286,8 @@ export interface AttackResult {
   readonly reroll?: HitReroll;
   /** AC added by a reaction after the hit (Parry); `target_ac` includes it. */
   readonly parry?: { readonly feature: string; readonly bonus: number };
+  /** What spells add to the target's AC, which this attack ignored (Unhindered Strikes; ours). */
+  readonly ignored_ac?: number;
   /** It would have hit, but a duplicate took the hit instead (Mirror Image). */
   readonly decoy?: true;
   /** It would have hit, but a charm made it miss (Puppet Thread; P35). */
@@ -1341,7 +1343,7 @@ export interface AttackOptions {
   /** Dice taken off a requested rider before rolling (Cunning Strike: Sneak Attack dice). */
   forgo?: readonly { rider: string; dice: number }[];
   /** Extra damage on a hit, of the weapon's type when `type` is `weapon` (Brutal Strike). */
-  extra_damage?: readonly { dice: string; type: "weapon" | string }[];
+  extra_damage?: readonly { dice: string; type: "weapon" | string; from?: string }[];
   /** More damage from one rider, if it is used, in its own type (the Assassin; our addition). */
   rider_bonus?: { rider: string; bonus: number };
   /** No Advantage on this roll (Brutal Strike); refused if it has Disadvantage. */
@@ -1352,6 +1354,8 @@ export interface AttackOptions {
   parry?: ParryReaction | readonly ParryReaction[] | null;
   /** Whether the target was struck down while it answered the hit, so there is nothing to hit. */
   outrun?: () => boolean;
+  /** What spells add to the target's AC that this attack ignores (Unhindered Strikes; ours). */
+  ignored_ac?: () => number;
   /** What it adds to a roll that misses (Precision Attack; our addition). */
   boost?: (total: number, ac: number) => number;
   /** Whether a miss hits after all, a natural 1 too (Unerring Strike; our addition). */
@@ -1615,11 +1619,12 @@ function prepareAttack(
       dice = count - taken > 0 ? `${count - taken}d${m?.[2]}` : null;
     }
     const bonus = rider.bonus + (rider_bonus?.rider === rider.id ? rider_bonus.bonus : 0);
-    if (dice !== null || bonus) extra.push({ dice, bonus, type });
+    if (dice !== null || bonus) extra.push({ dice, bonus, type, from: rider.name });
     riderNames.push(rider.name);
   }
   for (const x of extra_damage) {
-    extra.push({ dice: x.dice, bonus: 0, type: x.type === "weapon" ? line.damage_type : x.type });
+    const type = x.type === "weapon" ? line.damage_type : x.type;
+    extra.push({ dice: x.dice, bonus: 0, type, ...(x.from ? { from: x.from } : {}) });
   }
   return { line, effective, extra, riderNames };
 }
@@ -1838,8 +1843,13 @@ export function makeAttack(
   const missed = !hit && !decoy && !thwarted && !dodged && !outrun;
   const lent =
     missed &&
-    decide.lends?.(attacker, target, total, roll.d20, usualDamage([...line.damage_parts, ...extra])) ===
-      true;
+    decide.lends?.(
+      attacker,
+      target,
+      total,
+      roll.d20,
+      usualDamage([...line.damage_parts, ...extra]),
+    ) === true;
   if (lent) {
     hit = true;
     critical_miss = false;
@@ -1855,6 +1865,7 @@ export function makeAttack(
     !lent &&
     (kept ?? (criticalRoll || (hit && (critical_on_hit || doomed)))) &&
     !target.rules.includes("no_criticals");
+  const ignored_ac = options.ignored_ac?.() ?? 0;
   decide.attacked?.(attacker, target, { hit, melee: line.kind === "melee" && !options.thrown });
   const base = {
     attacker: attacker.name,
@@ -1874,6 +1885,7 @@ export function makeAttack(
     ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
     ...((reroll ?? rallied) ? { reroll: (reroll ?? rallied) as HitReroll } : {}),
     ...(parry ? { parry } : {}),
+    ...(ignored_ac ? { ignored_ac } : {}),
     ...(decoy ? { decoy } : {}),
     ...(thwarted ? { thwarted } : {}),
     ...(outrun ? { outrun } : {}),
@@ -1919,7 +1931,12 @@ export function makeAttack(
   const own = base_parts.filter((p) => !p.extra && counts(p)).length;
   // Overwhelming Strike (p. 88; our addition): "When you roll a 20 on the d20 for an attack roll".
   if (hit && attacker.overwhelming_strike && roll.d20 === 20) {
-    parts.push({ dice: null, bonus: attacker.overwhelming_strike, type: line.damage_type });
+    parts.push({
+      dice: null,
+      bonus: attacker.overwhelming_strike,
+      type: line.damage_type,
+      from: "Overwhelming Strike",
+    });
   }
   // Great Weapon Fighting (p. 87; our addition): "When you roll damage for an attack you make with a
   // Melee weapon that you are holding with two hands, you can treat any 1 or 2 on a damage die as

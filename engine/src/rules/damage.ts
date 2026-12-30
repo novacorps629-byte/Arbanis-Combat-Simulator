@@ -31,6 +31,8 @@ export interface DamagePart {
   readonly thrown?: boolean;
   /** Whoever deals it can regain as many Hit Points (Borrowed Life; our addition). */
   readonly drains?: true;
+  /** The feature or spell it comes from, for a log that names it (our addition). */
+  readonly from?: string;
 }
 
 /** Whether a part always counts, whoever is hit and however. */

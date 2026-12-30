@@ -673,6 +673,11 @@ export const FEATURE_RULES = [
   // The Ledger-Keeper Patron, Allen's own Warlock subclass.
   "on_credit",
   "stand_surety",
+  // The Mirage Walker, Allen's own Ranger subclass.
+  "afterimage",
+  "nobody_there",
+  "two_places_at_once",
+  "never_there",
   // The half-lamp's Bite, a way to make an Unarmed Strike, and what it can draw from the bitten.
   "half_lamp_bite",
   "borrowed_life",
@@ -895,6 +900,8 @@ export const SUBCLASS_FEATURES = [
   "the_foxs_mask",
   "first_song",
   "sing_on",
+  "leave_image",
+  "image_step",
 ] as const;
 
 /**

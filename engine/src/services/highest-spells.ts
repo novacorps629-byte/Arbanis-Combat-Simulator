@@ -69,6 +69,8 @@ export interface HighestTools extends MonsterTools {
       half?: boolean;
       damage?: readonly DamagePart[];
       against?: readonly string[];
+      /** It reaches them only now, so No Harm Done (Mirage Walker) can be the answer. */
+      first?: boolean;
     },
     label: string,
   ): SpellTargetResult | undefined;

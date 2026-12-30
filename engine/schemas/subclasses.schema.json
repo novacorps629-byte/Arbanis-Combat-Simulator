@@ -1361,6 +1361,10 @@
               "lamp_goes_dark",
               "on_credit",
               "stand_surety",
+              "afterimage",
+              "nobody_there",
+              "two_places_at_once",
+              "never_there",
               "half_lamp_bite",
               "borrowed_life",
               "never_suffocates",
@@ -1560,7 +1564,9 @@
                   "close_account",
                   "the_foxs_mask",
                   "first_song",
-                  "sing_on"
+                  "sing_on",
+                  "leave_image",
+                  "image_step"
                 ]
               },
               "activates": {

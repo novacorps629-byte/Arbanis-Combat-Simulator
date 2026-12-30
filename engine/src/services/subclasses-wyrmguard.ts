@@ -115,9 +115,13 @@ export function wyrmguardSubclass(tools: SubclassTools & WyrmguardTools, kit: Su
     notes.push(message("subclass.save", told));
     tools.spendLegendaryResistance(t, save);
     if (save.success) return;
+    // No Harm Done (Mirage Walker). It has been read by then: that comes with the throw.
+    const harm = { by: c, label: HOOK, amount: 4 + modifier, conditions: 1 };
+    if (tools.spared(t, harm)) return;
     rng.note?.({ kind: "because", by: t.id, dice: [], why: HOOK });
     const rolled = rollDamage([{ dice: "1d8", bonus: modifier, type: "piercing" }], { rng });
-    tools.hurt(c, t, [{ amount: rolled.total, type: "piercing" }], HOOK);
+    const damage = [{ amount: rolled.total, type: "piercing" }];
+    tools.bySave(c, t, HOOK, () => tools.hurt(c, t, damage, HOOK));
     if (!up(t)) return;
     tools.applyTo(t, [{ type: "add_condition", condition: HOOKED }]);
     tools.addEffects(t, [HOOKED], {

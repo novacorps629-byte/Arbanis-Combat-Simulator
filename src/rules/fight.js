@@ -30,6 +30,7 @@ import { BOIL_OVER } from './cauldron.js';
 import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js';
 import { songsSeen } from './song.js';
 import { addLamps, CLINGS, lampsSeen } from './lamp.js';
+import { addImages, imagesSeen } from './mirage.js';
 import { addBatters, addLifts, addPlanted, averageOf, landingsBeside, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
@@ -779,7 +780,7 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 // The settings an option may carry, by type. The engine takes more, such as an attack's own
 // "mode", "cover" or "force", which would let a creature overrule the dice or the map.
 const ALLOWED = {
-  attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element', 'damage_type'],
+  attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element', 'damage_type', 'from_image'],
   unarmed: ['target', 'option', 'shove', 'granted'],
   cast: ['spell', 'door', 'via', 'targets', 'area', 'slot_level', 'pact', 'loan', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'spoken_by', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'multiattack', 'replaces', 'in_attack', 'from_double'],
   again: ['spell', 'area', 'target', 'word', 'condition', 'form'],
@@ -1255,6 +1256,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     addBatters(state, me, { add, canPay });
     addPlanted(state, me, { add, canPay });
     addLamps(state, me, { add, canPay });
+    addImages(state, me, { add, canPay });
     addHoly(state, me, { add, canPay });
     addShapes(state, me, { add, canPay });
     addNature(state, me, { add, canPay });
@@ -1655,9 +1657,9 @@ export function closeBooks(state) {
 
 /** The attack an action counts as for Multiattack: its name, or null for an Unarmed Strike. */
 function attackMade(state, action) {
-  const { type, attack, multiattack, id, granted, bonus, cleave, horde, light_extra: light, opportunity, reaction, legendary } = action;
+  const { type, attack, multiattack, id, granted, bonus, cleave, horde, from_image: image, light_extra: light, opportunity, reaction, legendary } = action;
   const me = memberOf(state, id);
-  if (!me || !blockOf(state, me) || opportunity || reaction || legendary || granted || bonus || cleave || horde || light) return [];
+  if (!me || !blockOf(state, me) || opportunity || reaction || legendary || granted || bonus || cleave || horde || image || light) return [];
   if (multiattack) return [`*${partName(state, action)}`];
   return ['attack', 'batter', 'sever'].includes(type) ? [plain(attack)] : type === 'unarmed' ? [null] : [];
 }
@@ -1992,6 +1994,7 @@ export function observe(state, side) {
     })),
     ...lampsSeen(state, side),
     ...songsSeen(state, side),
+    ...imagesSeen(state, side, who),
     fled: state.fled.map(({ id }) => id),
     creatures,
     over: state.over,

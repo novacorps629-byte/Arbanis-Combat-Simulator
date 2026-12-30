@@ -1363,10 +1363,22 @@ The tests are in `test/rules/arbanis-weapons.rules.js` and `test/ai/arbanis-weap
 
 The tests are in `test/rules/first-song.rules.js` and `test/ai/first-song.rules.js`, outside the engine.
 
+## The Mirage Walker, a Ranger subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-mirage.ts`** (new) has most of it. `subclasses.ts` passes it on as `mirage`, and `src/models/content.ts` has its rule names and the features `leave_image` and `image_step`.
+- **An image** is a zone with `after` (`src/models/encounter.ts`): one space, in nobody's way, with the `image` that a Study action works against. `strikesImage` in `src/services/encounter.ts` is the attack roll against AC 10, with the action `batter`, whose `section` is now optional. A combatant's `mirage` has who has seen the trick, and which lasting effects have reached the ranger.
+- **`knowsImage`** (new, exported) says whether a creature can tell an image from the ranger.
+- **`from_image`** on the action `attack` is A Blow from Elsewhere: `attackOn` takes reach, range, cover and the way to the target from the image's space, and sight from the ranger's own.
+- **No Harm Done** is `escapes` in `src/services/encounter.ts` and `spared` in `src/services/monster-effects.ts`. Each place where a failed save does something asks it once.
+- `teleport` takes the name of what did it, for the log. The note `image` in `src/rules/rng.ts` is for a trick that fails.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/mirage-walker.rules.js` and `test/ai/mirage-walker.rules.js`, outside the engine.
+
 ## The Wyrmguard, a Fighter subclass of Allen's own (29 December 2026)
 
 - **`src/services/subclasses-wyrmguard.ts`** (new) has all of it. `subclasses.ts` calls it at the same moments as its own subclasses, and `src/models/content.ts` has its rule names and `throw_hook`, `haul`, `haul_down` and `let_go`.
-- **The hook** is an effect with the condition `hooked` (in the Arbanis content) and a `range`, the length of the chain. `moverOf` refuses a step that takes the creature, its rider or its steed farther away than that, and the sweep after each action ends the effect when the two are farther apart. It repeats its save at the end of its turns and with the action `recover`. `or` on `repeat_save` is a second ability, of which the creature uses the better one.
+- **The hook** asks `spared` when its save fails (No Harm Done), after the read. It is an effect with the condition `hooked` (in the Arbanis content) and a `range`, the length of the chain. `moverOf` refuses a step that takes the creature, its rider or its steed farther away than that, and the sweep after each action ends the effect when the two are farther apart. It repeats its save at the end of its turns and with the action `recover`. `or` on `repeat_save` is a second ability, of which the creature uses the better one.
 - **New marks** in `src/models/encounter.ts`: `read`, which every throw of the hook sets, hit or miss, and which lasts until another creature is read (`lifetimes.ts`) and keeps the form that was read, and `gap`, more damage for the next hit. `shared` on it says who has had that already (level 18).
 - **Haul.** `displace` can pull something down as well as closer (`slopes`), and `dragDown` pulls it straight down without damage. Whoever flies below stops it, and whoever stands below doesn't (`openBelow`). `ceiling` on a modifier is how high a creature can fly, and with 0 its Fly Speed is 0.
 - **Hold the Line.** A `Blow` is one attack or effect while its damage is dealt. `during` sets it, `blowOn` works out what everyone is about to take, and `applyFrom` asks `subclasses.holds` before Resistance counts. Attacks, spells, zones, bursts, stat blocks' save actions and features with a save set one. Falling doesn't.

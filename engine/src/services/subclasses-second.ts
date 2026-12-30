@@ -20,6 +20,7 @@ import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
 import { type AttackLine, DANCING, type FeatureActionLine, isUnarmed } from "../rules/sheet";
 import type { AskedAbout, AttackFacts, SubclassTools } from "./subclasses";
+import type { Harm } from "./subclasses-mirage";
 
 type C = EncounterCombatant;
 type Option = { id: string; label: string };
@@ -54,6 +55,8 @@ export interface SubclassKit {
     feature: string,
     against?: readonly string[],
   ): boolean;
+  /** No Harm Done (Mirage Walker), after a save that has failed: none of it happens. */
+  spares(t: C, harm: Harm): boolean;
   immune(by: C, t: C, condition: string): boolean;
   attacksAt(c: C, t: C, melee: boolean): AttackLine[];
 }

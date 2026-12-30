@@ -15,6 +15,7 @@ import { otherWeapons } from './hands.js';
 import { handWords, typeAgainst } from './higher-options.js';
 import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
 import { inventoryOf, quickly } from './item-options.js';
+import { imageSpace, imagesInReach } from './mirage.js';
 import { feetBetween, spaceOf } from './movement.js';
 import { offerCompanion, placesNear } from './nature.js';
 import { isHiddenFrom } from './senses.js';
@@ -358,6 +359,23 @@ const SECOND = {
   },
   sing_on({ state, me, entry, offer }) {
     offerVerses(state, me, entry, offer);
+  },
+  leave_image({ state, me, entry, offer }) {
+    const own = { ...me.position, altitude: me.altitude };
+    const there = viewOf(state, me.id).rules.includes('nobody_there') ? toEnemies(state, me, squaresToAppear(state, me, 30)) : [];
+    if (there.length) offer({}, { label: `${entry.label}, within 30 feet`, choose: { to: { feet: 30, squares: [own, ...there].map(squareName) } } });
+    else offer();
+  },
+  image_step({ state, me, offer }) {
+    if (me.features_used.includes('mirage-step')) return;
+    const others = state.encounter.combatants.filter((x) => x !== me && x.position && !isDead(state, x) && engine.canSee(state.encounter, context(state), me, x));
+    for (const image of imagesInReach(state, me).filter(({ point: { x, y } }) => x !== me.position.x || y !== me.position.y)) {
+      // It knows that there is no room, unless it can't see whoever is there.
+      if (others.some((x) => feetBetween(state, imageSpace(image), spaceOf(state, x.id)) === 0)) continue;
+      const { id, point } = image;
+      const at = squareName(point);
+      offer({ to: { x: point.x, y: point.y } }, { id: `feature:ranger:image-step:${id}`, label: `Step: trade places with the image at ${at}` });
+    }
   },
   kindle_lamp({ state, me, offer }) {
     const { play } = sheetOf(state, me);

@@ -191,16 +191,18 @@ function besideFirst(state, me, { attack, thrown = false, cleave, horde }) {
   return { only: state.encounter.combatants.filter(beside).map(({ id }) => id) };
 }
 
-function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus, two_handed: twoHanded, riders = [] }, choices, catalog) {
+function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus, two_handed: twoHanded, from_image: image, riders = [] }, choices, catalog) {
   const line = view.attacks.find(({ name }) => name === attack);
   if (!line) return null;
   const parts = (light && line.light_extra_damage_parts) || (cleave && line.cleave_damage_parts)
     || (twoHanded && line.two_handed_damage_parts) || line.damage_parts;
+  // A Blow from Elsewhere goes without a positive ability modifier.
+  const less = image && line.ability ? Math.max(0, view.modifiers[line.ability]) : 0;
   const melee = line.kind === 'melee' && !thrown;
   const { used = [], ambush = 0, bitten = [], ...chosen } = choices();
   const bites = (line.on_hit ?? []).filter(({ name, sunders }) => sunders && !bitten.includes(`hit:${name}`));
   const usable = line.riders.filter(({ id }) => !used.includes(id));
-  const damage = damageOf([...parts, ...line.riders.filter(({ id }) => riders.some(({ rider }) => rider === id)).map(({ dice, bonus: flat }) => ({ dice, bonus: flat }))], thrown);
+  const damage = damageOf([...parts.map((part, i) => (less && !i && part.dice !== null ? { ...part, bonus: part.bonus - less } : part)), ...line.riders.filter(({ id }) => riders.some(({ rider }) => rider === id)).map(({ dice, bonus: flat }) => ({ dice, bonus: flat }))], thrown);
   return {
     roll: 'attack', attack, bonus: line.attack_bonus, critical: view.critical_hit_on, melee, damage,
     ...(melee ? { reach: (bonus && line.bonus_attack) || (line.reach ?? 5) } : { range: line.range?.normal ?? 0, long: line.range?.long ?? 0 }),
@@ -1155,6 +1157,15 @@ function witchPart(state, c) {
   return { dc: line.save_dc, ...(bites || ripens ? { bites, ripens, festers: FESTERS.map((n) => n + sheet.proficiency_bonus) } : {}), ...(pet ? { familiar: pet.id } : {}) };
 }
 
+/** What a Mirage Walker can still do with its images: how far they reach, and what is left of its trick. */
+function miragePart(state, c) {
+  if (c.character === null) return {};
+  const { rules, play } = sheetOf(state, c.character);
+  if (!rules.includes('afterimage')) return {};
+  const { max, spent } = play.uses.find(({ key: id }) => id.endsWith(':the-wrong-one'));
+  return { mirage: { left: max - spent, reach: rules.includes('nobody_there') ? 60 : 30, most: rules.includes('two_places_at_once') ? 2 : 1, hazed: c.features_used.includes('Strike from the Haze'), blocked: c.features_used.includes('mirage-blocked') } };
+}
+
 /** A Beast Master's companion, with what it has been told to do, or where a Cleric's illusion is (P53). */
 function companionPart(state, c) {
   if (c.character === null) return {};
@@ -1276,6 +1287,7 @@ export function ownPart(state, id) {
     ...witchPart(state, c),
     ...companionPart(state, c),
     ...ledgerPart(state, c),
+    ...miragePart(state, c),
     rules: view.rules ?? [],
     // Who its Hunter's Mark or Hex is on, and the damage that adds to each hit.
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)

@@ -81,7 +81,8 @@ export function tellPlayers(steps, creatures, ours) {
       'aims-at': (e) => (isHidden(e.who) ? null : `${name(e.who)} aims at ${name(e.target)} instead`),
       away: (e) => (e.gone ? `${name(e.who)} is gone` : `${name(e.who)} is back`),
       body: (e) => (isHidden(e.who) || !BODY[e.what] ? null : `${name(e.who)} ${BODY[e.what]}`),
-      'zone-added': (e) => `${e.label} appears`,
+      // Whoever fights a Mirage Walker isn't told which of the two is the image.
+      'zone-added': (e) => (e.label !== 'Afterimage' ? `${e.label} appears` : isOurs(e.by) ? `An image of ${name(e.by)} appears` : null),
       ruling: (e) => e.why,
       end: () => 'The fight is over',
     };

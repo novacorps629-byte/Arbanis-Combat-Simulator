@@ -7,12 +7,13 @@
 
 import type { Ability, FeatureRule, SpellDef } from "../models/content";
 import { ModifierSchema } from "../models/content";
-import type { EffectEnd, EncounterCombatant, SpellMark } from "../models/encounter";
+import type { EffectEnd, EncounterCombatant, SongVerse, SpellMark } from "../models/encounter";
 import type { Message } from "../models/messages";
 import type { GridPoint } from "../rules/areas";
 import {
   type AttackResult,
   type Decision,
+  type DecisionAbout,
   decision,
   type ModeReason,
   modeReason,
@@ -31,23 +32,28 @@ import { type CantTools, cantSubclass } from "./subclasses-cant";
 import { duplicitySubclass } from "./subclasses-duplicity";
 import { type FallenSpireTools, fallenSpireSubclass } from "./subclasses-fallen-spire";
 import { fifthSubclasses } from "./subclasses-fifth";
+import { type FirstSongTools, firstSongSubclass } from "./subclasses-first-song";
 import { fourthSubclasses } from "./subclasses-fourth";
 import { type InkedDebtTools, inkedDebtSubclass } from "./subclasses-inked-debt";
 import { ledgerSubclass, type LedgerTools } from "./subclasses-ledger";
 import { type InquisitorTools, inquisitorSubclass } from "./subclasses-inquisitor";
 import { type LampTools, lampbearerSubclass } from "./subclasses-lampbearer";
-import { mirageSubclass } from "./subclasses-mirage";
+import { type Harm, mirageSubclass } from "./subclasses-mirage";
 import { secondSubclasses } from "./subclasses-second";
 import { sorcererSubclasses } from "./subclasses-sorcerers";
 import { type SpellwiseTools, spellwiseSubclass } from "./subclasses-spellwise";
 import { type StillhandTools, stillhandSubclass } from "./subclasses-stillhand";
 import { thirdSubclasses } from "./subclasses-third";
 import { wardingSubclasses } from "./subclasses-wards";
+import { type WildNightTools, wildNightSubclass } from "./subclasses-wild-night";
 import { wildMagic } from "./wild-magic";
 
 type C = EncounterCombatant;
 type Sheet = ReturnType<typeof computePlaySheet>;
 type Option = { id: string; label: string };
+
+/** What else is known when a feature is asked about. */
+export type AskedAbout = Omit<DecisionAbout, "moment" | "by" | "target" | "feature">;
 
 export interface SubclassTools
   extends HighestTools,
@@ -57,8 +63,10 @@ export interface SubclassTools
     InkedDebtTools,
     CantTools,
     FallenSpireTools,
+    FirstSongTools,
     LampTools,
-    LedgerTools {
+    LedgerTools,
+    WildNightTools {
   /** A Bardic Inspiration die that was added to a roll is gone. */
   usedInspiration(c: C, rolled: number | null | undefined): void;
   /** Everyone, from the creature whose turn it is. */
@@ -213,9 +221,9 @@ export function subclassFeatures(tools: SubclassTools) {
     on: C | null,
     wise: boolean,
     options?: readonly Option[],
-    moment: "attack_hits" | "initiative_declared" = "attack_hits",
+    moment: "attack_hits" | "initiative_declared" | "save_rolled" = "attack_hits",
     /** What the rest of the attack should do, the sides of a die that would come on top, and for whom it is best. */
-    known: { expects?: number; amount?: number; aims?: readonly string[] } = {},
+    known: AskedAbout = {},
   ): string | null =>
     tools.pick(
       decision(
@@ -329,6 +337,7 @@ export function subclassFeatures(tools: SubclassTools) {
       )
       .sort((a, b) => worthOf(b) - worthOf(a));
   const kit = {
+    spares: (t: C, harm: Harm): boolean => mirage.spared(t, harm),
     knows,
     apart,
     up,
@@ -361,6 +370,8 @@ export function subclassFeatures(tools: SubclassTools) {
   const stillhand = stillhandSubclass(tools, kit);
   const lamp = lampbearerSubclass(tools, kit);
   const ledger = ledgerSubclass(tools, kit);
+  const night = wildNightSubclass(tools, kit);
+  const song = firstSongSubclass(tools, kit);
   const mirage = mirageSubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
@@ -759,6 +770,7 @@ export function subclassFeatures(tools: SubclassTools) {
       ...fifth.modes(c, t),
       ...duplicity.modes(c, t),
       ...hawk.modes(c, t),
+      ...night.modes(c),
     ];
     const add = (label: string) =>
       out.push(modeReason("advantage", message("reason.lasting", { name: t.name, label })));
@@ -795,6 +807,7 @@ export function subclassFeatures(tools: SubclassTools) {
     third.turnStarts(c);
     wild.turnStarts(c);
     lamp.turnStarts(c);
+    song.turnStarts(c);
   };
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
@@ -808,8 +821,10 @@ export function subclassFeatures(tools: SubclassTools) {
     spellwise.settle();
     cant.settle();
     stillhand.settle();
+    night.settle();
     wild.settle();
     lamp.settle();
+    song.settle();
     mirage.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
@@ -881,6 +896,9 @@ export function subclassFeatures(tools: SubclassTools) {
       targets: readonly C[];
       line?: { from: GridPoint; to: GridPoint };
       point?: GridPoint;
+      verse?: SongVerse;
+      /** The one that was named, when somebody was. */
+      target?: C;
     },
   ): void => {
     if (spire.feature(c, f, more)) return;
@@ -892,7 +910,8 @@ export function subclassFeatures(tools: SubclassTools) {
     if (ink.feature(c, f)) return;
     if (cant.feature(c, t, f)) return;
     if (stillhand.feature(c, f)) return;
-    if (lamp.feature(c, f) || mirage.feature(c, f, more)) return;
+    if (lamp.feature(c, f) || song.feature(c, f, more) || mirage.feature(c, f, more)) return;
+    if (night.feature(c, f)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -1099,6 +1118,7 @@ export function subclassFeatures(tools: SubclassTools) {
       ink.turnEnds(c);
       spire.turnEnds(c);
       lamp.turnEnds(c);
+      song.turnEnds(c);
       mirage.turnEnds(c);
     },
     saveModes: (c: C, t: C, spell: SpellDef): ModeReason[] => [
@@ -1128,6 +1148,7 @@ export function subclassFeatures(tools: SubclassTools) {
     ledger,
     mirage,
     modes,
+    night,
     parries,
     rescues,
     settle,

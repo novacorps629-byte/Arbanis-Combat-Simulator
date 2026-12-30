@@ -206,6 +206,7 @@ export function carriedItems(
       attuned: i.attuned,
       ...(i.away ? { away: true } : {}),
       variant: i.variant,
+      ...(i.knots ? { knots: i.knots } : {}),
       charges_left: magic?.charges == null ? null : magic.charges - i.charges_spent,
     };
   });
@@ -1750,6 +1751,14 @@ export function applyAction(
       const item = needItem(action.id);
       if (action.gnawed) item.gnawed = true;
       else delete item.gnawed;
+      break;
+    }
+    case "set_knots": {
+      const item = needItem(action.id);
+      if (!lookup(catalog.magic_items, item.item)?.knots)
+        fail(message("refusal.no_knots", { item: item.item }));
+      if (action.knots) item.knots = action.knots;
+      else delete item.knots;
       break;
     }
     case "spend_power": {

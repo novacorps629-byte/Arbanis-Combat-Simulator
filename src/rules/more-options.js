@@ -19,6 +19,7 @@ import { imageSpace, imagesInReach } from './mirage.js';
 import { feetBetween, spaceOf } from './movement.js';
 import { offerCompanion, placesNear } from './nature.js';
 import { isHiddenFrom } from './senses.js';
+import { offerVerses } from './song.js';
 import { squaresToAppear } from './spell-options.js';
 import { offerLines, offerRings } from './threshold.js';
 
@@ -353,6 +354,12 @@ export const heeds = (state, beast) => state.encounter.marks.find(({ kind, on })
 const isLastGuard = (sheet) => sheet.toggles.some(({ key, active }) => active && key.endsWith(':last-of-the-guard'));
 
 const SECOND = {
+  first_song({ state, me, entry, offer }) {
+    offerVerses(state, me, entry, offer);
+  },
+  sing_on({ state, me, entry, offer }) {
+    offerVerses(state, me, entry, offer);
+  },
   leave_image({ state, me, entry, offer }) {
     const own = { ...me.position, altitude: me.altitude };
     const there = viewOf(state, me.id).rules.includes('nobody_there') ? toEnemies(state, me, squaresToAppear(state, me, 30)) : [];

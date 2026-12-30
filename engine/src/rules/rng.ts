@@ -93,6 +93,13 @@ export type RollNote =
       /** The Hit Points that were paid for it. */
       readonly paid: readonly { readonly id: string; readonly from: number; readonly to: number }[];
     }
+  /** Not a roll: what one of Allen's own spells does, in words after its caster's name (our addition). */
+  | {
+      readonly kind: "tells";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly does: string;
+    }
   /** Not a roll: a target's cover against the roll that comes next. */
   | {
       readonly kind: "cover";
@@ -238,6 +245,26 @@ export type RollNote =
       readonly to: { readonly x: number; readonly y: number };
       /** What did it, when that isn't the action itself (Straw Double). */
       readonly why?: string;
+    }
+  /** Not a roll: a verse of a First Song, sung by `by` or repeated by the land. */
+  | {
+      readonly kind: "song";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly zone: string;
+      readonly verse: string;
+      /** The radius that the Grove has grown to. */
+      readonly feet: number;
+      readonly repeat: boolean;
+      readonly target?: string;
+    }
+  /** Not a roll: `by` sings along with `target` as a Reaction (Voices Join In). */
+  | {
+      readonly kind: "joins";
+      readonly by: string;
+      readonly target: string;
+      readonly dice: readonly [];
+      readonly why: string;
     }
   /** Not a roll: something that a magic item of `by` does by itself ("is destroyed"; P46). */
   | {

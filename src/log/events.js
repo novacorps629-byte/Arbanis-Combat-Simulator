@@ -170,6 +170,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         dice: rolled,
         mode: result.roll.mode === 'normal' ? undefined : result.roll.mode,
         why: result.reasons.length ? result.reasons : undefined,
+        reroll: result.reroll && { cause: result.reroll.feature, from: result.reroll.from, again: result.reroll.again },
         heroic: result.heroic,
         d20: made ? result.roll.d20 : undefined,
         replaced: result.roll.replaced,
@@ -261,12 +262,15 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     catches: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'falls', used: why, target, label: `${why} for ${view(target).name}` }),
     foretold: ({ by, dice: rolled, why }) => add({ type: 'roll', who: by ?? actor, cause: why, dice: rolled }),
     chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: why, dice: rolled, total }),
+    tells: ({ by, does }) => add({ type: 'tells', who: by, does }),
     item_does: ({ by, item, does }) => add({ type: 'item', who: by || actor, item, does }),
     // What the Ledger-Keeper lends, and what is paid for it.
     ledger: ({ by, does, paid }) => {
       add({ type: 'ledger', who: by, does });
       for (const { id, from, to } of paid) add({ type: 'hp', who: id, change: 'paid', from, to, max: view(id).max_hp, cause: 'On Credit' });
     },
+    song: ({ by, verse, target, feet, repeat }) => add({ type: 'song', who: by, verse, target, feet, repeat: repeat || undefined }),
+    joins: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'joins', used: why, target, label: `${why} with ${view(target).name}` }),
     fizzles: ({ by, why }) => add({ type: 'spell-stopped', who: by, cause: why }),
     aims_at: ({ by, target, why }) => add({ type: 'aims-at', who: by, target, cause: why }),
     away({ by, why, to, forever }) {

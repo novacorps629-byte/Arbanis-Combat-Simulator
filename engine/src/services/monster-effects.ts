@@ -16,6 +16,7 @@ import type {
 } from "../models/encounter";
 import type { Message } from "../models/messages";
 import type { PlayAction } from "../models/state";
+import type { GridPoint } from "../rules/areas";
 import { threatens } from "../rules/casting";
 import { type Combatant, type Decide, rollSavingThrow, type SaveResult } from "../rules/combatant";
 import { type DamagePart, rollDamage } from "../rules/damage";
@@ -142,6 +143,8 @@ export interface MonsterTools {
   seesSpace(a: C, b: C): boolean;
   /** Whether `b` can hear what `a` says. */
   canHear(a: C, b: C): boolean;
+  /** Whether no sound can be made where `c` would stand at this point (Silence). */
+  hushedAt(c: C, point: GridPoint): boolean;
   feetApart(a: C, b: C): number | null;
   /** The feet between them for what has a range: infinite with one of them on another plane. */
   rangeApart(a: C, b: C): number;

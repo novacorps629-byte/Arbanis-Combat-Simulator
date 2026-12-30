@@ -25,6 +25,7 @@ export function engineGrid(grid, without = () => grid) {
     difficult: (at, size) => isRough(grid, at, size),
     ground: (at, size) => groundIn(grid, at, size),
     plants: grid.plants,
+    trees: grid.trees,
     cover(from, target, creatures, { walls, screens }) {
       const spells = { walls, screens: screens.map((s) => ({ position: s.position, degree: ours(s.degree) })) };
       const { degree, by } = coverFrom(grid, from, target, creatures, spells);

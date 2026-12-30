@@ -429,6 +429,11 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
       else if (full && (failed || does.half)) hurt(board, dice, p, dice.about(full * dulls) * (failed ? 1 : 0.5));
       if (failed && p.left > 0) {
         lay(board, me, p, does);
+        if (does.pins && !me.keeps) {
+          // A pin on each later turn, next to its attacks. It always hits, unlike those.
+          me.keeps = true;
+          Object.assign(me, { attacks: 1, damage: me.attacks * me.damage + (does.pins * dulls) / 0.65 });
+        }
         if (does.commands) p.told = 1;
       }
     } else if (full) hurt(board, dice, p, dice.about(full * dulls));

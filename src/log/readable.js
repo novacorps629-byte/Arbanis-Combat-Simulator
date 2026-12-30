@@ -87,6 +87,12 @@ function teller(events) {
     if (goes) return `a move to ${squareName({ x: Number(atX), y: Number(atY) })}`;
     if (count) return `${count} ${count === '1' ? 'mark' : 'marks'}`;
     if (who) return `Goats for ${name(who)}`;
+    // The Wild Night: where a blow that backfires lands, and the slot for the snow.
+    const [, victim, level] = /^(?:friend:(.+)|slot-(\d))$/.exec(use) ?? [];
+    if (victim) return `Into a Friend, ${name(victim)}`;
+    if (level) return `a level ${level} spell slot`;
+    if (use === 'ground') return 'Into the Ground';
+    if (use === 'snow') return 'the snow';
     const [, imageX, imageY] = /^image:(?:here|(\d+),(\d+))$/.exec(use) ?? [];
     if (use === 'image:here') return 'an image in its own space';
     if (imageX) return `an image at ${squareName({ x: Number(imageX), y: Number(imageY) })}`;
@@ -193,7 +199,7 @@ function teller(events) {
       if (e.moment === 'legendary_goes_on') return null;
       return e.used === null ? `${name(e.who)} doesn't react` : `${name(e.who)} reacts: ${e.label}`;
     },
-    door: (e, turn) => `${e.who === turn ? '' : `${name(e.who)} `}opens the door ${e.where}`,
+    door: (e, turn) => e.broken ? `the door ${e.where} falls to pieces` : `${e.who === turn ? '' : `${name(e.who)} `}opens the door ${e.where}`,
     drops: (e) => `${name(e.who)} drops what it holds`,
     marks: (e) => `${name(e.who)} gains ${e.gained} ${e.gained === 1 ? 'mark' : 'marks'}, ${e.marks} of ${e.most} now (${e.cause})`,
     image: (e) => `${name(e.who)} can't get to the image, so ${e.cause} fails`,
@@ -214,7 +220,9 @@ function teller(events) {
     shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),
     item: (e) => `${name(e.who)}'s ${e.item} ${e.does}`,
     ledger: (e) => `${name(e.who)} ${e.does}`,
+    tells: (e) => `${name(e.who)} ${e.does}`,
     'spell-stopped': (e) => `${name(e.who)}'s spell fails because of ${e.cause}`,
+    song: (e) => `${e.repeat ? `The land repeats ${name(e.who)}'s verse` : `${name(e.who)} sings`} ${e.verse}${e.target ? ` on ${name(e.target)}` : ''} (the Grove reaches ${e.feet} feet)`,
     'aims-at': (e) => `${e.cause} makes ${name(e.who)} aim at ${name(e.target)} instead`,
     away: (e) => (e.gone ? `${name(e.who)} is gone${e.forever ? ' for good' : ''} (${e.cause})` : `${name(e.who)} is back at ${e.at} (${e.cause})`),
     'attack-wall': (e) => `${e.with} at the ${e.label === IMAGE ? 'image' : e.label}${e.target ? ` on ${name(e.target)}` : ''}, ${test(e, ['other effects'])} against AC ${e.ac}, ${e.critical ? 'Critical Hit' : e.hit ? 'hits' : 'misses'}`,

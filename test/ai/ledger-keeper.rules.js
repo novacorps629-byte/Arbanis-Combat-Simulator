@@ -76,7 +76,12 @@ test('it closes an account while it can still pay for it', () => {
 });
 
 test('it opens an account in a hard fight, and not for one ogre that is nearly down', () => {
-  assert.ok(turnOf(field(14, { foes: ['ogre G5', 'ogre J5'] })).ids.some((id) => id.includes('open-account')));
+  // Compound Interest takes a Bonus Action too, and comes first. The account is opened a turn later, while the debt goes on.
+  const first = turnOf(field(14, { foes: ['ogre G5', 'ogre J5'] }));
+  assert.ok(first.ids.some((id) => id.startsWith('spell:compound-interest') || id.includes('open-account')));
+  let { state } = first;
+  do state = applyOption(withDice(state, [20, 1]), legalOptions(state).at(-1)).state; while (legalOptions(state)[0].who !== keeper(14));
+  assert.ok([...first.ids, ...turnOf(state).ids].some((id) => id.includes('open-account')));
   assert.ok(!turnOf(field(14, { foeHp: 5 })).ids.some((id) => id.includes('open-account')));
 });
 

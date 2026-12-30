@@ -466,3 +466,24 @@ test('an image is as big as its ranger, whoever looks at it', () => {
   assert.equal(knows('D5'), true, '60 feet');
   assert.equal(knows('C5'), false, '65 feet');
 });
+
+test('No Harm Done: also for a verse of the First Song, and for the Fox\'s Mask', () => {
+  const me = walker(15);
+  const singer = hero('druid', 14, { wanted: ['circle-of-the-first-song'], name: 'mirage-singer' });
+  const sung = mirage(15, ['ME F5'], [`${singer} N5`], { images: ['A9'], turn: singer });
+  const roots = { who: singer, kind: 'feature', id: 'by-hand', label: 'by hand', action: { type: 'feature', id: singer, feature: 'druid:the-first-song', verse: 'roots', target: me, area: { point: { x: 6, y: 5 } } } };
+  const dice = [[20, 1]];
+  const hurt = take(sung, roots, { dice });
+  assert.equal(asks(hurt, HARM).length, 1);
+  assert.ok(lost(sung, hurt, me) > 0);
+  const spared = take(sung, roots, { dice, answers: { [HARM]: 'zone-91' } });
+  assert.equal(lost(sung, spared, me), 0);
+  assert.equal(where(spared, me), 'A9');
+
+  const fox = hero('cleric', 15, { wanted: ['wild-night-domain'], name: 'mirage-fox' });
+  const masked = mirage(15, ['ME C5'], [`${fox} D5`], { images: ['A9'], change: (copy) => { copy.characters[fox].state.active = ['cleric:the-foxs-mask']; } });
+  const strike = `attack:Scimitar:${fox}`;
+  const answers = { "use The Fox's Mask (": 'use', "use The Fox's Mask: Backfire": 'ground' };
+  assert.ok(lost(masked, take(masked, strike, { dice: [[20, 1], [20, 1]], answers }), me) > 0, 'into the ground');
+  assert.equal(lost(masked, take(masked, strike, { dice: [[20, 1], [20, 1]], answers: { ...answers, [HARM]: 'zone-91' } }), me), 0);
+});

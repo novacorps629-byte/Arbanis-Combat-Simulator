@@ -461,6 +461,8 @@ export const EncounterCombatantSchema = z.object({
     .default(null),
   /** Once-per-turn features used this turn. */
   features_used: z.array(z.string()).default([]),
+  /** It has given a knot to the Warden's Knotted Spear, and gives no other (our addition). */
+  knotted: z.boolean().optional(),
   // Our additions, for P50 to P53: a failed save was rerolled in this Rage (Fanatical Focus); a
   // move it may make at once, up to half its Speed, without Opportunity Attacks (until the next
   // action).
@@ -874,9 +876,19 @@ export const SpellMarkSchema = z.object({
     "answers",
     // The Inked Debt: the next hit of `on` deals half damage (Iron).
     "ironed",
+    // The Wild Night Domain (ours): snow falls around `by`; an attack has backfired for `by`.
+    "snowing",
+    "backfired",
     // The College of the Cant: `by` hears what its carrier `on` hears (An Ear in Every Room).
     "listens",
+    // Allen's own spells: `on` owes `by` the next payment (Compound Interest); it heals on each of its
+    // turns (Witch's Vigil); and it hums (Catchy Tune), or with a `word` the last notes linger.
+    "debt",
+    "vigil",
+    "tune",
   ]),
+  /** How far a spell has come on `on`: payments made, turns healed (Compound Interest, Witch's Vigil). */
+  stage: z.int().optional(),
   /** The spells that `on` has cast since it is `weakened`, by name. */
   spells: z.array(z.string()).optional(),
   /** What a `kept` spell needs to do the same again. */
@@ -938,6 +950,17 @@ export type SpellMark = z.infer<typeof SpellMarkSchema>;
  * comes from `point`, or from its caster's space for an Emanation (`point: null`); without
  * positions, `zone_save` makes the creatures the caller names save.
  */
+/** The verses of the First Song (our addition). */
+export const VERSES = ["roots", "bough", "wild", "thicket"] as const;
+export type SongVerse = (typeof VERSES)[number];
+/** A verse as it was sung: at whom, where to, and whether the land repeated it. */
+const SungSchema = z.object({
+  verse: z.enum(VERSES),
+  on: z.string().nullable(),
+  repeat: z.boolean(),
+});
+export type SungVerse = z.infer<typeof SungSchema>;
+
 export const ZoneSchema = z.object({
   /** As for a mark (War God's Blessing; P35). */
   blessed: z.boolean().optional(),
@@ -1070,6 +1093,19 @@ export const ZoneSchema = z.object({
       held: z.array(z.string()).default([]),
     })
     .optional(),
+  /**
+   * The Grove of a First Song: how many verses it has grown by, those of its druid's last turn and
+   * of this one, the last one that the land could repeat, and whether the thicket stands around it.
+   */
+  grove: z
+    .object({
+      sung: z.int(),
+      last: z.array(SungSchema).default([]),
+      now: z.array(SungSchema).default([]),
+      recent: SungSchema.nullable().default(null),
+      thicket: z.boolean().default(false),
+    })
+    .optional(),
   /** An illusion of its caster, who can cast from there (Invoke Duplicity; P53). */
   double: z.object({ altitude: z.int() }).optional(),
   /** An image that a Mirage Walker has left of itself, which stops nothing (our addition). */
@@ -1084,6 +1120,8 @@ export const ZoneSchema = z.object({
   pushes: z.int().optional(),
   wind: z.boolean().optional(),
   gas: z.boolean().optional(),
+  /** Only who moves into it by itself saves, and stops there on a failure (Cut a Furrow). */
+  halts: z.boolean().optional(),
   /** A strong wind blows in it, which disperses gas and vapor (Storm of Vengeance, from turn 5). */
   gusts: z.boolean().optional(),
   /** Disintegrate has made a hole in it: it keeps nobody in (a Forcecage's cage). */
@@ -1249,6 +1287,11 @@ export const PendingSchema = z.object({
       aims: z.array(z.string()).optional(),
       /** And the damage it would do on average. */
       deals: z.number().optional(),
+      /** The d20 of a save that failed (Nearly Had Me; our addition). */
+      rolled: z.int().optional(),
+      /** An attack that missed: its damage types, and whether it was a melee attack (The Fox's Mask). */
+      types: z.array(z.string()).optional(),
+      melee: z.boolean().optional(),
     })
     .optional(),
 });
@@ -1784,6 +1827,11 @@ const CastActionSchema = z.object({
   to: z.object({ x: n, y: n, altitude: n.optional() }).optional(),
   /** Passwall's opening: a straight row of squares, from one side of the wall to the other (P24). */
   passage: z.object({ from: z.object({ x: n, y: n }), to: z.object({ x: n, y: n }) }).optional(),
+  /**
+   * The squares under a door that Roots Reclaiming takes apart: `passage` goes through that door, and
+   * the caller's map opens it (our addition).
+   */
+  door: z.array(z.object({ x: n, y: n })).optional(),
   /** The type of the extra damage of Conjure Minor Elementals (P24). */
   element: z.enum(DAMAGE_TYPES).optional(),
   /** The familiar that delivers a spell with a range of touch (Find Familiar); our addition. */
@@ -2516,6 +2564,8 @@ export const EncounterActionSchema = z
       to: z.object({ x: half, y: half, altitude: n.min(0).optional() }).optional(),
       /** The straight line of a Threshold, from corner to corner (Fallen Spire; our addition). */
       line: z.object({ from: square, to: square }).optional(),
+      /** The verse of a First Song; `target` is who The Wild Comes In heals (our addition). */
+      verse: z.enum(VERSES).optional(),
       /** The spell slot level a slot exchange expends or creates (Font of Magic). */
       level: n.min(1).max(9).optional(),
       /** The square a feature's Cone or Line is aimed toward (Breath Weapon; our addition). */

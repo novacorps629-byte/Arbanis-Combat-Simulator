@@ -1,0 +1,76 @@
+{
+  "id": "ploughwifes-share",
+  "name": "The Ploughwife's Share",
+  "source": "arbanis",
+  "category": "weapon",
+  "rarity": "Rare",
+  "attunement": true,
+  "description": "You have a +1 bonus to attack rolls and damage rolls made with this weapon. If you can cast spells, you can use it as a Spellcasting Focus.\n\n_Bring It Down._ Once per turn, when you hit a creature that is flying, you can force it to make a DC 15 Strength saving throw. On a failed save, the creature falls, even if it can hover, and it can't fly until the end of your next turn. It takes damage from the fall as normal. This doesn't end a spell or magical effect that grants it flight, and the creature can fly again when the restriction ends.\n\n_Cut a Furrow._ When you take the Attack action, you can replace one of your attacks with dragging the blade across the ground. A furrow opens in a straight line that starts next to you and is 30 feet long and 5 feet wide. It lasts for 1 minute. When you cut it, choose any creatures you want to be able to cross it freely. Any other creature that moves into the furrow on the ground must make a DC 15 Strength saving throw. On a failed save, it stops there, and its Speed is 0 until the end of the current turn. On a successful save, it can cross freely for the rest of that turn. A creature that was already standing where the furrow opened isn't affected unless it leaves and moves back in. Flying creatures aren't affected. A creature makes the saving throw only when it enters the furrow using its own movement. Once you cut a furrow, you can't do so again until you finish a Short or Long Rest.",
+  "base": {
+    "kind": "weapon",
+    "ids": [
+      "glaive"
+    ]
+  },
+  "bonus": {
+    "attack": 1,
+    "damage": 1
+  },
+  "powers": [
+    {
+      "id": "bring-it-down",
+      "name": "Bring It Down",
+      "economy": "free",
+      "reacts": "hit"
+    },
+    {
+      "id": "furrow",
+      "name": "Cut a Furrow",
+      "economy": "attack",
+      "dc": 15,
+      "uses": 1,
+      "recharge": "short",
+      "does": {
+        "range": "Self",
+        "duration": "1 minute",
+        "mechanics": {
+          "save": {
+            "ability": "str",
+            "on_success": "none",
+            "grounded": true
+          },
+          "area": {
+            "shape": "line",
+            "size": 30
+          },
+          "zone": {
+            "triggers": [
+              "enter"
+            ],
+            "on_cast": false,
+            "designate": true,
+            "stays": true,
+            "halts": true
+          }
+        }
+      }
+    }
+  ],
+  "on_hit": [
+    {
+      "name": "Bring It Down",
+      "power": "bring-it-down",
+      "flying": true,
+      "once_per_turn": true,
+      "save": {
+        "ability": "str",
+        "dc": 15,
+        "modifiers": [
+          {
+            "no_fly": true
+          }
+        ]
+      }
+    }
+  ]
+}

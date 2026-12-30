@@ -132,7 +132,10 @@ export function ledgerSteps(scene, { options, bonus = 0 }) {
     // it still has slots of its own to cast with, that can wait.
     const [open] = all('open-account');
     const hard = roundsLeft(scene) >= 3 && standing.length > 0;
-    if (open && hard && slots <= 1 && me.left > 0.6 * me.max) steps.push({ value: 0.05 * TURNS * me.power + FREE - price(scene, { limited: true, share: 0.4 }), option: open, why: 'to borrow more than once in a hard fight' });
+    // An ordinary loan keeps the account shut, so it is opened before anything is borrowed, unless something
+    // else wants the Bonus Action more.
+    const value = 0.05 * TURNS * me.power + FREE - price(scene, { limited: true, share: 0.4 });
+    if (open && hard && slots <= 1 && me.left > 0.6 * me.max) steps.push({ first: value > bonus, value, option: open, why: 'to borrow more than once in a hard fight' });
   }
   return steps;
 }

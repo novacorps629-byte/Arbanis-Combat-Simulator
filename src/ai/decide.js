@@ -26,10 +26,15 @@ import { bloodHawkSteps } from './blood-hawk.js';
 import { inkedDebtSteps } from './inked-debt.js';
 import { cantSteps } from './cant.js';
 import { fallenSpireSteps } from './fallen-spire.js';
+import { firstSongSteps, shelterAt } from './first-song.js';
+import { lampSteps } from './lampbearer.js';
+import { ledgerSteps } from './ledger-keeper.js';
+import { atImage, mirageSteps } from './mirage.js';
 import { spellwiseSteps } from './spellwise.js';
 import { stillhandSteps } from './stillhand.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
 import { wildSteps } from './wild.js';
+import { wildNightSteps } from './wild-night.js';
 import { monsterSteps } from './monsters.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward, rousedBy, undoes } from './ahead.js';
@@ -132,7 +137,7 @@ function takeTurn(state, scene, ahead) {
     ? (space) => -feetOut(scene, out, space) / 5 - harm(scene, dangerAt(scene, me, space))
     // A familiar is there to Help, and minds the danger less than its few Hit Points say.
     // So does a witch's, which attacks: it comes back after the fight (P35).
-    : (space) => (me.helper ? 0.3 : me.huntsFor ? 0.6 : 1) * placeWorth(scene, space, goal, range, aid);
+    : (space) => (me.helper ? 0.3 : me.huntsFor ? 0.6 : 1) * placeWorth(scene, space, goal, range, aid) + shelterAt(scene, space);
 
   const prone = me.conditions.includes('prone');
   if (runs && others.some(({ id }) => id === 'move:leave')) {
@@ -206,7 +211,7 @@ function takeTurn(state, scene, ahead) {
   const doubt = others.find(({ id }) => id.startsWith('action:study:phantasm'));
   if (mayAct && doubt) add(doubt.chance * shareLost(18, Math.max(1, me.left), me.max) * worth({ power: Math.max(me.power, 4) }), doubt, 'to see through what hurts it');
   // Nothing to aim at but an image: it looks at that more closely.
-  const image = others.find(({ action }) => action.type === 'study' && action.zone);
+  const image = others.find(({ action }) => action.type === 'study' && action.zone && !scene.view.images?.some(({ id }) => id === action.zone));
   if (mayAct && !runs && image && mainBest <= LITTLE) add(image.chance * 0.2 * worth(me) + LITTLE, image, 'to see whether it is real');
 
   // Someone has hidden, and there is nobody else to strike: it looks for them (page 183).
@@ -252,7 +257,7 @@ function takeTurn(state, scene, ahead) {
     }
   }
   // Shut in by a wall that can be broken, it breaks it.
-  const batter = others.find(({ action }) => action.type === 'batter');
+  const batter = others.find(({ action }) => action.type === 'batter' && action.section);
   if (batter && scene.standing.length && mainBest <= LITTLE) add(0.5 * worth(me) / 12 + 0.1, batter, 'to break out');
 
   if (scene.standing.length) {
@@ -335,9 +340,14 @@ function takeTurn(state, scene, ahead) {
       ...bloodHawkSteps(scene, known),
       ...inkedDebtSteps(scene, known),
       ...fallenSpireSteps(scene, known),
+      ...firstSongSteps(scene, { ...known, best }),
+      ...lampSteps(scene, { options: others, bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
+      ...ledgerSteps(scene, known),
+      ...mirageSteps(scene, { options: others, uses, best, plans, worthOf, main: mainHere, bound: boundFor(me, steps), bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
       ...spellwiseSteps(scene, known),
       ...cantSteps(scene, known),
       ...stillhandSteps(scene, known),
+      ...wildNightSteps(scene, known),
       ...holySteps(scene, { options: others, wants, unsafe }),
       ...arcaneSteps(scene, { options: others, elsewhere: mainBest, wants }),
       ...arbanisSteps(scene, { options: others }),
@@ -350,6 +360,12 @@ function takeTurn(state, scene, ahead) {
     ]) {
       add(first && value > LITTLE ? top + value : value, option, why);
     }
+  }
+
+  // Whoever runs away gets out from beside an enemy with a Step, and walks on from there.
+  if (runs) {
+    const top = Math.max(0, ...steps.map(({ value }) => value));
+    for (const { value, option, why } of top < 900 ? mirageSteps(scene, { options: others, uses, best, plans, worthOf, main: 0, bonus: null, runs }) : []) add(top + value, option, why);
   }
 
   // A closed door on its way, when it can't do anything to anyone without opening it.
@@ -458,6 +474,7 @@ function optionOf(choice) {
   }
   const chosen = { ...entry.action, ...target.change, ...change };
   const action = { ...chosen, ...(use.scene && entry.kind === 'spell' ? changesFor(use.scene, choice, chosen) : {}) };
+  if (target.x.decoy) return atImage(use.scene.me, action, target.x);
   const { id: aimedAt, name } = target.x;
   const aimed = !area && entry.aim !== 'self' && !entry.does.everyone;
   if (['spell', 'ability'].includes(entry.kind) || action.type === 'cast') action.targets = aimed ? targets : [];
@@ -537,6 +554,13 @@ function bestStrike(scene, places, { attack = '*', count = scene.me.attacksPerAc
     }
   }
   return best;
+}
+
+/** Where it is about to teleport to, when that is the best of what it could do now. */
+function boundFor(me, steps) {
+  const next = steps.reduce((a, b) => (b.value > a.value ? b : a), { value: 0 });
+  const to = next.option?.action.type === 'cast' && next.option.action.to;
+  return to ? { position: { x: to.x, y: to.y }, size: me.size, altitude: to.altitude ?? 0 } : null;
 }
 
 /** Whether its profile says it has had enough. */

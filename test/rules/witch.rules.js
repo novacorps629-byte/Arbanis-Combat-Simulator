@@ -10,7 +10,7 @@ import { applyOption, createFight, legalOptions, observe, viewOf } from '../../s
 import { readableLog } from '../../src/log/readable.js';
 import { squareName } from '../../src/core/grid.js';
 import { decide } from '../../src/ai/decide.js';
-import { calmly, changed, content, endTurn, fight, onTurnOf, play, withDice } from './arena.js';
+import { calmly, changed, content, endTurn, fight, onTurnOf, optionCalled, play, withDice } from './arena.js';
 
 const only = (events, type) => events.filter((event) => event.type === type);
 const faces = Array.from({ length: 20 }, (_, i) => i + 1);
@@ -40,7 +40,7 @@ const later = (state, who, change = () => {}) =>
     change(copy, get);
   });
 function option(state, id) {
-  const found = legalOptions(state).find((o) => o.id === id);
+  const found = optionCalled(state, id);
   if (!found) throw new Error(`${id} isn't an option. There are: ${ids(state).filter((x) => !x.startsWith('move')).join(', ')}`);
   return found;
 }

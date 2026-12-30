@@ -15,9 +15,11 @@ import { otherWeapons } from './hands.js';
 import { handWords, typeAgainst } from './higher-options.js';
 import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
 import { inventoryOf, quickly } from './item-options.js';
+import { imageSpace, imagesInReach } from './mirage.js';
 import { feetBetween, spaceOf } from './movement.js';
 import { offerCompanion, placesNear } from './nature.js';
 import { isHiddenFrom } from './senses.js';
+import { offerVerses } from './song.js';
 import { squaresToAppear } from './spell-options.js';
 import { offerLines, offerRings } from './threshold.js';
 
@@ -315,6 +317,13 @@ function offerSubclass(state, me, feature, entry, { offer, canAimAt }) {
   } else if (what === 'know_your_enemy') {
     const known = new Set(state.encounter.marks.filter(({ kind }) => kind === 'known').map(({ on: id }) => id));
     on(others(state, me, { ally: false }).filter(({ id }) => !known.has(id)));
+  } else if (what === 'settle_up' || what === 'settle_up_with_slot') {
+    // Toward a balance it can pay a part: all it can spare, or less.
+    const { balance = 0 } = state.characters[me.character].state.debt ?? {};
+    const rest = Math.max(0, balance - (what === 'settle_up' ? 0 : 3 * sheet.proficiency_bonus));
+    const most = Math.min(rest, viewOf(state, me.id).hp - 1);
+    if (!balance || most < 1) offer();
+    else offer({ amount: most }, { label: `${entry.label} (${most} Hit Points)`, choose: { amount: most } });
   } else if (what === 'study_opponent') {
     const known = new Set(state.encounter.marks.filter(({ kind, by }) => kind === 'studied' && by === me.id).map(({ on: id }) => id));
     on(others(state, me, { ally: false }).filter(({ id }) => !known.has(id)));
@@ -345,6 +354,40 @@ export const heeds = (state, beast) => state.encounter.marks.find(({ kind, on })
 const isLastGuard = (sheet) => sheet.toggles.some(({ key, active }) => active && key.endsWith(':last-of-the-guard'));
 
 const SECOND = {
+  first_song({ state, me, entry, offer }) {
+    offerVerses(state, me, entry, offer);
+  },
+  sing_on({ state, me, entry, offer }) {
+    offerVerses(state, me, entry, offer);
+  },
+  leave_image({ state, me, entry, offer }) {
+    const own = { ...me.position, altitude: me.altitude };
+    const there = viewOf(state, me.id).rules.includes('nobody_there') ? toEnemies(state, me, squaresToAppear(state, me, 30)) : [];
+    if (there.length) offer({}, { label: `${entry.label}, within 30 feet`, choose: { to: { feet: 30, squares: [own, ...there].map(squareName) } } });
+    else offer();
+  },
+  image_step({ state, me, offer }) {
+    if (me.features_used.includes('mirage-step')) return;
+    const others = state.encounter.combatants.filter((x) => x !== me && x.position && !isDead(state, x) && engine.canSee(state.encounter, context(state), me, x));
+    for (const image of imagesInReach(state, me).filter(({ point: { x, y } }) => x !== me.position.x || y !== me.position.y)) {
+      // It knows that there is no room, unless it can't see whoever is there.
+      if (others.some((x) => feetBetween(state, imageSpace(image), spaceOf(state, x.id)) === 0)) continue;
+      const { id, point } = image;
+      const at = squareName(point);
+      offer({ to: { x: point.x, y: point.y } }, { id: `feature:ranger:image-step:${id}`, label: `Step: trade places with the image at ${at}` });
+    }
+  },
+  kindle_lamp({ state, me, offer }) {
+    const { play } = sheetOf(state, me);
+    const left = (name) => play.uses.some(({ key: id, max, spent }) => id.endsWith(`:${name}`) && spent < max);
+    // Once it has gone dark there is no kindling it before a rest.
+    if (play.uses.some(({ key: id }) => id.endsWith(':lamp-goes-dark')) && !left('lamp-goes-dark')) return;
+    if (left('kindling')) offer();
+    else {
+      const level = play.spell_slots.find(({ total, spent }) => spent < total)?.level ?? play.pact_magic?.slot_level;
+      if (level) offer({}, { label: `Kindle the Lamp (a level ${level} spell slot)` });
+    }
+  },
   the_reckoning({ state, me, sheet, offer }) {
     if (!sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':rage'))) return;
     const near = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 30;

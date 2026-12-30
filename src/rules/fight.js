@@ -28,11 +28,15 @@ import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.j
 import { addFromAfar, addHighest } from './highest-options.js';
 import { BOIL_OVER } from './cauldron.js';
 import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js';
+import { songsSeen } from './song.js';
+import { addLamps, CLINGS, lampsSeen } from './lamp.js';
+import { addImages, imagesSeen } from './mirage.js';
 import { addBatters, addLifts, addPlanted, averageOf, landingsBeside, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startLift, startMove } from './movement.js';
 import { carriesShield, dropWeapons, holdsWeapon, readyHands, useWeapon } from './hands.js';
+import { doorsBroken, doorsLeft, rootsRefusal } from './arbanis-spells.js';
 import { addDoors, hasShutDoors, openDoor, openRefusal, opensDoors } from './doors.js';
 import { changesTo, farther, quickened } from './metamagic.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
@@ -584,7 +588,7 @@ function setUp(state, action) {
 }
 
 /** Runs one action on the engine with our dice. Changes nothing. */
-function run(state, action) {
+function run(state, action, settings = {}) {
   const dice = { ...state.rng.fight };
   const notes = [];
   const rng = {
@@ -593,7 +597,8 @@ function run(state, action) {
   };
   const { pending } = state.encounter;
   const hands = readyHands(state, action.type === 'decide' ? pending.action : action);
-  const result = engine.applyEncounterAction(state.encounter, action, context(hands, rng));
+  const asked = context(hands, rng);
+  const result = engine.applyEncounterAction(state.encounter, action, { ...asked, settings: { ...asked.settings, ...settings } });
   // Whoever only joins during the action, such as a Troll's severed limb, isn't there before it.
   const joined = follow({ ...state, encounter: result.encounter }, state);
   const view = (id) => viewOf(memberOf(state, id) ? state : joined, id);
@@ -637,13 +642,16 @@ function suppliesSpent(state, result, events) {
 
 /** Adds the squares of an area to the events about it, so that a replay can show it from the log alone. */
 function sayWhere(events, state, encounter) {
+  const broken = [];
   for (const event of events) {
     const zone = ['zone-added', 'zone-moved'].includes(event.type) && encounter.zones.find(({ id }) => id === event.zone);
     if (!zone) continue;
     event.squares = (engine.zoneSquares(encounter, zone.id, context(state)) ?? []).map(squareName);
     // An Emanation goes along with whoever it surrounds.
     if (zone.area.shape === 'emanation' && !zone.point) event.around = zone.by;
+    if (event.type === 'zone-added') broken.push(...doorsBroken(state, zone));
   }
+  events.push(...broken);
 }
 
 /** Whom a Simulacrum was made after: it is built the same way (page 162). */
@@ -670,7 +678,7 @@ function glowsOf(state) {
   if (around(state).map.light !== 'dark') return [];
   const lit = encounter.zones.filter(({ light }) => light === 'dim')
     .map(({ id }) => ({ squares: engine.zoneSquares(encounter, id, context(state)).map(({ x, y }) => key(x, y)) }));
-  const shining = new Set(encounter.marks.filter(({ kind }) => kind === 'revealed').map((mark) => mark.on));
+  const shining = new Set(encounter.marks.filter(({ kind, label }) => kind === 'revealed' && label !== CLINGS).map((mark) => mark.on));
   for (const id of shining) {
     if (!memberOf(state, id)?.position) continue;
     const { position: { x, y }, size } = spaceOf(state, id);
@@ -688,12 +696,13 @@ function spreadClouds(state) {
     // Whoever it is clear to looks through this one alone: Hallow, and a Warrior of Shadow's Darkness.
     ...(clear || obscures === 'darkness' ? { zone: id } : {}),
   }));
-  const { id, doors, clouds: were, ...rest } = state.map;
+  const { id, doors: shut, clouds: were, ...rest } = state.map;
+  const doors = doorsLeft(state, shut);
   const glows = glowsOf(state);
   // Passwall's ways through the walls (page 151).
   const openings = state.encounter.zones.filter(({ passage }) => passage).map(({ squares }) => squares);
   const now = { ...lightsOf(state), ...floodOf(state), ...(glows.length ? { glows } : {}), ...(openings.length ? { openings } : {}) };
-  if (JSON.stringify([clouds, now]) === JSON.stringify([were, rest])) return;
+  if (doors === shut && JSON.stringify([clouds, now]) === JSON.stringify([were, rest])) return;
   state.map = { id, doors, clouds, ...now };
   const { content } = around(state);
   attach(state, content, content.maps.get(state.map.id));
@@ -771,9 +780,9 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 // The settings an option may carry, by type. The engine takes more, such as an attack's own
 // "mode", "cover" or "force", which would let a creature overrule the dice or the map.
 const ALLOWED = {
-  attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element', 'damage_type'],
+  attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element', 'damage_type', 'from_image'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'spoken_by', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'multiattack', 'replaces', 'in_attack', 'from_double'],
+  cast: ['spell', 'door', 'via', 'targets', 'area', 'slot_level', 'pact', 'loan', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'spoken_by', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'multiattack', 'replaces', 'in_attack', 'from_double'],
   again: ['spell', 'area', 'target', 'word', 'condition', 'form'],
   recover: [],
   end_zone: ['zone'],
@@ -786,6 +795,7 @@ const ALLOWED = {
   lift: ['spell', 'target', 'to'],
   batter: ['zone', 'section', 'attack'],
   pull_up: ['zone'],
+  lamp: ['lamp', 'does', 'to'],
   feature: null,
   save_action: ['ability', 'targets', 'area', 'multiattack', 'replaces', 'path'],
   deed: ['regains', 'ability', 'to', 'target', 'multiattack', 'form', 'targets', 'trees', 'ally', 'attack', 'item'],
@@ -902,6 +912,8 @@ function refusal(state, action) {
     if (why) return why;
   }
   const { mechanics } = (action.type === 'cast' && around(state).catalog.spells[action.spell]) || {};
+  const roots = action.type === 'cast' && rootsRefusal(state, me, action);
+  if (roots) return roots;
   const { shape } = mechanics?.area ?? {};
   const { point } = action.area ?? {};
   if (shape === 'cube' && point && !(Number.isInteger(point.x) && Number.isInteger(point.y))) return 'A Cube is placed by a square, not by a point inside one.';
@@ -917,7 +929,7 @@ export function targetRefusal(state, who, action) {
   const me = memberOf(state, who);
   const attacks = ['attack', 'unarmed', 'batter'].includes(action.type);
   const { mechanics } = (['cast', 'lift', 'again'].includes(action.type) && around(state).catalog.spells[action.spell]) || {};
-  const harms = attacks || ['save_action', 'strike', 'again'].includes(action.type) || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack || mechanics?.mark || mechanics?.power_word || mechanics?.unique === 'maze');
+  const harms = attacks || ['save_action', 'strike', 'again'].includes(action.type) || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack || mechanics?.mark || mechanics?.power_word || ['maze', 'compound_interest'].includes(mechanics?.unique));
   for (const id of [action.target, ...(action.targets ?? [])]) {
     if (id === undefined) continue;
     const target = memberOf(state, id);
@@ -1243,6 +1255,8 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     addLifts(state, me, { add, canPay });
     addBatters(state, me, { add, canPay });
     addPlanted(state, me, { add, canPay });
+    addLamps(state, me, { add, canPay });
+    addImages(state, me, { add, canPay });
     addHoly(state, me, { add, canPay });
     addShapes(state, me, { add, canPay });
     addNature(state, me, { add, canPay });
@@ -1273,8 +1287,8 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     /** A spell, a monster's ability or an item's power: one option for each first target, or one for an area. */
     function addAimed({ action, named, cost, label, targets, slot_levels: levels = [], charges = [] }, kind) {
       const { mechanics } = (kind !== 'ability' && around(state).catalog.spells[action.spell]) || {};
-      const harms = kind === 'ability' || mechanics?.attack || mechanics?.save || mechanics?.projectiles || mechanics?.mark || mechanics?.power_word || mechanics?.unique === 'maze';
-      const more = { ...(levels.length > 1 ? { slot_level: levels } : {}), ...(charges.length > 1 ? { charges } : {}), ...(kind === 'spell' ? { ...changesTo(state, me, action), ...(turnsPsychic(state, me, around(state).catalog.spells[action.spell]) ? { damage_type: ['psychic'] } : {}), ...vitalityFrom(state, me, action) } : {}) };
+      const harms = kind === 'ability' || mechanics?.attack || mechanics?.save || mechanics?.projectiles || mechanics?.mark || mechanics?.power_word || ['maze', 'compound_interest'].includes(mechanics?.unique);
+      const more = { ...(kind === 'spell' && action.pact && !action.loan && lendsFor(state, me, action.spell) ? { loan: [false, true] } : {}), ...(levels.length > 1 ? { slot_level: levels } : {}), ...(charges.length > 1 ? { charges } : {}), ...(kind === 'spell' ? { ...changesTo(state, me, action), ...(turnsPsychic(state, me, around(state).catalog.spells[action.spell]) ? { damage_type: ['psychic'] } : {}), ...vitalityFrom(state, me, action) } : {}) };
       const offer = (target, change, choose, way, does) =>
         add({
           kind,
@@ -1397,7 +1411,7 @@ function listedFor(state, who) {
   // A spell without a slot left for it can't be cast, and only one a turn may take a slot (page 186).
   const { slot: slotted } = memberOf(state, who).cast_this_turn;
   listed.spells = listed.spells.filter(({ action, slot_levels: levels, uses, pact_slot: pact }) =>
-    !action.slot_level || uses || ((levels?.length || pact) && !slotted));
+    !action.slot_level || uses || ((levels?.length || pact || action.loan) && !slotted));
   listed.spells.push(...quickened(state, memberOf(state, who), listed.spells), ...inAttacks(state, memberOf(state, who), listed.spells), ...swiftly(state, memberOf(state, who), listed.spells));
   // Moving through others is an option of its own for each way (monster-options.js).
   const sweeps = new Set(viewOf(state, who).save_actions.filter((line) => line.sweeps).map(({ name }) => name));
@@ -1408,10 +1422,18 @@ function listedFor(state, who) {
   return listed;
 }
 
+/** Whether the Ledger-Keeper lends it the slot for this spell now (A Spell). */
+const lendsFor = (state, me, spell) => {
+  if (me.character === null) return false;
+  const { build, state: now } = state.characters[me.character];
+  const { catalog } = around(state);
+  return engine.lendsSpell(state.encounter, me, engine.computePlaySheet(build, now, catalog), now.debt, catalog.spells[spell]) !== null;
+};
+
 const optionId = ({ kind, named, target, action }) =>
   [kind, action.type === 'wield' && 'wield', named ?? (NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type),
     ...['thrown', 'two_handed', 'light_extra', 'cleave', 'horde', 'granted', 'bonus', 'recovery', 'in_attack'].filter((key) => action[key]),
-    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.unbound && 'unbound', action.weapon, action.summon?.forms[0], action.condition, action.type === 'cast' && action.choice, action.type === 'cast' && action.ability, action.type === 'cast' && action.metamagic?.option, action.unaffected && action.area ? undefined : action.damage_type, action.type === 'deed' && action.form, action.targets && action.type === 'deed' && 'together', action.use, action.does, action.cures?.join('+'), action.slip && 'slip', action.free && 'free', action.wish && 'wish', action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
+    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.unbound && 'unbound', action.weapon, action.summon?.forms[0], action.condition, action.type === 'cast' && action.choice, action.type === 'cast' && action.ability, action.type === 'cast' && action.metamagic?.option, action.unaffected && action.area ? undefined : action.damage_type, action.type === 'deed' && action.form, action.targets && action.type === 'deed' && 'together', action.use, action.does, action.cures?.join('+'), action.slip && 'slip', action.free && 'free', action.wish && 'wish', action.zone, action.verse, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
 
 // --- taking an option ---------------------------------------------------------------------------
 
@@ -1490,7 +1512,7 @@ export function applyOption(state, option) {
     if (departed.some(({ id }) => id === now)) endTurn(work);
     carryOn(work);
   }
-  if (work.state.over) work.events.push({ type: 'end', ...work.state.over });
+  if (work.state.over) work.events.push(...closeBooks(work.state), { type: 'end', ...work.state.over });
   return { state: work.state, events: stamp(work.state, work.events, before) };
 }
 
@@ -1510,7 +1532,7 @@ export function intervene(state, actions, why) {
   work.events.push({ type: 'ruling', why });
   for (const action of actions) if (!work.state.over) work.act(action);
   carryOn(work);
-  if (work.state.over) work.events.push({ type: 'end', ...work.state.over });
+  if (work.state.over) work.events.push(...closeBooks(work.state), { type: 'end', ...work.state.over });
   return { state: work.state, events: stamp(work.state, work.events, before) };
 }
 
@@ -1619,11 +1641,25 @@ function emptyHands(state) {
   }
 }
 
+/**
+ * What comes due when a fight is over (the Ledger-Keeper Patron): an open account closes, and a loan
+ * that is still open is called in. Nobody is asked any more, so it goes as the engine recommends.
+ * @param {object} state changed here
+ * @returns {object[]} the events of it
+ */
+export function closeBooks(state) {
+  const owes = ({ character, ledger }) => character !== null && (ledger?.account || state.characters[character].state.debt?.loan);
+  if (pendingOf(state) || !state.encounter.combatants.some(owes)) return [];
+  const done = run(state, { type: 'end_combat' }, { decisions: 'auto' });
+  keep(state, done);
+  return done.events;
+}
+
 /** The attack an action counts as for Multiattack: its name, or null for an Unarmed Strike. */
 function attackMade(state, action) {
-  const { type, attack, multiattack, id, granted, bonus, cleave, horde, light_extra: light, opportunity, reaction, legendary } = action;
+  const { type, attack, multiattack, id, granted, bonus, cleave, horde, from_image: image, light_extra: light, opportunity, reaction, legendary } = action;
   const me = memberOf(state, id);
-  if (!me || !blockOf(state, me) || opportunity || reaction || legendary || granted || bonus || cleave || horde || light) return [];
+  if (!me || !blockOf(state, me) || opportunity || reaction || legendary || granted || bonus || cleave || horde || image || light) return [];
   if (multiattack) return [`*${partName(state, action)}`];
   return ['attack', 'batter', 'sever'].includes(type) ? [plain(attack)] : type === 'unarmed' ? [null] : [];
 }
@@ -1801,7 +1837,9 @@ function askedOf(state, side, { kind, recommended, about, action, options: ways,
     : kind === 'reflect_enchantment' ? castBack(state, about.target, about) : null;
   // A charm that turns a save round is told which spell that was against. Everyone saw it cast (P35).
   const against = kind === 'charm' && /^save_/.test(about?.moment ?? '') && action.type === 'cast' ? effectOf(state, action) : null;
-  const failed = kind === 'legendary_resistance' ? failedSave(state, about, action) : null;
+  // Nearly Had Me: everyone saw which spell it was, and what it does to a friend.
+  const failed = kind === 'legendary_resistance' ? failedSave(state, about, action)
+    : about?.feature === 'Nearly Had Me' && about.moment === 'save_rolled' ? failedSave(state, { ...about, feature: about.spell }, action) : null;
   // The Spellwise, and whom one warns, know the spell. It is the one of this action, or an answer to it.
   const read = about?.aims && action.type === 'cast' && action.id === about.by ? effectOf(state, action) : null;
   const { dc: _, bonus: __, ...stake } = against ?? failed ?? read ?? {};
@@ -1929,7 +1967,8 @@ export function observe(state, side) {
       id: z.id,
       label: z.label,
       side: encounter.combatants.find((c) => c.id === z.by)?.side ?? null,
-      harms: z.damage.length > 0 || Boolean(z.save),
+      // To stand in a furrow does nothing: only moving into it can stop someone.
+      harms: !z.halts && (z.damage.length > 0 || Boolean(z.save)),
       spares: [...z.unaffected],
       // A Threshold (Fallen Spire) hurts nobody, but can stop whoever would cross it.
       ...(z.threshold ? { bars: true } : {}),
@@ -1937,6 +1976,9 @@ export function observe(state, side) {
       ...(memberOf(state, z.by)?.side === side && z.damage.length ? { hurts: z.damage.map(({ dice, bonus, type }) => ({ type, amount: ((dice ? averageOf(dice) : 0) + bonus) * (z.save?.on_success === 'half' ? 0.75 : z.save ? 0.5 : 1) })) } : {}),
       squares: [...(engine.zoneArea(encounter, context(state), z) ?? [])],
     })),
+    ...lampsSeen(state, side),
+    ...songsSeen(state, side),
+    ...imagesSeen(state, side, who),
     fled: state.fled.map(({ id }) => id),
     creatures,
     over: state.over,

@@ -325,7 +325,7 @@ function attacksWith(
     }
     const { attack, damage } = magic.bonus;
     line = { ...withBonus(line, attack, damage), item: i.id, base: plain.id };
-    line = withItemHits(line, magic, on, i.variant);
+    line = withItemHits(line, magic, on, i.variant, i.knots);
     if (own) attacks[at] = line;
     else attacks.push(line);
   }

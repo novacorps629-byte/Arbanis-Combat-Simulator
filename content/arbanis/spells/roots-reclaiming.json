@@ -1,0 +1,36 @@
+{
+  "id": "roots-reclaiming",
+  "name": "Roots Reclaiming",
+  "source": "arbanis",
+  "level": 3,
+  "school": "transmutation",
+  "lists": [
+    "bard",
+    "druid"
+  ],
+  "casting_time": "Action",
+  "range": "60 feet",
+  "components": "V",
+  "duration": "Instantaneous",
+  "concentration": false,
+  "description": "Our own summary. Roots pull apart one Large or smaller nonmagical object in range that was put together from parts, such as a door, a gate or a siege engine, and it collapses. The ground under the pieces is Difficult Terrain until somebody clears it. Each creature on, in or right under the object makes a Dexterity save. It takes 3d6 Bludgeoning damage and falls Prone, or on a successful save only takes half the damage. What creatures wear and carry is safe, and creatures, plants, natural stone and whatever has grown aren't affected. The spell can be heard 300 feet away. Cast as a Druid spell, the roots hold the pieces and take them away at the next dawn. A level 4 slot takes a Huge object. A level 5 slot takes a Gargantuan one, or a 10-foot Cube out of a building, such as a way through a wall. The Cube is 5 feet larger for each slot level above 5.",
+  "mechanics": {
+    "save": {
+      "ability": "dex",
+      "on_success": "half"
+    },
+    "damage": [
+      {
+        "dice": "3d6",
+        "type": "bludgeoning"
+      }
+    ],
+    "conditions": [
+      {
+        "condition": "prone",
+        "on": "failed_save"
+      }
+    ],
+    "unique": "roots_reclaiming"
+  }
+}

@@ -120,6 +120,8 @@ export function boardOf(scene) {
   const now = Math.max(0, order.indexOf(view.turn));
   const next = [...order.slice(now + 1), ...order.slice(0, now + 1)];
   const at = new Map(pieces.map(({ id }, i) => [id, i]));
+  // A blow at an image that passes for the ranger counts as one at the ranger.
+  for (const { id, by, fools } of view.images ?? []) if (fools && at.has(by)) at.set(id, at.get(by));
   return { pieces, me: at.get(me.id), at, turns: next.filter((id) => at.has(id)).map((id) => at.get(id)), priorities };
 }
 
@@ -427,6 +429,11 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
       else if (full && (failed || does.half)) hurt(board, dice, p, dice.about(full * dulls) * (failed ? 1 : 0.5));
       if (failed && p.left > 0) {
         lay(board, me, p, does);
+        if (does.pins && !me.keeps) {
+          // A pin on each later turn, next to its attacks. It always hits, unlike those.
+          me.keeps = true;
+          Object.assign(me, { attacks: 1, damage: me.attacks * me.damage + (does.pins * dulls) / 0.65 });
+        }
         if (does.commands) p.told = 1;
       }
     } else if (full) hurt(board, dice, p, dice.about(full * dulls));

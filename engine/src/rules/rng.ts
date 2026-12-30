@@ -84,6 +84,22 @@ export type RollNote =
       readonly dice: readonly [];
       readonly why: string;
     }
+  /** Not a roll: what the Ledger-Keeper lends or is paid, in words after the name (our addition). */
+  | {
+      readonly kind: "ledger";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly does: string;
+      /** The Hit Points that were paid for it. */
+      readonly paid: readonly { readonly id: string; readonly from: number; readonly to: number }[];
+    }
+  /** Not a roll: what one of Allen's own spells does, in words after its caster's name (our addition). */
+  | {
+      readonly kind: "tells";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly does: string;
+    }
   /** Not a roll: a target's cover against the roll that comes next. */
   | {
       readonly kind: "cover";
@@ -193,6 +209,33 @@ export type RollNote =
       readonly most: number;
       readonly why: string;
     }
+  /** What `by` does with the lamp of a Lampbearer, or what becomes of it. `second`: the flame lit from it. */
+  | {
+      readonly kind: "lamp";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly does:
+        | "kindled"
+        | "passed"
+        | "set"
+        | "drops"
+        | "taken"
+        | "shut"
+        | "opened"
+        | "out"
+        | "clings";
+      readonly on?: string;
+      readonly at?: { readonly x: number; readonly y: number };
+      readonly second?: boolean;
+      readonly why?: string;
+    }
+  /** A Mirage Walker can't get to its image after all, and `why` it tried. */
+  | {
+      readonly kind: "image";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly why: string;
+    }
   /** `by` is somewhere else at once (Misty Step). */
   | {
       readonly kind: "teleports";
@@ -202,6 +245,26 @@ export type RollNote =
       readonly to: { readonly x: number; readonly y: number };
       /** What did it, when that isn't the action itself (Straw Double). */
       readonly why?: string;
+    }
+  /** Not a roll: a verse of a First Song, sung by `by` or repeated by the land. */
+  | {
+      readonly kind: "song";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly zone: string;
+      readonly verse: string;
+      /** The radius that the Grove has grown to. */
+      readonly feet: number;
+      readonly repeat: boolean;
+      readonly target?: string;
+    }
+  /** Not a roll: `by` sings along with `target` as a Reaction (Voices Join In). */
+  | {
+      readonly kind: "joins";
+      readonly by: string;
+      readonly target: string;
+      readonly dice: readonly [];
+      readonly why: string;
     }
   /** Not a roll: something that a magic item of `by` does by itself ("is destroyed"; P46). */
   | {
@@ -298,7 +361,7 @@ export type RollNote =
       readonly by: string;
       readonly dice: readonly number[];
       readonly zone: string;
-      readonly section: string;
+      readonly section?: string;
       readonly why: string;
       readonly d20: number;
       readonly mode: RollMode;

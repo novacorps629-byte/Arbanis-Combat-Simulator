@@ -83,7 +83,16 @@ export function withBonus(line: AttackLine, attack: number, damage: number): Att
 
 /** Whether a hit does more than damage. What takes a use of a power is asked about then (P46). */
 const doesMore = (h: ItemHit): boolean =>
-  !!(h.power || h.save || h.kills || h.beheads || h.exhaustion || h.drains || h.ends_toggle);
+  !!(
+    h.power ||
+    h.save ||
+    h.kills ||
+    h.beheads ||
+    h.exhaustion ||
+    h.drains ||
+    h.ends_toggle ||
+    h.sunders
+  );
 
 /**
  * An attack line with what the item's magic adds: its damage becomes parts of the line, and the
@@ -94,12 +103,17 @@ export function withItemHits(
   magic: MagicItemDef,
   on: (toggle: string) => boolean,
   variant: string | null,
+  knots = 0,
 ): AttackLine {
   let line = bare;
   const all = (magic.on_hit ?? [])
     .filter((h) => !h.while_active || on(h.while_active))
     // Ammunition of Slaying: "creatures of a particular type", the kind of the item.
-    .map((h) => ({ ...h, versus: h.versus.map((t) => (t === "$variant" ? (variant ?? "") : t)) }));
+    .map((h) => ({ ...h, versus: h.versus.map((t) => (t === "$variant" ? (variant ?? "") : t)) }))
+    // Tie a Knot (the Warden's Knotted Spear): only so many of them add to the damage.
+    .map((h) =>
+      h.knotted ? { ...h, bonus: h.bonus + Math.min(knots, magic.knots?.most ?? 0) } : h,
+    );
   // A plain bonus isn't damage of its own (Defender: its +3 less).
   const plain = (h: ItemHit): boolean =>
     h.type === "weapon" &&
@@ -142,6 +156,7 @@ export function withItemHits(
     cleave_damage_parts: add(line.cleave_damage_parts),
     ...(rest.length ? { on_hit: [...(line.on_hit ?? []), ...rest] } : {}),
     ...(change?.ignores_resistance ? { ignores_resistance: true } : {}),
+    ...(change?.returns ? { returns: true } : {}),
     ...(change?.throw_charge ? { throw_charge: true } : {}),
     ...(change?.bonus_attack ? { bonus_attack: change.bonus_attack } : {}),
   };

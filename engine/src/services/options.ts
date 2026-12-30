@@ -68,6 +68,7 @@ import { carriedPowers } from "./items";
 import { computePlaySheet, spellSlots } from "./play";
 import { optionReason, refusalCode } from "./refusals";
 import { isGranted } from "./subclasses";
+import { lendsSpell } from "./subclasses-ledger";
 
 /** Dice that always land in the middle: a dry run checks legality, not outcomes. */
 const middle: Rng = { int: (min, max) => Math.floor((min + max) / 2) };
@@ -647,13 +648,17 @@ export function combatantOptions(
       const cantrip = spell.level === 0;
       const { slot_levels, pact_slot } = spellSlots(spell.level, play);
       const targets = spellTargets(spell);
+      // Without a slot, A Spell of the Ledger-Keeper (our addition).
+      const borrowed = lendsSpell(e, c, sheet, ref.state.debt, spell);
       const slot = cantrip
         ? {}
         : slot_levels[0] !== undefined
           ? { slot_level: slot_levels[0] }
           : pact_slot !== null
             ? { slot_level: pact_slot, pact: true }
-            : { slot_level: spell.level };
+            : borrowed !== null
+              ? { slot_level: borrowed, pact: true, loan: true }
+              : { slot_level: spell.level };
       spells.push(
         entry(
           { type: "cast", id: c.id, spell: spell.id, targets: spellAim(targets), ...slot },
@@ -1189,7 +1194,10 @@ function oddsOf(
           : a?.two_handed
             ? (line.two_handed_damage_parts ?? line.damage_parts)
             : line.damage_parts;
-    const dealt = parts.filter((p) => p.when !== "advantage" || result.roll.mode === "advantage");
+    // A Blow from Elsewhere (Mirage Walker) goes without a positive ability modifier.
+    const less = a?.from_image && line?.ability ? Math.max(0, me.modifiers[line.ability]) : 0;
+    const all = parts.map((p, i) => (less && !i && p.dice ? { ...p, bonus: p.bonus - less } : p));
+    const dealt = all.filter((p) => p.when !== "advantage" || result.roll.mode === "advantage");
     return { ...odds, ...chances, average_damage: round(onHit(dealt, chances)) };
   }
   if ("automatic_failure" in result) {

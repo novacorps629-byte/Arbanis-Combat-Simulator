@@ -5,6 +5,7 @@
 import * as engine from '../../engine/dist/index.js';
 import { placeArea } from '../core/area.js';
 import { key, parseSquare, spaceForSize, spaceSquares, squareName, standBlocked } from '../core/grid.js';
+import { addPins } from './arbanis-spells.js';
 import { effectOf } from './effects.js';
 import { BOIL_OVER, BOILS_WITHIN, seesPlace } from './cauldron.js';
 import { around, castingFor, context, introduce, isDead, memberOf, viewOf } from './fight.js';
@@ -365,6 +366,10 @@ export function addNature(state, me, { add, canPay }) {
       id: `spell:again:${spell.id}:${x.id}`, kind: 'spell', cost: again.economy, label: `${label} again at ${x.name}`, target: x.id, ...more,
       action: { type: 'again', id: me.id, spell: spell.id, ...change },
     });
+    if (spell.mechanics.unique === 'pins_and_needles') {
+      addPins(state, me, { spell, kept, does }, add);
+      continue;
+    }
     if (metal) {
       const x = memberOf(state, kept.target);
       // Nobody is burnt by a weapon that lies on the ground.

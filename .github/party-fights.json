@@ -1,1 +1,1 @@
-{ "script": "balance-party-days.js", "options": "--swaps --days 250 --only day-hunters-arbanis-wyrmguard,day-hunters-with-wyrmguard,day-hunters-with-inquisitor,day-hunters-with-wild-night-domain" }
+{ "script": "balance-party-days.js", "options": "--singles --days 500 --from 251 --only day-wild-classic,day-martial-classic,day-hunters-classic,day-wild-with-circle-of-the-first-song,day-martial-with-inquisitor,day-hunters-with-lampbearer,day-martial-with-wild-night-domain-11" }

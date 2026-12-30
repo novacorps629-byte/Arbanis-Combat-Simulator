@@ -25,6 +25,7 @@ test('a party plays four fights with a Short Rest between them', () => {
 test('the shares hold every day once, and names stay whole when sizes have a point in them', () => {
   const shares = Array.from({ length: 18 }, (_, i) => daysOf(250, `${i + 1}/18`));
   assert.deepEqual(shares.flat().sort((a, b) => a - b), daysOf(250));
+  assert.deepEqual(shares.flatMap((_, i) => daysOf(500, `${i + 1}/18`, 251)).sort((a, b) => a - b)[0], 251);
   assert.throws(() => daysOf(250, '19/18'), /3\/18/);
   assert.ok(runsOf({ harder: '1.25' }).every(({ name }) => name.endsWith('-classic-' + name.split('-').at(-3) + '-x1-25')));
 });

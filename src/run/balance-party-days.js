@@ -2,6 +2,7 @@
 // fights with a Short Rest between them (Allen, 29 December 2026).
 //
 //   node src/run/balance-party-days.js --days 250        how many days at each level, 250 unless told otherwise
+//   node src/run/balance-party-days.js --days 500 --from 251    only days 251 to 500, for new dice
 //   node src/run/balance-party-days.js --part 3/18       one of 18 equal shares of the days, for several computers
 //   node src/run/balance-party-days.js --only day-wild   only runs whose names start so
 //   node src/run/balance-party-days.js --harder 1.5,2     only the classic parties, on days of these sizes
@@ -41,10 +42,10 @@ export function runsOf({ only = '', harder, swaps, singles } = {}) {
 }
 
 /** One of several shares of the days: each has every party at every level, so all take about as long. */
-export function daysOf(days, part = '1/1') {
+export function daysOf(days, part = '1/1', from = 1) {
   const [, which, count] = /^(\d+)\/(\d+)$/.exec(part)?.map(Number) ?? [];
   if (!(which >= 1 && which <= count)) throw new Error(`A part is written like "3/18", not "${part}".`);
-  return Array.from({ length: days }, (_, i) => i + 1).filter((day) => day % count === which % count);
+  return Array.from({ length: days }, (_, i) => i + 1).filter((day) => day >= from && day % count === which % count);
 }
 
 /** What days came to: how many were won to the end, and how many fights were won in each. */
@@ -59,7 +60,7 @@ export function sumOf(days) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { days: { type: 'string', default: '250' }, part: { type: 'string' }, only: { type: 'string' }, harder: { type: 'string' }, swaps: { type: 'boolean' }, singles: { type: 'boolean' }, report: { type: 'string' } } });
+  const { values } = parseArgs({ options: { days: { type: 'string', default: '250' }, part: { type: 'string' }, from: { type: 'string', default: '1' }, only: { type: 'string' }, harder: { type: 'string' }, swaps: { type: 'boolean' }, singles: { type: 'boolean' }, report: { type: 'string' } } });
   if (values.report) {
     const all = values.report.split(',').flatMap((file) => readFileSync(file, 'utf8').split('\n').filter((text) => text.includes('DAY {')).map((text) => JSON.parse(text.slice(text.indexOf('DAY {') + 4))));
     for (const [name, days] of Map.groupBy(all, (day) => day.name)) {
@@ -68,7 +69,7 @@ async function main() {
     }
     return;
   }
-  const jobs = runsOf(values).flatMap((run) => daysOf(Number(values.days), values.part).map((day) => ({ run, day })));
+  const jobs = runsOf(values).flatMap((run) => daysOf(Number(values.days), values.part, Number(values.from)).map((day) => ({ run, day })));
   await Promise.all(Array.from({ length: availableParallelism() }, () => new Promise((resolve, reject) => {
     const worker = new Worker(fileURLToPath(new URL('./balance-days.js', import.meta.url)));
     worker.on('error', reject);

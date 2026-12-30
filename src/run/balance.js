@@ -88,13 +88,18 @@ const heroOf = (words, level) => {
 };
 
 /** "paladin/oath-of-devotion:command>searing-smite" plays with the second spell in place of the first. Only for
- * tests: the ready-made characters stay as they are. A level at which the first isn't chosen is an error. */
+ * tests: the ready-made characters stay as they are. A level at which the first isn't chosen is an error.
+ * "monk/warrior-of-the-weird-sisterhood:used>weird-mastery-mass-suggestion" starts with one use of that already spent. */
 function withSpells(plan, party) {
   for (const words of party.filter((text) => text.includes(':'))) {
     const [hero, change] = words.split(':');
     const [from, to] = change.split('>');
     for (const { setup } of plan.parts) {
-      const character = Object.values(setup.characters).find(({ class: id, subclass }) => `${id}/${subclass}` === hero);
+      const [use, character] = Object.entries(setup.characters).find(([, { class: id, subclass }]) => `${id}/${subclass}` === hero);
+      if (from === 'used') {
+        for (const { members } of setup.sides) for (const member of members) if (member.use === use) member.used = { [`${character.class}:${to}`]: 1 };
+        continue;
+      }
       const lists = Object.values(character.build.choices);
       if (lists.some((list) => list.includes(to))) throw new Error(`${hero} already has ${to}.`);
       // A wizard has it twice: in the spellbook and among the prepared spells.

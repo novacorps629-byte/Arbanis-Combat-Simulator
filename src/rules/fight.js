@@ -161,7 +161,7 @@ export function createFight(setup, content, seed, changes = {}, carried = {}, { 
   const members = [];
   for (const side of setup.sides) {
     state.learnt[side.name] = {};
-    for (const { use, at, carry = {}, profile = side.profile, id: given, familiar, lair, verses, lifted, earworm, kept } of side.members) {
+    for (const { use, at, carry = {}, used, profile = side.profile, id: given, familiar, lair, verses, lifted, earworm, kept } of side.members) {
       count[use] = (count[use] ?? 0) + 1;
       const several = uses.filter((x) => x === use).length > 1;
       // In a later fight of a day, everyone keeps the id they had when others aren't there any more.
@@ -173,6 +173,13 @@ export function createFight(setup, content, seed, changes = {}, carried = {}, { 
       const name = `${known || use}${number}`;
       if (build) {
         const character = carried[id] ? structuredClone(carried[id]) : rested(build, catalog, carry);
+        // A test can start a day with something of theirs already used up (balance.js).
+        if (used && !carried[id]) {
+          const has = engine.computePlaySheet(build, character, catalog).limited_uses.map(({ key }) => key);
+          const missing = Object.keys(used).find((key) => !has.includes(key));
+          if (missing) throw new Error(`${name} doesn't have ${missing}.`);
+          character.uses_spent = { ...character.uses_spent, ...used };
+        }
         // The engine keeps what it works out from a character only when it can't change.
         state.characters[id] = { build: frozen(structuredClone(build)), state: frozen(character) };
         setUp(state, { type: 'add_character', character: id, id, name, side: side.name });

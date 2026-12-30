@@ -19,7 +19,7 @@
           "label": "Make a Fool of Them (skill)",
           "kind": "skill",
           "count": 1,
-          "allowed": ["deception", "sleight_of_hand", "stealth", "survival"]
+          "allowed": ["deception", "sleight-of-hand", "stealth", "survival"]
         }
       ],
       "toggles": [

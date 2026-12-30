@@ -51,12 +51,15 @@ export interface Casting {
 export interface SpellwiseTools {
   /** Where `t` could go on foot with this much movement, without a map nowhere. */
   within(t: C, feet: number): AirPoint[];
-  /** Moves it there, step by step. Nobody gets an Opportunity Attack. `along`: for something else than Evade. */
+  /**
+   * Moves it there, step by step. Nobody gets an Opportunity Attack. `along`: for something else than
+   * Evade. `forced`: not by its own movement, action, Bonus Action or Reaction.
+   */
   walksTo(
     t: C,
     to: AirPoint,
     feet: number,
-    along?: { why: string; path?: readonly AirPoint[] },
+    along?: { why: string; path?: readonly AirPoint[]; forced?: boolean },
   ): void;
 }
 

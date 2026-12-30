@@ -1492,7 +1492,8 @@ export interface ChoiceDef {
   unless_proficient: string | null;
   /**
    * `kind: spell`: this spell, unless another choice with the same `tag` has it by then; then one of
-   * the choice's own ("If it's already there, add another", our addition).
+   * the choice's own ("If it's already there, add another", our addition). `kind: language`: this
+   * language, unless the character knows it from elsewhere; then another.
    */
   unless_known: string | null;
 }

@@ -3322,13 +3322,14 @@ function run(
   const evaded = new Set<string>();
   /**
    * Moves it there, with all that the way brings except Opportunity Attacks (Evade). `along`: the way
-   * it takes, for something else than Evade.
+   * it takes, for something else than Evade. `forced`: it is made to, without its own movement, action,
+   * Bonus Action or Reaction, so a Threshold doesn't stop it.
    */
   const getsAway = (
     t: EncounterCombatant,
     to: AirPoint,
     feet: number,
-    along?: { why: string; path?: readonly AirPoint[] },
+    along?: { why: string; path?: readonly AirPoint[]; forced?: boolean },
   ): void => {
     const how = { left: feet, fresh: true, spent: 0 };
     const path = along?.path;
@@ -3345,7 +3346,7 @@ function run(
     for (const [i, square] of way.path.entries()) {
       const at = { ...t.position, altitude: t.altitude };
       const last = i === way.path.length - 1;
-      if (!subclasses.spire.faces(t, at, square)) break;
+      if (!along?.forced && !subclasses.spire.faces(t, at, square)) break;
       if (last) occupy(t, square);
       else putAt(t, square);
       entersSpaces(t, at);
@@ -3418,7 +3419,7 @@ function run(
       if (!stopped && way.slotted) subclasses.wards(x, way.spell, way.slot);
       if (stopped) continue;
       const plain = warded(x.id, c, encounterCombatant(e, c.id, ctx));
-      subclasses.begins(x, way.spell, way.action);
+      subclasses.begins(x, way.spell, [c], way.action);
       const target = subclasses.eases(x.id, way.spell.name, plain);
       const save = against({ by: x, what: "spell" }, () =>
         rollSavingThrow(target, "con", way.dc, {
@@ -9827,8 +9828,9 @@ function run(
         spendLegendaryResistance(t, save);
         if (!save.success) instances = instances.map((d) => ({ ...d, amount: 2 * d.amount }));
       }
-      if (flown) instances = subclasses.hawk.softens(t, instances);
+      // Iron changes what the hit deals, so it comes before what anyone takes off that.
       instances = subclasses.ink.halves(c, instances);
+      if (flown) instances = subclasses.hawk.softens(t, instances);
       // Uncanny Dodge: the target's reaction once it knows it's hit.
       const dodge = reactionThatHalves(t, c);
       const hits = { name: c.name, target: t.name, attack: hit.attack, roll: rollMsg };
@@ -11639,7 +11641,7 @@ function run(
     });
     const nearby = followUpNearby(spell, targets, options.nearby);
     if (magic && !options.again && !options.force?.zone)
-      subclasses.begins(c, spell, options.spellcasting);
+      subclasses.begins(c, spell, targets, options.spellcasting);
     if (magic && m?.attack) modes.push(...subclasses.unstable(c, spell, options.spellcasting));
     const {
       cover,
@@ -12122,6 +12124,17 @@ function run(
       const caster_actions = r.caster_actions.filter((a) => a.type !== "set_concentration");
       r = { ...r, caster_actions };
     }
+    // Iron (Inked Debt; our addition): only the first hit. It comes before what
+    // anyone takes off the damage.
+    if (spell.mechanics?.attack) {
+      const weaker = r.targets.map((hit) => {
+        if (!hit.attack?.hit) return hit;
+        const instances = subclasses.ink.halves(c, hit.instances);
+        const actions = hit.actions.map((a) => (a.type === "damage" ? { ...a, instances } : a));
+        return { ...hit, instances, actions };
+      });
+      r = { ...r, targets: weaker };
+    }
     // Into the Wind (Blood Hawk; our addition): only the hits it has taken.
     if (flown.size) {
       const softer = r.targets.map((hit) => {
@@ -12143,16 +12156,6 @@ function run(
           : hit,
       );
       r = { ...r, targets: parried };
-    }
-    // Iron (Inked Debt; our addition): only the first hit.
-    if (spell.mechanics?.attack) {
-      const weaker = r.targets.map((hit) => {
-        if (!hit.attack?.hit) return hit;
-        const instances = subclasses.ink.halves(c, hit.instances);
-        const actions = hit.actions.map((a) => (a.type === "damage" ? { ...a, instances } : a));
-        return { ...hit, instances, actions };
-      });
-      r = { ...r, targets: weaker };
     }
     // Beguiling Defenses (Archfey Patron; our addition): any attack roll.
     if (spell.mechanics?.attack) {

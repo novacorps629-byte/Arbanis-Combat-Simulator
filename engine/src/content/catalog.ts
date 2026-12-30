@@ -27,6 +27,7 @@ import {
   GearSchema,
   type Grants,
   GrantsSchema,
+  isSkill,
   type LanguageDef,
   LanguageSchema,
   type MagicItemDef,
@@ -510,6 +511,13 @@ export function validateReferences(full: Catalog): void {
       }
       if (choice.kind === "language" && choice.allowed) {
         check(choice.allowed, view.languages, "language", where);
+      }
+      if (choice.kind === "language" && choice.unless_known) {
+        check([choice.unless_known], view.languages, "language", where);
+      }
+      if ((choice.kind === "skill" || choice.kind === "expertise") && choice.allowed) {
+        for (const id of choice.allowed)
+          if (!isSkill(id)) errors.push(`${where}.${choice.id}: unknown skill '${id}'`);
       }
       if (choice.kind === "tool" && choice.allowed) {
         check(choice.allowed, view.tools, "tool", where);

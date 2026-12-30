@@ -1357,6 +1357,7 @@ export const MESSAGES_EN = {
   "option.requires_spell": "requires knowing {spells, list, or}",
   "option.requires_spellcasting": "requires the Spellcasting or Pact Magic feature",
   "option.chosen_for": "already chosen for {source}",
+  "option.first": "choose {names} first",
   "option.already_at": "already at {max}",
   "option.have_feat": "you already have this feat",
   "option.one_feat_category": "you can have only one feat of this kind ({feat})",

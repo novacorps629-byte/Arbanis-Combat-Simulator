@@ -113,8 +113,11 @@ function takeTurn(state, scene, ahead) {
     if (value > LITTLE) steps.push({ value, option: { who: me.id, ...option }, why });
   };
   const acted = me.used.action && !me.attacksLeft;
-  const mayAct = !me.used.action;
-  const { bonusAction } = me.used;
+  // Whoever is Incapacitated can't take any action or Bonus Action, and falls out of the air. It can still
+  // move: Stunned leaves its Speed alone as well.
+  const isOut = me.conditions.includes('incapacitated');
+  const mayAct = !me.used.action && !isOut;
+  const bonusAction = me.used.bonusAction || isOut;
   // Supreme Sneak needs everyone to look past Three-Quarters Cover or more.
   if (me.isHidden) scene.tucked = scene.standing.every((x) => ['three-quarters', 'total'].includes(coverFrom(scene.grid, x.space, me.space).degree));
 
@@ -127,7 +130,7 @@ function takeTurn(state, scene, ahead) {
   // Where to drag someone it has Grappled is not something these tactics can judge.
   const listed = legalOptions(state, { tried: false }).filter(({ drags }) => !drags);
   const others = listed.filter(({ to }) => !to);
-  const uses = usesOf(scene, extrasOf(scene, others)).filter(({ slot }) => !runs || slot !== 'main')
+  const uses = isOut ? [] : usesOf(scene, extrasOf(scene, others)).filter(({ slot }) => !runs || slot !== 'main')
     .map((use) => inStoppedTime(scene, use)).filter(({ targets }) => targets.length);
   // Once it has come to the ground in vain, it waits there, or the other side would find nobody again.
   scene.mustMeet = !runs && (mayAct || me.idled) && isStuckApart(scene, uses);
@@ -159,7 +162,10 @@ function takeTurn(state, scene, ahead) {
   }
 
   const canMove = me.moved < me.speed || (me.speed > 0 && me.moved === 0);
-  const moves = canMove && !(prone && steps.length) ? listed.filter(({ to }) => to) : [];
+  // Having only just walked away from somewhere, it doesn't walk back before it has done anything. What it
+  // thinks of a place can change once it stands there, and it would go to and fro until its Speed is gone.
+  const isBack = ({ to, altitude = 0 }) => me.been.some((at) => at.to === to && at.altitude === altitude);
+  const moves = canMove && !(prone && steps.length) ? listed.filter((option) => option.to && !isBack(option) && !(isOut && option.altitude > 0)) : [];
   const places = placesOf(scene, isMindless(profile) ? shortest(moves) : moves);
   const { here, plans } = plansFor(scene, uses, places, worthOf);
   const [best] = plans;

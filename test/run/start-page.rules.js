@@ -40,6 +40,7 @@ test('the page lists the saved fights, plays one and shows its replay', async ()
   assert.equal((await post(url, 'api/run', { setup: 'two-blades', fights: 1, seed: '3' })).status, 200);
   const job = await finished(url);
   assert.equal(job.state, 'done');
+  assert.equal(job.seed, '3'); // Both screens show it again.
   assert.match(job.sentence, /Two blades after \d+ rounds?\.$/);
   assert.ok(job.lines.length > 3 && job.lines.every((line) => !/\bsim (?:ask|replay)\b/.test(line)));
 

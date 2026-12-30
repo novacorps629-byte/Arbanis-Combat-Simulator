@@ -74,3 +74,13 @@ export const DAY_FIGHTS = {
   11: [{ troll: 4 }, { 'fire-giant': 2 }, { troll: 5 }, { 'fire-giant': 2, troll: 1 }],
   17: [{ 'fire-giant': 4 }, { 'storm-giant': 2 }, { 'fire-giant': 5 }, { 'storm-giant': 2, 'fire-giant': 1 }],
 };
+
+/**
+ * The same days for whole parties (balance-party-days.js), `harder` times as many enemies in each fight, with a
+ * Hill Giant wherever a Troll stood. Both are Challenge Rating 5, but a fight with Trolls mostly tests who has
+ * fire (Allen, 29 December 2026).
+ */
+export function partyDay(level, harder = 1) {
+  return DAY_FIGHTS[level].map((fight) => Object.fromEntries(Object.entries(fight).map(([id, count]) =>
+    [id === 'troll' ? 'hill-giant' : id, Math.max(1, Math.round(count * harder))])));
+}

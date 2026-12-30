@@ -1,1 +1,1 @@
-{ "options": "--fights 100 --only party-wild-seer-,party-wild-cauldron-witch-,party-wild-malefic-witch-" }
+{ "script": "balance-party-days.js", "options": "--harder 1.5,2,2.5 --days 18" }

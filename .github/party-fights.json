@@ -1,1 +1,1 @@
-{"script": "balance-party-days.js", "options": "--mastery --days 500 --only day-wild-with"}
+{"script": "balance-party-days.js", "options": "--mastery --mixed --days 500"}

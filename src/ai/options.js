@@ -41,7 +41,8 @@ export function extrasOf({ view, me }, options) {
     const { id: name, kind, does, cost, action, label } = option;
     // Something for several at once is one use of its own, whoever it is named after.
     const target = does?.parts ? me.id : option.target ?? me.id;
-    if (!does || does.stabilizes || view.can.some(({ id }) => name.startsWith(id))) continue;
+    // An Earworm goes off where its carrier is, whoever stands there (cant.js).
+    if (!does || does.stabilizes || kind === 'earworm' || view.can.some(({ id }) => name.startsWith(id))) continue;
     // What is for several at once has its targets in its parts, and is a use of its own.
     const single = option.target && !does.parts;
     const id = single ? name.slice(0, -target.length - 1) : name;
@@ -142,6 +143,8 @@ export function usesOf(scene, extras = []) {
       if (me.wizard && kind === 'attack' && x.near > 5) continue;
       // Entangle and the like take hold of nobody in the air (P28).
       if (does.grounded && x.space.altitude > 0) continue;
+      // There is only one of a planted Healing Word, so it isn't for a scratch.
+      if (entry.action?.item === 'planted-verse' && does.heal && !x.down && x.left > x.max / 2) continue;
       // An attack can be made in more than one way: the best with Disadvantage, without either, and with Advantage.
       const forms = kind === 'attack' ? [-1, 0, 1].map((mode) => formsOf(scene, does, x, mode, attacks)) : null;
       // Which spells Dispel Magic could end is different for each creature.
@@ -447,7 +450,7 @@ function closer(scene, use, target, space, mode) {
  * is after them, so friends count for more in the same way. Someone at 0 Hit Points fails a Death
  * Saving Throw by any damage (page 18).
  */
-function regret(scene, does, x) {
+export function regret(scene, does, x) {
   const { me, profile, standing } = scene;
   // As much as the enemy it wants the most, or a blow at that one would outweigh a friend (P28).
   const keen = Math.max(1, ...standing.map((y) => wanted(scene, y)));

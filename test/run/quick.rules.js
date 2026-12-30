@@ -179,6 +179,7 @@ test('requests as people say them', () => {
     'an archer against a level 6 wizard': ['1 fighter 6 1xlongbow', '1 wizard 6'],
     'a level 5 battle master fighter against two ogres': ['1 fighter 5 battle-master', '2 ogre'],
     'a level 11 spellwise fighter against 2 mages': ['1 fighter 11 spellwise', '2 mage'],
+    'a level 11 wyrmguard fighter against a young silver dragon': ['1 fighter 11 wyrmguard', '1 young-silver-dragon'],
     'a level 11 inquisitor wizard against 2 mages': ['1 wizard 11 inquisitor', '2 mage'],
     'a level 11 fallen spire paladin against 2 ogres': ['1 paladin 11 oath-of-the-fallen-spire', '2 ogre'],
     'a level 11 first song druid against 2 ogres': ['1 druid 11 circle-of-the-first-song', '2 ogre'],

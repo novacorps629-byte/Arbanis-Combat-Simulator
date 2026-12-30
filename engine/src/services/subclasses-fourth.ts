@@ -113,13 +113,16 @@ export function fourthSubclasses(tools: SubclassTools, kit: SubclassKit) {
       amount: p.total,
       type: p.type,
     }));
-    for (const x of near) {
-      tools.hurt(by, x, parts, SEARING);
-      if (!up(x) || kit.immune(by, x, "blinded") || tools.conditionsOf(x).has("blinded")) continue;
-      tools.applyTo(x, [{ type: "add_condition", condition: "blinded" }]);
-      const how = { source: by.id, label: SEARING, concentration: false, ends: thisTurn(by) };
-      if (tools.conditionsOf(x).has("blinded")) tools.addEffects(x, ["blinded"], how);
-    }
+    tools.together(() => {
+      for (const x of near) {
+        tools.hurt(by, x, parts, SEARING);
+        if (!up(x) || kit.immune(by, x, "blinded") || tools.conditionsOf(x).has("blinded"))
+          continue;
+        tools.applyTo(x, [{ type: "add_condition", condition: "blinded" }]);
+        const how = { source: by.id, label: SEARING, concentration: false, ends: thisTurn(by) };
+        if (tools.conditionsOf(x).has("blinded")) tools.addEffects(x, ["blinded"], how);
+      }
+    });
     return risen;
   };
 
@@ -129,7 +132,7 @@ export function fourthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     if (level < 2 || !/^divination$/i.test(spell.school)) return;
     if (!knows(c, "expert_divination")) return;
     const spent = (tools.sheetOf(c)?.play.spell_slots ?? [])
-      .filter((x) => x.spent > 0 && x.level < level && x.level <= 5)
+      .filter((x) => x.spent > (x.committed ?? 0) && x.level < level && x.level <= 5)
       .sort((a, b) => b.level - a.level)[0];
     if (!spent) return;
     tools.play(c, { type: "restore_slot", level: spent.level });
@@ -217,7 +220,9 @@ export function fourthSubclasses(tools: SubclassTools, kit: SubclassKit) {
       if (!failed.length) return;
       rng.note?.({ kind: "because", by: c.id, dice: [], why: label });
       const { total } = rollDamage([{ dice: "2d10", bonus: 0, type: "psychic" }], { rng });
-      for (const x of failed) tools.hurt(c, x, [{ amount: total, type: "psychic" }], label);
+      tools.together(() => {
+        for (const x of failed) tools.hurt(c, x, [{ amount: total, type: "psychic" }], label);
+      });
     }
   };
   /** Misty Step without its Bonus Action. True if it went. `pay` comes before it goes. */

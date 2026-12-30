@@ -203,6 +203,8 @@ export function encounterEvents(
     else if (
       old.point?.x !== z.point?.x ||
       old.point?.y !== z.point?.y ||
+      // Moving the Line (Fallen Spire; our addition).
+      JSON.stringify(old.threshold?.lines) !== JSON.stringify(z.threshold?.lines) ||
       // A Grove grows where it is (First Song).
       (z.grove && old.area.size !== z.area.size)
     ) {

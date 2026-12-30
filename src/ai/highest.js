@@ -49,7 +49,11 @@ export function highestSteps(scene, { options, uses, elsewhere }) {
   // Irresistible Dance (page 143): an action to collect itself. It loses its movement until then, and
   // every attack on it has Advantage.
   const free = options.find(({ action }) => action.type === 'recover');
-  if (free) steps.push({ value: (free.chance ?? 0.4) * 0.6 * worth({ power: Math.max(me.power, 4) }), option: free, why: 'to be itself again' });
+  // On a wyrmhook it can still fight. An action is a lot for that, unless it can get at nobody.
+  if (free && me.onHook) {
+    const stuck = elsewhere <= 0.05 ? 0.5 : me.heldBy?.length ? 0.12 : 0.05;
+    steps.push({ value: (free.chance ?? 0.4) * stuck * worth({ power: Math.max(me.power, 4) }), option: free, why: 'to get off the hook' });
+  } else if (free) steps.push({ value: (free.chance ?? 0.4) * 0.6 * worth({ power: Math.max(me.power, 4) }), option: free, why: 'to be itself again' });
 
   // Time Stop (page 169): two to five turns for what it can do for itself, one after another.
   const stop = options.find(({ does }) => does?.stops);

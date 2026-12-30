@@ -202,8 +202,8 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     if (!use) return { slots: [] };
     let left = Math.ceil(classes.find((c) => use.key.startsWith(`${c.class_id}:`)).level / 2);
     const levels = [];
-    for (const { level, spent } of [...play.spell_slots].sort((a, b) => b.level - a.level)) {
-      for (let i = 0; i < spent && level <= left && level < 6; i++, left -= level) levels.push(level);
+    for (const { level, spent, committed = 0 } of [...play.spell_slots].sort((a, b) => b.level - a.level)) {
+      for (let i = 0; i < spent - committed && level <= left && level < 6; i++, left -= level) levels.push(level);
     }
     return { slots: left ? [] : levels, name: use.name };
   };

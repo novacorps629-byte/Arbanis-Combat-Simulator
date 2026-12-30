@@ -1264,8 +1264,10 @@ The tests are in `test/rules/college-of-the-cant.rules.js` and `test/ai/college-
 - **`src/services/subclasses-fallen-spire.ts`** (new) has most of it. `subclasses.ts` passes it on as `spire`, and `src/models/content.ts` has its rule names. `src/index.ts` exports `thresholdsAhead`, `feetToLine`, `gridLines` and `ringLines` for the simulator's movement.
 - **A Threshold** is a zone with `threshold` (its lines, its DC, who has passed and who is held) and no squares. It ends with its paladin's Incapacitated condition (`settle`).
 - **The action `face`** makes the save and asks for The Guard's Blow before a step that would cross. The engine's own moves (the move loop, Evade, Into the Wind, sweeps) ask the same way.
-- **Seal the Passage** goes with `leavesCage`, for teleports by the creature or its own side.
-- **Stand Between**: `Intercept` in `src/rules/casting.ts` is asked after a failed save, in spells with one target, save actions and class features. The engine setting `stand_between` says whether the paladin may be a target too.
+- **Moving the Line** is the feature action `move_the_line`: it changes the `lines` of the same zone, and `line_moved` on a combatant keeps it to once a turn. `src/services/events.ts` reports it as `zone_moved`.
+- **Seal the Passage** goes with `leavesCage`, for teleports by the creature or its own side. It counts from inside the ring and less than 10 feet up, when any part of the creature would end up outside or above that.
+- **`repeatSaves`** stops for a creature that is out of the fight, so that Envenom Weapons doesn't hurt one that Spirit Guardians has just finished.
+- **Stand Between**: `Intercept` in `src/rules/casting.ts` is asked after a failed save, in spells with one target, save actions and class features. It is asked once all of the targets have saved, because a paladin who is one of them saves first.
 - **Last of the Guard**: `guard_spent` on a combatant keeps the additional Reaction apart from the usual one. The additional one is spent first.
 - `schemas/` and the list of exports in `tests/__snapshots__/api.test.ts.snap`: regenerated.
 
@@ -1374,3 +1376,33 @@ The tests are in `test/rules/first-song.rules.js` and `test/ai/first-song.rules.
 - `schemas/`: regenerated.
 
 The tests are in `test/rules/mirage-walker.rules.js` and `test/ai/mirage-walker.rules.js`, outside the engine.
+
+## The Wyrmguard, a Fighter subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-wyrmguard.ts`** (new) has all of it. `subclasses.ts` calls it at the same moments as its own subclasses, and `src/models/content.ts` has its rule names and `throw_hook`, `haul`, `haul_down` and `let_go`.
+- **The hook** asks `spared` when its save fails (No Harm Done), after the read. It is an effect with the condition `hooked` (in the Arbanis content) and a `range`, the length of the chain. `moverOf` refuses a step that takes the creature, its rider or its steed farther away than that, and the sweep after each action ends the effect when the two are farther apart. It repeats its save at the end of its turns and with the action `recover`. `or` on `repeat_save` is a second ability, of which the creature uses the better one.
+- **New marks** in `src/models/encounter.ts`: `read`, which every throw of the hook sets, hit or miss, and which lasts until another creature is read (`lifetimes.ts`) and keeps the form that was read, and `gap`, more damage for the next hit. `shared` on it says who has had that already (level 18).
+- **Haul.** `displace` can pull something down as well as closer (`slopes`), and `dragDown` pulls it straight down without damage. Whoever flies below stops it, and whoever stands below doesn't (`openBelow`). `ceiling` on a modifier is how high a creature can fly, and with 0 its Fly Speed is 0.
+- **Hold the Line.** A `Blow` is one attack or effect while its damage is dealt. `during` sets it, `blowOn` works out what everyone is about to take, and `applyFrom` asks `subclasses.holds` before Resistance counts. Attacks, spells, zones, bursts, stat blocks' save actions and features with a save set one. Falling doesn't.
+  Damage auras and a spell's follow-up burst (Ice Knife) set one as well. `together` (a tool of `monster-effects.ts`) does so for loops whose damage isn't all known at first: Storm of Vengeance, Prismatic Spray, Teleport's mishap, a broken staff, Searing Vengeance, Dreadful Step, Warping Implosion, wild magic and Curse Burst.
+- **`about.hurts`** (`src/rules/combatant.ts`) says whom it is about to hurt and how much, for whoever has to answer.
+- `src/messages/en.ts`: `refusal.nobody_hooked`, `refusal.not_in_the_air`, `refusal.chain_too_short`, `refusal.ceiling` and `move.dragged_down`. `schemas/`: regenerated.
+
+The tests are in `test/rules/wyrmguard.rules.js` and `test/ai/wyrmguard.rules.js`, outside the engine.
+
+## Corrections after the review of the Spellwise, the Inquisitor, the Blood Hawk, the Inked Debt and the College of the Cant (29 December 2026)
+
+- **`src/rules/languages.ts`** (new): which languages somebody can speak, and whether two creatures share one. Planting a verse needs it. `sharesLanguage` is exported for the tactics.
+- **Verses**: a planted verse can't be cast as a Bonus Action with Fast Hands. An Earworm's area is centred on its carrier by its size. A slot that is committed to a verse can't be regained before the verse is gone.
+- **Speaking**: nobody releases a verse in a shape that can't speak (`isMute`) or, in Wild Shape before Beast Spells, can't cast spells (`isWild`).
+- **Strong Delivery**: `delivery` in `src/rules/casting.ts` is now a function. With an attack roll, the die is rolled and spent only once a hit deals damage.
+- **Answer in Kind** counts what was done before only on the monk's own turn.
+- **Into the Wind**: the question has `expects`, the average damage of the hit.
+- **The Reckoning** stands the barbarian up first, if its Speed isn't 0. **Service** moves the enemy with the Speed it has: flying in the air, and otherwise walking. One that hardly walks flies, or swims where there is water (`withinHalf`).
+- **Forewarning**: a warning can also come from hearing an enemy that isn't hidden.
+- **Exploit** asks for its damage type.
+- **Arcane Interference**: its question has `aims` (who doesn't attack with Disadvantage already) and `spell`.
+- **`unless_known`** in `src/models/content.ts` and `src/rules/build-resolution.ts`: a choice is fixed to one spell unless the character already has it. Arcane Forensics uses it for Detect Magic.
+- `schemas/` and `src/content/data/srd-5.2.1.json`: regenerated.
+
+The tests are in `test/rules/sixth-corrections.rules.js` and `test/ai/sixth-corrections.rules.js`, outside the engine.

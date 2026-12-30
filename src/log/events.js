@@ -394,6 +394,9 @@ export function credit(events, before, after) {
     } else if (event.type === 'zone-added') {
       const zone = after.zones.find(({ id }) => id === event.zone);
       if (zone) Object.assign(event, { by: zone.by }, zone.obscures ? { obscures: zone.obscures } : {}, zone.threshold ? { lines: zone.threshold.lines } : {});
+    } else if (event.type === 'zone-moved') {
+      const zone = after.zones.find(({ id }) => id === event.zone);
+      if (zone?.threshold) Object.assign(event, { label: zone.label, by: zone.by, lines: zone.threshold.lines });
     } else if (event.type === 'attack') {
       const guards = before.marks
         .filter(({ kind, on, modifier }) => kind === 'modifier' && on === event.target && modifier.ac)

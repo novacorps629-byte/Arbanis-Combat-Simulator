@@ -21,9 +21,9 @@ import {
   rollSavingThrow,
 } from "../rules/combatant";
 import { type DamageInstance, type DamagePart, type Defenses, rollDamage } from "../rules/damage";
-import { parseDiceExpression } from "../rules/dice";
 import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
+import { averageDamage } from "../rules/odds";
 import { type AttackLine, type FeatureActionLine, isUnarmed } from "../rules/sheet";
 import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
@@ -35,9 +35,9 @@ import { fifthSubclasses } from "./subclasses-fifth";
 import { type FirstSongTools, firstSongSubclass } from "./subclasses-first-song";
 import { fourthSubclasses } from "./subclasses-fourth";
 import { type InkedDebtTools, inkedDebtSubclass } from "./subclasses-inked-debt";
-import { ledgerSubclass, type LedgerTools } from "./subclasses-ledger";
 import { type InquisitorTools, inquisitorSubclass } from "./subclasses-inquisitor";
 import { type LampTools, lampbearerSubclass } from "./subclasses-lampbearer";
+import { type LedgerTools, ledgerSubclass } from "./subclasses-ledger";
 import { type Harm, mirageSubclass } from "./subclasses-mirage";
 import { secondSubclasses } from "./subclasses-second";
 import { sorcererSubclasses } from "./subclasses-sorcerers";
@@ -46,6 +46,7 @@ import { type StillhandTools, stillhandSubclass } from "./subclasses-stillhand";
 import { thirdSubclasses } from "./subclasses-third";
 import { wardingSubclasses } from "./subclasses-wards";
 import { type WildNightTools, wildNightSubclass } from "./subclasses-wild-night";
+import { type WyrmguardTools, wyrmguardSubclass } from "./subclasses-wyrmguard";
 import { wildMagic } from "./wild-magic";
 
 type C = EncounterCombatant;
@@ -66,7 +67,8 @@ export interface SubclassTools
     FirstSongTools,
     LampTools,
     LedgerTools,
-    WildNightTools {
+    WildNightTools,
+    WyrmguardTools {
   /** A Bardic Inspiration die that was added to a roll is gone. */
   usedInspiration(c: C, rolled: number | null | undefined): void;
   /** Everyone, from the creature whose turn it is. */
@@ -204,12 +206,8 @@ export function maneuverSkills(rules: readonly string[]): string[] {
   ];
 }
 
-const averageOf = (dice: string): number => {
-  const { count, sides } = parseDiceExpression(dice);
-  return (count * (sides + 1)) / 2;
-};
-const worthOf = (line: AttackLine): number =>
-  line.damage_parts.reduce((sum, p) => sum + (p.dice ? averageOf(p.dice) : 0) + p.bonus, 0);
+const averageOf = (dice: string): number => averageDamage([{ dice, bonus: 0, type: "none" }]);
+const worthOf = (line: AttackLine): number => averageDamage(line.damage_parts);
 
 export function subclassFeatures(tools: SubclassTools) {
   const { e, rng, notes } = tools;
@@ -376,6 +374,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const hawk = bloodHawkSubclass(tools, kit);
   const ink = inkedDebtSubclass(tools, kit);
   const cant = cantSubclass(tools, kit);
+  const wyrm = wyrmguardSubclass(tools, kit);
   const spire = fallenSpireSubclass(tools, kit);
   const stillhand = stillhandSubclass(tools, kit);
   const lamp = lampbearerSubclass(tools, kit);
@@ -501,7 +500,7 @@ export function subclassFeatures(tools: SubclassTools) {
     const on_hit = (total: number, critical: boolean): DamagePart[] => {
       if (!line && !rolls) return [];
       const t = aim();
-      const parts: DamagePart[] = [...facts.more];
+      const parts: DamagePart[] = [...facts.more, ...wyrm.opened(c, t, own)];
       if (feint?.word) parts.push({ dice: feint.word, bonus: 0, type: own });
       if (lunge?.word && facts.melee && facts.lunged) {
         parts.push({ dice: lunge.word, bonus: 0, type: own });
@@ -595,7 +594,7 @@ export function subclassFeatures(tools: SubclassTools) {
     const around = (t: C): C[] =>
       e.combatants.filter((x) => x !== c && x !== t && up(x) && apart(x, t) <= 10);
 
-    const done = (hit: Pick<AttackResult, "hit" | "parry">): void => {
+    const done = (hit: Pick<AttackResult, "hit" | "parry" | "decoy">): void => {
       const t = aim();
       if (feint) e.marks = e.marks.filter((m) => m !== feint);
       if (hit.hit) {
@@ -639,6 +638,7 @@ export function subclassFeatures(tools: SubclassTools) {
         }
       } else if (facts.melee && knows(t, "maneuver_riposte")) strikesBack(t, c, "Riposte", true);
       if (hit.hit) hawk.strikes(c, aim(), line, facts);
+      wyrm.strikes(c, aim(), hit);
       if (hit.hit) debt.done();
       if (hit.hit) shows.done();
       also.done(hit);
@@ -780,6 +780,7 @@ export function subclassFeatures(tools: SubclassTools) {
       ...fifth.modes(c, t),
       ...duplicity.modes(c, t),
       ...hawk.modes(c, t),
+      ...wyrm.modes(c, t),
       ...night.modes(c),
     ];
     const add = (label: string) =>
@@ -922,6 +923,7 @@ export function subclassFeatures(tools: SubclassTools) {
     if (stillhand.feature(c, f)) return;
     if (lamp.feature(c, f) || song.feature(c, f, more) || mirage.feature(c, f, more)) return;
     if (night.feature(c, f)) return;
+    if (wyrm.feature(c, t, f)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -1105,6 +1107,9 @@ export function subclassFeatures(tools: SubclassTools) {
       learns: inquisitor.learns,
       spares: inquisitor.spares,
       unstable: inquisitor.unstable,
+      guardsLine: wyrm.guarded,
+      holds: wyrm.holds,
+      readies: wyrm.readies,
     } as const),
     /** An attack roll of `c` that hits, and misses after all. */
     majestic: (c: C, t: C): boolean =>

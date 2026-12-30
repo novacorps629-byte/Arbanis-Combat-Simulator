@@ -64,5 +64,8 @@ test('a comparison needs both parties and refuses two versions', async () => {
   const rows = comparisons([...results, ...same]);
   assert.deepEqual(rows.map(({ part }) => part), ['all three', 'crowd', 'group', 'boss', 'casters']);
   assert.ok(rows.every(({ sign }) => sign === 0));
+  // All levels together come only when there are results for each of them.
+  const everywhere = [3, 5, 11, 17].flatMap((level) => [...results, ...same].map((run) => ({ ...run, level })));
+  assert.equal(comparisons(everywhere).at(-1).mine.fights, 4 * 3 * 5);
   assert.throws(() => comparisons([...results, ...same.map((run) => ({ ...run, simulator: '0.0.1' }))]), /different versions/);
 });

@@ -1430,3 +1430,16 @@ Nothing here changes a rule or a die roll. The review of the screens found log l
 - The Spellwise's question for its Reaction names both of its uses.
 
 The tests are in `test/log/screens-review.rules.js`, outside the engine, and `tests/effects.test.ts`.
+## Corrections after the review of the screens (29 December 2026)
+
+- **Iron before what the target takes off**: `src/services/encounter.ts` halves a hit for the Inked Debt before Into the Wind and Parry, with weapons and with spell attacks.
+- **`forced`** in `getsAway` and `walksTo`: a creature that Service moves makes no saving throw against a Threshold.
+- **Heroic Inspiration and a Bardic Inspiration die** (`src/rules/casting.ts`) are used on one attack roll of a spell that makes several, and are then gone for the others.
+- **`bound_once`**, a new kind of mark (`src/models/encounter.ts`, `src/services/lifetimes.ts`): the Inquisitor uses Arcane Restraint only once on a creature for each casting of a spell. `begins` in `src/services/subclasses-inquisitor.ts` gets the targets, because a new casting starts afresh.
+- **`SPARE_SKILLS`** (`src/rules/build-resolution.ts`): a skill choice with a list of its own offers any other skill once the character has too many of the listed ones. `option.first` in `src/messages/en.ts`.
+- **`unless_known`** works for a language too: Thieves' Cant and stillhand.
+- **Expertise in the only skill that a feature names** isn't asked for any more. It is `fixed`.
+- **`src/content/catalog.ts`** reports a skill or a language in a choice that doesn't exist.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/screens-corrections.rules.js`, `test/rules/screens-choices.rules.js` and `test/rules/inquisitor.rules.js`, outside the engine.

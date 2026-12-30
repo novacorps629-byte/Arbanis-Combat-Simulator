@@ -650,7 +650,7 @@ export function castSpell(
       const heroic =
         critical_miss || (roll.d20 !== 20 && total < target.armor_class)
           ? rerollInspired(
-              caster,
+              roller,
               roll,
               { kind: "attack", total, target: target.armor_class, at: target },
               what,
@@ -659,6 +659,7 @@ export function castSpell(
             )
           : null;
       if (heroic) {
+        roller = { ...roller, heroic_inspiration: false };
         ({ roll, total } = heroic);
         critical_miss = roll.d20 === 1;
       }
@@ -666,7 +667,8 @@ export function castSpell(
       const inspiration =
         roll.d20 === 20 || critical_miss
           ? null
-          : inspire(caster, total, target.armor_class, what, decide, rng);
+          : inspire(roller, total, target.armor_class, what, decide, rng);
+      if (inspiration !== null) roller = { ...roller, inspiration_die: null };
       total += inspiration ?? 0;
       // Peerless Skill (College of Lore level 14, SRD p. 35; P26): on a missed spell attack roll.
       const peerless =

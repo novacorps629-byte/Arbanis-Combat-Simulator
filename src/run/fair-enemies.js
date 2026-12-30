@@ -53,9 +53,9 @@ const TRIES = 12;
  * Fits one place. `play(enemies, map, from, to)` gives how many of those fights standard parties won, or null when
  * the enemies can't be placed.
  */
-export function fit(content, level, kind, place, play) {
+export function fit(content, level, kind, place, play, first = 0) {
   const tried = [];
-  for (let attempt = 0; attempt < TRIES; attempt++) {
+  for (let attempt = first; attempt < first + TRIES; attempt++) {
     const who = candidate(content, level, kind, place, attempt);
     let [low, high] = NUMBERS[kind];
     while (low <= high) {

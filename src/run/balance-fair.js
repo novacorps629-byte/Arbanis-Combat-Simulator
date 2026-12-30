@@ -10,6 +10,7 @@
 //   node src/run/balance-fair.js --fights 5 --from 6      five fights with each group, from the sixth on
 //   node src/run/balance-fair.js --part 3/18              one of 18 equal shares, for several computers
 //   node src/run/balance-fair.js --level 5 --only s1,s2   one level, or only these parties
+//   node src/run/balance-fair.js --set enemies --only 17-mixed-7 --draw 12   twelve more draws for one that found no fit
 //   node src/run/balance-fair.js --skip 104               without the first 104 groups, which have been played
 //   node src/run/balance-fair.js --tactics fast           the quicker tactics of the earlier tests
 //
@@ -72,9 +73,9 @@ function smaller(enemies, size) {
 }
 
 /** Every job of a set. */
-export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full', size, skip = 0 }) {
+export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full', size, skip = 0, draw = 0 }) {
   const levels = LEVELS.filter((at) => !level || at === Number(level));
-  if (set === 'enemies') return levels.flatMap((at) => KINDS.flatMap((kind) => Array.from({ length: PER_KIND }, (_, place) => ({ set, level: at, kind, place }))))
+  if (set === 'enemies') return levels.flatMap((at) => KINDS.flatMap((kind) => Array.from({ length: PER_KIND }, (_, place) => ({ set, level: at, kind, place, draw: Number(draw) }))))
     .filter(({ level: at, kind, place }) => !only || only.split(',').includes(`${at}-${kind}-${place + 1}`));
   const parties = { singles, mixed, days: singles }[set]?.();
   if (!parties) throw new Error(`There is no set called "${set}". The sets are enemies, singles, mixed and days.`);
@@ -110,7 +111,7 @@ function playOneDay(content, { party, level, day, size, tactics }) {
   return tallies.filter(({ winner }) => winner === 'party').map((tally) => Number(shareLeft(tally).toFixed(3)));
 }
 
-function fitOne(content, { level, kind, place }) {
+function fitOne(content, { level, kind, place, draw }) {
   return fit(content, level, kind, place, (enemies, map, from, to) => {
     // Half of the fights each.
     const half = (to - from + 1) / 2;
@@ -122,11 +123,11 @@ function fitOne(content, { level, kind, place }) {
       if (/too small for this many creatures/.test(error.message)) return null;
       throw error;
     }
-  });
+  }, draw);
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { set: { type: 'string' }, level: { type: 'string' }, only: { type: 'string' }, fights: { type: 'string' }, from: { type: 'string' }, part: { type: 'string' }, tactics: { type: 'string' }, size: { type: 'string' }, skip: { type: 'string' } } });
+  const { values } = parseArgs({ options: { set: { type: 'string' }, level: { type: 'string' }, only: { type: 'string' }, fights: { type: 'string' }, from: { type: 'string' }, part: { type: 'string' }, tactics: { type: 'string' }, size: { type: 'string' }, skip: { type: 'string' }, draw: { type: 'string' } } });
   const jobs = shareOf(jobsOf(values), values.part);
   await Promise.all(Array.from({ length: availableParallelism() }, () => new Promise((resolve, reject) => {
     const worker = new Worker(fileURLToPath(import.meta.url));

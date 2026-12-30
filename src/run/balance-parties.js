@@ -58,21 +58,13 @@ const COUNTED = ['crowd', 'group', 'boss'];
 
 /** Each of Allen's own subclasses to try alone, in the classic party of the first pair that has its class. The
  * Lampbearer names its pair, because the third pair has a ranger too. The witch, the Ledger-Keeper and the
- * Spellwise are left out (Allen, 30 December 2026). `spells` changes a spell at some levels, for the test
- * only: the classic twin has that fire spell, and without it the choice of spells would hide the subclass. */
+ * Spellwise are left out (Allen, 30 December 2026). */
 export const SINGLES = [
   { words: 'fighter/wyrmguard' }, { words: 'rogue/stillhand' }, { words: 'cleric/wild-night-domain' }, { words: 'wizard/inquisitor' },
   { words: 'barbarian/path-of-the-inked-debt' }, { words: 'monk/warrior-of-the-blood-hawk' }, { words: 'monk/warrior-of-the-weird-sisterhood' }, { words: 'druid/circle-of-the-first-song' },
-  { words: 'bard/college-of-the-cant', spells: { 11: 'cone-of-cold>fireball', 17: 'cone-of-cold>fireball' } },
-  { words: 'paladin/oath-of-the-fallen-spire', spells: { 3: 'command>searing-smite', 5: 'command>searing-smite' } },
-  { words: 'ranger/mirage-walker' }, { words: 'ranger/lampbearer', pair: 'hunters' },
+  { words: 'bard/college-of-the-cant' }, { words: 'paladin/oath-of-the-fallen-spire' }, { words: 'ranger/mirage-walker' }, { words: 'ranger/lampbearer', pair: 'hunters' },
 ];
 const classOf = (words) => words.split('/')[0];
-/** A party as it plays at a level, with the spells that `SINGLES` changes. */
-export const atLevel = (party, level) => party.map((words) => {
-  const change = SINGLES.find((single) => single.words === words)?.spells?.[level];
-  return change ? `${words}:${change}` : words;
-});
 
 /** The parties of a pair by name: the classic one first, then Allen's, and with `swaps` the classic one with a single change. */
 export function partiesOf({ classic, arbanis }, { swaps = false, singles = false } = {}) {
@@ -109,7 +101,7 @@ export function runsOf({ swaps, singles, srd, pair, level, fights = 100 } = {}) 
   for (const [id, both] of Object.entries(PAIRS)) for (const [who, party] of Object.entries(partiesOf(both, { swaps, singles }))) {
     for (const [at, kinds] of Object.entries((singles ? SINGLE_FIGHTS : PARTY_FIGHTS)[id])) for (const [fight, enemies] of Object.entries(kinds)) {
       if ((pair && pair !== id) || (level && String(level) !== at) || (srd && who !== 'classic')) continue;
-      runs.push({ name: `party-${id}-${who}-${at}-${fight}`, pair: id, who, party: singles ? atLevel(party, at) : party, level: Number(at), fight, enemies, fights });
+      runs.push({ name: `party-${id}-${who}-${at}-${fight}`, pair: id, who, party, level: Number(at), fight, enemies, fights });
     }
   }
   return runs;

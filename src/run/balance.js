@@ -97,9 +97,10 @@ function withSpells(plan, party) {
       const character = Object.values(setup.characters).find(({ class: id, subclass }) => `${id}/${subclass}` === hero);
       const lists = Object.values(character.build.choices);
       if (lists.some((list) => list.includes(to))) throw new Error(`${hero} already has ${to}.`);
-      const list = lists.find((ids) => ids.includes(from));
-      if (!list) throw new Error(`${hero} doesn't have ${from}.`);
-      list[list.indexOf(from)] = to;
+      // A wizard has it twice: in the spellbook and among the prepared spells.
+      const having = lists.filter((ids) => ids.includes(from));
+      if (!having.length) throw new Error(`${hero} doesn't have ${from}.`);
+      for (const list of having) list[list.indexOf(from)] = to;
     }
   }
   return plan;

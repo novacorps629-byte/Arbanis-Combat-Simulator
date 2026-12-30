@@ -1456,3 +1456,13 @@ The tests are in `test/rules/witchfire.rules.js` and `test/ai/witchfire.rules.js
 ## Choosing the verses of the College of the Cant on the fight screen (30 December 2026)
 
 - **`src/index.ts`** also exports `ARCANE` and `verseTime`, so that the screen offers only spells that can be lifted and planted. No rule has changed.
+
+## Three mistakes found by the party comparisons (30 December 2026)
+
+All in `src/services/encounter.ts`. Each stopped a fight with an error.
+
+- **Relentless Rage** has no limit in the SRD. Its count goes to 10, only for the DC, and a full one no longer refuses the eleventh use.
+- **Whoever falls to a Reaction while a spell is cast at them**, such as an Interrupting Strike at their Counterspell, is no target any more. The spell goes on for the others, and its slot is spent.
+- **A trial** (`checkAction`) keeps to its target in spite of Sanctuary. A failed save in the trial ended it before Total Cover was looked at.
+
+The tests are in `test/rules/party-tests-corrections.rules.js`, outside the engine.

@@ -71,7 +71,10 @@ test('a comparison needs both parties and refuses two versions', async () => {
   assert.throws(() => comparisons([...results, ...same.map((run) => ({ ...run, simulator: '0.0.1' }))]), /different versions/);
 });
 
-test('with --singles each subclass is alone in one classic party, and a changed spell is really there', () => {
+/** Everything that a character of this class chose. */
+const chosenBy = (plan, id) => Object.values(Object.values(plan.parts[0].setup.characters).find((character) => character.class === id).build.choices).flat();
+
+test('with --singles each subclass is alone in one classic party, with the fire spell or Shatter of its classic twin', () => {
   const runs = runsOf({ singles: true });
   const tried = new Map(runs.filter(({ who }) => who !== 'classic').map(({ who, pair, party }) => [who, { pair, party }]));
   assert.equal(tried.size, SINGLES.length);
@@ -79,11 +82,20 @@ test('with --singles each subclass is alone in one classic party, and a changed 
   assert.equal(tried.get('with-lampbearer').pair, 'hunters');
   assert.equal(tried.get('with-mirage-walker').pair, 'sworn');
   assert.ok(!JSON.stringify(runs.map(({ enemies }) => enemies)).includes('troll'));
-  for (const [who, id, spell, levels] of [['with-oath-of-the-fallen-spire', 'paladin', 'searing-smite', [3, 5]], ['with-college-of-the-cant', 'bard', 'fireball', [11, 17]]]) {
+  for (const [who, id, spell] of [['with-oath-of-the-fallen-spire', 'paladin', 'searing-smite'], ['with-college-of-the-cant', 'bard', 'fireball'], ['with-inquisitor', 'wizard', 'shatter']]) {
     for (const run of runs.filter((one) => one.who === who && one.fight === 'boss')) {
-      const chosen = (plan) => JSON.stringify(Object.values(plan.parts[0].setup.characters).find((character) => character.class === id).build.choices).includes(`"${spell}"`);
-      const plain = { ...run, party: run.party.map((words) => words.split(':')[0]) };
-      assert.equal(chosen(planOf(run, content)) && !chosen(planOf(plain, content)), levels.includes(run.level), `${who} ${run.level}`);
+      assert.equal(chosenBy(planOf(run, content), id).includes(spell), id !== 'bard' || run.level > 10, `${who} ${run.level}`);
     }
   }
+});
+
+test('a changed spell is really there, and only a spell that the character has can make room for it', () => {
+  const [run] = runsOf({ pair: 'martial', level: 3 });
+  const plan = (change) => planOf({ ...run, party: run.party.map((words) => (words.startsWith('wizard') ? `${words}:${change}` : words)) }, content);
+  const before = chosenBy(planOf(run, content), 'wizard');
+  const after = chosenBy(plan('sleep>grease'), 'wizard');
+  assert.ok(before.includes('sleep') && !before.includes('grease'));
+  assert.ok(!after.includes('sleep') && after.includes('grease'));
+  assert.throws(() => plan('fireball>grease'), /doesn't have fireball/);
+  assert.throws(() => plan('sleep>magic-missile'), /already has magic-missile/);
 });

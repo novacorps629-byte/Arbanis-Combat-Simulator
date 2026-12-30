@@ -51,6 +51,7 @@ This downloads Node.js for Windows, checks that it is the right file, and writes
 - Anyone on either side can be a character with a sheet, a ready-made character by class, level and subclass (a witch of any tradition too), or any creature. Drag them on the map, or use the arrow keys. A place that is taken, a wall or off the map is refused.
 - A strategy is a tactics profile. Choose one for a side, for all creatures of a kind or for one of them. "Adjust" changes its dials, priorities, targets, healing, distance and flight, and saves it in `profiles` under a name of its own.
 - What doesn't work yet is named before the fight is run.
+- A Bard of the College of the Cant has choices of their own under their name: the Planted Verses and who carries them, two Lifted Spells from level 6, and an Earworm from level 14. The computer picks the verses until you do. Only spells that do something in a fight are offered, and the engine refuses what the rules don't allow. When somebody leaves or a level changes, what no longer fits is taken out, and the page says so.
 - Fights are saved in `setups` with `"source": "the fight screen"`. One that was made there or with `sim fight` can be changed, and another name saves a copy. The playtest fights and the ready strategies are never written over.
 - It also works on fights from the command line, and `sim run`, `sim change` and the rest work on what it saves. Gear and spells are still chosen with `sim change`.
 

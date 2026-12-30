@@ -1,6 +1,6 @@
 {
   "name": "arbanis-combat-simulator",
-  "version": "0.111.1",
+  "version": "0.120.2",
   "description": "Runs D&D fights on a grid under the 2024 rules (SRD 5.2.1)",
   "private": true,
   "license": "UNLICENSED",

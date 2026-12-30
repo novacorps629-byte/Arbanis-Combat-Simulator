@@ -206,6 +206,7 @@ export function carriedItems(
       attuned: i.attuned,
       ...(i.away ? { away: true } : {}),
       variant: i.variant,
+      ...(i.knots ? { knots: i.knots } : {}),
       charges_left: magic?.charges == null ? null : magic.charges - i.charges_spent,
     };
   });
@@ -1153,6 +1154,10 @@ export function applyAction(
         (action.die ? available.find((d) => d.die === action.die) : available[0]) ??
         fail(message("refusal.no_hit_point_dice", { die: action.die ?? 8 }));
       const spent = s.hit_dice_spent[String(pool.die)] ?? 0;
+      if (action.rolled) {
+        s.hit_dice_spent[String(pool.die)] = spent + 1;
+        break;
+      }
       const d = rng.int(1, pool.die);
       const twice = sheet.rules.includes("wound_closure") ? 2 : 1;
       const gained = twice * Math.max(1, d + sheet.modifiers.con);
@@ -1478,6 +1483,11 @@ export function applyAction(
       else delete s.inked;
       break;
     }
+    case "set_debt": {
+      if (action.debt) s.debt = action.debt;
+      else delete s.debt;
+      break;
+    }
     case "make_whole": {
       if (action.what === "max_hp") delete s.max_hp_lost;
       else s.ability_lost = withoutWorst(s.ability_lost);
@@ -1741,6 +1751,14 @@ export function applyAction(
       const item = needItem(action.id);
       if (action.gnawed) item.gnawed = true;
       else delete item.gnawed;
+      break;
+    }
+    case "set_knots": {
+      const item = needItem(action.id);
+      if (!lookup(catalog.magic_items, item.item)?.knots)
+        fail(message("refusal.no_knots", { item: item.item }));
+      if (action.knots) item.knots = action.knots;
+      else delete item.knots;
       break;
     }
     case "spend_power": {

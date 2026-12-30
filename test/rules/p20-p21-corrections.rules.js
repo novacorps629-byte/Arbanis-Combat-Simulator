@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as engine from '../../engine/dist/index.js';
 import { applyOption, legalOptions, viewOf, whyNot } from '../../src/rules/fight.js';
-import { attack, calmly, changed, content, fight, onTurnOf, withDice } from './arena.js';
+import { attack, calmly, changed, content, fight, onTurnOf, optionCalled, withDice } from './arena.js';
 import './casters.js';
 import { hero } from './heroes.js';
 
@@ -16,7 +16,7 @@ const at = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 const member = at;
 const has = (state, id, condition) => viewOf(state, id).conditions.includes(condition);
 const listed = (state) => legalOptions(state, { moves: false });
-const find = (state, id) => legalOptions(state).find((o) => o.id === id);
+const find = (state, id) => optionCalled(state, id);
 const asks = (state) => (state.encounter.pending ? state.encounter.pending.kind : state.asking.at(-1)?.moment?.kind ?? null);
 const declining = (done) => {
   while (done.state.encounter.pending) {
@@ -27,7 +27,7 @@ const declining = (done) => {
 };
 const take = (state, id, change = {}) => {
   const option = find(state, id);
-  assert.ok(option, `${id} isn't an option: ${legalOptions(state).map((o) => o.id).join(', ')}`);
+  if (!option) assert.fail(`${id} isn't an option: ${legalOptions(state).map((o) => o.id).join(', ')}`);
   return declining(calmly(state, { ...option, action: { ...option.action, ...change } }));
 };
 const FRESH = { used: { action: false, bonus_action: false, reaction: false }, moved: 0, attacks_left: 0, extra_used: undefined, first_action: undefined, features_used: [], cast_this_turn: { slot: false, quickened: false, leveled: false } };

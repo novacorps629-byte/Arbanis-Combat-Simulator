@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createCatalog } from '../../engine/dist/index.js';
 import { srdPack } from '../../engine/dist/srd.js';
 import { createRng, rollDie } from '../../src/core/rng.js';
-import { applyOption, createFight, isOver, legalOptions, restoreFight } from '../../src/rules/fight.js';
+import { applyOption, createFight, isOver, legalOptions, restoreFight, whyNot } from '../../src/rules/fight.js';
 import { loadContent } from '../../src/run/content.js';
 import { character } from '../engine-trial/fight.js';
 
@@ -67,20 +67,41 @@ export const withDiceIn = (from, state, ...dice) =>
     copy.rng.fight = loaded(dice);
   }, from);
 
+/**
+ * What is asked now, or [] when nobody has to answer. legalOptions lists these before it tries
+ * anything, so this is the same list without trying every option of a turn that nobody looks at.
+ */
+export function answersTo(state) {
+  const options = legalOptions(state, { tried: false, moves: false });
+  return ['choice', 'reaction'].includes(options[0]?.kind) ? options : [];
+}
+/**
+ * The option with this id, as legalOptions gives it, or undefined. It tries only that one on the
+ * engine. When that one is refused, the whole list decides, because a later option can have its id.
+ * So it does for an id with a number at the end, which counts only the options that are allowed.
+ */
+export function optionCalled(state, id) {
+  const quick = /:\d+$/.test(id) ? undefined : legalOptions(state, { tried: false, moves: id.startsWith('move') }).find((o) => o.id === id);
+  // Nothing more is tried for an answer or a way to move. Standing up is a "move" that is.
+  const listed = quick && (['choice', 'reaction'].includes(quick.kind) || (quick.kind === 'move' && quick.action.type !== 'stand'));
+  if (quick && (listed || !whyNot(state, quick).length)) return quick;
+  return legalOptions(state).find((o) => o.id === id);
+}
+
 /** The option for an attack with this name at this creature. */
 export function attack(state, name, target) {
-  const found = legalOptions(state).find((o) => o.kind === 'attack' && o.action.attack === name && o.target === target);
+  const found = legalOptions(state, { tried: false, moves: false }).find((o) => o.kind === 'attack' && o.action.attack === name && o.target === target && !whyNot(state, o).length);
   if (!found) throw new Error(`${name} at ${target} isn't an option.`);
   return found;
 }
 export const strike = (state, name, target) => applyOption(state, attack(state, name, target));
-export const endTurn = (state) => applyOption(state, legalOptions(state).find(({ id }) => id === 'end-turn'));
+export const endTurn = (state) => applyOption(state, optionCalled(state, 'end-turn'));
 
 /** Takes an option, and then nobody reacts. */
 export function calmly(state, option) {
   const done = applyOption(state, option);
-  while (done.state.asking.length && legalOptions(done.state)[0]?.kind === 'reaction') {
-    const { state: next, events } = applyOption(done.state, legalOptions(done.state).at(-1));
+  for (let answers; done.state.asking.length && (answers = answersTo(done.state))[0]?.kind === 'reaction';) {
+    const { state: next, events } = applyOption(done.state, answers.at(-1));
     done.state = next;
     done.events.push(...events);
   }

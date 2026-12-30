@@ -5,14 +5,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSquare, squareName } from '../../src/core/grid.js';
 import { applyOption, legalOptions, viewOf, whyNot } from '../../src/rules/fight.js';
-import { attack, calmly, content, endTurn, fight, onTurnOf, strike, withDice, withDiceIn } from './arena.js';
+import { attack, calmly, content, endTurn, fight, onTurnOf, optionCalled, strike, withDice, withDiceIn } from './arena.js';
 import { character } from '../engine-trial/fight.js';
 
 const get = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 const at = (state, id) => squareName(get(state, id).position);
 const only = (events, type) => events.filter((event) => event.type === type);
 const pick = (state, id) => {
-  const found = legalOptions(state).find((o) => o.id === id);
+  const found = optionCalled(state, id);
   if (!found) throw new Error(`"${id}" isn't an option. The options are: ${legalOptions(state).map((o) => o.id).join(', ')}`);
   return found;
 };

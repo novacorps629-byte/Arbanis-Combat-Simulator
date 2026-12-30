@@ -1,0 +1,184 @@
+{
+  "id": "ledger-keeper-patron",
+  "name": "Ledger-Keeper Patron",
+  "source": "arbanis",
+  "class": "warlock",
+  "description": "A Warlock who borrows from a patron that keeps a book of every debt. From the rules in Allen's outline, saved there as an untested draft on 29 December 2026.",
+  "features": {
+    "3": {
+      "spells": [
+        "augury",
+        "command",
+        "compound-interest",
+        "locate-object",
+        "sanctuary"
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "bestow-curse",
+              "speak-with-dead"
+            ]
+          }
+        },
+        {
+          "level": 7,
+          "grants": {
+            "spells": [
+              "death-ward",
+              "locate-creature"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "geas",
+              "legend-lore"
+            ]
+          }
+        }
+      ],
+      "rules": [
+        "on_credit"
+      ],
+      "resources": [
+        {
+          "id": "a-spell",
+          "name": "A Spell",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "settle-up",
+          "name": "Settle Up",
+          "economy": "bonus_action",
+          "target": "self",
+          "subclass": "settle_up"
+        },
+        {
+          "id": "settle-up-with-slot",
+          "name": "Settle Up with a Pact Slot",
+          "economy": "bonus_action",
+          "target": "self",
+          "subclass": "settle_up_with_slot"
+        }
+      ],
+      "traits": [
+        {
+          "name": "On Credit",
+          "text": "You can borrow from the Ledger-Keeper, one loan at a time and without an action. A Blow (opens at 1): an attack roll that misses hits instead, unless the d20 shows a 1; the hit isn't a Critical Hit. A Word (opens at 1): add 1d10 to an ability check that fails. A Spell (opens at 3): cast a prepared Warlock spell at the level of your Pact Magic slots without expending a slot, once per Long Rest. You owe the loan whatever comes of it."
+        },
+        {
+          "name": "Interest and price",
+          "text": "In combat a loan's die goes up by 1 at the start of each of your turns, to a maximum of 6. The price is the die times your Proficiency Bonus in Hit Points, and a Pact Magic slot lowers the die by 3. You pay all of it at once and keep at least 1 Hit Point. It isn't damage, Temporary Hit Points can't pay it, and it doesn't break Concentration. In combat you pay with a Bonus Action, not on the turn you borrowed."
+        },
+        {
+          "name": "Called in",
+          "text": "A loan that is still open when combat ends, or that you take outside combat, is called in: its die is 6 and stays 6. The Keeper collects it at the start of your first turn in each combat if you can afford it. Outside combat you can pay it in 1 minute, or ask to work it off with a small errand that the GM chooses."
+        },
+        {
+          "name": "The Fine Print",
+          "text": "With 1 minute of touching a document that records a debt, a promise or a bargain, you learn whether it was kept, broken or remains open, and whether each signer meant to honor it. This does nothing in a fight."
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "stand_surety"
+      ],
+      "resources": [
+        {
+          "id": "a-reprieve",
+          "name": "A Reprieve",
+          "max": {
+            "value": 1
+          },
+          "recharge": "short"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Stand Surety",
+          "text": "You gain the loan A Reprieve (opens at 4). When you or a willing creature you can see within 60 feet of you fails a saving throw, you can take a Reaction to turn the failure into a success. Once you take this loan, you can't take it again until you finish a Short or Long Rest. When you pay for it, the creature you saved can pay any part of the price if it is within 60 feet of you. Neither of you can go below 1 Hit Point."
+        }
+      ]
+    },
+    "10": {
+      "resources": [
+        {
+          "id": "sell-the-debt",
+          "name": "Sell the Debt",
+          "max": {
+            "value": 1
+          },
+          "recharge": "short"
+        }
+      ],
+      "actions": [
+        {
+          "id": "sell-the-debt",
+          "name": "Sell the Debt",
+          "economy": "bonus_action",
+          "uses": "sell-the-debt",
+          "target": "other",
+          "range": 60,
+          "needs_sight": true,
+          "subclass": "sell_the_debt"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Sell the Debt",
+          "text": "In combat, as a Bonus Action, try to sell your open loan to a hostile creature you can see within 60 feet, not on the turn you borrowed. It makes a Charisma save against your spell save DC. On a failure it takes Force damage equal to the full price and the loan closes. On a success the loan remains yours and its die becomes 6. Once per Short or Long Rest."
+        }
+      ]
+    },
+    "14": {
+      "resources": [
+        {
+          "id": "open-account",
+          "name": "Open Account",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "open-account",
+          "name": "Open Account",
+          "economy": "bonus_action",
+          "uses": "open-account",
+          "target": "self",
+          "subclass": "open_account"
+        },
+        {
+          "id": "close-account",
+          "name": "Close the Account",
+          "economy": "free",
+          "target": "self",
+          "subclass": "close_account"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Open Account",
+          "text": "As a Bonus Action in combat, with no open loan or outstanding balance, open an account for up to 1 minute. You can take several loans, one on any turn. Each adds its opening number to one running total, and a total above 0 goes up by 1 at the start of each of your turns. You can't borrow past your Hit Point maximum divided by your Proficiency Bonus. You can't settle, sell or share meanwhile. Once per Long Rest."
+        },
+        {
+          "name": "Closing the account",
+          "text": "It closes when the minute or the combat ends, when you are Incapacitated or dead, or when you choose to on your turn. Any number of Pact Magic slots each take 3 off the total. You then lose Hit Points equal to the total times your Proficiency Bonus, which can take you to 0. What you can't pay is an outstanding balance: it gathers no interest, and you can't borrow until it is paid. The Keeper tries to collect it once in each combat, and you can pay toward it in parts."
+        }
+      ]
+    }
+  }
+}

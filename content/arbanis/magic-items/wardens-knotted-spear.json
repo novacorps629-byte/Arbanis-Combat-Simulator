@@ -1,0 +1,35 @@
+{
+  "id": "wardens-knotted-spear",
+  "name": "The Warden's Knotted Spear",
+  "source": "arbanis",
+  "category": "weapon",
+  "rarity": "Rare",
+  "attunement": true,
+  "description": "You have a +1 bonus to attack rolls and damage rolls made with this weapon, and it deals an extra 1d6 Fire damage on a hit.\n\n_Returning._ You can throw the spear up to 60 feet without Disadvantage for long range, but no farther. Immediately after the attack hits or misses, the spear flies back to your hand.\n\n_Tie a Knot._ When you hit a creature with this spear and reduce it to 0 Hit Points, you tie a knot in the cord if the creature is Large or bigger and has a Challenge Rating of 1 or higher. Each knot you have tied adds 1 to the Fire damage the spear deals on a hit, to a maximum of 3. Creatures summoned or created by you or your allies don't qualify, and the same creature can't grant more than one knot.\n\n_A New Hand._ When a different creature attunes to the spear, the old knots stop adding damage, and the new owner starts from none.",
+  "base": {
+    "kind": "weapon",
+    "ids": [
+      "spear"
+    ]
+  },
+  "bonus": {
+    "attack": 1,
+    "damage": 1
+  },
+  "weapon": {
+    "range": "60/60",
+    "returns": true
+  },
+  "knots": {
+    "most": 3,
+    "cr": 1
+  },
+  "on_hit": [
+    {
+      "name": "Smoldering Head",
+      "dice": "1d6",
+      "type": "fire",
+      "knotted": true
+    }
+  ]
+}

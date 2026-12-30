@@ -1,0 +1,167 @@
+{
+  "id": "oath-of-the-fallen-spire",
+  "name": "Oath of the Fallen Spire",
+  "source": "arbanis",
+  "class": "paladin",
+  "description": "A Paladin who holds a line that enemies can't simply walk across. Allen's own subclass, from Allen's outline as saved on 29 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "rules": [
+        "guards_blow"
+      ],
+      "spells": [
+        "alarm",
+        "sanctuary"
+      ],
+      "actions": [
+        {
+          "id": "hold-the-threshold",
+          "name": "Hold the Threshold",
+          "economy": "bonus_action",
+          "subclass": "hold_the_threshold",
+          "uses": "channel-divinity"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Oath of the Fallen Spire Spells",
+          "text": "Always prepared: Alarm and Sanctuary at level 3, Calm Emotions and Silence at 5, Spirit Guardians and Wind Wall at 9, Private Sanctum and Resilient Sphere at 13, Hallow and Wall of Force at 17."
+        },
+        {
+          "name": "Hold the Threshold",
+          "text": "As a Bonus Action, spend one use of Channel Divinity to draw a straight line of light up to 20 feet long on the ground, part of it within 5 feet of you. For 1 minute, an enemy that would cross it with its own movement, up to 10 feet above it, makes a Wisdom save against your spell save DC. On a failure it stops there and can't cross until the start of its next turn. On a success the line no longer hinders it. Being pushed, pulled or carried over makes no save, and neither does teleporting. It stops no sight, attacks or spells. It ends early if you draw another, are Incapacitated, die, or end your turn more than 30 feet from it."
+        },
+        {
+          "name": "The Guard's Blow",
+          "text": "Right after an enemy within your reach makes that save, whatever comes of it, you can use your Reaction for one melee attack with a weapon or an Unarmed Strike against it. It isn't an Opportunity Attack."
+        },
+        {
+          "name": "Deaf to Whispers",
+          "text": "Unless you allow it, nobody can read your thoughts, speak to you telepathically or enter your dreams, and you know that something tried. The rest of such an effect works as usual."
+        }
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "calm-emotions",
+              "silence"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "spirit-guardians",
+              "wind-wall"
+            ]
+          }
+        },
+        {
+          "level": 13,
+          "grants": {
+            "spells": [
+              "private-sanctum",
+              "resilient-sphere"
+            ]
+          }
+        },
+        {
+          "level": 17,
+          "grants": {
+            "spells": [
+              "hallow",
+              "wall-of-force"
+            ]
+          }
+        }
+      ]
+    },
+    "7": {
+      "rules": [
+        "stand_between"
+      ],
+      "traits": [
+        {
+          "name": "Aura of Vigilance",
+          "text": "Allies in your Aura of Protection have Deaf to Whispers as well."
+        },
+        {
+          "name": "Stand Between",
+          "text": "When a willing ally in your aura fails an Intelligence, Wisdom or Charisma save against an effect aimed at single creatures, you can use your Reaction to become its target instead. You make the same save, and suffer what comes of it. Not against areas or repeated saves, nor when you are immune to the effect, already under it or one of its targets, and only once for each effect."
+        }
+      ]
+    },
+    "15": {
+      "actions": [
+        {
+          "id": "close-the-ring",
+          "name": "Close the Ring",
+          "economy": "bonus_action",
+          "subclass": "close_the_ring",
+          "uses": "channel-divinity"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Close the Ring",
+          "text": "Hold the Threshold can draw a ring instead, with a 10-foot radius around a point you can see within 30 feet: on the grid, a square 20 feet wide. It hinders leaving as well as entering. Enemies on its edge are moved to the nearest free space inside or outside, as you choose. An enemy that tries to leave it by teleportation or to another plane makes the save too, and on a failure stays. It ends early if you end your turn more than 60 feet from its center."
+        }
+      ]
+    },
+    "20": {
+      "rules": [
+        "last_of_the_guard"
+      ],
+      "resources": [
+        {
+          "id": "last-of-the-guard",
+          "name": "Last of the Guard",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "last-of-the-guard",
+          "name": "Last of the Guard",
+          "economy": "bonus_action",
+          "activates": "last-of-the-guard",
+          "subclass": "last_of_the_guard"
+        },
+        {
+          "id": "every-door-is-yours",
+          "name": "Every Door Is Yours",
+          "economy": "bonus_action",
+          "subclass": "every_door_is_yours"
+        },
+        {
+          "id": "last-of-the-guard-restore",
+          "name": "Last of the Guard (restore with a spell slot)",
+          "economy": "free",
+          "uses": "last-of-the-guard",
+          "slot_restores": 5
+        }
+      ],
+      "toggles": [
+        {
+          "id": "last-of-the-guard",
+          "name": "Last of the Guard",
+          "uses": "last-of-the-guard",
+          "rounds": 100,
+          "grants": {}
+        }
+      ],
+      "traits": [
+        {
+          "name": "Last of the Guard",
+          "text": "As a Bonus Action, for 10 minutes: you can draw a line of Hold the Threshold as part of that Bonus Action, and another as a Bonus Action on later turns, without Channel Divinity. When an enemy you can see within 60 feet saves against your Threshold out of your reach, the Guard's Blow can first teleport you to a free space within 5 feet of it. And you have one additional Reaction, only for the Guard's Blow or Stand Between, which comes back at the start of each of your turns. Once per Long Rest, or again for a level 5 spell slot."
+        }
+      ]
+    }
+  }
+}

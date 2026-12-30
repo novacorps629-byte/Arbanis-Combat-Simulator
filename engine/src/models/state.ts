@@ -31,9 +31,30 @@ export const ItemInstanceSchema = z.object({
   away: z.boolean().optional(),
   /** Its magic doesn't work for now (Gnaw, P38; our addition). */
   gnawed: z.boolean().optional(),
+  /** Knots its owner has tied in its cord (the Warden's Knotted Spear; our addition). */
+  knots: z.int().min(1).optional(),
   notes: z.string().default(""),
 });
 export type ItemInstance = z.infer<typeof ItemInstanceSchema>;
+
+/**
+ * What a Warlock of the Ledger-Keeper owes (our addition): one loan with its interest die, `called`
+ * in or not, or the outstanding `balance` of an account in Hit Points. `waits`: its borrower died with
+ * the loan open. `saved`: whom A Reprieve was for, when that was somebody else.
+ */
+export const DebtSchema = z.object({
+  loan: z
+    .object({
+      kind: z.enum(["blow", "word", "spell", "reprieve"]),
+      die: z.int().min(1).max(6),
+      called: z.boolean().optional(),
+      waits: z.boolean().optional(),
+      saved: z.string().optional(),
+    })
+    .optional(),
+  balance: z.int().min(1).optional(),
+});
+export type Debt = z.infer<typeof DebtSchema>;
 
 /** The spells that give someone another form (our addition). */
 export const SPELL_SHAPES = z.enum(["polymorph", "shapechange", "true-polymorph", "animal-shapes"]);
@@ -69,6 +90,8 @@ export const CharacterStateSchema = z.object({
   ability_lost: z.partialRecord(z.enum(ABILITIES), z.int().min(0)).optional(),
   /** A wound that rests don't heal until a Medicine check of this DC treats it (P38, our addition). */
   open_wound: z.object({ name: z.string(), dc: z.int().min(1) }).optional(),
+  /** What it owes the Ledger-Keeper (the Ledger-Keeper Patron; our addition). */
+  debt: DebtSchema.optional(),
   /** Condition ids (Exhaustion is `exhaustion`, above). */
   conditions: z.array(z.string()).default([]),
   /** The spell or effect you're concentrating on. */
@@ -258,6 +281,8 @@ export const PlayActionSchema = z
     }),
     /** The marks it has now (Path of the Inked Debt). */
     z.object({ type: z.literal("set_inked"), amount: n.min(0) }),
+    /** `null`: nothing is owed (the Ledger-Keeper Patron). */
+    z.object({ type: z.literal("set_debt"), debt: DebtSchema.nullable() }),
     z.object({ type: z.literal("make_whole"), what: z.enum(["max_hp", "ability_score"]) }),
     z.object({ type: z.literal("weaken"), ability: z.enum(ABILITIES), amount: n.min(0) }),
     z.object({ type: z.literal("set_concentration"), spell: z.string().nullable() }),
@@ -296,7 +321,12 @@ export const PlayActionSchema = z
       item: id.nullable().optional(),
     }),
     /** Lifedrinker (SRD p. 73; P26): expend one Hit Point Die to roll it and regain Hit Points. */
-    z.object({ type: z.literal("spend_hit_die"), die: n.min(4).max(12).optional() }),
+    z.object({
+      type: z.literal("spend_hit_die"),
+      die: n.min(4).max(12).optional(),
+      /** It is rolled already, and heals by an action of its own (Lampbearer; our addition). */
+      rolled: z.boolean().optional(),
+    }),
     /** Switch a toggle on (spending its use) or off: `barbarian:rage`. */
     z.object({ type: z.literal("activate"), key: z.string() }),
     z.object({ type: z.literal("deactivate"), key: z.string() }),
@@ -334,6 +364,8 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("set_away"), id, away: z.boolean() }),
     /** The item's magic stops working for now, or works again (our addition, P38). */
     z.object({ type: z.literal("set_gnawed"), id, gnawed: z.boolean() }),
+    /** How many knots are in the item's cord (our addition). */
+    z.object({ type: z.literal("set_knots"), id, knots: n.min(0) }),
     /** Pays for a magic item's power: `charges` of it, a use, or the item itself (our addition). */
     z.object({
       type: z.literal("spend_power"),

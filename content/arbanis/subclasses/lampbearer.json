@@ -1,0 +1,143 @@
+{
+  "id": "lampbearer",
+  "name": "Lampbearer",
+  "source": "arbanis",
+  "class": "ranger",
+  "description": "A Ranger who carries a lamp that answers to them, sets it where their friends need it and doesn't let them fall in its light. From the rules in Allen's outline, 29 December 2026.",
+  "features": {
+    "3": {
+      "spells": [
+        "faerie-fire"
+      ],
+      "rules": [
+        "kept_lamp"
+      ],
+      "resources": [
+        {
+          "id": "kindling",
+          "name": "Kindling",
+          "max": {
+            "ability": "wis",
+            "min": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "kindle-lamp",
+          "name": "Kindle the Lamp",
+          "economy": "bonus_action",
+          "subclass": "kindle_lamp"
+        }
+      ],
+      "traits": [
+        {
+          "name": "The Kept Lamp",
+          "text": "You keep a lamp that sheds Bright Light in a 20-foot radius and Dim Light for 20 feet more. It hangs from a hook and takes no hand. On your turn you can shutter or open it, and once on each of your turns you can set it down in a space within 5 feet of you or pick it up from one. None of this takes an action, and you can't do it while Incapacitated."
+        },
+        {
+          "name": "The Kept Lamp: Kindling",
+          "text": "As a Bonus Action, or as part of the one that casts Hunter's Mark or moves its mark, you kindle the lamp for 1 minute, without Concentration. You can do so as many times per Long Rest as your Wisdom modifier (at least once), and then for a spell slot of level 1 or higher. While kindled it can't be shuttered or damaged, nobody else can move it, and it fills a 20-foot Emanation, called the light, from you while you carry it or from its space while it is set. Total Cover blocks the light and magical Darkness doesn't. It ends early if you kindle the lamp again, die, or end your turn more than 120 feet from it. If you are Incapacitated while you carry it, it drops into your space and is set there."
+        },
+        {
+          "name": "The Kept Lamp: It Shows Them Up",
+          "text": "Once on each of your turns, when you hit a creature in the light with an attack roll, you can deal 1d6 extra Radiant damage. The light then clings to it until the start of your next turn or the end of the kindling: it can't make Opportunity Attacks or benefit from the Invisible condition."
+        },
+        {
+          "name": "The Kept Lamp: Safe Ground",
+          "text": "When you or an ally starts a turn in the light of the set lamp with at least 1 Hit Point and fewer than its maximum, it can spend one Hit Point Die, roll it, add its Constitution modifier and regain that many Hit Points (at least 1). Each creature can do so once per kindling, and with up to two dice once you are a level 11 Ranger."
+        },
+        {
+          "name": "The Kept Lamp: Putting It Out",
+          "text": "An enemy within 5 feet of the set lamp can take the Utilize action to smother it. It makes a Wisdom save against your spell save DC, and the kindling ends if it succeeds."
+        },
+        {
+          "name": "Waylights",
+          "text": "As a Bonus Action, you can leave a candle-sized flame on a surface or an object that nobody carries. It sheds Dim Light in a 5-foot radius for 24 hours, and you choose who can see it. You can have as many as your Proficiency Bonus, and you know the direction and distance to each. The simulator doesn't play this."
+        }
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "warding-bond"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "beacon-of-hope"
+            ]
+          }
+        },
+        {
+          "level": 13,
+          "grants": {
+            "spells": [
+              "guardian-of-faith"
+            ]
+          }
+        },
+        {
+          "level": 17,
+          "grants": {
+            "spells": [
+              "mass-cure-wounds"
+            ]
+          }
+        }
+      ]
+    },
+    "7": {
+      "rules": [
+        "come_to_the_light"
+      ],
+      "traits": [
+        {
+          "name": "Come to the Light: A Good Throw",
+          "text": "You can set the lamp by throwing it to a space you can see within 30 feet of you, and pick it up from as far away, if the path is clear."
+        },
+        {
+          "name": "Come to the Light: The Call",
+          "text": "Once per kindling, when you set the lamp, each ally within 60 feet of it who can see it can take a Reaction to move up to its Speed without provoking Opportunity Attacks. It must end closer to the lamp than it began."
+        }
+      ]
+    },
+    "11": {
+      "rules": [
+        "light_one_from_another"
+      ],
+      "traits": [
+        {
+          "name": "Light One from Another",
+          "text": "When you kindle the lamp, another willing creature that you can see within 20 feet of you can carry a second flame until the kindling ends. It sheds Bright Light in a 10-foot radius and Dim Light for 10 feet more, and its 10-foot Emanation counts as the light too. Once on each of its turns the bearer can set it down within 5 feet or pick it up from there, and it can use It Shows Them Up on its own turns, but one attack benefits only once. Safe Ground works in either light while its source is set. Only setting your own lamp triggers The Call. Smothering the flame ends only the flame. It also goes out if its bearer dies or ends a turn more than 120 feet from it, or if you or its bearer ends a turn while it is more than 120 feet from your lamp."
+        }
+      ]
+    },
+    "15": {
+      "rules": [
+        "lamp_goes_dark"
+      ],
+      "resources": [
+        {
+          "id": "lamp-goes-dark",
+          "name": "The Lamp Goes Dark",
+          "max": {
+            "value": 1
+          },
+          "recharge": "short"
+        }
+      ],
+      "traits": [
+        {
+          "name": "The Lamp Goes Dark",
+          "text": "When you or an ally in the light would drop to 0 Hit Points or be killed outright, you can let the lamp go dark instead, even while Incapacitated. The creature has 1 Hit Point instead of 0, or keeps what it has if the effect would kill it without damage. It can then spend Hit Point Dice up to your Proficiency Bonus, each regaining the roll plus its Constitution modifier (at least 1). Each creature of your choice in the light makes a Constitution save against your spell save DC or is Blinded until the end of its next turn. The kindling then ends, and you can't kindle the lamp again until you finish a Short or Long Rest. This doesn't stop death from old age, from a third failed Death Saving Throw or from a Hit Point maximum of 0."
+        }
+      ]
+    }
+  }
+}

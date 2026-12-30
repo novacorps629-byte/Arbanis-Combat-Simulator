@@ -10,6 +10,7 @@
 //   node src/run/balance-fair.js --fights 5 --from 6      five fights with each group, from the sixth on
 //   node src/run/balance-fair.js --part 3/18              one of 18 equal shares, for several computers
 //   node src/run/balance-fair.js --level 5 --only s1,s2   one level, or only these parties
+//   node src/run/balance-fair.js --skip 104               without the first 104 groups, which have been played
 //   node src/run/balance-fair.js --tactics fast           the quicker tactics of the earlier tests
 //
 // It prints a line of JSON for every party and group: how many fights it won, and the Hit Points it had left in each.
@@ -71,7 +72,7 @@ function smaller(enemies, size) {
 }
 
 /** Every job of a set. */
-export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full', size }) {
+export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full', size, skip = 0 }) {
   const levels = LEVELS.filter((at) => !level || at === Number(level));
   if (set === 'enemies') return levels.flatMap((at) => KINDS.flatMap((kind) => Array.from({ length: PER_KIND }, (_, place) => ({ set, level: at, kind, place }))))
     .filter(({ level: at, kind, place }) => !only || only.split(',').includes(`${at}-${kind}-${place + 1}`));
@@ -84,7 +85,7 @@ export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full
     return levels.flatMap((at) => Array.from({ length: Number(fights) }, (_, i) => Number(from) + i).flatMap((day) => sizes.flatMap((one) =>
       wanted.filter(({ party }) => !size || standard.includes(party.join())).map(({ id, party }) => ({ set, id, party, level: at, day, size: one, tactics })))));
   }
-  return groups().filter((group) => levels.includes(group.level)).flatMap((group) => wanted.map(({ id, party }) => ({ set, id, party, group, from: Number(from), to: Number(from) + Number(fights) - 1, tactics })));
+  return groups().slice(Number(skip)).filter((group) => levels.includes(group.level)).flatMap((group) => wanted.map(({ id, party }) => ({ set, id, party, group, from: Number(from), to: Number(from) + Number(fights) - 1, tactics })));
 }
 
 /** One party's fights with one group. The dice differ from group to group, and are the same for every party. */
@@ -125,7 +126,7 @@ function fitOne(content, { level, kind, place }) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { set: { type: 'string' }, level: { type: 'string' }, only: { type: 'string' }, fights: { type: 'string' }, from: { type: 'string' }, part: { type: 'string' }, tactics: { type: 'string' }, size: { type: 'string' } } });
+  const { values } = parseArgs({ options: { set: { type: 'string' }, level: { type: 'string' }, only: { type: 'string' }, fights: { type: 'string' }, from: { type: 'string' }, part: { type: 'string' }, tactics: { type: 'string' }, size: { type: 'string' }, skip: { type: 'string' } } });
   const jobs = shareOf(jobsOf(values), values.part);
   await Promise.all(Array.from({ length: availableParallelism() }, () => new Promise((resolve, reject) => {
     const worker = new Worker(fileURLToPath(import.meta.url));

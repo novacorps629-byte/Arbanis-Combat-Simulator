@@ -82,9 +82,9 @@ export function runsFor(content) {
 }
 
 /** "paladin/oath-of-devotion" as a hero. What follows a colon is a change to their spells, see `withSpells`. */
-const heroOf = (words, level) => {
+const heroOf = (words, level, lists = {}) => {
   const [id, subclass] = words.split(':')[0].split('/');
-  return { hero: { class: id, level, ...(subclass && level >= 3 ? { subclass } : {}) } };
+  return { hero: { class: id, level, ...(subclass && level >= 3 ? { subclass } : {}), ...(lists[id] ? { prefers: lists[id] } : {}) } };
 };
 
 /** "paladin/oath-of-devotion:command>searing-smite" plays with the second spell in place of the first. Only for
@@ -111,14 +111,15 @@ function withSpells(plan, party) {
   return plan;
 }
 
-/** A run as a plan. `party` names all four, for a run that isn't about the fourth seat. */
-export function planOf({ name, seat = FOURTH, party = [...PARTY, seat], level, enemies }, content) {
+/** A run as a plan. `party` names all four, for a run that isn't about the fourth seat. `lists` holds the spells that
+ * each class picks from (fair-spells.js). */
+export function planOf({ name, seat = FOURTH, party = [...PARTY, seat], level, enemies, map = 'open-field-20x12', lists }, content) {
   const setup = {
-    id: name, name, type: 'setup', source: 'quick fight', request: name, map: 'open-field-20x12',
+    id: name, name, type: 'setup', source: 'quick fight', request: name, map,
     sides: [{ name: 'party', members: [] }, { name: 'enemies', members: [] }],
     limits: { maxRounds: 30 }, options: { attackDowned: false },
   };
-  joinMembers(setup, 'party', party.map((words) => heroOf(words, level)), content);
+  joinMembers(setup, 'party', party.map((words) => heroOf(words, level, lists)), content);
   for (const [use, count] of Object.entries(enemies)) {
     joinMembers(setup, 'enemies', Array.from({ length: count }, () => ({ use, profile: tacticsOf(content.catalog.monsters[use]) })), content);
   }
@@ -126,7 +127,7 @@ export function planOf({ name, seat = FOURTH, party = [...PARTY, seat], level, e
 }
 
 /** The share of its Hit Points that the party had left, without familiars and the like. */
-function shareLeft({ creatures }) {
+export function shareLeft({ creatures }) {
   const all = Object.values(creatures).filter(({ side, owner }) => side === 'party' && !owner);
   return all.reduce((sum, { hp }) => sum + hp, 0) / all.reduce((sum, { max }) => sum + max, 0);
 }

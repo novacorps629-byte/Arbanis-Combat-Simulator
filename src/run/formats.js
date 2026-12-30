@@ -244,7 +244,7 @@ export function checkMap(map) {
 /** A character made for this setup alone (heroes.js): what was asked for, and what came out. */
 const madeCharacter = group(
   { class: id, level: number({ min: 1, max: 20, whole: true }), build: simple(isObject, 'a character build') },
-  { species: id, background: id, subclass: id, wants: listOf(id), gear: table(itemName, number({ min: 0, max: 1000, whole: true })) },
+  { species: id, background: id, subclass: id, wants: listOf(id), prefers: listOf(id), gear: table(itemName, number({ min: 0, max: 1000, whole: true })) },
 );
 
 const planted = group({ to: id, spell: id }, { level: number({ min: 1, max: 3, whole: true }) });

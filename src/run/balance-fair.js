@@ -1,0 +1,155 @@
+// The fairer subclass tests (Allen, 30 December 2026). What differs from balance-parties.js: forty groups of enemies
+// for each level, drawn by chance; two parties around each character; the same spell list for everyone of a class;
+// each class also without a subclass; and the tactics that look ahead.
+//
+//   node src/run/balance-fair.js --set enemies            fit the enemies, once. The result goes in fair-groups.json
+//   node src/run/balance-fair.js --set singles            one character under test in a standard party
+//   node src/run/balance-fair.js --set mixed              two of Allen's and two standard characters, and their twins
+//   node src/run/balance-fair.js --set days               full days: random fights until one is lost, eight at most
+//   node src/run/balance-fair.js --set days --size 0.5,0.7   only the two standard parties, to choose the size of a day's fights
+//   node src/run/balance-fair.js --fights 5 --from 6      five fights with each group, from the sixth on
+//   node src/run/balance-fair.js --part 3/18              one of 18 equal shares, for several computers
+//   node src/run/balance-fair.js --level 5 --only s1,s2   one level, or only these parties
+//   node src/run/balance-fair.js --tactics fast           the quicker tactics of the earlier tests
+//
+// It prints a line of JSON for every party and group: how many fights it won, and the Hit Points it had left in each.
+
+import { existsSync, readFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { isMainThread, parentPort, Worker } from 'node:worker_threads';
+import { healersOf } from './balance-days.js';
+import { planOf, shareLeft } from './balance.js';
+import { loadContent } from './content.js';
+import { playPlan } from './day.js';
+import { randomFrom } from './fair-dice.js';
+import { fit, KINDS, LEVELS, PER_KIND } from './fair-enemies.js';
+import { mixed, singles, TEAMS, withPlain } from './fair-parties.js';
+import { SPELL_LISTS } from './fair-spells.js';
+import { contentFor } from './fight.js';
+import { tallyFight } from './tally.js';
+
+const GROUPS = fileURLToPath(new URL('./fair-groups.json', import.meta.url));
+export const groups = () => (existsSync(GROUPS) ? JSON.parse(readFileSync(GROUPS, 'utf8')) : []);
+
+/** Every nth job, so that each share has some of every party, level and kind of enemy. */
+export function shareOf(jobs, part = '1/1') {
+  const [, which, count] = /^(\d+)\/(\d+)$/.exec(part)?.map(Number) ?? [];
+  if (!(which >= 1 && which <= count)) throw new Error(`A part is written like "3/18", not "${part}".`);
+  return jobs.filter((_, i) => i % count === which - 1);
+}
+
+export const LONGEST_DAY = 8;
+/** How large a day's fights are beside the single ones, which a rested party wins only half of. */
+const DAY_SIZE = { 3: 0.6, 5: 0.6, 11: 0.6, 17: 0.6 };
+
+/**
+ * One day: eight groups by chance, and where the Short Rests are. Every other day has one after each fight, and the
+ * others have two in all. Groups led by a boss are left out, because one creature can't be made smaller.
+ */
+export function dayOf(all, level, day, size = DAY_SIZE[level]) {
+  const { shuffled } = randomFrom(`day-${level}-${day}`);
+  const fights = shuffled(all.filter((group) => group.level === level && group.kind !== 'boss')).slice(0, LONGEST_DAY)
+    .map(({ id, map, enemies }) => ({ id, map, enemies: smaller(enemies, size) }));
+  const rests = day % 2 ? 'each' : 'two';
+  return { fights, rests, restAfter: rests === 'each' ? fights.map((_, i) => i + 1) : [2, 4] };
+}
+
+/** That share of the creatures, and at least one. Those that come in numbers make up for the ones that can't be halved. */
+function smaller(enemies, size) {
+  const all = Object.entries(enemies);
+  const total = Math.max(1, Math.round(size * all.reduce((sum, [, count]) => sum + count, 0)));
+  const kept = {};
+  let left = total;
+  for (const [id, count] of all) {
+    const share = id === all.at(-1)[0] ? left : Math.min(count, left);
+    if (share > 0) kept[id] = share;
+    left -= share;
+  }
+  return kept;
+}
+
+/** Every job of a set. */
+export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full', size }) {
+  const levels = LEVELS.filter((at) => !level || at === Number(level));
+  if (set === 'enemies') return levels.flatMap((at) => KINDS.flatMap((kind) => Array.from({ length: PER_KIND }, (_, place) => ({ set, level: at, kind, place }))));
+  const parties = { singles, mixed, days: singles }[set]?.();
+  if (!parties) throw new Error(`There is no set called "${set}". The sets are enemies, singles, mixed and days.`);
+  const wanted = parties.filter(({ id }) => !only || only.split(',').includes(id));
+  if (set === 'days') {
+    const sizes = size?.split(',').map(Number) ?? [undefined];
+    const standard = Object.values(TEAMS).map((party) => party.join());
+    return levels.flatMap((at) => Array.from({ length: Number(fights) }, (_, i) => Number(from) + i).flatMap((day) => sizes.flatMap((one) =>
+      wanted.filter(({ party }) => !size || standard.includes(party.join())).map(({ id, party }) => ({ set, id, party, level: at, day, size: one, tactics })))));
+  }
+  return groups().filter((group) => levels.includes(group.level)).flatMap((group) => wanted.map(({ id, party }) => ({ set, id, party, group, from: Number(from), to: Number(from) + Number(fights) - 1, tactics })));
+}
+
+/** One party's fights with one group. The dice differ from group to group, and are the same for every party. */
+function playGroup(content, { party, group: { id, level, enemies, map }, from, to, tactics }) {
+  const plan = planOf({ name: `fair-${id}`, party, level, enemies, map, lists: SPELL_LISTS }, content);
+  const own = contentFor(content, plan);
+  const left = [];
+  for (let fight = from; fight <= to; fight++) {
+    const tally = tallyFight(playPlan(plan, own, `fair-${id}-${fight}`, tactics)[0]);
+    left.push(tally.winner === 'party' ? Number(shareLeft(tally).toFixed(3)) : 0);
+  }
+  return left;
+}
+
+/** One day of one party: the Hit Points it had left after each fight that it won. */
+function playOneDay(content, { party, level, day, size, tactics }) {
+  const { fights, restAfter } = dayOf(groups(), level, day, size);
+  const plans = fights.map(({ id, map, enemies }, i) => planOf({ name: `fair-day-${i + 1}-${id}`, party, level, enemies, map, lists: SPELL_LISTS }, content));
+  const parts = plans.flatMap((plan, i) => [...plan.parts, ...(restAfter.includes(i + 1) && i + 1 < plans.length ? [{ rest: 'short' }] : [])]);
+  const plan = { ...plans[0], id: 'fair-day', name: 'fair-day', kind: 'day', parts, healers: healersOf(plans[0].parts[0].setup), profiles: Object.assign({}, ...plans.map(({ profiles }) => profiles)) };
+  const tallies = playPlan(plan, contentFor(content, plan), `fair-day-${level}-${day}`, tactics).filter(([first]) => first?.type === 'fight').map(tallyFight);
+  return tallies.filter(({ winner }) => winner === 'party').map((tally) => Number(shareLeft(tally).toFixed(3)));
+}
+
+function fitOne(content, { level, kind, place }) {
+  return fit(content, level, kind, place, (enemies, map, from, to) => {
+    // Half of the fights each.
+    const half = (to - from + 1) / 2;
+    const first = (from - 1) / 2 + 1;
+    try {
+      return Object.values(TEAMS).reduce((sum, party) => sum + playGroup(content, { party, group: { id: `fit-${level}-${kind}-${place}`, level, enemies, map }, from: first, to: first + half - 1, tactics: 'full' }).filter(Boolean).length, 0);
+    } catch (error) {
+      // Too many for the map.
+      if (/can't be run like this|no room|place/i.test(error.message)) return null;
+      throw error;
+    }
+  });
+}
+
+async function main() {
+  const { values } = parseArgs({ options: { set: { type: 'string' }, level: { type: 'string' }, only: { type: 'string' }, fights: { type: 'string' }, from: { type: 'string' }, part: { type: 'string' }, tactics: { type: 'string' }, size: { type: 'string' } } });
+  const jobs = shareOf(jobsOf(values), values.part);
+  await Promise.all(Array.from({ length: availableParallelism() }, () => new Promise((resolve, reject) => {
+    const worker = new Worker(fileURLToPath(import.meta.url));
+    worker.on('error', reject);
+    worker.on('message', (result) => {
+      if (result) console.log(`FAIR ${JSON.stringify(result)}`);
+      const job = jobs.shift();
+      if (job) worker.postMessage(job);
+      else worker.terminate().then(resolve, reject);
+    });
+  })));
+}
+
+if (!isMainThread) {
+  const content = withPlain(await loadContent());
+  parentPort.on('message', (job) => {
+    const started = performance.now();
+    const what = job.set === 'enemies' ? { set: job.set, level: job.level, kind: job.kind, place: job.place }
+      : job.set === 'days' ? { set: job.set, id: job.id, level: job.level, day: job.day, size: job.size, tactics: job.tactics } : { set: job.set, id: job.id, group: job.group.id, from: job.from, tactics: job.tactics };
+    try {
+      const found = job.set === 'enemies' ? fitOne(content, job) : { left: job.set === 'days' ? playOneDay(content, job) : playGroup(content, job) };
+      parentPort.postMessage({ ...what, ...found, seconds: Math.round((performance.now() - started) / 100) / 10 });
+    } catch (error) {
+      parentPort.postMessage({ ...what, problem: error.stack });
+    }
+  });
+  parentPort.postMessage(null);
+} else if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

@@ -9,6 +9,7 @@ import { lookup } from "../content/catalog";
 import type { SpellDef } from "../models/content";
 import type { EncounterCombatant } from "../models/encounter";
 import { decision, rollAbilityCheck, spellcastingFor } from "../rules/combatant";
+import { canSpeak, sharesLanguage } from "../rules/languages";
 import { message } from "../rules/messages";
 import type { FeatureActionLine } from "../rules/sheet";
 import { ARCANE, isArcane } from "./arcane";
@@ -31,6 +32,10 @@ export interface CantTools {
   readonly catalog: Catalog;
   /** One of the costly things a spell uses up, taken from what it carries. */
   provides(c: C, item: string): boolean;
+  /** What a stat block says about its languages. `null` for a character, who always speaks Common. */
+  languagesOf(c: C): string | null;
+  /** Whether the shape it has now can't speak. */
+  shapeIsMute(c: C): boolean;
 }
 
 export function cantSubclass(tools: SubclassTools & CantTools, kit: SubclassKit) {
@@ -53,6 +58,17 @@ export function cantSubclass(tools: SubclassTools & CantTools, kit: SubclassKit)
       return !!waits?.concentration || (!!lasts && tools.concentrationOf(x) === lasts.name);
     });
 
+  /** Whether it can speak at all: a stat block may say that it only understands a language. */
+  const speaks = (c: C): boolean =>
+    !tools.shapeIsMute(c) && canSpeak(tools.languagesOf(c) ?? "Common");
+  /** Whether `t` speaks a language that `c` knows, or with `heard` only has to understand one. */
+  const shares = (c: C, t: C, heard: boolean): boolean => {
+    const theirs = tools.languagesOf(t);
+    const known = Object.keys(tools.sheetOf(c)?.languages ?? {});
+    if (!heard && tools.shapeIsMute(t)) return false;
+    return theirs === null || sharesLanguage(known, theirs, heard);
+  };
+
   /** Teaches a verse to `t`, or performs an Earworm for it, before a fight. */
   const plant = (c: C, t: C, id: string, level: number, worm: boolean): void => {
     const spell = spellOf(id);
@@ -72,6 +88,8 @@ export function cantSubclass(tools: SubclassTools & CantTools, kit: SubclassKit)
     if (c === t || t.summon || dead(t) || tools.allied(t.id, c) === worm) no("carrier");
     const { conditions } = tools.view(t.id);
     if (conditions.includes("deafened") || conditions.includes("unconscious")) no("carrier");
+    // "can speak a language you know", or for an Earworm "understands your words".
+    if (!shares(c, t, worm)) no("language");
     // The bard can end a verse to plant another one with the same creature.
     if (t.verse && t.verse.by !== c.id) no("carrier");
     if (worm && spell.concentration) no("earworm_concentration");
@@ -196,6 +214,15 @@ export function cantSubclass(tools: SubclassTools & CantTools, kit: SubclassKit)
         e.combatants.some((x) => x.summon?.by === t.id && x.summon.label === label);
       if (!lasts) delete t.released;
     }
+    // "The spell slot stays committed until the verse ends".
+    for (const c of e.combatants) {
+      if (c.character === null || !knows(c, "planted_verse")) continue;
+      const levels = plantedBy(c).map((x) => x.verse?.level ?? 1);
+      const held = tools
+        .sheetOf(c)
+        ?.play.spell_slots.flatMap((x) => Array(x.committed ?? 0).fill(x.level));
+      if (`${levels.sort()}` !== `${held ?? []}`) tools.play(c, { type: "commit_slots", levels });
+    }
     for (const c of e.combatants) {
       if (tools.concentrationOf(c) !== EAR) continue;
       const on = e.marks.find((m) => m.kind === "listens" && m.by === c.id)?.on;
@@ -208,18 +235,32 @@ export function cantSubclass(tools: SubclassTools & CantTools, kit: SubclassKit)
     });
   };
 
-  /** Strong Delivery: the bard's own Inspiration die goes on one damage or healing roll. */
-  const delivery = (c: C, verse: Verse, spell: SpellDef, placeOnly: boolean): number => {
+  /**
+   * Strong Delivery: the bard's own Inspiration die goes on one damage or healing roll. The carrier
+   * says so when it releases the verse. With an attack roll, the die is spent and rolled only once an
+   * attack hits (Allen, 29 December 2026).
+   */
+  const delivery = (
+    c: C,
+    verse: Verse,
+    spell: SpellDef,
+    placeOnly: boolean,
+  ): (() => number) | undefined => {
     const m = spell.mechanics;
-    if (c.inspiration?.by !== verse.by || !m) return 0;
-    if (!m.heal && (!m.damage.length || placeOnly || m.wielded)) return 0;
-    if (!kit.ask(c, DELIVERY, null, true)) return 0;
-    const { die } = c.inspiration;
-    const rolled = rng.int(1, die);
-    rng.note?.({ kind: "chance", by: c.id, dice: [rolled], total: rolled, why: DELIVERY });
-    says(c, DELIVERY);
-    c.inspiration = null;
-    return rolled;
+    if (c.inspiration?.by !== verse.by || !m) return undefined;
+    if (!m.heal && (!m.damage.length || placeOnly || m.wielded)) return undefined;
+    if (!kit.ask(c, DELIVERY, null, true)) return undefined;
+    const spend = (): number => {
+      if (c.inspiration?.by !== verse.by) return 0;
+      const rolled = rng.int(1, c.inspiration.die);
+      rng.note?.({ kind: "chance", by: c.id, dice: [rolled], total: rolled, why: DELIVERY });
+      says(c, DELIVERY);
+      c.inspiration = null;
+      return rolled;
+    };
+    if (m.attack) return spend;
+    const rolled = spend();
+    return () => rolled;
   };
 
   /**
@@ -240,6 +281,7 @@ export function cantSubclass(tools: SubclassTools & CantTools, kit: SubclassKit)
     if (!up(speaker) || mute || tools.view(speaker.id).conditions.includes("incapacitated"))
       no("nobody_speaks");
     const isBard = speaker.id === verse.by;
+    if (!speaks(c)) no("mute");
     if (!tools.canHear(speaker, c) && !(isBard && listens(speaker, c))) no("unheard");
     if (now.features_used.includes(BLURTED)) no("one_a_turn");
     const by = find(verse.by);
@@ -249,8 +291,10 @@ export function cantSubclass(tools: SubclassTools & CantTools, kit: SubclassKit)
       .sort((a, b) => apart(c, a) - apart(c, b))[0];
     const at = c.position;
     const { targets, point } = aim;
+    // "an area centered on the carrier": over the middle of its space, or its corner for a Cube.
+    const half = tools.spaceOf(c) / 2;
     const usual = point
-      ? point.x === at?.x && point.y === at.y
+      ? !!at && [0, half].some((d) => point.x === at.x + d && point.y === at.y + d)
       : !targets?.length || targets.every((id) => id === near?.id || id === c.id);
     if (!usual) no("default_target");
   };
@@ -258,5 +302,5 @@ export function cantSubclass(tools: SubclassTools & CantTools, kit: SubclassKit)
     tools.current()?.features_used.push(BLURTED);
   };
 
-  return { blurted, blurts, delivery, feature, learn, lifts, plant, settle };
+  return { blurted, blurts, delivery, feature, learn, lifts, plant, settle, speaks };
 }

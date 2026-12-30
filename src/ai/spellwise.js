@@ -58,6 +58,24 @@ export function spellwiseSteps(scene, { options, acted, reached }) {
   return [];
 }
 
+/**
+ * Stagger: the damage that a Reaction of this enemy would have kept away before the Fighter's next turn, by
+ * a Shield or a Parry that spoils about a quarter of the hits. It only counts for those who act while the
+ * enemy would have a Reaction: one that is used comes back when its own turn starts.
+ */
+function staggers({ me, friends, view: { order, turn } }, x) {
+  const now = order.indexOf(turn);
+  const after = (id) => (order.indexOf(id) - now + order.length) % order.length;
+  const [its, mine] = [after(x.id) || order.length, after(me.id) || order.length];
+  const damage = (y, attacks) => Math.max(0, ...y.strikes.map((strike) => 0.65 * strike.damage)) * attacks;
+  const has = (at) => (at < its ? !x.reactionUsed : at < mine);
+  const own = turn === me.id && !x.reactionUsed ? damage(me, me.attacksLeft ?? 0) : 0;
+  const theirs = friends.filter((y) => y !== me && !y.down && y.space && order.includes(y.id) && y.id !== turn && has(after(y.id)))
+    .reduce((sum, y) => sum + damage(y, y.attacksPerAction ?? 1), 0);
+  // One that has shown such a Reaction has it again. Of others nobody knows, and a caster is likelier.
+  return 0.25 * (x.wards ? 1 : casts(x) ? 0.3 : 0.05) * (own + theirs);
+}
+
 /** The technique that does the most, now that the attack has hit. */
 function technique(scene, { target, expects = 0 }, ways) {
   const { me, foes, friends, grid } = scene;
@@ -66,7 +84,7 @@ function technique(scene, { target, expects = 0 }, ways) {
   if (!x || expects >= x.left) return null;
   const strike = me.strikes.filter(({ melee }) => melee).sort((a, b) => b.damage - a.damage)[0] ?? me.strikes[0];
   const types = strike?.types ?? [];
-  const more = (flat) => worthOn(scene, { roll: 'none', damage: { dice: 0, flat, types } }, { ...x, left: Math.max(1, x.left - expects) });
+  const more = (flat, kinds = types) => worthOn(scene, { roll: 'none', damage: { dice: 0, flat, types: kinds } }, { ...x, left: Math.max(1, x.left - expects) });
   const gap = me.space && x.space ? distance(grid, me.space, x.space) : Infinity;
   const helpers = friends.filter((y) => y !== me && !y.down && y.space && x.space && distance(grid, y.space, x.space) <= 60 && y.strikes.length);
   const value = {
@@ -74,11 +92,15 @@ function technique(scene, { target, expects = 0 }, ways) {
     // Disadvantage, and a DC that is higher by its Intelligence.
     disrupt: x.concentrating ? 0.5 * (EDGE + 0.05 * (me.wise?.int ?? 1)) * worth(x) + 0.5 : 0,
     anticipate: 0.1 * shareLost(x.power, Math.max(1, me.left), me.max) * kept(scene, me) * (gap <= 10 ? 1 : 0.4),
-    // No Shield, no Counterspell and no Opportunity Attack until its next turn.
-    stagger: (casts(x) ? 0.12 : 0.005) * worth(x),
+    stagger: more(staggers(scene, x)),
     expose: 2 * Math.max(0, ...helpers.map((y) => EDGE * more(Math.max(...y.strikes.map(({ damage }) => damage))))),
   };
-  const valued = ways.map((way) => ({ way, value: value[way.id.slice('use:'.length)] ?? 0 })).sort((a, b) => b.value - a.value);
+  const valueOf = ({ id }) => {
+    const [, what, type] = /^use:(\w+):?(.*)$/.exec(id) ?? [];
+    // A weapon that deals two types: the one that gets through.
+    return type ? more(me.wise?.exploit ?? 3, [type]) : value[what] ?? 0;
+  };
+  const valued = ways.map((way) => ({ way, value: valueOf(way) })).sort((a, b) => b.value - a.value);
   return valued[0]?.value > 0 ? valued[0].way : null;
 }
 
@@ -133,8 +155,10 @@ function answersSpell(scene, { by, level = 0, aims = [], stake }, ways) {
     if (what === 'warn') {
       const y = threatened.find((one) => one.id === whom);
       const lost = y ? loses(scene, stake, y) : 0;
-      // Out of an area altogether, when it can still move, or else Advantage on the save.
-      return Math.max(stake?.roll === 'save' ? 0.35 : 0, y && !y.reactionUsed ? 0.5 : 0) * lost - REACTION;
+      // Out of an area altogether, when it can still move, or else Advantage on the save. Nothing helps
+      // against a spell attack.
+      const dodges = stake?.area && y && !y.reactionUsed && (me.wise?.evades ?? 0) > 0;
+      return Math.max(stake?.roll === 'save' ? 0.35 : 0, dodges ? 0.5 : 0) * lost - REACTION;
     }
     const living = standing.filter((x) => studied.includes(x.id));
     if (!living.length || living.length < (me.wise?.most ?? 1)) return 0.1 * worth(caster) + 0.05;
@@ -152,7 +176,7 @@ function warned(scene, { aims = [], stake }, ways) {
   const out = ways.filter(({ id }) => id.startsWith('use:out:')).map((way) => ({ way, danger: danger(way) })).sort((a, b) => a.danger - b.danger)[0];
   const stays = harm(scene, dangerAt(scene, me, me.space));
   if (out && loses(scene, stake, me) > out.danger - stays + 0.1) return out.way;
-  return ways.find(({ id }) => id === 'use:brace') ?? null;
+  return (stake?.roll === 'save' && ways.find(({ id }) => id === 'use:brace')) || null;
 }
 
 /**

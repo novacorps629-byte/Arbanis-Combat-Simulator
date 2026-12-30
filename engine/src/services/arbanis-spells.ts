@@ -120,11 +120,7 @@ export function arbanisSpells(tools: ArbanisTools) {
     if (!c || !t || isUp(t)) return false;
     const near = e.combatants.filter(
       (x) =>
-        x !== t &&
-        x !== c &&
-        isUp(x) &&
-        (tools.feetApart(t, x) ?? 0) <= NEXT &&
-        tools.canSee(c, x),
+        x !== t && x !== c && isUp(x) && (tools.feetApart(t, x) ?? 0) <= NEXT && tools.canSee(c, x),
     );
     const heir = hpOf(t) <= 0 && isUp(c) ? chooses(c, "Next of Kin", t, near) : null;
     if (!heir) {
@@ -219,10 +215,9 @@ export function arbanisSpells(tools: ArbanisTools) {
     if (!t) return;
     tell(c, `lets the tune jump from ${from.name} to ${t.name}`);
     const damage = [{ dice: `${2 + above(m)}d6`, bonus: 0, type: "psychic" }];
-    const how = { ability: "wis" as const, dc: m.dc ?? 10, half: true, damage };
+    const how = { ability: "wis" as const, dc: m.dc ?? 10, half: true, damage, first: true };
     const hit = tools.strike(c, t, how, m.label);
-    if (hit?.save && !hit.save.success)
-      sticks(c, t, m, m.kept?.slot_level ?? 1, [...heard, t.id]);
+    if (hit?.save && !hit.save.success) sticks(c, t, m, m.kept?.slot_level ?? 1, [...heard, t.id]);
   };
   /** Whoever hums has dropped: "the last notes linger in its space". */
   const lingers = (m: SpellMark): void => {
@@ -297,7 +292,10 @@ export function arbanisSpells(tools: ArbanisTools) {
     spell: SpellDef,
     aimed: readonly C[],
     r: SpellCastResult,
-    options: { choice?: string; ruins?: { rows: readonly (readonly GridPoint[])[]; door: boolean } },
+    options: {
+      choice?: string;
+      ruins?: { rows: readonly (readonly GridPoint[])[]; door: boolean };
+    },
   ): void => {
     const { unique } = spell.mechanics ?? {};
     if (options.ruins) collapses(c, spell, options.ruins.rows, options.ruins.door);

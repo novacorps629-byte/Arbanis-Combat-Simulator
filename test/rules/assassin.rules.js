@@ -132,6 +132,23 @@ test('Envenom Weapons: again with each failed save at the end of its turns', () 
   assert.ok(!viewOf(saves.state, 'ogre').conditions.includes('poisoned'));
 });
 
+test('Envenom Weapons: nothing more for a creature that something else finishes at the end of its turn', () => {
+  const me = assassin(13);
+  const its = changed(onTurnOf(scene(me, ['ogre D3'], { round: 2 }), 'ogre'), ({ encounter }, get) => {
+    get('ogre').hp = 1;
+    encounter.effects.push({
+      id: 'venom', target: 'ogre', condition: 'poisoned', label: 'Cunning Strike', source: me, concentration: false, ends: { at: 'start', of: me, count: 9, skip_current: false }, escape_dc: null, escape_skill: null, ends_on: [],
+      repeat_save: { ability: 'con', dc: 30, hurts: { dice: '2d6', type: 'poison' } },
+    });
+    encounter.zones.push({
+      id: 'spirits', spell: 'spirit-guardians', label: 'Spirit Guardians', by: me, area: { shape: 'emanation', size: 15, width: 5 }, point: null, save: { ability: 'wis', on_success: 'half', dc: 30 }, damage: [{ dice: '4d8', bonus: 0, type: 'radiant' }], conditions: [], escape_dc: null, escape_skill: null, until: null, triggers: ['end_turn'], once_per_turn: true, optional: false, space: 1, difficult: false, squares: null, segments: [], wall_squares: [], cover: null, cost: 1, speed_halved: false, no_save: false, ram: false, on_fail: [], unaffected: [me], concentration: false, level: 3, ends: { at: 'start', of: me, count: 99, skip_current: false }, saved: [],
+    });
+  });
+  const done = endTurn(its);
+  assert.equal(hp(done.state, 'ogre'), 0);
+  assert.ok(!done.events.some((event) => JSON.stringify(event).includes('Envenom')));
+});
+
 test('Death Strike: a failed save doubles all of the attack’s damage, only in the first round and with a Sneak Attack', () => {
   const run = (level, save, { round = 1, change = sneak } = {}) => {
     const me = assassin(level);

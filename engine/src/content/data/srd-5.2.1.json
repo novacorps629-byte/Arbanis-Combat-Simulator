@@ -93,7 +93,8 @@
                     "same_level": false,
                     "rest_change": null,
                     "weapon_kind": null,
-                    "unless_proficient": null
+                    "unless_proficient": null,
+                    "unless_known": null
                 }
             ],
             "at_class_level": [],
@@ -344,7 +345,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "equipment",
@@ -461,7 +463,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -758,7 +761,8 @@
                             "same_level": false,
                             "rest_change": "long",
                             "weapon_kind": "melee",
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -958,7 +962,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "primal_knowledge",
@@ -992,7 +997,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -1058,7 +1064,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -1222,7 +1229,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -1379,7 +1387,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -1641,7 +1650,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -1790,7 +1800,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -1997,7 +2008,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "instruments",
@@ -2026,7 +2038,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "equipment",
@@ -2147,7 +2160,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -2210,7 +2224,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "instruments",
@@ -2239,7 +2254,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -2364,7 +2380,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -2393,7 +2410,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -2473,7 +2491,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "expertise",
@@ -2500,7 +2519,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -2566,7 +2586,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -2595,7 +2616,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -2661,7 +2683,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "cantrips",
@@ -2690,7 +2713,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -2719,7 +2743,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -2837,7 +2862,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -2900,7 +2926,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -3015,7 +3042,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -3076,7 +3104,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -3105,7 +3134,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -3168,7 +3198,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "expertise",
@@ -3195,7 +3226,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -3263,7 +3295,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -3295,7 +3328,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -3361,7 +3395,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -3422,7 +3457,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -3488,7 +3524,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -3554,7 +3591,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -3615,7 +3653,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -3681,7 +3720,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -3785,7 +3825,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -3856,7 +3897,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -3888,7 +3930,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -3964,7 +4007,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -4086,7 +4130,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "equipment",
@@ -4211,7 +4256,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -4419,7 +4465,8 @@
                                                 "same_level": false,
                                                 "rest_change": null,
                                                 "weapon_kind": null,
-                                                "unless_proficient": null
+                                                "unless_proficient": null,
+                                                "unless_known": null
                                             }
                                         ],
                                         "at_class_level": [],
@@ -4446,7 +4493,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "cantrips",
@@ -4475,7 +4523,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -4550,7 +4599,8 @@
                             "same_level": false,
                             "rest_change": "long",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -4824,7 +4874,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -4890,7 +4941,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "cantrips",
@@ -4919,7 +4971,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -5230,7 +5283,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -5291,7 +5345,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -5380,7 +5435,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -5441,7 +5497,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -5540,7 +5597,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -5611,7 +5669,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -5800,7 +5859,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "equipment",
@@ -5929,7 +5989,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -6102,7 +6163,8 @@
                                                 "same_level": false,
                                                 "rest_change": null,
                                                 "weapon_kind": null,
-                                                "unless_proficient": null
+                                                "unless_proficient": null,
+                                                "unless_known": null
                                             }
                                         ],
                                         "at_class_level": [],
@@ -6171,7 +6233,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "cantrips",
@@ -6200,7 +6263,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -6275,7 +6339,8 @@
                             "same_level": false,
                             "rest_change": "long",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -6435,7 +6500,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -6501,7 +6567,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "cantrips",
@@ -6530,7 +6597,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -6930,7 +6998,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -6991,7 +7060,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -7054,7 +7124,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -7115,7 +7186,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -7214,7 +7286,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -7325,7 +7398,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -7592,7 +7666,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "equipment",
@@ -7784,7 +7859,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -7950,7 +8026,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "weapon_mastery",
@@ -8002,7 +8079,8 @@
                             "same_level": false,
                             "rest_change": "long",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -8157,7 +8235,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -8223,7 +8302,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -8336,7 +8416,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -8397,7 +8478,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -8565,7 +8647,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -8682,7 +8765,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -8743,7 +8827,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -8878,7 +8963,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -9067,7 +9153,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "tool",
@@ -9097,7 +9184,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "equipment",
@@ -9218,7 +9306,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -9753,7 +9842,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -9825,7 +9915,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -10074,7 +10165,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -10390,7 +10482,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -10651,7 +10744,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -10900,7 +10994,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -11119,7 +11214,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "equipment",
@@ -11248,7 +11344,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -11495,7 +11592,8 @@
                             "same_level": false,
                             "rest_change": "long",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "weapon_mastery",
@@ -11522,7 +11620,8 @@
                             "same_level": false,
                             "rest_change": "long",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -11658,7 +11757,8 @@
                                                 "same_level": false,
                                                 "rest_change": null,
                                                 "weapon_kind": null,
-                                                "unless_proficient": null
+                                                "unless_proficient": null,
+                                                "unless_known": null
                                             }
                                         ],
                                         "at_class_level": [],
@@ -11726,7 +11826,8 @@
                                                 "same_level": false,
                                                 "rest_change": null,
                                                 "weapon_kind": null,
-                                                "unless_proficient": null
+                                                "unless_proficient": null,
+                                                "unless_known": null
                                             }
                                         ],
                                         "at_class_level": [],
@@ -11753,7 +11854,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -11839,7 +11941,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -11905,7 +12008,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -12088,7 +12192,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -12312,7 +12417,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -12413,7 +12519,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -12524,7 +12631,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -12651,7 +12759,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "equipment",
@@ -12788,7 +12897,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -12864,7 +12974,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -13010,7 +13121,8 @@
                             "same_level": false,
                             "rest_change": "long",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "weapon_mastery",
@@ -13037,7 +13149,8 @@
                             "same_level": false,
                             "rest_change": "long",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -13107,7 +13220,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "languages",
@@ -13134,7 +13248,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "fighting_style",
@@ -13203,7 +13318,8 @@
                                                 "same_level": false,
                                                 "rest_change": null,
                                                 "weapon_kind": null,
-                                                "unless_proficient": null
+                                                "unless_proficient": null,
+                                                "unless_known": null
                                             }
                                         ],
                                         "at_class_level": [],
@@ -13271,7 +13387,8 @@
                                                 "same_level": false,
                                                 "rest_change": null,
                                                 "weapon_kind": null,
-                                                "unless_proficient": null
+                                                "unless_proficient": null,
+                                                "unless_known": null
                                             }
                                         ],
                                         "at_class_level": [],
@@ -13298,7 +13415,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -13364,7 +13482,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -13430,7 +13549,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -13597,7 +13717,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -13663,7 +13784,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -13815,7 +13937,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -14000,7 +14123,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -14157,7 +14281,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -14326,7 +14451,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "equipment",
@@ -14463,7 +14589,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -14539,7 +14666,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -14642,7 +14770,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "language",
@@ -14669,7 +14798,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "weapon_mastery",
@@ -14696,7 +14826,8 @@
                             "same_level": false,
                             "rest_change": "long",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -14834,7 +14965,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -14900,7 +15032,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -15034,7 +15167,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -15140,7 +15274,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -15201,7 +15336,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -15302,7 +15438,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -15444,7 +15581,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -15555,7 +15693,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -15730,7 +15869,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "equipment",
@@ -15851,7 +15991,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -16063,7 +16204,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -16092,7 +16234,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -16257,7 +16400,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "metamagic",
@@ -16286,7 +16430,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -16352,7 +16497,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -16381,7 +16527,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -16447,7 +16594,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "cantrips",
@@ -16476,7 +16624,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -16505,7 +16654,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -16589,7 +16739,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -16652,7 +16803,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -16756,7 +16908,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -16817,7 +16970,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -16846,7 +17000,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -16909,7 +17064,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -16972,7 +17128,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -17001,7 +17158,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "metamagic",
@@ -17030,7 +17188,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -17093,7 +17252,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -17154,7 +17314,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -17217,7 +17378,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -17280,7 +17442,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -17341,7 +17504,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -17404,7 +17568,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "metamagic",
@@ -17433,7 +17598,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -17496,7 +17662,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -17567,7 +17734,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -17596,7 +17764,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -17666,7 +17835,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -17788,7 +17958,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "equipment",
@@ -17917,7 +18088,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -18107,7 +18279,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "invocation",
@@ -18136,7 +18309,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -18165,7 +18339,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -18279,7 +18454,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "invocations",
@@ -18308,7 +18484,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -18374,7 +18551,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -18403,7 +18581,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -18469,7 +18648,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "cantrips",
@@ -18498,7 +18678,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -18527,7 +18708,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -18590,7 +18772,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "invocations",
@@ -18619,7 +18802,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -18682,7 +18866,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -18745,7 +18930,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "invocations",
@@ -18774,7 +18960,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -18835,7 +19022,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -18864,7 +19052,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -18950,7 +19139,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "invocations",
@@ -18979,7 +19169,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -19042,7 +19233,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -19132,7 +19324,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "mystic_arcanum",
@@ -19161,7 +19354,8 @@
                             "same_level": true,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -19222,7 +19416,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "invocations",
@@ -19251,7 +19446,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -19336,7 +19532,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "mystic_arcanum",
@@ -19365,7 +19562,8 @@
                             "same_level": true,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -19450,7 +19648,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "invocations",
@@ -19479,7 +19678,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "mystic_arcanum",
@@ -19508,7 +19708,8 @@
                             "same_level": true,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -19569,7 +19770,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -19654,7 +19856,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "mystic_arcanum",
@@ -19683,7 +19886,8 @@
                             "same_level": true,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -19746,7 +19950,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -19817,7 +20022,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -19846,7 +20052,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -20006,7 +20213,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "equipment",
@@ -20131,7 +20339,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -20287,7 +20496,8 @@
                             "same_level": false,
                             "rest_change": "long",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "spellbook",
@@ -20316,7 +20526,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "prepared",
@@ -20389,7 +20600,8 @@
                             "same_level": false,
                             "rest_change": "long",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -20457,7 +20669,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "expertise",
@@ -20491,7 +20704,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -20557,7 +20771,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "spellbook",
@@ -20586,7 +20801,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -20652,7 +20868,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "spellbook",
@@ -20681,7 +20898,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -20749,7 +20967,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -20812,7 +21031,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -20875,7 +21095,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -20936,7 +21157,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "spellbook",
@@ -20965,7 +21187,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -21028,7 +21251,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -21091,7 +21315,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -21154,7 +21379,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -21215,7 +21441,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "spellbook",
@@ -21244,7 +21471,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -21307,7 +21535,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -21370,7 +21599,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -21433,7 +21663,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -21494,7 +21725,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "spellbook",
@@ -21523,7 +21755,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -21586,7 +21819,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -21699,7 +21933,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "mastery_1",
@@ -21726,7 +21961,8 @@
                             "same_level": false,
                             "rest_change": "long",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "mastery_2",
@@ -21753,7 +21989,8 @@
                             "same_level": false,
                             "rest_change": "long",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -21824,7 +22061,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "spellbook",
@@ -21853,7 +22091,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -21965,7 +22204,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         },
                         {
                             "id": "signature",
@@ -21992,7 +22232,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -22514,7 +22755,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -23180,7 +23422,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "spellcasting_ability",
@@ -23211,7 +23454,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "keen_senses",
@@ -23242,7 +23486,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -23423,7 +23668,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "spellcasting_ability",
@@ -23454,7 +23700,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -23784,7 +24031,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -24017,7 +24265,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "skillful",
@@ -24044,7 +24293,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "versatile",
@@ -24073,7 +24323,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -24348,7 +24599,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "legacy",
@@ -24829,7 +25081,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "spellcasting_ability",
@@ -24860,7 +25113,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -25044,7 +25298,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -25224,7 +25479,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -25406,7 +25662,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -25488,7 +25745,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "equipment",
@@ -25621,7 +25879,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -25884,7 +26143,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "spellcasting_ability",
@@ -25915,7 +26175,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "cantrips",
@@ -25944,7 +26205,8 @@
                         "same_level": true,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "spell",
@@ -25973,7 +26235,8 @@
                         "same_level": true,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -26091,7 +26354,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -26172,7 +26436,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -26262,7 +26527,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -26580,7 +26846,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -26698,7 +26965,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -26926,7 +27194,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -27018,7 +27287,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -27110,7 +27380,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -27228,7 +27499,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -27322,7 +27594,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -41475,7 +41748,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -41545,7 +41819,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -42705,7 +42980,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -43015,7 +43291,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -44098,7 +44375,8 @@
                             "same_level": false,
                             "rest_change": "short",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -44245,7 +44523,8 @@
                             "same_level": false,
                             "rest_change": "short",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -45060,7 +45339,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -46071,7 +46351,8 @@
                             "same_level": false,
                             "rest_change": "short",
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -46273,7 +46554,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -46336,7 +46618,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -46439,7 +46722,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -46502,7 +46786,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -46615,7 +46900,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -46678,7 +46964,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -46797,7 +47084,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -46860,7 +47148,8 @@
                             "same_level": false,
                             "rest_change": null,
                             "weapon_kind": null,
-                            "unless_proficient": null
+                            "unless_proficient": null,
+                            "unless_known": null
                         }
                     ],
                     "at_class_level": [],
@@ -46971,7 +47260,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -47499,7 +47789,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -48018,7 +48309,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -48792,7 +49084,8 @@
                         "same_level": false,
                         "rest_change": "short",
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     },
                     {
                         "id": "rituals",
@@ -48819,7 +49112,8 @@
                         "same_level": false,
                         "rest_change": "short",
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],
@@ -48923,7 +49217,8 @@
                         "same_level": false,
                         "rest_change": null,
                         "weapon_kind": null,
-                        "unless_proficient": null
+                        "unless_proficient": null,
+                        "unless_known": null
                     }
                 ],
                 "at_class_level": [],

@@ -91,13 +91,15 @@ export function sorcererSubclasses(tools: SubclassTools, kit: SubclassKit) {
     if (!near.length) return;
     rng.note?.({ kind: "because", by: c.id, dice: [], why: IMPLOSION });
     const { total } = rollDamage([{ dice: "3d10", bonus: 0, type: "force" }], { rng });
-    for (const x of near) {
-      const failed = kit.fails(c, x, "str", saveDc(c), IMPLOSION);
-      const amount = failed ? total : Math.floor(total / 2);
-      if (amount) tools.hurt(c, x, [{ amount, type: "force" }], IMPLOSION);
-      // "pulled straight toward the space you left", ending as near to it as it can.
-      if (failed && !tools.outOfFight(x)) tools.displace(x, left, 30, "pull");
-    }
+    tools.together(() => {
+      for (const x of near) {
+        const failed = kit.fails(c, x, "str", saveDc(c), IMPLOSION);
+        const amount = failed ? total : Math.floor(total / 2);
+        if (amount) tools.hurt(c, x, [{ amount, type: "force" }], IMPLOSION);
+        // "pulled straight toward the space you left", ending as near to it as it can.
+        if (failed && !tools.outOfFight(x)) tools.displace(x, left, 30, "pull");
+      }
+    });
   };
 
   const feature = (

@@ -355,6 +355,8 @@ export const EncounterCombatantSchema = z.object({
   reacted_before: z.boolean().optional(),
   /** Never Relieved (Fallen Spire): its additional Reaction is spent. */
   guard_spent: z.boolean().optional(),
+  /** Moving the Line (Fallen Spire): it has moved its Threshold this turn. */
+  line_moved: z.boolean().optional(),
   /**
    * The Ledger-Keeper Patron: the turn of its last loan, whether the Keeper has tried to collect in
    * this fight, and its open account, with the turns that has left.
@@ -366,6 +368,11 @@ export const EncounterCombatantSchema = z.object({
       account: z.object({ total: z.int().min(0), left: z.int().min(0) }).optional(),
     })
     .optional(),
+  /**
+   * A Mirage Walker (our addition): which enemies have seen its trick, and which effects that stay
+   * have reached it already.
+   */
+  mirage: z.object({ seen: z.array(z.string()), reached: z.array(z.string()) }).optional(),
   /** It is under the snow, as long as there is any where it is. */
   snowed: z.boolean().optional(),
   /** The spells that it has been a target of, for whoever is wary of them. */
@@ -584,6 +591,8 @@ export const EncounterEffectSchema = z.object({
   repeat_save: z
     .object({
       ability: z.enum(ABILITIES),
+      /** Or with this one, whichever it would rather make (the wyrmhook; our addition). */
+      or: z.enum(ABILITIES).optional(),
       dc: z.int(),
       /** At the start of its turns instead, with this damage on a failure (Conjure Elemental; P24). */
       starts: z.object({ dice: z.string(), type: z.string() }).optional(),
@@ -876,6 +885,10 @@ export const SpellMarkSchema = z.object({
     "backfired",
     // The College of the Cant: `by` hears what its carrier `on` hears (An Ear in Every Room).
     "listens",
+    // The Wyrmguard: `by` has read `on`, in the form `word`; and `by` has found the gap in `on`, for
+    // `word` more damage.
+    "read",
+    "gap",
     // Allen's own spells: `on` owes `by` the next payment (Compound Interest); it heals on each of its
     // turns (Witch's Vigil); and it hums (Catchy Tune), or with a `word` the last notes linger.
     "debt",
@@ -908,6 +921,8 @@ export const SpellMarkSchema = z.object({
   others: z.boolean().optional(),
   /** And only for allies of `by` (Expose; our addition). */
   allies: z.boolean().optional(),
+  /** Who has made use of a `gap` already (Everyone Kills It Together; our addition). */
+  shared: z.array(z.string()).optional(),
   /** The spell's name: `Guiding Bolt`. */
   label: z.string(),
   by: z.string(),
@@ -1103,6 +1118,8 @@ export const ZoneSchema = z.object({
     .optional(),
   /** An illusion of its caster, who can cast from there (Invoke Duplicity; P53). */
   double: z.object({ altitude: z.int() }).optional(),
+  /** An image that a Mirage Walker has left of itself, which stops nothing (our addition). */
+  after: z.object({ altitude: z.int() }).optional(),
   /** An image that stops the sight of everyone but `unaffected`, and the check to see through it. */
   image: z.object({ dc: z.int() }).optional(),
   /** Where a Line from its caster points, as squares from the caster's space (Gust of Wind). */
@@ -1280,6 +1297,8 @@ export const PendingSchema = z.object({
       aims: z.array(z.string()).optional(),
       /** And the damage it would do on average. */
       deals: z.number().optional(),
+      /** Whom it is about to hurt, and how much (Hold the Line). */
+      hurts: z.array(z.object({ id: z.string(), amount: z.int() })).optional(),
       /** The d20 of a save that failed (Nearly Had Me; our addition). */
       rolled: z.int().optional(),
       /** An attack that missed: its damage types, and whether it was a melee attack (The Fox's Mask). */
@@ -1459,8 +1478,6 @@ export const EncounterSettingsSchema = z
     redirect: z.enum(["before_roll", "after_hit"]).optional(),
     /** Whether who could cast Counterspell is told which spell it is ("unknown" when left out; our addition). */
     counterspell: z.enum(["unknown", "known"]).optional(),
-    /** Whether Stand Between works when its paladin is a target too: never, or while not `affected` yet (ours). */
-    stand_between: z.enum(["not_a_target", "not_affected"]).optional(),
     /** Whether Dispel Magic ends a spell on its target alone, as when left out, or everywhere (our addition). */
     dispel: z.enum(["target", "everywhere"]).optional(),
     /**
@@ -1696,6 +1713,8 @@ const AttackActionSchema = z.object({
   radiant: z.boolean().optional(),
   /** Horde Breaker's attack (our addition). */
   horde: z.boolean().optional(),
+  /** A Blow from Elsewhere: the image (a zone) from whose space it is made (Mirage Walker). */
+  from_image: z.string().optional(),
   /** `false` leaves it out; another property takes its place with Tactical Master (our addition). */
   mastery: z.union([z.boolean(), z.enum(["push", "sap", "slow"])]).optional(),
   /** Empowered Strikes: Force damage instead of the Unarmed Strike's own (our addition). */
@@ -2094,13 +2113,16 @@ export const EncounterActionSchema = z
       area: z.object({ toward: z.object({ x: n, y: n }).optional() }).optional(),
       word: z.string().optional(),
     }),
-    /** Our addition: an attack on a section of a wall that can be broken (Wall of Stone). */
+    /**
+     * Our addition: an attack on a section of a wall that can be broken (Wall of Stone), or on the
+     * image of a Mirage Walker, which has no sections.
+     */
     z.object({
       type: z.literal("batter"),
       force,
       id: z.string(),
       zone: z.string(),
-      section: z.string(),
+      section: z.string().optional(),
       attack: z.string(),
     }),
     z.object({

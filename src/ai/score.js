@@ -176,6 +176,8 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally, t
   // A Stillhand who feels its steps strikes at it as if it saw it.
   const felt = me.file?.feels.includes(target.id);
   if (has(me, ...(felt ? HINDERED.filter((id) => id !== 'blinded') : HINDERED))) down++;
+  // Eyes on Me: whoever is on the hook, against anyone but the Wyrmguard.
+  if (me.heldBy?.some((id) => id !== target.id)) down++;
   if ((target.dodging && !has(me, 'invisible')) || (!felt && (has(target, 'invisible') || target.seen === false))) down++;
   if (!melee && (threatened || feet > normal)) down++;
   if (tooHeavy) down++;
@@ -657,6 +659,12 @@ export const endsLater = (scene, does, target) => (target.friend && does.removes
 
 /** What holding an enemy with a spell loses because it will soon drop. Looking ahead sees the hold, and not that friends finish the wounded first. */
 export function wasted(scene, does, target) {
+  // Its friends go on to hurt the last one left, and that ends a Hypnotic Pattern.
+  const dazes = does.conditions?.some(({ condition, ends_on_damage: fragile }) => condition === 'incapacitated' && fragile);
+  if (dazes && !target.friend && scene.standing.length === 1 && othersFor(scene, target).length) {
+    const chance = does.roll === 'save' ? failChance(does.dc, saveOf(target, does.ability)) : 1;
+    return 0.7 * (scene.profile.priorities.control / 3) * conditionWorth(target, does.conditions, chance, 0) * wanted(scene, target);
+  }
   if (target.friend || !does.level || !(does.conditions || does.commands) || !(target.damage > 0) || full(does.damage)) return 0;
   const chance = does.roll === 'save' ? failChance(does.dc, saveOf(target, does.ability)) : 1;
   const held = does.commands ? 1.1 * chance * target.power : conditionWorth(target, does.conditions, chance, scene.standing.length - 1);

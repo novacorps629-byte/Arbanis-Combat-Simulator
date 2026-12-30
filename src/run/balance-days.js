@@ -23,7 +23,7 @@ import { playPlan } from './day.js';
 import { contentFor, seedOf } from './fight.js';
 import { tallyFight } from './tally.js';
 
-export const DAY_SEATS = { arbanis: ['witch/seer', 'witch/cauldron-witch', 'witch/malefic-witch'], srd: ['sorcerer', 'cleric'] };
+export const DAY_SEATS = { arbanis: ['witch/seer', 'witch/cauldron-witch', 'witch/malefic-witch'], srd: ['sorcerer', 'cleric', 'warlock'] };
 
 /** A day as a plan: four fights with the same party, and a Short Rest between them. */
 export function dayOf({ name, seat, level, fights }, content) {

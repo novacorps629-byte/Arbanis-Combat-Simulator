@@ -615,6 +615,12 @@ export const FEATURE_RULES = [
   "interrupting_strike",
   "unraveling_technique",
   "complete_mastery",
+  // The Wyrmguard, Allen's own Fighter subclass.
+  "find_the_gap",
+  "ground_it",
+  "hold_the_line",
+  "eyes_on_me",
+  "everyone_kills_it",
   // The Inquisitor, Allen's own Wizard subclass.
   "containment_specialist",
   "investigative_counterspell",
@@ -667,6 +673,11 @@ export const FEATURE_RULES = [
   // The Ledger-Keeper Patron, Allen's own Warlock subclass.
   "on_credit",
   "stand_surety",
+  // The Mirage Walker, Allen's own Ranger subclass.
+  "afterimage",
+  "nobody_there",
+  "two_places_at_once",
+  "never_there",
   // The half-lamp's Bite, a way to make an Unarmed Strike, and what it can draw from the bitten.
   "half_lamp_bite",
   "borrowed_life",
@@ -826,6 +837,10 @@ export type Charm = (typeof CHARMS)[number];
 export const SUBCLASS_FEATURES = [
   "know_your_enemy",
   "study_opponent",
+  "throw_hook",
+  "haul",
+  "haul_down",
+  "let_go",
   "ear_in_every_room",
   "read_the_ground",
   "evasive_footwork",
@@ -873,6 +888,7 @@ export const SUBCLASS_FEATURES = [
   "beast_strikes",
   "the_reckoning",
   "hold_the_threshold",
+  "move_the_line",
   "close_the_ring",
   "last_of_the_guard",
   "every_door_is_yours",
@@ -885,6 +901,8 @@ export const SUBCLASS_FEATURES = [
   "the_foxs_mask",
   "first_song",
   "sing_on",
+  "leave_image",
+  "image_step",
 ] as const;
 
 /**
@@ -1472,6 +1490,11 @@ export interface ChoiceDef {
    * other type of Artisan's Tools of your choice").
    */
   unless_proficient: string | null;
+  /**
+   * `kind: spell`: this spell, unless another choice with the same `tag` has it by then; then one of
+   * the choice's own ("If it's already there, add another", our addition).
+   */
+  unless_known: string | null;
 }
 
 /** A feature you switch on in play (Rage). Its key is like a resource's: `barbarian:rage`. */
@@ -1626,6 +1649,7 @@ export const ChoiceDefSchema: z.ZodType<ChoiceDef, unknown> = z
         rest_change: z.enum(["short", "long"]).nullable().default(null),
         weapon_kind: z.enum(["melee", "ranged"]).nullable().default(null),
         unless_proficient: z.string().nullable().default(null),
+        unless_known: z.string().nullable().default(null),
       })
       .refine((c) => c.swap === null || c.tag !== null, {
         error: (issue) =>
@@ -1976,6 +2000,8 @@ export const ModifierSchema = z.object({
   speed_times: z.number().positive().optional(),
   /** Its Speed is 0 (the end of Haste). */
   speed_zero: z.boolean().optional(),
+  /** It can't fly any higher than this altitude, and not at all with 0 (Ground It; our addition). */
+  ceiling: z.number().int().min(0).optional(),
   /** The Temporary Hit Points that came with it are lost when it ends (Vigor Broth; P35, ours). */
   lends_temp_hp: z.boolean().optional(),
   /** One more action on each of its turns, only for these (Haste). Attack is one attack. */

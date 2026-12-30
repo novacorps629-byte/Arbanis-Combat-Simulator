@@ -206,7 +206,12 @@ export function firstSongSubclass(tools: SubclassTools & FirstSongTools, kit: Su
   // --- the verses -------------------------------------------------------------------------------
   const rootsOn = (c: C, t: C): void => {
     const damage = [{ dice: diceOf(c), bonus: 0, type: "bludgeoning" as const }];
-    const hit = tools.strike(c, t, { ability: "str", dc: dcOf(c), damage }, VERSE_NAMES.roots);
+    const hit = tools.strike(
+      c,
+      t,
+      { ability: "str", dc: dcOf(c), damage, first: true },
+      VERSE_NAMES.roots,
+    );
     if (!hit?.save || hit.save.success || tools.outOfFight(t)) return;
     if (["huge", "gargantuan"].includes(tools.sizeOf(t))) return;
     const modifier = ModifierSchema.parse({ speed_zero: true });
@@ -223,13 +228,15 @@ export function firstSongSubclass(tools: SubclassTools & FirstSongTools, kit: Su
       rollDamage([{ dice: diceOf(c), bonus: 0, type }], { rng }).total;
     if (targets.length) {
       const damage = [{ dice: null, bonus: roll("bludgeoning"), type: "bludgeoning" as const }];
-      for (const t of targets) {
-        if (tools.outOfFight(t)) continue;
-        const how = { ability: "dex" as const, dc: dcOf(c), half: true, damage };
-        const hit = tools.strike(c, t, how, VERSE_NAMES.wild);
-        if (!hit?.save || hit.save.success || tools.outOfFight(t)) continue;
-        tools.applyTo(t, [{ type: "add_condition", condition: "prone" }]);
-      }
+      tools.together(() => {
+        for (const t of targets) {
+          if (tools.outOfFight(t)) continue;
+          const how = { ability: "dex" as const, dc: dcOf(c), half: true, damage, first: true };
+          const hit = tools.strike(c, t, how, VERSE_NAMES.wild);
+          if (!hit?.save || hit.save.success || tools.outOfFight(t)) continue;
+          tools.applyTo(t, [{ type: "add_condition", condition: "prone" }]);
+        }
+      });
     }
     if (healed && !tools.outOfFight(healed) && tools.canHeal(healed)) {
       const amount = roll("healing");

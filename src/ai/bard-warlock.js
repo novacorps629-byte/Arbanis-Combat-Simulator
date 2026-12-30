@@ -113,10 +113,12 @@ export function bardWarlockSteps(scene, { options, elsewhere }) {
     const candidates = inspires
       .map((option) => ({ option, ally: friends.find((f) => f.id === option.target && !f.down && f.id !== me.id) }))
       .filter(({ ally }) => ally);
-    candidates.sort((a, b) => worth(b.ally) - worth(a.ally));
+    // Whoever carries one of its verses with damage or healing can add the die to that as well.
+    const keen = ({ ally }) => worth(ally) * (ally.carries === me.id ? 1.5 : 1);
+    candidates.sort((a, b) => keen(b) - keen(a));
     const [top] = candidates;
     if (top) {
-      const value = Math.max(1.5, 0.22 * worth(top.ally)) - price(scene, { limited: true, share: 0.2 });
+      const value = Math.max(1.5, 0.22 * keen(top)) - price(scene, { limited: true, share: 0.2 });
       if (value > 0) steps.push({ first: false, value, option: top.option, why: `to inspire ${top.ally.name}` });
     }
   }

@@ -1,0 +1,6 @@
+{
+  "id": "hooked",
+  "name": "hooked",
+  "source": "arbanis",
+  "description": "A Wyrmguard's wyrmhook is in the creature. It can't use its movement to go farther from the Wyrmguard than the chain is long. It repeats the save at the end of each of its turns, and can use an action to repeat it, and a success ends it. It also ends when the Wyrmguard lets go, throws the hook again or is Incapacitated, or when the two are ever farther apart than the chain is long."
+}

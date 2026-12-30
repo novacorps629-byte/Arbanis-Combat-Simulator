@@ -179,6 +179,7 @@ test('requests as people say them', () => {
     'an archer against a level 6 wizard': ['1 fighter 6 1xlongbow', '1 wizard 6'],
     'a level 5 battle master fighter against two ogres': ['1 fighter 5 battle-master', '2 ogre'],
     'a level 11 spellwise fighter against 2 mages': ['1 fighter 11 spellwise', '2 mage'],
+    'a level 11 wyrmguard fighter against a young silver dragon': ['1 fighter 11 wyrmguard', '1 young-silver-dragon'],
     'a level 11 inquisitor wizard against 2 mages': ['1 wizard 11 inquisitor', '2 mage'],
     'a level 11 fallen spire paladin against 2 ogres': ['1 paladin 11 oath-of-the-fallen-spire', '2 ogre'],
     'a level 11 first song druid against 2 ogres': ['1 druid 11 circle-of-the-first-song', '2 ogre'],
@@ -189,6 +190,7 @@ test('requests as people say them', () => {
     'a level 11 lampbearer ranger against 2 ogres': ['1 ranger 11 lampbearer', '2 ogre'],
     'a level 11 ledger-keeper warlock against 2 ogres': ['1 warlock 11 ledger-keeper-patron', '2 ogre'],
     'a level 11 wild night cleric against 2 ogres': ['1 cleric 11 wild-night-domain', '2 ogre'],
+    'a level 11 mirage walker ranger against 2 ogres': ['1 ranger 11 mirage-walker', '2 ogre'],
     'a wizard against a wolf': ['1 wizard 3', '1 wolf'],
   };
   for (const [said, wanted] of Object.entries(cases)) assert.deepEqual(sidesOf(said), wanted, said);

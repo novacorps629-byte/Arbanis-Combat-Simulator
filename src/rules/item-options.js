@@ -18,11 +18,12 @@ export const inventoryOf = (state, who) => engine.carrierOf(context(state), memb
 
 /**
  * What takes an action, and with Fast Hands the same as a Bonus Action: "Take the Utilize action, or
- * take the Magic action to use a magic item that requires that action" (Thief, page 64).
+ * take the Magic action to use a magic item that requires that action" (Thief, page 64). A planted verse
+ * isn't an item, though the engine lists it with them.
  */
 export const quickly = (state, who, entries) =>
   !viewOf(state, who).rules.includes('fast_hands') ? entries : entries.flatMap((entry) =>
-    entry.cost !== 'action' ? [entry] : [entry, { ...entry, cost: 'bonus_action', label: `${entry.label} as a Bonus Action`, action: { ...entry.action, bonus_action: true } }]);
+    entry.cost !== 'action' || entry.action.item === 'planted-verse' ? [entry] : [entry, { ...entry, cost: 'bonus_action', label: `${entry.label} as a Bonus Action`, action: { ...entry.action, bonus_action: true } }]);
 
 /** The engine's list of powers that can be used now, each `named` for its option's id. */
 export function listedPowers(state, who, { items }) {

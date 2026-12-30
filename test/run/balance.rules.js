@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CLASS_FIGHTS, CREATURE_FIGHTS } from '../../src/run/balance-fights.js';
+import { CASTER_FIGHTS, CLASS_FIGHTS, CREATURE_FIGHTS } from '../../src/run/balance-fights.js';
 import { PARTY, peersOf, planOf, play, rating, runsFor, SEATS } from '../../src/run/balance.js';
 import { loadContent } from '../../src/run/content.js';
 
@@ -21,6 +21,14 @@ test('every class plays three fights at levels 3, 5, 11 and 17, and no run is th
   const seats = Object.values(SEATS).flatMap(({ arbanis, srd }) => [...arbanis, ...srd]);
   assert.equal(runs.filter(({ part }) => part === 'class').length, seats.length * 12);
   assert.equal(new Set(runs.map(({ name }) => name)).size, runs.length);
+});
+
+test('the fight against spellcasters is there at the same levels, only with SRD monsters that cast spells', () => {
+  assert.deepEqual(Object.keys(CASTER_FIGHTS), Object.keys(CLASS_FIGHTS));
+  for (const enemies of Object.values(CASTER_FIGHTS)) for (const id of Object.keys(enemies)) {
+    assert.ok(monsters[id] && !isOurs(id), id);
+    assert.match(JSON.stringify(monsters[id]), /spellcasting/i, id);
+  }
 });
 
 test('every creature of ours meets the party, with at least ten SRD monsters beside it but for ratings 24 and 30', () => {

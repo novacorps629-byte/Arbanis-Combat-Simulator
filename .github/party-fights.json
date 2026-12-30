@@ -1,1 +1,1 @@
-{"script": "balance-parties.js --print", "options": "--mastery --fights 200"}
+{"script": "balance-party-days.js", "options": "--mastery --days 500 --only day-wild-with"}

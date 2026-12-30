@@ -1350,3 +1350,15 @@ The Gate-Biter, the Ploughwife's Share, the Warden's Knotted Spear and the Answe
 - `src/messages/en.ts`: `item.sunders`, `item.knot`, `refusal.rings` and `refusal.no_knots`. `schemas/`: regenerated.
 
 The tests are in `test/rules/arbanis-weapons.rules.js` and `test/ai/arbanis-weapons.rules.js`, outside the engine.
+
+## The Circle of the First Song, a Druid subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-first-song.ts`** (new) has most of it. `subclasses.ts` passes it on as `song`, and `src/models/content.ts` has its rule names and the features `first_song` and `sing_on`.
+- **The Grove** is a zone with `grove` (`src/models/encounter.ts`): how many verses it has grown by, those of this turn and the last, the last one that the land could repeat, and whether the thicket stands. `hinders_foes` makes it Difficult Terrain for enemies. `src/services/events.ts` says `zone_moved` when it grows too.
+- **The action `feature`** has `verse`. `area.point` is where the Grove starts or moves to, `target` whom the verse is for (for The Wild Comes In, whom it heals), `targets` whom The Wild Comes In harms, and `to` where a bough goes.
+- **The thicket**: `thicketOf` in `src/services/encounter.ts` stops sight, `sightModes` leaves out the Advantage it would give, and `hedges` in a `Terrain` with `hedgeCost` in `src/rules/grid.ts` has the 10 extra feet, for walking, flying, jumping and levitating.
+- **`trees`** in a `CallerGrid`: where living trees stand.
+- `carry` moves somebody without teleporting. The notes `song` and `joins` in `src/rules/rng.ts` are for the log.
+- `src/messages/en.ts`: `refusal.no_grove`, `refusal.no_song`, `refusal.no_verse` and `why.last_verse`. `schemas/`: regenerated.
+
+The tests are in `test/rules/first-song.rules.js` and `test/ai/first-song.rules.js`, outside the engine.

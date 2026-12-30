@@ -2100,6 +2100,10 @@
               "guards_blow",
               "stand_between",
               "last_of_the_guard",
+              "first_song",
+              "voices_join_in",
+              "thicket_closes",
+              "land_sings_back",
               "quiet_file",
               "hand_signal",
               "read_the_ground",
@@ -2306,7 +2310,9 @@
                   "sell_the_debt",
                   "open_account",
                   "close_account",
-                  "the_foxs_mask"
+                  "the_foxs_mask",
+                  "first_song",
+                  "sing_on"
                 ]
               },
               "activates": {

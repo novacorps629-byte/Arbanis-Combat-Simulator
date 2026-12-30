@@ -601,10 +601,12 @@ export function aidOf(scene, uses) {
 
 const takesSlot = (choice) => choice?.use.entry.kind === 'spell' && choice.use.entry.does.level > 0;
 const holdsOn = (choice) => Boolean(choice?.use.entry.does.concentration);
+/** Whether one of them would end the other's Concentration. */
+export const endsOther = (one, two) => holdsOn(one) && holdsOn(two);
 /** One brew can't be boiled over and also be drunk, thrown or shared (P36). */
 const sameBrew = (main, bonus) => Boolean(bonus?.use.entry.does.summons && bonus.use.entry.action?.item && bonus.use.entry.action.item === main?.use.entry.action?.item);
 /** Only one spell a turn can take a slot, and only one can be concentrated on. */
-const together = (main, bonus) => !sameBrew(main, bonus) && !(takesSlot(main) && takesSlot(bonus)) && !(holdsOn(main) && holdsOn(bonus));
+const together = (main, bonus) => !sameBrew(main, bonus) && !(takesSlot(main) && takesSlot(bonus)) && !endsOther(main, bonus);
 /** What it would do in one turn. Where the action and Bonus Action don't go together, only the better counts. */
 function sumOf({ main, bonus, free }) {
   const [one, two] = [main?.value ?? 0, bonus?.value ?? 0];

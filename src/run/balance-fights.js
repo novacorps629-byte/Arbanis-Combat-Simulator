@@ -78,6 +78,30 @@ const OTHER_KINDS = {
 export const OTHERS = ['undead', 'fiends', 'fliers'];
 /** How many of them each classic party beats nearest to half the time. */
 export const OTHER_SIZES = {
+  martial: {
+    3: { undead: 1.25, fiends: 1, fliers: 1.4 },
+    5: { undead: 1.4, fiends: 1, fliers: 1.2 },
+    11: { undead: 0.7, fiends: 1, fliers: 1.4 },
+    17: { undead: 0.3, fiends: 0.5, fliers: 1.2 },
+  },
+  wild: {
+    3: { undead: 1.75, fiends: 1.4, fliers: 2.5 },
+    5: { undead: 1.4, fiends: 1, fliers: 1.75 },
+    11: { undead: 1, fiends: 1, fliers: 1.75 },
+    17: { undead: 0.5, fiends: 1, fliers: 2 },
+  },
+  sworn: {
+    3: { undead: 1.25, fiends: 1.4, fliers: 1.4 },
+    5: { undead: 1.25, fiends: 0.7, fliers: 1.2 },
+    11: { undead: 0.85, fiends: 0.7, fliers: 1.2 },
+    17: { undead: 0.3, fiends: 0.4, fliers: 1 },
+  },
+  hunters: {
+    3: { undead: 1.4, fiends: 1, fliers: 2 },
+    5: { undead: 1.4, fiends: 1, fliers: 1.2 },
+    11: { undead: 0.7, fiends: 1, fliers: 1.2 },
+    17: { undead: 0.3, fiends: 0.5, fliers: 1 },
+  },
 };
 const whole = (enemies) => Object.fromEntries(Object.entries(enemies).map(([id, count]) => [id, Math.max(1, Math.round(count))]));
 export const otherFight = (level, kind, size) => whole(OTHER_KINDS[level][kind](size));

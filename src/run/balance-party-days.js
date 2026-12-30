@@ -35,10 +35,10 @@ const HARDER = {
 
 /** The same for the day with other enemies (mixedDay). */
 const HARDER_MIXED = {
-  martial: { 3: 1, 5: 1, 11: 1, 17: 1 },
-  wild: { 3: 1, 5: 1, 11: 1, 17: 1 },
-  sworn: { 3: 1, 5: 1, 11: 1, 17: 1 },
-  hunters: { 3: 1, 5: 1, 11: 1, 17: 1 },
+  martial: { 3: 0.7, 5: 0.6, 11: 0.7, 17: 0.8 },
+  wild: { 3: 0.8, 5: 0.8, 11: 1, 17: 1 },
+  sworn: { 3: 0.7, 5: 0.8, 11: 0.8, 17: 0.7 },
+  hunters: { 3: 0.7, 5: 0.6, 11: 0.7, 17: 0.8 },
 };
 
 /** Every party at every level, or with `harder` the classic ones on days of several sizes, to choose a fair one. */

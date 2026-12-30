@@ -107,6 +107,23 @@ test('Confusion: a d10 for each turn, no Bonus Actions or Reactions, and a new s
   assert.equal(holds(over.state), null, 'it holds nobody any more');
 });
 
+test('Confusion: a Monk who strikes at random does it with its fists, as an attack', () => {
+  mage(7, 'confusion');
+  const monk = hero('monk', 7);
+  const state = scene(['mage A1'], [`${monk} G5`, 'bandit H5'], 'mage', tough('bandit'));
+  const cast = take(state, 'spell:confusion', { change: { area: { point: { x: 7.5, y: 5 } } }, dice: [FAIL, MAKE] }).state;
+  assert.equal(marks(cast, monk, 'Confusion').length, 1);
+  const order = later(cast, 'mage', (copy) => {
+    copy.encounter.order = ['mage', monk, 'bandit'];
+    copy.encounter.turn = 0;
+  });
+  const { events } = take(order, 'end-turn', { dice: [[10, 7], [20, 15]] });
+  const [strike] = only(events, 'attack');
+  assert.equal(strike.who, monk);
+  assert.equal(strike.with, 'Unarmed Strike');
+  assert.ok(lost(events, 'bandit') > 0);
+});
+
 // --- Fear, p. 130 --------------------------------------------------------------------------------------------
 
 test('Fear: whoever fails drops its weapons, is Frightened, and runs on each of its turns', () => {

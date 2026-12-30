@@ -89,6 +89,18 @@ test('with --singles each subclass is alone in one classic party, with the fire 
   }
 });
 
+test('every subclass alone meets the same undead, fiends and fliers as its classic party', () => {
+  const runs = runsOf({ singles: true });
+  for (const fight of ['undead', 'fiends', 'fliers']) {
+    for (const [at, group] of Map.groupBy(runs.filter((run) => run.fight === fight), ({ pair, level }) => `${pair} ${level}`)) {
+      assert.ok(group.some(({ who }) => who === 'classic') && group.length > 1, at);
+      assert.equal(new Set(group.map(({ enemies }) => JSON.stringify(enemies))).size, 1, at);
+    }
+    assert.equal(runs.filter((run) => run.fight === fight && run.who === 'classic').length, 16, 'four pairs at four levels');
+  }
+  for (const id of new Set(runs.flatMap(({ enemies }) => Object.keys(enemies)))) assert.equal(content.catalog.monsters[id]?.source, content.catalog.monsters.ogre.source, `${id} is in the SRD`);
+});
+
 test('a changed spell is really there, and only a spell that the character has can make room for it', () => {
   const [run] = runsOf({ pair: 'martial', level: 3 });
   const plan = (change) => planOf({ ...run, party: run.party.map((words) => (words.startsWith('wizard') ? `${words}:${change}` : words)) }, content);

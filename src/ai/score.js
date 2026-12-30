@@ -415,6 +415,9 @@ export const bestWeapon = ({ strikes = [] }) =>
 /** The part of a creature's worth that being charmed takes out of the fight. */
 const CHARMED = { leaves: 0.9, friend: 0.75 };
 
+/** The part of a creature's worth that every attack on it having Advantage is worth, as with Faerie Fire. */
+const OUTLINED = 0.25;
+
 /** What giving up any Concentration costs at the least. */
 const HELD = 8;
 
@@ -431,22 +434,27 @@ export function heldWorth(scene) {
   // Animal Shapes don't end with Concentration.
   const { shape, concentrating } = scene.me;
   const form = shape && concentrating && !['wild-shape', 'animal-shapes'].includes(shape.source) ? worth(scene.me) : 0;
-  scene.held ??= Math.max(level > 5 ? HELD_PER_LEVEL * level : HELD, form, keptWorth(scene) + highWorth(scene) + spiritWorth(scene) + markWorth(scene));
+  scene.held ??= Math.max(level > 5 ? HELD_PER_LEVEL * level : HELD, form, keptWorth(scene) + highWorth(scene) + spiritWorth(scene) + markWorth(scene) + outlineWorth(scene));
   return scene.held;
 }
 /**
  * What a Hunter's Mark or a Hex still adds to its hits (P28). One laid with the Bonus Action of this
  * same turn isn't thrown away for another spell at once.
  */
-function markWorth({ me, standing, profile: { priorities } }) {
+function markWorth(scene) {
+  const { me, standing, profile: { priorities } } = scene;
   if (!["Hunter's Mark", 'Hex'].includes(me.concentrating)) return 0;
   const { on, damage } = me.quarry.find((x) => !x.attack) ?? {};
   const target = standing.find(({ id }) => id === on);
   // It can be moved to another when the first has dropped.
   if (!target) return standing.length && on ? HELD : 0;
   const hits = 0.65 * TURNS * Math.max(1, me.attacksPerAction);
-  return (priorities.kill / 3) * shareLost(damage * hits, target.left, target.max) * worth(target) * (me.used.bonusAction && !me.used.action ? 4 : 1);
+  // As much as laying it was worth, which counts how much this one is wanted.
+  return (priorities.kill / 3) * shareLost(damage * hits, target.left, target.max) * worth(target) * wanted(scene, target) * (me.used.bonusAction && !me.used.action ? 4 : 1);
 }
+/** The Advantage that a Faerie Fire still gives against those it outlines, as in worthOn(). */
+const outlineWorth = (scene) => (scene.me.concentrating !== 'Faerie Fire' ? 0
+  : scene.standing.filter(({ opened }) => opened).reduce((sum, x) => sum + OUTLINED * worth(x) * wanted(scene, x), 0));
 /** What the spirits still do that would go with it: as much as a new one would, less for one that is hurt. */
 function spiritWorth({ me, friends, profile: { priorities }, standing }) {
   if (!standing.length) return 0;
@@ -932,7 +940,7 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   for (const m of hinders) sum += control * chance * (m.repeat_save && !m.flees ? goesOn : 1) * modifierWorth(target, [m], worth(target));
   if (does.marks?.includes('advantage_against')) sum += 0.1 * chance * worth(target);
   // Faerie Fire: every attack on it has Advantage, and not only the next one.
-  if (does.marks?.includes('outlined') && !target.opened) sum += 0.25 * chance * worth(target);
+  if (does.marks?.includes('outlined') && !target.opened) sum += OUTLINED * chance * worth(target);
   // Marked Fate costs nothing, so it goes on whoever matters most.
   if (does.marks?.includes('fated')) sum += 0.05 * worth(target);
   // One mark is enough while whoever has it is still up.

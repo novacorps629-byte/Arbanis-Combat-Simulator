@@ -39,7 +39,7 @@ import { wildNightSteps } from './wild-night.js';
 import { monsterSteps } from './monsters.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward, rousedBy, undoes } from './ahead.js';
-import { aidOf, bestFrom, extrasOf, feetOut, goalOf, goesWith, likedRange, slotOf, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
+import { aidOf, bestFrom, endsOther, extrasOf, feetOut, goalOf, goesWith, likedRange, slotOf, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
 import { dangerAt, harm, lookAt, price, ruleWorth, shareLost, worth, worthOn } from './score.js';
 
 /** Below this, something isn't worth doing. */
@@ -175,6 +175,10 @@ function takeTurn(state, scene, ahead) {
   const slips = !runs && !prone && scene.standing.length ? slipsAway(scene, { others, uses: uses.filter(isLeft), places, worthOf }) : [];
   const compared = ahead && !runs && scene.standing.length ? compare(scene, uses.filter(isLeft), plansFor(scene, uses.filter(isLeft), places, worthOf).plans, slips) : [];
 
+  // What the action is still worth after this. One that would end its Concentration again doesn't count:
+  // a ranger went to and fro between Hunter's Mark and Faerie Fire.
+  const mainBeside = (first) => (endsOther(here.does.main, first)
+    ? bestFrom(scene, uses.filter(({ slot, entry }) => slot === 'main' && !entry.does.concentration), me.space, true).main : here.does.main)?.value ?? 0;
   for (const slot of ['free', 'bonus', 'main']) {
     // Every use it has from here, not only the best, so that the next best can be tried.
     for (const use of uses.filter((u) => u.slot === slot)) {
@@ -188,7 +192,7 @@ function takeTurn(state, scene, ahead) {
         const { mark, modifiers, boost, hastens, flies, cures } = use.entry.does;
         // So does what holds an enemy for them (P31).
         const holds = slot === 'free' && use.entry.action?.multiattack;
-        const early = planned && slot !== 'main' && (mark || modifiers || boost || hastens || flies || holds || (cures && target.x === scene.me)) && whole.value > LITTLE ? here.does.main?.value ?? 0 : 0;
+        const early = planned && slot !== 'main' && (mark || modifiers || boost || hastens || flies || holds || (cures && target.x === scene.me)) && whole.value > LITTLE ? mainBeside(whole) : 0;
         // A smite is for the hit it has just made, and what is free can still come after it.
         const now = planned && use.entry.does.smites && others.some(({ id }) => id === optionOf(whole).id || id === use.entry.id) ? here.does.free?.value ?? 0 : 0;
         // A charm that the attacks would end comes after them.

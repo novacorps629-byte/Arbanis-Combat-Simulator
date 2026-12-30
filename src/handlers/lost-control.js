@@ -100,7 +100,7 @@ function strikeAt(state, who, target) {
   return viewOf(state, who).attacks
     .filter((line) => line.kind === 'melee' && feet <= (line.reach ?? 5))
     .sort((a, b) => worth(b) - worth(a))
-    .map(({ name }) => (name === 'Unarmed Strike' ? { type: 'unarmed', id: who, target, option: 'damage' } : { type: 'attack', id: who, attack: name, target }))
+    .map(({ name }) => ({ type: 'attack', id: who, attack: name, target }))
     .find((action) => holdsWeapon(state, who, action) && !engineCheck(state, action).length);
 }
 

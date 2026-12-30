@@ -6,6 +6,8 @@ import { hero } from '../rules/heroes.js';
 import { content, withDice } from '../rules/arena.js';
 import { decide } from '../../src/ai/decide.js';
 import { parseSquare } from '../../src/core/grid.js';
+import { heldWorth, lookAt } from '../../src/ai/score.js';
+import { fullProfile } from '../../src/ai/profile.js';
 import { lightFrom } from '../../src/ai/lampbearer.js';
 import { applyOption, around, legalOptions, observe } from '../../src/rules/fight.js';
 import { duel } from '../rules/duel.js';
@@ -126,4 +128,19 @@ test('the tactics and the engine agree on which squares are in the light', () =>
   const lights = lightFrom(around(state).map, { position: spot('H5'), size: 1 }, 20);
   assert.deepEqual([...lights].sort(), [...squares].sort());
   assert.ok(!squares.includes('4,8'), me);
+});
+
+test("a Faerie Fire that outlines an enemy counts for something before another spell ends it", () => {
+  // It counted for nothing, so the ranger went to and fro between it and Hunter's Mark.
+  const me = bearer(11);
+  const before = lit(11, ['ME C5', `${friend} E6`], ['storm-giant H5']);
+  const cast = legalOptions(before).find(({ id }) => /faerie-fire/.test(id));
+  const held = (die) => {
+    const { state } = applyOption(withDice(before, [20, die]), { ...cast, action: { ...cast.action, area: { point: spot('I6') } } });
+    const scene = lookAt(observe(state, 'left'), me, fullProfile());
+    assert.equal(scene.me.concentrating, 'Faerie Fire');
+    return heldWorth(scene);
+  };
+  const [landed, saved] = [held(1), held(20)];
+  assert.ok(landed > 3 * saved, `${landed} and ${saved}`);
 });

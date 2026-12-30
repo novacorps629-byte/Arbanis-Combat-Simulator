@@ -150,6 +150,14 @@ test('a leap of 30 feet costs 10 feet of movement, and a Bonus Action', (t) => {
   });
 });
 
+test('someone Dazed cannot leap: it takes a Bonus Action and movement, and it can do only one of them (page 63)', () => {
+  const start = turnOf(fight(['hezrou A1'], ['weak T12']), 'hezrou');
+  assert.equal(uses(start, 'Leap').length, 1);
+  const dazed = change(start, (copy) => copy.encounter.marks.push({ kind: 'dazed', on: 'hezrou', source: 'weak', label: 'Dazed', ends: null }));
+  assert.equal(uses(dazed, 'Leap').length, 0);
+  assert.ok(legalOptions(dazed).some(({ kind }) => kind === 'move'), 'it can still walk');
+});
+
 test('a charge goes straight toward an enemy, as far as the text says', (t) => {
   each(t, FILE, ({ id, ability: { name, text } }) => {
     const start = turnOf(fight([`${id} A6`], ['weak T6']), id);

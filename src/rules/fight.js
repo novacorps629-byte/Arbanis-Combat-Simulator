@@ -1965,7 +1965,8 @@ export function observe(state, side) {
       id: z.id,
       label: z.label,
       side: encounter.combatants.find((c) => c.id === z.by)?.side ?? null,
-      harms: z.damage.length > 0 || Boolean(z.save),
+      // To stand in a furrow does nothing: only moving into it can stop someone.
+      harms: !z.halts && (z.damage.length > 0 || Boolean(z.save)),
       spares: [...z.unaffected],
       // A Threshold (Fallen Spire) hurts nobody, but can stop whoever would cross it.
       ...(z.threshold ? { bars: true } : {}),

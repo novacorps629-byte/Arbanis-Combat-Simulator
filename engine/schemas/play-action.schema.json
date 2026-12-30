@@ -175,6 +175,9 @@
         },
         {
           "$ref": "#/$defs/__schema55"
+        },
+        {
+          "$ref": "#/$defs/__schema56"
         }
       ]
     },
@@ -1286,6 +1289,27 @@
       "properties": {
         "type": {
           "type": "string",
+          "const": "set_knots"
+        },
+        "id": {
+          "$ref": "#/$defs/__schema17"
+        },
+        "knots": {
+          "minimum": 0,
+          "$ref": "#/$defs/__schema1"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "knots"
+      ]
+    },
+    "__schema53": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
           "const": "spend_power"
         },
         "id": {
@@ -1304,7 +1328,7 @@
         "id"
       ]
     },
-    "__schema53": {
+    "__schema54": {
       "type": "object",
       "properties": {
         "type": {
@@ -1333,7 +1357,7 @@
         "item"
       ]
     },
-    "__schema54": {
+    "__schema55": {
       "type": "object",
       "properties": {
         "type": {
@@ -1356,7 +1380,7 @@
         "id"
       ]
     },
-    "__schema55": {
+    "__schema56": {
       "type": "object",
       "properties": {
         "type": {

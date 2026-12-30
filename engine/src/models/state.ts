@@ -31,6 +31,8 @@ export const ItemInstanceSchema = z.object({
   away: z.boolean().optional(),
   /** Its magic doesn't work for now (Gnaw, P38; our addition). */
   gnawed: z.boolean().optional(),
+  /** Knots its owner has tied in its cord (the Warden's Knotted Spear; our addition). */
+  knots: z.int().min(1).optional(),
   notes: z.string().default(""),
 });
 export type ItemInstance = z.infer<typeof ItemInstanceSchema>;
@@ -362,6 +364,8 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("set_away"), id, away: z.boolean() }),
     /** The item's magic stops working for now, or works again (our addition, P38). */
     z.object({ type: z.literal("set_gnawed"), id, gnawed: z.boolean() }),
+    /** How many knots are in the item's cord (our addition). */
+    z.object({ type: z.literal("set_knots"), id, knots: n.min(0) }),
     /** Pays for a magic item's power: `charges` of it, a use, or the item itself (our addition). */
     z.object({
       type: z.literal("spend_power"),

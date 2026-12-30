@@ -2075,7 +2075,6 @@ function run(
       notice(t);
     },
     cantTeleport: (c) => cantTeleport(c) || !!highest.deadened(c),
-    standBetween: settings.stand_between ?? "not_a_target",
     emanation: (c, size) => {
       const aura = { area: { shape: "emanation", size, width: 5 }, point: null, by: c.id };
       return c.position ? zoneArea(e, ctx, aura as unknown as Zone) : null;
@@ -4795,6 +4794,8 @@ function run(
   ): void => {
     const done = new Set<string>();
     for (const effect of effects) {
+      // Something else at the end of its turn, such as Spirit Guardians, may have finished it.
+      if (outOfFight(ctx, c)) return;
       const from = `${effect.source} ${effect.label}`;
       if (!effect.repeat_save || done.has(from) || !e.effects.includes(effect)) continue;
       done.add(from);
@@ -10416,17 +10417,16 @@ function run(
   const standsBetween = (
     targets: EncounterCombatant[],
     viewed: (t: EncounterCombatant) => Combatant,
-    aimed: Omit<Aimed, "ability" | "dc" | "targets" | "failed">,
+    aimed: Omit<Aimed, "ability" | "dc" | "failed">,
   ) => {
     let done = false;
     const all = [...targets];
-    const failed: EncounterCombatant[] = [];
-    return (index: number, save: SaveResult): Combatant | null => {
+    return (index: number, save: SaveResult, lost: readonly number[]): Combatant | null => {
       const t = targets[index];
       if (done || !t || ctx.trial) return null;
       const { ability, dc } = save;
-      const x = subclasses.spire.intercepts(t, { ...aimed, ability, dc, targets: all, failed });
-      failed.push(t);
+      const failed = lost.map((i) => all[i] as EncounterCombatant);
+      const x = subclasses.spire.intercepts(t, { ...aimed, ability, dc, failed });
       if (!x) return null;
       done = true;
       spendLegendaryResistance(t, save);
@@ -10483,7 +10483,8 @@ function run(
             by: c,
             label: name,
             conditions: line?.effects?.flatMap(threatens) ?? line?.conditions ?? [],
-            hurts: !!line?.damage_parts.length,
+            damage: line?.damage_parts.map((x) => x.type) ?? [],
+            more: (line?.effects ?? []).some((x) => !threatens(x).length),
           });
       r = useSaveAction(user, name, evading(targets, ready), { rng, decide, intercept });
     } catch (error) {
@@ -12052,7 +12053,16 @@ function run(
                 by: c,
                 label: spell.name,
                 conditions: (m?.conditions ?? []).map((x) => x.condition),
-                hurts: !!m?.damage.length,
+                damage: (m?.damage ?? []).map((x) => cast.damage_type ?? x.type),
+                // Mind Blank, which keeps the damage of Mind Spike off, hides from its caster as well.
+                more:
+                  !!m?.on_failed_save.some((x) => x !== "tracked") ||
+                  // What only goes with a condition, such as a charm's terms, isn't more than that.
+                  !!m?.modifiers?.some(
+                    (x) => x.on === "failed_save" && !x.tied && !x.with_condition && !x.charmed,
+                  ) ||
+                  !!m?.banishes ||
+                  spell.id === "dissonant-whispers",
                 fits: (x) => {
                   const type = creatureTypeOf(ctx, x).toLowerCase();
                   return !m?.only_types || m.only_types.some((y) => y.toLowerCase() === type);
@@ -20816,13 +20826,20 @@ function run(
                 by: c,
                 label,
                 conditions: fs.conditions,
-                hurts: !!fs.damage,
+                damage: fs.damage && damageType ? [damageType] : [],
+                more: !!fs.damage && !damageType,
               });
+        const rolling = (x: EncounterCombatant) => {
+          const view = braced(x, viewed(x));
+          return { view, save: rolls(x, view) };
+        };
+        // Whoever could stand between saves first, so everyone does before anything comes of it.
+        const before = intercept ? targets.map(rolling) : [];
+        const lost = before.flatMap(({ save }, i) => (save.success ? [] : [i]));
         for (const [i, aimed] of targets.entries()) {
           let x = aimed;
-          let view = braced(x, viewed(x));
-          let save = rolls(x, view);
-          const other = save.success ? null : intercept?.(i, save);
+          let { view, save } = before[i] ?? rolling(x);
+          const other = save.success ? null : intercept?.(i, save, lost);
           if (other) {
             x = aims[i] as EncounterCombatant;
             view = other;

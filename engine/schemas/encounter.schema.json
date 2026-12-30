@@ -984,6 +984,9 @@
           "guard_spent": {
             "type": "boolean"
           },
+          "line_moved": {
+            "type": "boolean"
+          },
           "ledger": {
             "type": "object",
             "properties": {

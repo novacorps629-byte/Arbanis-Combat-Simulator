@@ -519,7 +519,6 @@ export const context = (state, rng) => ({
     redirect: state.settings['redirect.timing'],
     counterspell: state.settings['counterspell.knows'],
     dispel: state.settings['dispel.ends'],
-    stand_between: state.settings['standBetween.alsoTarget'] === 'unaffected' ? 'not_affected' : 'not_a_target',
     fear: state.settings['frightened.sight'],
     blindsight: state.settings['blindsight.blinded'],
     dash: state.settings['dash.special'],
@@ -1729,6 +1728,10 @@ function learn(state, events, action) {
   for (const event of events) {
     if (!isHere(event.who) || !isHere(event.target)) continue;
     if (event.type === 'damage') dealer = event.who ?? null;
+    // Everyone sees who can be somewhere else at once: a move of no feet, by its own doing.
+    if (event.type === 'move' && event.feet === 0 && event.who === action.id && event.from && event.to && event.from !== event.to) {
+      for (const side of foes(event.who)) update(side, event.who, (old) => ({ ...old, hops: true }));
+    }
     // It has spoiled an attack or a spell with its Reaction, and could do that again.
     if (event.type === 'answer' && event.use && ['parry', 'counterspell'].includes(event.kind)) {
       for (const side of foes(event.who)) update(side, event.who, (old) => ({ ...old, wards: true, ...(event.kind === 'counterspell' ? { spells: true } : {}) }));

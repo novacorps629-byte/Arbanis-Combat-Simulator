@@ -888,6 +888,7 @@ export const SUBCLASS_FEATURES = [
   "beast_strikes",
   "the_reckoning",
   "hold_the_threshold",
+  "move_the_line",
   "close_the_ring",
   "last_of_the_guard",
   "every_door_is_yours",

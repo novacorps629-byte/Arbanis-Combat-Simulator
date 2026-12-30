@@ -21,7 +21,7 @@ import { offerCompanion, placesNear } from './nature.js';
 import { isHiddenFrom } from './senses.js';
 import { offerVerses } from './song.js';
 import { squaresToAppear } from './spell-options.js';
-import { offerLines, offerRings } from './threshold.js';
+import { offerLines, offerMoves, offerRings } from './threshold.js';
 
 /** Making Death Saving Throws: at 0 Hit Points, not dead and not Stable. */
 const isDying = (state, { character }) => {
@@ -421,6 +421,9 @@ const SECOND = {
   hold_the_threshold({ state, me, sheet, entry, offer }) {
     // With Last of the Guard the same line costs no Channel Divinity.
     if (!isLastGuard(sheet)) offerLines(state, me, entry, offer);
+  },
+  move_the_line({ state, me, entry, offer }) {
+    if (!me.line_moved) offerMoves(state, me, entry, offer);
   },
   close_the_ring({ state, me, entry, offer }) {
     offerRings(state, me, entry, offer);

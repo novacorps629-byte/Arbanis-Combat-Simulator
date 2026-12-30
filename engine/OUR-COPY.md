@@ -1264,8 +1264,10 @@ The tests are in `test/rules/college-of-the-cant.rules.js` and `test/ai/college-
 - **`src/services/subclasses-fallen-spire.ts`** (new) has most of it. `subclasses.ts` passes it on as `spire`, and `src/models/content.ts` has its rule names. `src/index.ts` exports `thresholdsAhead`, `feetToLine`, `gridLines` and `ringLines` for the simulator's movement.
 - **A Threshold** is a zone with `threshold` (its lines, its DC, who has passed and who is held) and no squares. It ends with its paladin's Incapacitated condition (`settle`).
 - **The action `face`** makes the save and asks for The Guard's Blow before a step that would cross. The engine's own moves (the move loop, Evade, Into the Wind, sweeps) ask the same way.
-- **Seal the Passage** goes with `leavesCage`, for teleports by the creature or its own side.
-- **Stand Between**: `Intercept` in `src/rules/casting.ts` is asked after a failed save, in spells with one target, save actions and class features. The engine setting `stand_between` says whether the paladin may be a target too.
+- **Moving the Line** is the feature action `move_the_line`: it changes the `lines` of the same zone, and `line_moved` on a combatant keeps it to once a turn. `src/services/events.ts` reports it as `zone_moved`.
+- **Seal the Passage** goes with `leavesCage`, for teleports by the creature or its own side. It counts from inside the ring and less than 10 feet up, when any part of the creature would end up outside or above that.
+- **`repeatSaves`** stops for a creature that is out of the fight, so that Envenom Weapons doesn't hurt one that Spirit Guardians has just finished.
+- **Stand Between**: `Intercept` in `src/rules/casting.ts` is asked after a failed save, in spells with one target, save actions and class features. It is asked once all of the targets have saved, because a paladin who is one of them saves first.
 - **Last of the Guard**: `guard_spent` on a combatant keeps the additional Reaction apart from the usual one. The additional one is spent first.
 - `schemas/` and the list of exports in `tests/__snapshots__/api.test.ts.snap`: regenerated.
 

@@ -73,7 +73,8 @@ function smaller(enemies, size) {
 /** Every job of a set. */
 export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full', size }) {
   const levels = LEVELS.filter((at) => !level || at === Number(level));
-  if (set === 'enemies') return levels.flatMap((at) => KINDS.flatMap((kind) => Array.from({ length: PER_KIND }, (_, place) => ({ set, level: at, kind, place }))));
+  if (set === 'enemies') return levels.flatMap((at) => KINDS.flatMap((kind) => Array.from({ length: PER_KIND }, (_, place) => ({ set, level: at, kind, place }))))
+    .filter(({ level: at, kind, place }) => !only || only.split(',').includes(`${at}-${kind}-${place + 1}`));
   const parties = { singles, mixed, days: singles }[set]?.();
   if (!parties) throw new Error(`There is no set called "${set}". The sets are enemies, singles, mixed and days.`);
   const wanted = parties.filter(({ id }) => !only || only.split(',').includes(id));

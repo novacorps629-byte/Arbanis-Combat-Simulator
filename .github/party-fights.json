@@ -1,1 +1,1 @@
-{ "script": "balance-fair.js", "options": "--set enemies" }
+{ "script": "balance-fair.js", "options": "--set enemies --only 11-boss-4,5-crowd-6,17-mixed-6,17-mixed-1,17-mixed-3,17-crowd-6,17-crowd-5,17-crowd-9,5-group-3,11-crowd-7" }

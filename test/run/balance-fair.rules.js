@@ -103,6 +103,7 @@ test('a day has the same smaller fights for everyone, without bosses', () => {
 
 test('the shares hold every job once', () => {
   const jobs = jobsOf({ set: 'enemies' });
+  assert.deepEqual(jobsOf({ set: 'enemies', only: '11-boss-4,5-crowd-6' }).map(({ level, kind, place }) => [level, kind, place]), [[5, 'crowd', 5], [11, 'boss', 3]]);
   assert.equal(jobs.length, 160);
   assert.equal(new Set([1, 2, 3].flatMap((which) => shareOf(jobs, `${which}/3`))).size, 160);
   assert.throws(() => jobsOf({ set: 'nothing' }), /no set called/);

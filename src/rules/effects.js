@@ -428,7 +428,7 @@ function itemPart(state, me, m, above) {
   // A Potion of Giant Strength adds to the attack rolls and the damage of whoever drinks it.
   const stronger = Math.max(0, Math.floor((strong - 10) / 2) - viewOf(state, me.id).modifiers.str);
   const { slots = [] } = m.restores_slot ? { slots: sheetOf(state, me.character)?.play.spell_slots } : {};
-  const spent = m.makes_slot ? 1 + above : Math.max(0, ...slots.filter((slot) => slot.spent > 0 && slot.level <= m.restores_slot).map(({ level }) => level));
+  const spent = m.makes_slot ? 1 + above : Math.max(0, ...slots.filter((slot) => slot.spent > (slot.committed ?? 0) && slot.level <= m.restores_slot).map(({ level }) => level));
   return {
     ...(m.cures || m.rests ? { cures: [...(m.cures ?? []), ...(m.rests ? ['exhaustion'] : [])] } : {}),
     ...(m.slays ? { slays: true, damage: { ...NOTHING, dice: average(m.slays.dice).dice } } : {}),
@@ -775,6 +775,8 @@ function curseEffect(state, me, f, sheet) {
 
 /** What a subclass outside the SRD does in its turn. The rest is weighed in ai/martial.js. */
 function subclassEffect(state, me, f, sheet) {
+  // The hook goes in place of one attack, which ai/wyrmguard.js weighs against that attack.
+  if (['throw_hook', 'haul', 'haul_down', 'let_go'].includes(f.subclass)) return null;
   if (f.subclass === 'battle_magic') return { roll: 'none', damage: { ...NOTHING }, range: 0, grants: { attack: '*', count: 1 } };
   if (f.subclass === 'hand_of_healing') {
     return { roll: 'none', damage: { ...NOTHING }, range: 5, limited: true, share: 1 / Math.max(1, focusLeft(state, me)), heal: average(f.heal.dice).dice + f.heal.bonus };
@@ -866,6 +868,7 @@ function wisePart(state, c) {
       warns: rules.includes('forewarning'),
       interrupts: (uses?.left ?? 0) > 0,
       left: uses?.left ?? 0,
+      evades: poolOf(state, c, 'fighter:evade')?.left ?? 0,
     },
   };
 }
@@ -883,7 +886,7 @@ function filePart(state, c) {
 }
 /** The marks of a Barbarian of the Inked Debt, and whether one of them can still be spent on more than Blood this turn. */
 function debtPart(state, c) {
-  const { rules, proficiency_bonus: most } = viewOf(state, c.id);
+  const { rules, proficiency_bonus: most, modifiers } = viewOf(state, c.id);
   if (!rules.includes('inked_debts')) return {};
   const { play, classes } = sheetOf(state, c.character);
   return {
@@ -891,7 +894,36 @@ function debtPart(state, c) {
       marks: play.inked,
       most,
       level: classes.find(({ class_id: id }) => id === 'barbarian').level,
+      // The save DC of Service.
+      dc: 8 + modifiers.str + most,
       collects: rules.includes('goats_iron_service') && !c.features_used.includes('Goats, Iron and Service'),
+    },
+  };
+}
+/** Whose verse it carries, when that deals damage or heals: Strong Delivery is for those (College of the Cant). */
+function versePart(state, { verse }) {
+  const m = verse && !verse.earworm ? around(state).catalog.spells[verse.spell]?.mechanics : null;
+  return m && (m.heal || m.damage?.length) ? { carries: verse.by } : {};
+}
+
+/** What a Wyrmguard goes by: who is on its hook, whom it has read, and what it can still do. */
+function wyrmPart(state, c) {
+  const { rules, modifiers, proficiency_bonus: bonus, level } = viewOf(state, c.id);
+  if (!rules.includes('find_the_gap')) return {};
+  const mod = Math.max(modifiers.str, modifiers.dex);
+  return {
+    wyrm: {
+      hooked: state.encounter.effects.find(({ source, condition }) => source === c.id && condition === 'hooked')?.target ?? null,
+      read: state.encounter.marks.find(({ kind, by }) => kind === 'read' && by === c.id)?.on ?? null,
+      found: c.features_used.includes('find-the-gap'),
+      // On average.
+      die: rules.includes('everyone_kills_it') ? 6.5 : rules.includes('hold_the_line') ? 5.5 : 4.5,
+      dc: 8 + bonus + mod,
+      mod,
+      grounds: rules.includes('ground_it'),
+      eyes: rules.includes('eyes_on_me'),
+      less: 5.5 + (sheetOf(state, c.character).classes.find(({ class_id: id }) => id === 'fighter')?.level ?? level),
+      left: poolOf(state, c, 'fighter:hold-the-line')?.left ?? 0,
     },
   };
 }
@@ -945,7 +977,9 @@ function martialPart(state, c) {
     ...sorcererPart(state, c),
     ...feyPart(state, c),
     ...wisePart(state, c),
+    ...wyrmPart(state, c),
     ...debtPart(state, c),
+    ...versePart(state, c),
     ...filePart(state, c),
     ...nightPart(state, c),
     // A Warrior of the Elements, whose strikes can be of any element.

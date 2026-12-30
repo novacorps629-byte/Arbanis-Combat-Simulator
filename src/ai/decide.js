@@ -31,6 +31,7 @@ import { lampSteps } from './lampbearer.js';
 import { ledgerSteps } from './ledger-keeper.js';
 import { atImage, mirageSteps } from './mirage.js';
 import { spellwiseSteps } from './spellwise.js';
+import { wyrmguardSteps } from './wyrmguard.js';
 import { stillhandSteps } from './stillhand.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
 import { wildSteps } from './wild.js';
@@ -309,6 +310,8 @@ function takeTurn(state, scene, ahead) {
     // Another action, once the first is spent and there is still something to use it on.
     for (const entry of scene.view.can) {
       if (!entry.does.extraAction || !me.used.action || me.attacksLeft) continue;
+      // Not to wake the only ones left, whom it has just dazed itself.
+      if (scene.standing.every((x) => x.dazed && me.keeps?.some(({ on, condition }) => on === x.id && condition))) continue;
       const again = bestStrike(scene, places);
       const rule = ruleWorth(scene, entry, null);
       const value = again - price(scene, entry.does) + (again > 0 ? rule : 0);
@@ -331,7 +334,9 @@ function takeTurn(state, scene, ahead) {
       return Math.max(0, ...(anywhere ? places.map(({ space }) => space) : [me.space]).map((space) => bestFrom(there, attacksOnly, space, !anywhere).main?.value ?? 0));
     };
     const top = Math.max(0, best.value, ...steps.map(({ value }) => value), ...compared.map(({ value }) => value));
-    const known = { options: others, strikes, elsewhere: best.value, main: mainHere, stay: here.stand, acted, reached: mainHere > LITTLE };
+    // The best turn may have a spell in it, or something else that isn't an attack.
+    const [{ does: { main: next } = {} } = {}] = compared;
+    const known = { casts: Boolean(next && next.use.entry.kind !== 'attack'), options: others, strikes, elsewhere: best.value, main: mainHere, stay: here.stand, acted, reached: mainHere > LITTLE };
     // For a steed's Dash and Disengage: nobody it can get to, or no way there without being struck at.
     const wants = goal !== null && mayAct && mainBest <= LITTLE && feetWanted(scene, goal, range) > 0;
     const unsafe = !me.disengaged && best !== here && Boolean(best.place.move?.provokes?.length);
@@ -345,6 +350,7 @@ function takeTurn(state, scene, ahead) {
       ...ledgerSteps(scene, known),
       ...mirageSteps(scene, { options: others, uses, best, plans, worthOf, main: mainHere, bound: boundFor(me, steps), bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
       ...spellwiseSteps(scene, known),
+      ...wyrmguardSteps(scene, known),
       ...cantSteps(scene, known),
       ...stillhandSteps(scene, known),
       ...wildNightSteps(scene, known),

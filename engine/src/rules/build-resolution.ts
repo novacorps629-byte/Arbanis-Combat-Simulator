@@ -851,6 +851,13 @@ function resolvePass(build: CharacterBuild, catalog: Catalog, prev: Resolution |
     if (tool && c.fixed === null && !draft.tools(c.key, c.level).has(tool)) {
       choices[i] = { ...c, fixed: [tool] };
     }
+    // The same for a spell in a spellbook (our addition).
+    const spell = c.definition.unless_known;
+    const has = (x: ActiveChoice) =>
+      x.key !== c.key &&
+      x.definition.tag === c.definition.tag &&
+      draft.contributed(x, c.level).includes(spell ?? "");
+    if (spell && c.fixed === null && !choices.some(has)) choices[i] = { ...c, fixed: [spell] };
   }
   return new Resolution(build, catalog, sources, choices, levels, new SwapLedger(events));
 }

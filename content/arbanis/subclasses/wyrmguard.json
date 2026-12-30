@@ -1,0 +1,135 @@
+{
+  "id": "wyrmguard",
+  "name": "Wyrmguard",
+  "source": "arbanis",
+  "class": "fighter",
+  "description": "A Fighter who learns a beast, puts a hook on a long chain in it, and holds on while everyone kills it together. Allen's own subclass, from the untested draft as revised on 29 December 2026. None of its features is magic.",
+  "features": {
+    "3": {
+      "rules": [
+        "find_the_gap"
+      ],
+      "choices": [
+        {
+          "id": "beast-lore",
+          "label": "Read the Beast (skill)",
+          "kind": "skill",
+          "count": 1,
+          "allowed": [
+            "arcana",
+            "history",
+            "nature",
+            "religion",
+            "survival"
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "throw-hook",
+          "name": "Throw the Hook",
+          "economy": "attack",
+          "subclass": "throw_hook",
+          "target": "other",
+          "range": 60,
+          "needs_sight": true
+        },
+        {
+          "id": "haul",
+          "name": "Haul",
+          "economy": "bonus_action",
+          "subclass": "haul",
+          "target": "self"
+        },
+        {
+          "id": "let-go",
+          "name": "Let Go of the Hook",
+          "economy": "free",
+          "subclass": "let_go",
+          "target": "self"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Read the Beast",
+          "text": "You have proficiency in Arcana, History, Nature, Religion or Survival. When you throw your wyrmhook at a creature, you read it, whether or not it succeeds on the save: you learn its Immunities, Resistances and Vulnerabilities, which of its saves has the lowest bonus, and whether it has an ability other than a spell that can damage several creatures in an area, and which save that calls for. You can have one creature read at a time. It stays read, even if it isn't hooked, until it dies, you throw the hook at a different creature or you finish a Long Rest. If it changes form later, you must throw the hook at it again to read the new form."
+        },
+        {
+          "name": "Find the Gap",
+          "text": "Once on each of your turns, when you hit the creature you have read with an attack roll, the next attack roll that hits it before the start of your next turn deals an extra 1d8 damage of the attack's type, whether the hit is yours or an ally's. The die is a d10 from level 10 and a d12 from level 18."
+        },
+        {
+          "name": "Wyrmhook",
+          "text": "A barbed hook on a 30-foot chain, fastened to your armor or belt, so you don't need a free hand. Once per Attack action, you can replace one of the attacks with a throw at a creature of any size that you can see within 30 feet. It makes a Strength or Dexterity save (its choice) against a DC of 8 plus your Proficiency Bonus and your Strength or Dexterity modifier (your choice). On a failure it takes Piercing damage equal to 1d8 plus the same modifier and is hooked: it can't use its movement to go farther from you than the chain is long. On a success it takes no damage and isn't hooked, but you still read it. A hooked creature repeats the save at the end of each of its turns, and can take an action to repeat it. It also gets free if you let go, throw the hook again or are Incapacitated, or if the two of you are ever farther apart than the chain is long."
+        },
+        {
+          "name": "Haul",
+          "text": "As a Bonus Action, you pull the hooked creature up to 10 feet straight toward you, whatever its size. A flying creature can be pulled downward this way."
+        }
+      ]
+    },
+    "7": {
+      "rules": [
+        "ground_it"
+      ],
+      "actions": [
+        {
+          "id": "haul-down",
+          "name": "Haul Down",
+          "economy": "bonus_action",
+          "subclass": "haul_down",
+          "target": "self"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Ground It",
+          "text": "Your chain is 60 feet long, you can throw the hook 60 feet, and Haul pulls a creature up to 20 feet. A creature in the air can be pulled straight down instead, up to 20 feet, as long as it stays within the chain's reach. Until the start of your next turn it can't fly any higher than where you left it, and if it is on the ground it can't use a Fly Speed at all. This works on a creature that can hover, and causes no falling damage. Any other creature you pull has a Speed of 0 until the start of your next turn. The effect ends early if the creature gets free."
+        }
+      ]
+    },
+    "10": {
+      "rules": [
+        "hold_the_line"
+      ],
+      "resources": [
+        {
+          "id": "hold-the-line",
+          "name": "Hold the Line",
+          "max": {
+            "proficiency": true
+          },
+          "recharge": "long"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Hold the Line",
+          "text": "When you or an ally within 10 feet of you would take damage from an attack, a spell, a breath weapon or any other effect, you can take a Reaction after the damage is determined and before anyone takes it. Roll 1d10 and add your Fighter level. The damage goes down by that total for you and for every ally within 10 feet of you who would be hurt by the same attack or effect, after it is halved by a save and before Resistance or Vulnerability. You can do this as many times as your Proficiency Bonus per Long Rest."
+        }
+      ]
+    },
+    "15": {
+      "rules": [
+        "eyes_on_me"
+      ],
+      "traits": [
+        {
+          "name": "Eyes on Me",
+          "text": "A creature you have hooked has Disadvantage on attack rolls against anyone other than you. When you roll Initiative and have no uses of Hold the Line left, you regain one."
+        }
+      ]
+    },
+    "18": {
+      "rules": [
+        "everyone_kills_it"
+      ],
+      "traits": [
+        {
+          "name": "Everyone Kills It Together",
+          "text": "The extra damage of Find the Gap isn't limited to the next hit. Until the start of your next turn, you and your allies each deal it once, the first time each of you hits the creature after you find the gap, up to as many creatures as your Proficiency Bonus."
+        }
+      ]
+    }
+  }
+}

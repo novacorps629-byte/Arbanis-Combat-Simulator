@@ -1314,6 +1314,11 @@
               "interrupting_strike",
               "unraveling_technique",
               "complete_mastery",
+              "find_the_gap",
+              "ground_it",
+              "hold_the_line",
+              "eyes_on_me",
+              "everyone_kills_it",
               "containment_specialist",
               "investigative_counterspell",
               "arcane_interference",
@@ -1497,6 +1502,10 @@
                 "enum": [
                   "know_your_enemy",
                   "study_opponent",
+                  "throw_hook",
+                  "haul",
+                  "haul_down",
+                  "let_go",
                   "ear_in_every_room",
                   "read_the_ground",
                   "evasive_footwork",
@@ -3198,6 +3207,9 @@
         },
         "unless_proficient": {
           "$ref": "#/$defs/__schema54"
+        },
+        "unless_known": {
+          "$ref": "#/$defs/__schema55"
         }
       },
       "required": [
@@ -3541,6 +3553,13 @@
       ]
     },
     "__schema54": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "__schema55": {
       "default": null,
       "type": [
         "string",

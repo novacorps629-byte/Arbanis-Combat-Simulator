@@ -21,7 +21,8 @@
           "count": 1,
           "max_spell_level": 1,
           "spell_list": ["wizard"],
-          "tag": "wizard-spellbook"
+          "tag": "wizard-spellbook",
+          "unless_known": "detect-magic"
         }
       ],
       "traits": [

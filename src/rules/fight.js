@@ -1695,7 +1695,8 @@ export function isOver(state) {
  * `damage` is what it has lost, `whole` the most it had lost without being Bloodied and
  * `bloodiedAt` what it had lost when it was. `dealt` is the damage it has done to this side,
  * `deals` how much of each type, `spells` whether it has been seen casting, `shrugs` the damage types it takes less of and
- * `stops` those that do nothing at all to it.
+ * `stops` those that do nothing at all to it. `rays` and `blasts` are how many spell attacks and spells with a save
+ * it has cast, and `wards` says that it has spoiled an attack or a spell with its Reaction.
  * `regrows`, once it has been seen: what stops its wounds from closing, how many Hit Points come
  * back on each of its turns, whether they are stopped for its next one, and how many it has in
  * all, once it has dropped (P28). `saves` counts what it made of its saves with each ability: up by
@@ -1718,7 +1719,11 @@ function learn(state, events, action) {
   if (action.type === 'cast') {
     // Whoever has seen it cast a spell that needs "a creature you can see" knows that smoke would stop the next.
     const aims = /you can see/.test(around(state).catalog.spells[action.spell]?.description ?? '');
-    for (const side of foes(action.id)) update(side, action.id, (old) => ({ ...old, spells: true, ...(aims ? { aims: true } : {}) }));
+    const m = around(state).catalog.spells[action.spell]?.mechanics;
+    // How many of its spells were spell attacks, and how many asked for a save.
+    // An action that waits for an answer comes by here again.
+    const count = (old) => (state.encounter.pending ? {} : m?.attack ? { rays: (old.rays ?? 0) + 1 } : m?.save ? { blasts: (old.blasts ?? 0) + 1 } : {});
+    for (const side of foes(action.id)) update(side, action.id, (old) => ({ ...old, spells: true, ...(aims ? { aims: true } : {}), ...count(old) }));
   }
   for (const event of events) {
     if (!isHere(event.who) || !isHere(event.target)) continue;
@@ -1726,6 +1731,13 @@ function learn(state, events, action) {
     // Everyone sees who can be somewhere else at once: a move of no feet, by its own doing.
     if (event.type === 'move' && event.feet === 0 && event.who === action.id && event.from && event.to && event.from !== event.to) {
       for (const side of foes(event.who)) update(side, event.who, (old) => ({ ...old, hops: true }));
+    }
+    // It has spoiled an attack or a spell with its Reaction, and could do that again.
+    if (event.type === 'answer' && event.use && ['parry', 'counterspell'].includes(event.kind)) {
+      for (const side of foes(event.who)) update(side, event.who, (old) => ({ ...old, wards: true, ...(event.kind === 'counterspell' ? { spells: true } : {}) }));
+    }
+    if (event.type === 'attack' && event.parry?.cause === 'Shield') {
+      for (const side of foes(event.target)) update(side, event.target, (old) => ({ ...old, spells: true }));
     }
     if (event.type === 'attack' && sideOf(event.who) !== sideOf(event.target)) {
       // A natural 1 or 20 says nothing about AC. Cover is seen, so it is taken off.
@@ -1797,10 +1809,14 @@ function loreOf(state, side, c, learnt = UNKNOWN) {
   const knows = (id) => memberOf(state, id)?.side === side && viewOf(state, id).rules?.includes('hunters_lore');
   // Know Your Enemy tells the same of whoever a Battle Master has looked at (battle-master.json).
   const told = encounter.marks.some(({ kind, on, by }) => kind === 'known' && on === c.id && memberOf(state, by)?.side === side);
-  if (!told && !encounter.marks.some(({ kind, on, by, label }) => kind === 'quarry' && on === c.id && label === "Hunter's Mark" && knows(by))) return {};
-  const { defenses, condition_immunities: immune } = viewOf(state, c.id);
+  // Read the Beast (wyrmguard.json) tells it of the form that was read, with the save that has the lowest bonus.
+  const form = shapeOf(state, c.id)?.form ?? c.form ?? '';
+  const read = encounter.marks.some(({ kind, on, by, word }) => kind === 'read' && on === c.id && word === form && memberOf(state, by)?.side === side);
+  if (!read && !told && !encounter.marks.some(({ kind, on, by, label }) => kind === 'quarry' && on === c.id && label === "Hunter's Mark" && knows(by))) return {};
+  const { defenses, condition_immunities: immune, saving_throws: saves } = viewOf(state, c.id);
+  const weakest = read && Object.keys(saves).reduce((low, ability) => (saves[ability] < saves[low] ? ability : low));
   const { resistances = [], immunities = [], vulnerabilities = [] } = defenses;
-  return { shrugs: [...new Set([...learnt.shrugs, ...resistances, ...immunities])], stops: [...new Set([...learnt.stops, ...immunities])], weakTo: [...vulnerabilities], immuneTo: [...immune] };
+  return { shrugs: [...new Set([...learnt.shrugs, ...resistances, ...immunities])], stops: [...new Set([...learnt.stops, ...immunities])], weakTo: [...vulnerabilities], immuneTo: [...immune], ...(read ? { saves: { ...learnt.saves, [weakest]: Math.min(-1, learnt.saves?.[weakest] ?? 0) } } : {}) };
 }
 
 /**
@@ -1869,6 +1885,17 @@ function cloudsFor(state, who) {
   return own.length ? clouds.filter(({ zone }) => !own.includes(zone)) : clouds;
 }
 
+/** What a Wyrmguard has done to someone: the chain is there to see, and its own side knows of the gap. */
+function hookedPart(state, c, side) {
+  const { effects, marks, order, turn } = state.encounter;
+  const hooks = effects.filter(({ target, condition }) => target === c.id && condition === 'hooked');
+  const held = c.side === side ? hooks.filter(({ source }) => viewOf(state, source).rules.includes('eyes_on_me')).map(({ source }) => source) : [];
+  // On average, for whoever's turn it is.
+  const gaps = c.side === side ? 0 : marks.filter(({ kind, on, by, shared = [] }) => kind === 'gap' && on === c.id && memberOf(state, by)?.side === side && !shared.includes(order[turn]))
+    .reduce((sum, { word }) => sum + (Number(word.slice(2)) + 1) / 2, 0);
+  return { ...(hooks.length ? { onHook: true } : {}), ...(held.length ? { heldBy: held } : {}), ...(gaps ? { gaps } : {}) };
+}
+
 export function observe(state, side) {
   const { encounter } = state;
   if (!encounter.combatants.some((c) => c.side === side)) throw new Error(`There is no side called "${side}".`);
@@ -1931,6 +1958,7 @@ export function observe(state, side) {
       concentrating: c.monster === null ? state.characters[c.character].state.concentration : c.concentration,
       reactionUsed: c.used.reaction,
       ...(c.berserk ? { berserk: preyOf(state, c.id) ?? [] } : {}),
+      ...hookedPart(state, c, side),
     };
     if (c.side === side) {
       return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, ...ownPart(state, c.id), ...(shut && opensDoors(state, c.id) ? { opens: true } : {}) };

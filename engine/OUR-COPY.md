@@ -1416,6 +1416,20 @@ The tests are in `test/rules/sixth-corrections.rules.js` and `test/ai/sixth-corr
 
 The tests are in `test/rules/second-review-weapons.rules.js` and `test/rules/ledger-keeper.rules.js`, outside the engine.
 
+## Corrections after the review of the screens (29 December 2026)
+
+- **Iron before what the target takes off**: `src/services/encounter.ts` halves a hit for the Inked Debt before Into the Wind and Parry, with weapons and with spell attacks.
+- **`forced`** in `getsAway` and `walksTo`: a creature that Service moves makes no saving throw against a Threshold.
+- **Heroic Inspiration and a Bardic Inspiration die** (`src/rules/casting.ts`) are used on one attack roll of a spell that makes several, and are then gone for the others.
+- **`bound_once`**, a new kind of mark (`src/models/encounter.ts`, `src/services/lifetimes.ts`): the Inquisitor uses Arcane Restraint only once on a creature for each casting of a spell. `begins` in `src/services/subclasses-inquisitor.ts` gets the targets, because a new casting starts afresh.
+- **`SPARE_SKILLS`** (`src/rules/build-resolution.ts`): a skill choice with a list of its own offers any other skill once the character has too many of the listed ones. `option.first` in `src/messages/en.ts`.
+- **`unless_known`** works for a language too: Thieves' Cant and stillhand.
+- **Expertise in the only skill that a feature names** isn't asked for any more. It is `fixed`.
+- **`src/content/catalog.ts`** reports a skill or a language in a choice that doesn't exist.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/screens-corrections.rules.js`, `test/rules/screens-choices.rules.js` and `test/rules/inquisitor.rules.js`, outside the engine.
+
 ## What the log and the replay need to say more clearly (30 December 2026)
 
 Nothing here changes a rule or a die roll. The review of the screens found log lines that didn't say what they were about.
@@ -1430,19 +1444,14 @@ Nothing here changes a rule or a die roll. The review of the screens found log l
 - The Spellwise's question for its Reaction names both of its uses.
 
 The tests are in `test/log/screens-review.rules.js`, outside the engine, and `tests/effects.test.ts`.
-## Corrections after the review of the screens (29 December 2026)
 
-- **Iron before what the target takes off**: `src/services/encounter.ts` halves a hit for the Inked Debt before Into the Wind and Parry, with weapons and with spell attacks.
-- **`forced`** in `getsAway` and `walksTo`: a creature that Service moves makes no saving throw against a Threshold.
-- **Heroic Inspiration and a Bardic Inspiration die** (`src/rules/casting.ts`) are used on one attack roll of a spell that makes several, and are then gone for the others.
-- **`bound_once`**, a new kind of mark (`src/models/encounter.ts`, `src/services/lifetimes.ts`): the Inquisitor uses Arcane Restraint only once on a creature for each casting of a spell. `begins` in `src/services/subclasses-inquisitor.ts` gets the targets, because a new casting starts afresh.
-- **`SPARE_SKILLS`** (`src/rules/build-resolution.ts`): a skill choice with a list of its own offers any other skill once the character has too many of the listed ones. `option.first` in `src/messages/en.ts`.
-- **`unless_known`** works for a language too: Thieves' Cant and stillhand.
-- **Expertise in the only skill that a feature names** isn't asked for any more. It is `fixed`.
-- **`src/content/catalog.ts`** reports a skill or a language in a choice that doesn't exist.
+## Witchfire (30 December 2026)
+
+- **`first`** in a spell's `upcast` (`src/models/content.ts`) is what the first slot level above the spell's own adds besides the usual, and only once: more damage dice, and feet to the area. Witchfire goes from 3d6 in 10 feet to 6d6 in 20 feet with it.
+- **`upcastFeet` and `withUpcastDamage`** in `src/rules/casting.ts` are used wherever a higher slot's area or its type of damage is worked out.
 - `schemas/`: regenerated.
 
-The tests are in `test/rules/screens-corrections.rules.js`, `test/rules/screens-choices.rules.js` and `test/rules/inquisitor.rules.js`, outside the engine.
+The tests are in `test/rules/witchfire.rules.js` and `test/ai/witchfire.rules.js`, outside the engine.
 
 ## Choosing the verses of the College of the Cant on the fight screen (30 December 2026)
 

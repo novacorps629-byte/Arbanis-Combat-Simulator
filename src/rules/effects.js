@@ -272,6 +272,9 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, loan, via, 
     if (dice) damage.dice += average(dice).dice / (once ? rolls : 1);
   }
   for (const part of m.upcast?.damage ?? []) damage.dice += above * average(part.dice).dice;
+  // Witchfire: the first higher slot level adds more than each one after it.
+  const first = above ? m.upcast?.first : undefined;
+  for (const part of first?.damage ?? []) damage.dice += average(part.dice).dice;
   const tricks = from ? {} : tricksFor(state, me, spell, level, metamagic);
   if (tricks.overchannel) damage.dice *= highest(m.damage);
   const later = m.later_damage ? average(m.later_damage.dice).dice + above * average(m.later_damage.upcast).dice : 0;
@@ -362,7 +365,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, loan, via, 
     ...(m.on_hit.length || m.on_failed_save.length ? { marks: [...m.on_hit, ...m.on_failed_save] } : {}),
     ...(m.targets ? { count: m.targets + above * (m.upcast?.targets ?? 0) } : {}),
     ...(m.projectiles ? { times: m.projectiles.count + above * m.projectiles.upcast } : m.cantrip_scaling === 'beams' ? { times: cantrip } : {}),
-    ...(m.area && !m.force ? { area: { ...m.area, size: m.area.size + above * (m.upcast?.area ?? 0) } } : {}),
+    ...(m.area && !m.force ? { area: { ...m.area, size: m.area.size + above * (m.upcast?.area ?? 0) + (first?.area ?? 0) } } : {}),
     ...(m.includes_self ? { onSelf: true } : {}),
     ...uniquePart(m),
     ...arbanisPart(m, { above, dc: casting.save_dc ?? 10, choice }),

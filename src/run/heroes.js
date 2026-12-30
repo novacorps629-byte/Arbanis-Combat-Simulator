@@ -43,8 +43,10 @@ const CLASSES = {
       'hagstone', 'evil-eye-bead', 'corn-dolly', 'rekindling', 'puppet-thread', 'wishbone',
       'healing-draught', 'smoke-pot', 'witchfire-flask', 'retching-draught', 'ironbark-tonic', 'vigor-broth', 'spider-silk-flask', 'sleep-dust',
       'poison-spray', 'vicious-mockery', 'chill-touch',
-      'hypnotic-pattern', 'slow', 'banishment', 'confusion', 'hold-monster', 'irresistible-dance', 'fear', 'web', 'stinking-cloud',
+      'hypnotic-pattern', 'slow', 'banishment', 'confusion', 'hold-monster', 'irresistible-dance', 'fear', 'web', 'stinking-cloud', 'witchfire',
     ],
+    // It hardly did anything in test fights, so it makes room for Witchfire.
+    leaves: ['spike-growth'],
   },
 };
 /** How many bottles a witch brews at a Long Rest (build kit rules, parts 2 and 6), and one more for a Cauldron Witch. */
@@ -296,10 +298,10 @@ function news(free, found, { catalog }) {
   return others.length ? others : free;
 }
 
-function best(free, { order, catalog, marks }) {
+function best(free, { order, likes, catalog, marks }) {
   const wanted = order.find((id) => free.includes(id));
   if (wanted) return wanted;
-  if (free.every((id) => catalog.spells[id])) return free.toSorted((a, b) => spellRank(a, marks) - spellRank(b, marks))[0];
+  if (free.every((id) => catalog.spells[id])) return free.toSorted((a, b) => spellRank(a, marks, likes) - spellRank(b, marks, likes))[0];
   const feat = FEATS.find((id) => free.includes(id));
   if (feat) return feat;
   return free.toSorted((a, b) => markRank(marks.options[a]) - markRank(marks.options[b]))[0];
@@ -308,9 +310,10 @@ const markRank = (entry) => {
   const rank = MARK_ORDER.indexOf(entry?.mark);
   return rank < 0 ? MARK_ORDER.length : rank;
 };
-function spellRank(id, marks) {
+function spellRank(id, marks, { leaves = [] }) {
   const rank = markRank(marks.spells[id]);
   const place = SPELLS.indexOf(id);
+  if (leaves.includes(id)) return SPELLS.length + 1;
   // Among the ones that work, taste decides. A simplified one is as good as any other.
   return rank < 2 ? (place < 0 ? SPELLS.length : place) : rank * 1000;
 }

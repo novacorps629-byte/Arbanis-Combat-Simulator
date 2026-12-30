@@ -3730,6 +3730,8 @@ function run(
     for (;;) {
       const ward = modifiersOn(e, aim.id).find(({ modifier: m }) => m.sanctuary !== undefined);
       if (!ward || aim === c) return aim;
+      // A trial keeps to its target, or a failed save here would hide why it can't be attacked.
+      if (ctx.trial) return aim;
       tried.add(aim.id);
       const by = e.combatants.find((x) => x.id === ward.by);
       const view = encounterCombatant(e, c.id, ctx);
@@ -4753,7 +4755,8 @@ function run(
     const dc = 10 + 5 * (use?.spent ?? 0);
     const question = message("decision.relentless_rage", { name: c.name, dc });
     if (!decide(decision("relentless_rage", view, question, true))) return null;
-    if (use) play(c, { type: "use", key: use.key });
+    // The count is only for the DC: the rule sets no limit, so a full one doesn't stop it.
+    if (use && use.spent < use.max) play(c, { type: "use", key: use.key });
     const save = against(null, () => rollSavingThrow(view, "con", dc, { rng, decide }));
     notes.push(
       message("relentless_rage.save", {
@@ -17168,7 +17171,7 @@ function run(
     becauseOf(rng, c.id, spell.name, () => {
       const still = (x: EncounterCombatant) => reachesWith(c, x, spell);
       const stopped = spellStopped(c, spell, said, false, { action, aims: [t.id], still });
-      const aimed = stopped || !still(t) ? [] : spellPastSanctuary(c, spell, [t.id]);
+      const aimed = stopped || outOfFight(ctx, t) || !still(t) ? [] : spellPastSanctuary(c, spell, [t.id]);
       if (!aimed.length || outOfFight(ctx, c)) castInVain(c, spell, said);
       else castBy(c, { ...spell, components: said }, aimed, { spellcasting: action });
     });
@@ -21533,8 +21536,13 @@ function run(
         aims: placeOnly ? e.combatants.filter(stillAt).map(({ id }) => id) : struckAt,
         still: stillAt,
       };
-      /** Those who got out of the way are spared, unless they ran into it. */
+      const stood = new Set(struckAt.filter((id) => !outOfFight(ctx, find(id))));
+      /**
+       * Those who got out of the way are spared, unless they ran into it. Whoever fell to a Reaction
+       * while it was cast, such as an Interrupting Strike at their Counterspell, is no target any more.
+       */
       const lookAgain = (): void => {
+        struckAt = struckAt.filter((id) => !(stood.has(id) && outOfFight(ctx, find(id))));
         for (const id of evaded) {
           const inIt = stillAt(find(id));
           if (!inIt) struckAt = struckAt.filter((x) => x !== id);

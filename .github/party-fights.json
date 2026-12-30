@@ -1,1 +1,1 @@
-{ "script": "balance-party-days.js", "options": "--days 250 --only day-wild-seer,day-wild-cauldron-witch,day-wild-malefic-witch,day-sworn-classic,day-sworn-arbanis-fiend,day-hunters-arbanis-wyrmguard" }
+{ "script": "balance-party-days.js", "options": "--mixed --days 250 --only mixed-wild-seer,mixed-wild-cauldron-witch,mixed-wild-malefic-witch,mixed-sworn-classic,mixed-sworn-arbanis-fiend,mixed-hunters-arbanis-wyrmguard" }

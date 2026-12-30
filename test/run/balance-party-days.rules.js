@@ -35,3 +35,11 @@ test('a day that stopped with an error is counted apart', () => {
   const { days, whole, problems, lasted } = sumOf([{ fights: [won, won, won, won] }, { fights: [won, { won: false }] }, { fights: [], problem: 'an error' }]);
   assert.deepEqual({ days, whole, problems, lasted }, { days: 2, whole: 1, problems: 1, lasted: [2, 1, 1, 1] });
 });
+
+test('a mixed day has no giants, is the same for everyone in a pair, and its last fight can have a size of its own', () => {
+  const runs = runsOf({ mixed: true, singles: true });
+  for (const [at, group] of Map.groupBy(runs, ({ pair, level }) => `${pair} ${level}`)) assert.equal(new Set(group.map(({ fights }) => JSON.stringify(fights))).size, 1, at);
+  assert.ok(!/giant|troll|ogre/.test(JSON.stringify(runs.map(({ fights }) => fights))));
+  const [one] = runsOf({ mixed: true, harder: '1/0.7', only: 'mixed-martial-classic-3-x1-then-0-7' });
+  assert.deepEqual(one.fights, [{ ghoul: 4 }, { 'hell-hound': 2 }, { griffon: 2 }, { 'bandit-captain': 1, berserker: 1, 'cultist-fanatic': 1 }]);
+});

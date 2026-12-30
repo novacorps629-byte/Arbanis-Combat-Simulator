@@ -66,6 +66,47 @@ export const SINGLE_FIGHTS = Object.fromEntries(Object.entries(PARTY_FIGHTS).map
     ...Object.fromEntries(Object.entries(HILL_GIANTS[pair][level] ?? {}).map(([fight, count]) => [fight, { 'hill-giant': count }])) }]))]));
 
 /**
+ * Other kinds of enemies, because giants could flatter a subclass (Allen's next round, 30 December 2026):
+ * undead, fiends and enemies that fly. `size` times as many of the creatures that come in numbers.
+ */
+const OTHER_KINDS = {
+  3: { undead: (n) => ({ ghoul: 4 * n, wight: 1 }), fiends: (n) => ({ 'hell-hound': 2 * n, imp: 2 }), fliers: (n) => ({ griffon: 2 * n, harpy: 1 }) },
+  5: { undead: (n) => ({ wight: 4 * n, wraith: 1 }), fiends: (n) => ({ 'barbed-devil': 3 * n, 'bearded-devil': 2 }), fliers: (n) => ({ manticore: 4 * n, wyvern: 1 }) },
+  11: { undead: (n) => ({ 'vampire-spawn': 6 * n, vampire: 1 }), fiends: (n) => ({ hezrou: 3 * n, 'bone-devil': 1 }), fliers: (n) => ({ wyvern: 4 * n, 'young-red-dragon': 1 }) },
+  17: { undead: (n) => ({ vampire: 3 * n, 'mummy-lord': 1 }), fiends: (n) => ({ glabrezu: 5 * n, marilith: 1 }), fliers: (n) => ({ 'young-red-dragon': 4 * n, 'adult-white-dragon': 1 }) },
+};
+export const OTHERS = ['undead', 'fiends', 'fliers'];
+/** How many of them each classic party beats nearest to half the time. */
+export const OTHER_SIZES = {
+  martial: {
+    3: { undead: 1.25, fiends: 1, fliers: 1.4 },
+    5: { undead: 1.4, fiends: 1, fliers: 1.2 },
+    11: { undead: 0.7, fiends: 1, fliers: 1.4 },
+    17: { undead: 0.3, fiends: 0.5, fliers: 1.2 },
+  },
+  wild: {
+    3: { undead: 1.75, fiends: 1.4, fliers: 2.5 },
+    5: { undead: 1.4, fiends: 1, fliers: 1.75 },
+    11: { undead: 1, fiends: 1, fliers: 1.75 },
+    17: { undead: 0.5, fiends: 1, fliers: 2 },
+  },
+  sworn: {
+    3: { undead: 1.25, fiends: 1.4, fliers: 1.4 },
+    5: { undead: 1.25, fiends: 0.7, fliers: 1.2 },
+    11: { undead: 0.85, fiends: 0.7, fliers: 1.2 },
+    17: { undead: 0.3, fiends: 0.4, fliers: 1 },
+  },
+  hunters: {
+    3: { undead: 1.4, fiends: 1, fliers: 2 },
+    5: { undead: 1.4, fiends: 1, fliers: 1.2 },
+    11: { undead: 0.7, fiends: 1, fliers: 1.2 },
+    17: { undead: 0.3, fiends: 0.5, fliers: 1 },
+  },
+};
+const whole = (enemies) => Object.fromEntries(Object.entries(enemies).map(([id, count]) => [id, Math.max(1, Math.round(count))]));
+export const otherFight = (level, kind, size) => whole(OTHER_KINDS[level][kind](size));
+
+/**
  * For each Challenge Rating that Allen's creatures have, the party's level and how many of a creature
  * it meets. At 19 and 22 one is a little easy and two are far too hard. One Tarrasque beats the party
  * at level 20 every time.
@@ -96,3 +137,14 @@ export function partyDay(level, harder = 1) {
   return DAY_FIGHTS[level].map((fight) => Object.fromEntries(Object.entries(fight).map(([id, count]) =>
     [id === 'troll' ? 'hill-giant' : id, Math.max(1, Math.round(count * harder))])));
 }
+
+/** A day with other enemies: undead, fiends, fliers, and then people with a spellcaster. */
+const MIXED_DAY = {
+  3: [{ ghoul: 4 }, { 'hell-hound': 2 }, { griffon: 2 }, { 'bandit-captain': 1, berserker: 2, 'cultist-fanatic': 1 }],
+  5: [{ ghast: 5 }, { 'barbed-devil': 2 }, { manticore: 4 }, { gladiator: 1, 'warrior-veteran': 2, mage: 1 }],
+  11: [{ 'vampire-spawn': 5 }, { hezrou: 3 }, { wyvern: 4 }, { gladiator: 5, mage: 2 }],
+  17: [{ vampire: 2 }, { glabrezu: 5 }, { 'young-red-dragon': 3 }, { assassin: 5, archmage: 1 }],
+};
+/** `last` is for the fourth fight, when it needs another size than the three before it. */
+export const mixedDay = (level, [harder, last = harder] = [1]) => MIXED_DAY[level]
+  .map((fight, i) => whole(Object.fromEntries(Object.entries(fight).map(([id, count]) => [id, count * (i < 3 ? harder : last)]))));

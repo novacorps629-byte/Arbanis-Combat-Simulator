@@ -7,7 +7,7 @@ import * as engine from '../../engine/dist/index.js';
 import { dropping, effectOf, NOTHING, ownPart } from './effects.js';
 import { around, blockOf, context, engineCheck, follow, isDead, isDown, memberOf, multiattackOf, plain, viewOf } from './fight.js';
 import { attacksOpen } from './multiattack.js';
-import { feetBetween, moveOptions, speedsOf, spaceOf } from './movement.js';
+import { feetBetween, doesOne, moveOptions, speedsOf, spaceOf } from './movement.js';
 import { canReact, isHiddenFrom } from './senses.js';
 import { averageOf, squaresToAppear } from './spell-options.js';
 
@@ -127,7 +127,8 @@ export function placesFor(state, me, { ability, target }) {
   }
   if (deed?.do !== 'move') return [];
   if (deed.feet) {
-    // "jumps up to 30 feet by spending 10 feet of movement"
+    // "jumps up to 30 feet by spending 10 feet of movement". Someone Dazed can't: that takes a Bonus Action too.
+    if (doesOne(state, me)) return [];
     const ready = { ...me, leaps: deed.feet, bounded: undefined };
     const combatants = state.encounter.combatants.map((x) => (x.id === me.id ? ready : x));
     const then = follow({ ...state, encounter: { ...state.encounter, combatants } }, state);

@@ -1,1 +1,1 @@
-{"script": "balance-party-days.js", "options": "--mastery --mixed --days 500"}
+{ "script": "balance-fair.js", "options": "--set enemies" }

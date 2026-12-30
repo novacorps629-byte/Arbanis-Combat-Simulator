@@ -340,17 +340,19 @@ export function witchcraft(tools: WitchTools) {
   /** What one burst does to those near it. */
   const burstOn = (x: C, near: readonly C[], why: string): void => {
     const { total } = rollDamage([{ dice: "1d6", bonus: 4, type: "necrotic" }], { rng });
-    for (const y of near) {
-      if (tools.outOfFight(y)) continue;
-      const save = tools.against({ by: x, what: "curse" }, () =>
-        rollSavingThrow(tools.guarded(x, y), "con", dcOf(x), { rng, decide, why }),
-      );
-      tools.spendLegendaryResistance(y, save);
-      const amount = save.success ? Math.floor(total / 2) : total;
-      const told = { label: why, name: y.name, save: tools.saveText(save), amount };
-      notes.push(message("curse.burst", told));
-      tools.hurt(x, y, [{ amount, type: "necrotic" }], why);
-    }
+    tools.together(() => {
+      for (const y of near) {
+        if (tools.outOfFight(y)) continue;
+        const save = tools.against({ by: x, what: "curse" }, () =>
+          rollSavingThrow(tools.guarded(x, y), "con", dcOf(x), { rng, decide, why }),
+        );
+        tools.spendLegendaryResistance(y, save);
+        const amount = save.success ? Math.floor(total / 2) : total;
+        const told = { label: why, name: y.name, save: tools.saveText(save), amount };
+        notes.push(message("curse.burst", told));
+        tools.hurt(x, y, [{ amount, type: "necrotic" }], why);
+      }
+    });
   };
   /**
    * Passed Down: "when a creature dies with her curses on it, she can use her reaction to pass one to

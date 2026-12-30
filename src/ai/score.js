@@ -176,6 +176,8 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally, t
   // A Stillhand who feels its steps strikes at it as if it saw it.
   const felt = me.file?.feels.includes(target.id);
   if (has(me, ...(felt ? HINDERED.filter((id) => id !== 'blinded') : HINDERED))) down++;
+  // Eyes on Me: whoever is on the hook, against anyone but the Wyrmguard.
+  if (me.heldBy?.some((id) => id !== target.id)) down++;
   if ((target.dodging && !has(me, 'invisible')) || (!felt && (has(target, 'invisible') || target.seen === false))) down++;
   if (!melee && (threatened || feet > normal)) down++;
   if (tooHeavy) down++;

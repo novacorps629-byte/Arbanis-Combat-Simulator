@@ -149,6 +149,8 @@ export interface MonsterTools {
   /** The feet between them for what has a range: infinite with one of them on another plane. */
   rangeApart(a: C, b: C): number;
   applyTo(c: C, actions: readonly PlayAction[]): void;
+  /** Runs what is one effect on several creatures, for whoever shields them all at once. */
+  together<T>(run: () => T): T;
   play(c: C, action: PlayAction): void;
   /** Hit Points back, not by a spell. */
   mends(c: C, amount: number): void;
@@ -166,7 +168,7 @@ export interface MonsterTools {
     t: C,
     by: string,
     label: string,
-    list: readonly { modifier: Modifier; ends: EffectEnd | null }[],
+    list: readonly { modifier: Modifier; ends: EffectEnd | null; tied?: boolean }[],
     concentration: boolean,
   ): void;
   endEffect(effect: EncounterEffect, why: Message): void;

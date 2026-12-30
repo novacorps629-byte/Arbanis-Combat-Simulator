@@ -31,6 +31,7 @@ import { lampSteps } from './lampbearer.js';
 import { ledgerSteps } from './ledger-keeper.js';
 import { atImage, mirageSteps } from './mirage.js';
 import { spellwiseSteps } from './spellwise.js';
+import { wyrmguardSteps } from './wyrmguard.js';
 import { stillhandSteps } from './stillhand.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
 import { wildSteps } from './wild.js';
@@ -349,6 +350,7 @@ function takeTurn(state, scene, ahead) {
       ...ledgerSteps(scene, known),
       ...mirageSteps(scene, { options: others, uses, best, plans, worthOf, main: mainHere, bound: boundFor(me, steps), bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
       ...spellwiseSteps(scene, known),
+      ...wyrmguardSteps(scene, known),
       ...cantSteps(scene, known),
       ...stillhandSteps(scene, known),
       ...wildNightSteps(scene, known),

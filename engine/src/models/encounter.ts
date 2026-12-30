@@ -589,6 +589,8 @@ export const EncounterEffectSchema = z.object({
   repeat_save: z
     .object({
       ability: z.enum(ABILITIES),
+      /** Or with this one, whichever it would rather make (the wyrmhook; our addition). */
+      or: z.enum(ABILITIES).optional(),
       dc: z.int(),
       /** At the start of its turns instead, with this damage on a failure (Conjure Elemental; P24). */
       starts: z.object({ dice: z.string(), type: z.string() }).optional(),
@@ -881,6 +883,10 @@ export const SpellMarkSchema = z.object({
     "backfired",
     // The College of the Cant: `by` hears what its carrier `on` hears (An Ear in Every Room).
     "listens",
+    // The Wyrmguard: `by` has read `on`, in the form `word`; and `by` has found the gap in `on`, for
+    // `word` more damage.
+    "read",
+    "gap",
     // Allen's own spells: `on` owes `by` the next payment (Compound Interest); it heals on each of its
     // turns (Witch's Vigil); and it hums (Catchy Tune), or with a `word` the last notes linger.
     "debt",
@@ -913,6 +919,8 @@ export const SpellMarkSchema = z.object({
   others: z.boolean().optional(),
   /** And only for allies of `by` (Expose; our addition). */
   allies: z.boolean().optional(),
+  /** Who has made use of a `gap` already (Everyone Kills It Together; our addition). */
+  shared: z.array(z.string()).optional(),
   /** The spell's name: `Guiding Bolt`. */
   label: z.string(),
   by: z.string(),
@@ -1287,6 +1295,8 @@ export const PendingSchema = z.object({
       aims: z.array(z.string()).optional(),
       /** And the damage it would do on average. */
       deals: z.number().optional(),
+      /** Whom it is about to hurt, and how much (Hold the Line). */
+      hurts: z.array(z.object({ id: z.string(), amount: z.int() })).optional(),
       /** The d20 of a save that failed (Nearly Had Me; our addition). */
       rolled: z.int().optional(),
       /** An attack that missed: its damage types, and whether it was a melee attack (The Fox's Mask). */

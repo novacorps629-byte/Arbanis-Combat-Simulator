@@ -113,13 +113,16 @@ export function fourthSubclasses(tools: SubclassTools, kit: SubclassKit) {
       amount: p.total,
       type: p.type,
     }));
-    for (const x of near) {
-      tools.hurt(by, x, parts, SEARING);
-      if (!up(x) || kit.immune(by, x, "blinded") || tools.conditionsOf(x).has("blinded")) continue;
-      tools.applyTo(x, [{ type: "add_condition", condition: "blinded" }]);
-      const how = { source: by.id, label: SEARING, concentration: false, ends: thisTurn(by) };
-      if (tools.conditionsOf(x).has("blinded")) tools.addEffects(x, ["blinded"], how);
-    }
+    tools.together(() => {
+      for (const x of near) {
+        tools.hurt(by, x, parts, SEARING);
+        if (!up(x) || kit.immune(by, x, "blinded") || tools.conditionsOf(x).has("blinded"))
+          continue;
+        tools.applyTo(x, [{ type: "add_condition", condition: "blinded" }]);
+        const how = { source: by.id, label: SEARING, concentration: false, ends: thisTurn(by) };
+        if (tools.conditionsOf(x).has("blinded")) tools.addEffects(x, ["blinded"], how);
+      }
+    });
     return risen;
   };
 
@@ -217,7 +220,9 @@ export function fourthSubclasses(tools: SubclassTools, kit: SubclassKit) {
       if (!failed.length) return;
       rng.note?.({ kind: "because", by: c.id, dice: [], why: label });
       const { total } = rollDamage([{ dice: "2d10", bonus: 0, type: "psychic" }], { rng });
-      for (const x of failed) tools.hurt(c, x, [{ amount: total, type: "psychic" }], label);
+      tools.together(() => {
+        for (const x of failed) tools.hurt(c, x, [{ amount: total, type: "psychic" }], label);
+      });
     }
   };
   /** Misty Step without its Bonus Action. True if it went. `pay` comes before it goes. */

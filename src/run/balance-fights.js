@@ -11,6 +11,17 @@ export const CLASS_FIGHTS = {
 };
 
 /**
+ * A fight against spellcasters at each level, which Allen asked for on 29 December 2026. It was chosen
+ * with the Sorcerer and the Cleric only, and it isn't one of the three fights that D247 judges.
+ */
+export const CASTER_FIGHTS = {
+  3: { 'cultist-fanatic': 2, priest: 1, druid: 1 },
+  5: { mage: 1, priest: 2, 'cultist-fanatic': 2 },
+  11: { mage: 4 },
+  17: { archmage: 3, mage: 2 },
+};
+
+/**
  * For each Challenge Rating that Allen's creatures have, the party's level and how many of a creature
  * it meets. At 19 and 22 one is a little easy and two are far too hard. One Tarrasque beats the party
  * at level 20 every time.

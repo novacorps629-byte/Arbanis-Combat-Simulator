@@ -145,4 +145,6 @@ const MIXED_DAY = {
   11: [{ 'vampire-spawn': 5 }, { hezrou: 3 }, { wyvern: 4 }, { gladiator: 5, mage: 2 }],
   17: [{ vampire: 2 }, { glabrezu: 5 }, { 'young-red-dragon': 3 }, { assassin: 5, archmage: 1 }],
 };
-export const mixedDay = (level, harder = 1) => MIXED_DAY[level].map((fight) => whole(Object.fromEntries(Object.entries(fight).map(([id, count]) => [id, count * harder]))));
+/** `last` is for the fourth fight, when it needs another size than the three before it. */
+export const mixedDay = (level, [harder, last = harder] = [1]) => MIXED_DAY[level]
+  .map((fight, i) => whole(Object.fromEntries(Object.entries(fight).map(([id, count]) => [id, count * (i < 3 ? harder : last)]))));

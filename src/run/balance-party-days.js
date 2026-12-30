@@ -6,6 +6,7 @@
 //   node src/run/balance-party-days.js --part 3/18       one of 18 equal shares of the days, for several computers
 //   node src/run/balance-party-days.js --only day-wild   only runs whose names start so
 //   node src/run/balance-party-days.js --harder 1.5,2     only the classic parties, on days of these sizes
+//   node src/run/balance-party-days.js --harder 1.2/0.8    the first three fights at one size and the last at another, with --mixed
 //   node src/run/balance-party-days.js --singles         each of Allen's subclasses alone in a classic party
 //   node src/run/balance-party-days.js --mixed           the day with undead, fiends, fliers and people
 //   node src/run/balance-party-days.js --swaps           Allen's parties, and the classic ones with one change
@@ -33,21 +34,21 @@ const HARDER = {
   hunters: { 3: 1.2, 5: 1.2, 11: 1.2, 17: 1.1 },
 };
 
-/** The same for the day with other enemies (mixedDay). */
+/** The same for the day with other enemies (mixedDay). Two numbers are for the first three fights and for the last. */
 const HARDER_MIXED = {
-  martial: { 3: 0.7, 5: 0.6, 11: 0.7, 17: 0.8 },
+  martial: { 3: [1, 0.7], 5: 0.6, 11: [1, 0.7], 17: 0.8 },
   wild: { 3: 0.8, 5: 0.8, 11: 1, 17: 1 },
   sworn: { 3: 0.7, 5: 0.8, 11: 0.8, 17: 0.7 },
-  hunters: { 3: 0.7, 5: 0.6, 11: 0.7, 17: 0.8 },
+  hunters: { 3: [1, 0.7], 5: 0.6, 11: [1, 0.7], 17: 0.8 },
 };
 
 /** Every party at every level, or with `harder` the classic ones on days of several sizes, to choose a fair one. */
 export function runsOf({ only = '', harder, swaps, singles, mixed } = {}) {
   const [start, table, dayFor] = mixed ? ['mixed', HARDER_MIXED, mixedDay] : ['day', HARDER, partyDay];
-  const sizes = harder?.split(',').map(Number);
+  const sizes = harder?.split(',').map((size) => (size.includes('/') ? size.split('/').map(Number) : Number(size)));
   return Object.entries(PAIRS).flatMap(([pair, both]) => Object.entries(partiesOf(both, { swaps, singles })).filter(([who]) => !sizes || who === 'classic').flatMap(([who, party]) =>
     Object.keys(DAY_FIGHTS).map(Number).flatMap((level) => (sizes ?? [table[pair][level]]).map((size) =>
-      ({ name: `${start}-${pair}-${who}-${level}${sizes ? `-x${String(size).replace('.', '-')}` : ''}`, pair, who, party, level, fights: dayFor(level, size) })))))
+      ({ name: `${start}-${pair}-${who}-${level}${sizes ? `-x${[size].flat().join('-then-').replaceAll('.', '-')}` : ''}`, pair, who, party, level, fights: dayFor(level, mixed ? [size].flat() : size) })))))
     .filter(({ name }) => only.split(',').some((words) => name.startsWith(words)));
 }
 

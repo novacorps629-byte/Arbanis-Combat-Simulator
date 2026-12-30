@@ -6,7 +6,8 @@ import { hero } from '../rules/heroes.js';
 import { content, withDice } from '../rules/arena.js';
 import { decide } from '../../src/ai/decide.js';
 import { parseSquare } from '../../src/core/grid.js';
-import { applyOption, legalOptions } from '../../src/rules/fight.js';
+import { lightFrom } from '../../src/ai/lampbearer.js';
+import { applyOption, around, legalOptions, observe } from '../../src/rules/fight.js';
 import { duel } from '../rules/duel.js';
 
 const bearer = (level) => hero('ranger', level, { wanted: ['lampbearer', 'longbow', 'archery'], background: 'criminal', bonus: { dex: 2, con: 1 }, scores: { dex: 15, wis: 14, con: 13, str: 12, int: 10, cha: 8 }, name: `ai-bearer-${level}` });
@@ -107,4 +108,22 @@ test('an enemy puts the lamp out when it can reach nobody, and strikes when it c
   } }));
   assert.equal(first('zombie', 'B9', true).action.does, 'smother');
   assert.equal(first('ogre', 'D7', false).action.type, 'attack');
+});
+
+test('a badly hurt Lampbearer takes back a lamp that it stands outside the light of, so that it can go dark for it', () => {
+  // E5 is 20 feet from H1, but outside the round Emanation (D10).
+  const me = bearer(17);
+  const { state } = turnOf(lit(17, ['ME E5'], ['fire-giant A5'], { at: 'H1', map: 'open-field-20x12', change: (copy, find, who) => hurt(who, 43)(copy) }), me);
+  const lamp = observe(state, 'left').lamps.find(({ by }) => by === me);
+  const { position: { x, y } } = state.encounter.combatants.find(({ id }) => id === me);
+  assert.ok(lamp.squares.includes(`${x},${y}`), `${x},${y} with the lamp at ${lamp.at}`);
+});
+
+test('the tactics and the engine agree on which squares are in the light', () => {
+  const me = bearer(17);
+  const state = lit(17, ['ME E9'], ['fire-giant P9'], { at: 'H5', map: 'open-field-20x12' });
+  const [{ squares }] = observe(state, 'left').lamps;
+  const lights = lightFrom(around(state).map, { position: spot('H5'), size: 1 }, 20);
+  assert.deepEqual([...lights].sort(), [...squares].sort());
+  assert.ok(!squares.includes('4,8'), me);
 });

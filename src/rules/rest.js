@@ -171,6 +171,8 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     const helper = debt.loan?.kind === 'reprieve' && awake().includes(debt.loan.saved) && debt.loan.saved !== who ? debt.loan.saved : null;
     const mine = Math.min(owed, from - 1);
     const theirs = owed - mine;
+    // With 1 Hit Point and no slot, there is nothing to pay toward a balance with.
+    if (debt.balance && !mine && !slot) continue;
     if (!debt.balance && theirs && (!helper || theirs > hp(helper).current - 1)) continue;
     if (slot) act(who, { type: 'spend_pact_slot' });
     if (mine) act(who, { type: 'set_hp', current: from - mine });
@@ -202,8 +204,8 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     if (!use) return { slots: [] };
     let left = Math.ceil(classes.find((c) => use.key.startsWith(`${c.class_id}:`)).level / 2);
     const levels = [];
-    for (const { level, spent } of [...play.spell_slots].sort((a, b) => b.level - a.level)) {
-      for (let i = 0; i < spent && level <= left && level < 6; i++, left -= level) levels.push(level);
+    for (const { level, spent, committed = 0 } of [...play.spell_slots].sort((a, b) => b.level - a.level)) {
+      for (let i = 0; i < spent - committed && level <= left && level < 6; i++, left -= level) levels.push(level);
     }
     return { slots: left ? [] : levels, name: use.name };
   };

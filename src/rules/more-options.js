@@ -15,12 +15,13 @@ import { otherWeapons } from './hands.js';
 import { handWords, typeAgainst } from './higher-options.js';
 import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
 import { inventoryOf, quickly } from './item-options.js';
+import { imageSpace, imagesInReach } from './mirage.js';
 import { feetBetween, spaceOf } from './movement.js';
 import { offerCompanion, placesNear } from './nature.js';
 import { isHiddenFrom } from './senses.js';
 import { offerVerses } from './song.js';
 import { squaresToAppear } from './spell-options.js';
-import { offerLines, offerRings } from './threshold.js';
+import { offerLines, offerMoves, offerRings } from './threshold.js';
 
 /** Making Death Saving Throws: at 0 Hit Points, not dead and not Stable. */
 const isDying = (state, { character }) => {
@@ -341,6 +342,11 @@ const clear = (state, me, at) => Math.min(60, ...others(state, me, { ally: false
   const { position: { x: left, y: top } } = spaceOf(state, x.id);
   return 5 * Math.max(Math.abs(at.x - left), Math.abs(at.y - top));
 }));
+/** Whoever is on the hook of a Wyrmguard. */
+const onHook = (state, me) => {
+  const hook = state.encounter.effects.find(({ source, condition }) => source === me.id && condition === 'hooked');
+  return hook && state.encounter.combatants.find(({ id }) => id === hook.target);
+};
 /** Whether someone stands in the square area, `side` squares wide, that starts at a point. */
 const touches = (at, side, { position: { x, y }, size }) => x < at.x + side && x + size > at.x && y < at.y + side && y + size > at.y;
 /** What a Wild Magic Surge has left going on for someone. */
@@ -353,11 +359,48 @@ export const heeds = (state, beast) => state.encounter.marks.find(({ kind, on })
 const isLastGuard = (sheet) => sheet.toggles.some(({ key, active }) => active && key.endsWith(':last-of-the-guard'));
 
 const SECOND = {
+  // The Wyrmguard. Its chain is 30 feet long until Ground It.
+  throw_hook({ state, me, sheet, entry, offer }) {
+    if (me.attacks_left > 0 && me.features_used.includes('wyrmhook-thrown')) return;
+    const chain = sheet.rules.includes('ground_it') ? 60 : 30;
+    for (const x of others(state, me, { ally: false })) {
+      if (x.position && feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= chain) offer({ target: x.id }, { label: `${entry.label} at ${x.name}`, target: x.id });
+    }
+  },
+  haul({ state, me, entry, offer }) {
+    const x = onHook(state, me);
+    if (x) offer({}, { label: `${entry.label}: pull ${x.name} closer` });
+  },
+  haul_down({ state, me, entry, offer }) {
+    const x = onHook(state, me);
+    if (x?.altitude > 0) offer({}, { label: `${entry.label}: pull ${x.name} straight down` });
+  },
+  let_go({ state, me, entry, offer }) {
+    const x = onHook(state, me);
+    if (x) offer({}, { label: `${entry.label} in ${x.name}` });
+  },
   first_song({ state, me, entry, offer }) {
     offerVerses(state, me, entry, offer);
   },
   sing_on({ state, me, entry, offer }) {
     offerVerses(state, me, entry, offer);
+  },
+  leave_image({ state, me, entry, offer }) {
+    const own = { ...me.position, altitude: me.altitude };
+    const there = viewOf(state, me.id).rules.includes('nobody_there') ? toEnemies(state, me, squaresToAppear(state, me, 30)) : [];
+    if (there.length) offer({}, { label: `${entry.label}, within 30 feet`, choose: { to: { feet: 30, squares: [own, ...there].map(squareName) } } });
+    else offer();
+  },
+  image_step({ state, me, offer }) {
+    if (me.features_used.includes('mirage-step')) return;
+    const others = state.encounter.combatants.filter((x) => x !== me && x.position && !isDead(state, x) && engine.canSee(state.encounter, context(state), me, x));
+    for (const image of imagesInReach(state, me).filter(({ point: { x, y } }) => x !== me.position.x || y !== me.position.y)) {
+      // It knows that there is no room, unless it can't see whoever is there.
+      if (others.some((x) => feetBetween(state, imageSpace(image), spaceOf(state, x.id)) === 0)) continue;
+      const { id, point } = image;
+      const at = squareName(point);
+      offer({ to: { x: point.x, y: point.y } }, { id: `feature:ranger:image-step:${id}`, label: `Step: trade places with the image at ${at}` });
+    }
   },
   kindle_lamp({ state, me, offer }) {
     const { play } = sheetOf(state, me);
@@ -378,6 +421,9 @@ const SECOND = {
   hold_the_threshold({ state, me, sheet, entry, offer }) {
     // With Last of the Guard the same line costs no Channel Divinity.
     if (!isLastGuard(sheet)) offerLines(state, me, entry, offer);
+  },
+  move_the_line({ state, me, entry, offer }) {
+    if (!me.line_moved) offerMoves(state, me, entry, offer);
   },
   close_the_ring({ state, me, entry, offer }) {
     offerRings(state, me, entry, offer);

@@ -103,7 +103,7 @@ export interface CastOptions {
    * `targets`), or `null`: asked with `total: null` before the roll and with the total once it
    * hits. Redirect Attack answers one of the two.
    */
-  redirect?: (target: number, total: number | null) => number | null;
+  redirect?: (target: number, total: number | null, expects?: number) => number | null;
   /** Whether that someone takes the hit as it is, with its Critical Hit or without one (our addition). */
   as_it_is?: (target: number) => boolean;
   /** Creatures within the follow-up's radius of the target, besides it (Ice Knife). */
@@ -168,8 +168,11 @@ export interface CastOptions {
   maximized?: boolean;
   /** Damage that Radiant Soul adds to the Radiant or Fire damage to one target (P53). */
   radiance?: number;
-  /** Added once to one damage or healing roll (Strong Delivery of the College of the Cant). */
-  delivery?: number;
+  /**
+   * Added once to one damage or healing roll (Strong Delivery of the College of the Cant). It is only
+   * called for such a roll, so an attack that misses doesn't use up the die.
+   */
+  delivery?: () => number;
   /** Targets past the spell's own number (Share Spells, P53). */
   more_targets?: number;
 }
@@ -354,7 +357,7 @@ export function castSpell(
     seek,
     maximized = false,
     radiance = 0,
-    delivery = 0,
+    delivery = () => 0,
     more_targets = 0,
   }: CastOptions = {},
 ): SpellCastResult {
@@ -514,12 +517,12 @@ export function castSpell(
       : withBonus;
   };
   /** Strong Delivery goes on the first roll that deals damage, for everyone who shares that roll. */
-  let undelivered = delivery;
+  let undelivered = true;
   const delivered = (which: DamagePart[]): DamagePart[] => {
     const [head, ...rest] = which;
     if (!undelivered || !head) return which;
-    const more = { ...head, bonus: head.bonus + undelivered };
-    undelivered = 0;
+    const more = { ...head, bonus: head.bonus + delivery() };
+    undelivered = false;
     return [more, ...rest];
   };
   // Overchannel: "you can deal maximum damage with that spell on the turn you cast it". Nothing is
@@ -735,7 +738,7 @@ export function castSpell(
       };
       tryRally();
       let { critical_on_hit } = effective;
-      const instead = hit ? redirect?.(index, total) : null;
+      const instead = hit ? redirect?.(index, total, averageDamage(partsFor(beam === 0))) : null;
       // Into the Wind (Blood Hawk): whoever takes this hit takes it as it is, a Critical Hit or not.
       const kept = instead != null && as_it_is?.(instead) === true;
       const fated = kept && decide.dooms?.(caster, target) === true;
@@ -915,10 +918,11 @@ export function castSpell(
   } else if (projectiles) {
     // Darts that hit automatically: one roll for all of them, a feature's `one_roll` bonus on
     // the first dart only.
+    const more = parts.length && targets.length ? delivery() : 0;
     shared = parts.length && targets.length ? damageRoll(parts, { rng }) : null;
     for (const [dart, index] of aimed.entries()) {
       // Everyone who is hit by one of the darts shares their roll.
-      const add = extra(dart === 0) + (aimed.indexOf(index) === dart ? delivery : 0);
+      const add = extra(dart === 0) + (aimed.indexOf(index) === dart ? more : 0);
       const instances = shared
         ? toInstances(shared, caster).map((d, i) =>
             i === 0 ? { ...d, amount: d.amount + add } : d,
@@ -977,7 +981,8 @@ export function castSpell(
   }
 
   if (m.heal) {
-    const healing = healRoll(healParts(m, modifier, above), caster, rng) + delivery;
+    const strong = delivery();
+    const healing = healRoll(healParts(m, modifier, above), caster, rng) + strong;
     // Disciple of Life: "that creature regains additional Hit Points … 2 plus the spell slot's
     // level", for a spell cast with a spell slot.
     const slotted = slot !== null && !no_slot;
@@ -986,7 +991,7 @@ export function castSpell(
       const current = results[i] ?? targetResult(i, target, {});
       // Beacon of Hope (p. 112): it "regains the maximum number of Hit Points possible".
       const amount =
-        (target.heals_most ? mostOf(healParts(m, modifier, above)) + delivery : healing) + disciple;
+        (target.heals_most ? mostOf(healParts(m, modifier, above)) + strong : healing) + disciple;
       const actions: PlayAction[] = [...current.actions, { type: "heal", amount }];
       results[i] = { ...current, healing: amount, actions };
     }
@@ -1128,8 +1133,15 @@ function targetResult(
   };
 }
 
-/** Who saves instead of the target with this index, that has just failed (our addition). */
-export type Intercept = (target: number, save: SaveResult) => Combatant | null;
+/**
+ * Who saves instead of the target with this index, that has failed (our addition). Asked once all of
+ * the targets have saved. `failed`: the indices of those who did, or who didn't resist.
+ */
+export type Intercept = (
+  target: number,
+  save: SaveResult,
+  failed: readonly number[],
+) => Combatant | null;
 
 /** A saving throw effect: an ability, a DC, what happens on a success and on a failure. */
 export interface SaveEffect {
@@ -1216,13 +1228,17 @@ function resolveSave(
       deals: averageDamage(parts, { defenses: t.defenses }),
     });
   };
-  const saves = aimed.map((t, i) => {
-    const save = saveOf(t, i);
-    const other = save && !save.success ? metamagic.intercept?.(i, save) : null;
-    if (!other) return save;
-    targets[i] = other;
-    return saveOf(other, i);
-  });
+  const saves = aimed.map(saveOf);
+  if (metamagic.intercept) {
+    const failed = saves.flatMap((save, i) => (save?.success ? [] : [i]));
+    for (const i of failed) {
+      const save = saves[i];
+      const other = save ? metamagic.intercept(i, save, failed) : null;
+      if (!other) continue;
+      targets[i] = other;
+      saves[i] = saveOf(other, i);
+    }
+  }
   const damageRoll = metamagic.damageRoll ?? rollDamage;
   const damage = parts.length && targets.length ? damageRoll(parts, { rng }) : null;
   const results = targets.map((target, i) => {

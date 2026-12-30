@@ -11,7 +11,8 @@ import { hero } from './heroes.js';
 
 const guard = (level) => hero('paladin', level, { wanted: ['oath-of-the-fallen-spire', 'longsword', 'defense'], background: 'soldier', bonus: { str: 2, con: 1 }, scores: { str: 15, cha: 14, con: 13, wis: 12, dex: 10, int: 8 }, name: `spire-${level}` });
 const friend = hero('fighter', 5, { name: 'spire-friend', wanted: ['defense', 'champion'] });
-content.characters.set('hexer', caster('Hexer', 'wizard', 9, ['fire-bolt', 'hold-person', 'fear', 'misty-step', 'fireball', 'banishment']));
+content.characters.set('hexer', caster('Hexer', 'wizard', 9, ['fire-bolt', 'hold-person', 'fear', 'misty-step', 'fireball', 'banishment', 'mind-spike', 'dissonant-whispers', 'mind-sliver', 'phantasmal-killer', 'charm-person']));
+content.characters.set('mocker', caster('Mocker', 'bard', 15, ['vicious-mockery', 'befuddlement']));
 
 const HOLD = 'feature:paladin:hold-the-threshold';
 const RING = 'feature:paladin:close-the-ring';
@@ -75,7 +76,7 @@ test('Hold the Threshold: a Bonus Action and a use of Channel Divinity, for a mi
   assert.deepEqual([zoneOf(state).ends.of, zoneOf(state).ends.count], [me, 10]);
 });
 
-test('Hold the Threshold: up to 20 feet, straight, within 5 feet, and not through anybody', () => {
+test('Hold the Threshold: up to 40 feet, straight, within 5 feet, and not through anybody', () => {
   const me = guard(3);
   const before = duel([`${me} C5`], ['ogre E5'], { map: 'open-field-20x12' });
   const option = legalOptions(before).find(({ id }) => id.startsWith(HOLD)) ?? legalOptions(duel([`${me} C5`], ['ogre I5'], { map: 'open-field-20x12' })).find(({ id }) => id.startsWith(HOLD));
@@ -83,7 +84,8 @@ test('Hold the Threshold: up to 20 feet, straight, within 5 feet, and not throug
   assert.ok(ok(line(3, 3, 3, 7)));
   assert.ok(ok(line(3, 4, 3, 5)), 'a short one');
   assert.ok(ok(line(4, 3, 4, 7)), '5 feet away');
-  assert.ok(!ok(line(3, 2, 3, 7)), '25 feet');
+  assert.ok(ok(line(3, 0, 3, 8)), '40 feet');
+  assert.ok(!ok(line(3, 0, 3, 9)), '45 feet');
   assert.ok(!ok(line(3, 3, 5, 5)), 'slanting');
   assert.ok(!ok(line(8, 3, 8, 7)), 'too far away');
   assert.ok(!ok(line(5, 3, 5, 7)), 'through the ogre, or too far');
@@ -96,6 +98,58 @@ test('Hold the Threshold: a new one replaces it', () => {
   const { state } = take(before, HOLD, { change: line(4, 3, 4, 7) });
   assert.equal(state.encounter.zones.filter(({ threshold }) => threshold).length, 1);
   assert.equal(zoneOf(state).threshold.lines[0].from.x, 4);
+});
+
+// --- Moving the Line -----------------------------------------------------------------------------
+
+const MOVE = 'feature:paladin:move-the-line';
+const canMove = (state) => legalOptions(state).some(({ id }) => id.startsWith(MOVE));
+
+test('Moving the Line: for nothing, once on each turn, and it is still the same Threshold', () => {
+  const me = guard(3);
+  const before = duel([`${me} C5`], ['ogre I5'], { map: 'open-field-20x12', change: drawn(me, upright(3, 0, 4), { passed: ['ogre'], dc: 13 }) });
+  const old = zoneOf(before);
+  // The ogre has passed it, so there is nobody to move it for. By hand it can be moved all the same.
+  assert.ok(!canMove(before));
+  const free = duel([`${me} C5`], ['ogre I5'], { map: 'open-field-20x12', change: drawn(me, upright(3, 9, 11), { dc: 13 }) });
+  const { state, events } = take(free, MOVE, { change: line(4, 0, 4, 8) });
+  const now = zoneOf(state);
+  assert.equal(now.id, old.id);
+  assert.deepEqual([now.threshold.lines.length, now.threshold.lines[0].from.x, now.threshold.dc], [8, 4, 13]);
+  assert.deepEqual(now.ends, zoneOf(free).ends);
+  assert.equal(left(state, me, 'channel-divinity'), left(free, me, 'channel-divinity'));
+  assert.equal(get(state, me).used.bonus_action, false);
+  assert.equal(get(state, me).used.action, false);
+  const [told] = only(events, 'zone-moved');
+  assert.deepEqual([told.label, told.lines.length], ['Hold the Threshold', 8]);
+  assert.ok(!canMove(state), 'only once');
+  const later = take(take(state, 'end-turn').state, 'end-turn').state;
+  assert.equal(get(later, me).line_moved, undefined);
+});
+
+test('Moving the Line: whoever has saved against it is still not hindered, and whoever is held still is', () => {
+  const me = guard(3);
+  const moved = (threshold) => {
+    const before = duel([`${me} C5`], ['ogre I5', 'guard I8'], { map: 'open-field-20x12', change: drawn(me, upright(3, 9, 11), threshold) });
+    return zoneOf(take(before, MOVE, { change: line(4, 0, 4, 8) }).state).threshold;
+  };
+  assert.deepEqual(moved({ passed: ['ogre'] }).passed, ['ogre']);
+  assert.deepEqual(moved({ held: ['ogre'] }).held, ['ogre']);
+});
+
+test('Moving the Line: by the rules for drawing it, and never a ring', () => {
+  const me = guard(15);
+  const setup = (more) => duel([`${me} C5`], ['ogre I5'], { map: 'open-field-20x12', change: drawn(me, upright(3, 9, 11), more) });
+  const before = setup({});
+  const option = legalOptions(before).find(({ id }) => id.startsWith(MOVE));
+  const ok = (state, change) => whyNot(state, { ...option, action: { ...option.action, ...change } }).length === 0;
+  assert.ok(ok(before, line(3, 0, 3, 8)));
+  assert.ok(!ok(before, line(3, 0, 3, 9)), '45 feet');
+  assert.ok(!ok(before, line(8, 0, 8, 8)), 'too far away');
+  const ring = setup({ ring: true, point: { x: 5, y: 5 } });
+  assert.ok(!canMove(ring));
+  assert.ok(!ok(ring, line(3, 0, 3, 8)));
+  assert.ok(!canMove(duel([`${me} C5`], ['ogre I5'], { map: 'open-field-20x12' })), 'none is there');
 });
 
 // --- crossing it ---------------------------------------------------------------------------------
@@ -213,15 +267,23 @@ test('Stand Between: only in the aura, from level 7, and with a Reaction', () =>
   assert.equal(asks(held(7, 'G5', { change: (_, find) => { find(guard(7)).used.reaction = true; } }), BETWEEN).length, 0);
 });
 
-test('Stand Between: not when the paladin is a target as well, unless the setting says so', () => {
-  const both = { targets: [guard(7), friend] };
-  assert.equal(asks(held(7, 'G5', both), BETWEEN).length, 0);
-  const paired = (d20) => take(
-    duel([`${guard(7)} G5`, `${friend} H5`], ['hexer L5'], { turn: 'hexer', map: 'open-field-20x12', change: (copy) => { copy.settings['standBetween.alsoTarget'] = 'unaffected'; } }),
-    `spell:hold-person:${friend}`, { change: { ...both, slot_level: 3 }, dice: [[20, d20], [20, 1], [20, 20]], answers: { [BETWEEN]: 'yes' } },
+test('Stand Between: when it targets the paladin as well, only after its own save has succeeded', () => {
+  const me = guard(7);
+  const both = (targets, mine) => take(
+    duel([`${me} G5`, `${friend} H5`], ['hexer L5'], { turn: 'hexer', map: 'open-field-20x12' }),
+    `spell:hold-person:${friend}`,
+    { change: { targets, slot_level: 3 }, dice: [...targets.map((x) => [20, x === me ? mine : 1]), [20, 2]], answers: { [BETWEEN]: 'yes' } },
   );
-  assert.equal(asks(paired(20), BETWEEN).length, 1, 'its own save has succeeded');
-  assert.equal(asks(paired(1), BETWEEN).length, 0, 'it is affected already');
+  // Its own save comes first, whoever the spell names first.
+  for (const targets of [[me, friend], [friend, me]]) {
+    const done = both(targets, 20);
+    assert.equal(asks(done, BETWEEN).length, 1);
+    assert.equal(saves(done, me).length, 2, 'a second save');
+    assert.ok(has(done.state, me, 'paralyzed') && !has(done.state, friend, 'paralyzed'));
+    const failed = both(targets, 1);
+    assert.equal(asks(failed, BETWEEN).length, 0, 'it has failed its own');
+    assert.ok(has(failed.state, me, 'paralyzed') && has(failed.state, friend, 'paralyzed'));
+  }
 });
 
 test('Stand Between: not against an area, nor when the paladin is immune', () => {
@@ -236,6 +298,25 @@ test('Stand Between: not against an area, nor when the paladin is immune', () =>
   };
   assert.equal(glare(7), 1);
   assert.equal(glare(10), 0);
+});
+
+test('Stand Between: not when the paladin is immune to all of the damage, and nothing else comes of it', () => {
+  const me = guard(7);
+  const spiked = (spell, immune, by = 'hexer') => asks(take(
+    duel([`${me} G5`, `${friend} H5`], [`${by} L5`], { turn: by, map: 'open-field-20x12', change: (copy) => {
+      if (immune) copy.encounter.marks.push({ kind: 'modifier', on: me, by: me, label: 'Mind Blank', ends: null, damage: null, modifier: { rolls: [], abilities: [], immunities: ['psychic'], unaffected_by: ['charmed'] } });
+    } }),
+    `spell:${spell}:${friend}`, { dice: [[20, 1], [20, 1]], answers: { [BETWEEN]: 'yes' } },
+  ), BETWEEN).length;
+  assert.equal(spiked('mind-spike', false), 1);
+  assert.equal(spiked('mind-spike', true), 0);
+  assert.equal(spiked('dissonant-whispers', true), 1, 'it would still have to run');
+  // Each of these does something besides its damage.
+  for (const spell of ['mind-sliver', 'phantasmal-killer']) assert.equal(spiked(spell, true), 1, spell);
+  for (const spell of ['vicious-mockery', 'befuddlement']) assert.equal(spiked(spell, true, 'mocker'), 1, spell);
+  // The terms of a charm are only a part of the Charmed condition.
+  assert.equal(spiked('charm-person', false), 1);
+  assert.equal(spiked('charm-person', true), 0);
 });
 
 // --- Close the Ring ------------------------------------------------------------------------------
@@ -272,11 +353,11 @@ test('Close the Ring: an enemy on its edge goes in or out, and an ally there pre
 });
 
 test('Close the Ring: whoever teleports out of it saves too, and a slot is lost on a failure', () => {
-  const hop = (d20, passed = []) => {
+  const hop = (d20, passed = [], held = []) => {
     const me = guard(15);
     const lines = [...upright(5, 3, 7), ...upright(9, 3, 7)];
-    const before = duel([`${me} C5`], ['hexer G5'], { turn: 'hexer', map: 'open-field-20x12', change: drawn(me, lines, { ring: true, point: { x: 7, y: 5 }, passed }) });
-    return { before, done: take(before, 'spell:misty-step', { change: { to: { x: 11, y: 4 } }, dice: passed.length ? [] : [[20, d20]] }) };
+    const before = duel([`${me} C5`], ['hexer G5'], { turn: 'hexer', map: 'open-field-20x12', change: drawn(me, lines, { ring: true, point: { x: 7, y: 5 }, passed, held }) });
+    return { before, done: take(before, 'spell:misty-step', { change: { to: { x: 11, y: 4 } }, dice: passed.length || held.length ? [] : [[20, d20]] }) };
   };
   const sealed = hop(1);
   assert.equal(spot(sealed.done.state, 'hexer'), 'G5');
@@ -284,6 +365,47 @@ test('Close the Ring: whoever teleports out of it saves too, and a slot is lost 
   assert.equal(slots(sealed.done.state), slots(sealed.before) + 1);
   assert.equal(spot(hop(20).done.state, 'hexer'), 'L5');
   assert.equal(saves(hop(1, ['hexer']).done, 'hexer').length, 0);
+  // Allen, 29 December 2026: one that failed by walking gets no new save to teleport out that turn.
+  const stuck = hop(20, [], ['hexer']).done;
+  assert.equal(saves(stuck, 'hexer').length, 0);
+  assert.equal(spot(stuck.state, 'hexer'), 'G5');
+});
+
+test('Close the Ring: its power ends 10 feet up, and an enemy of any size saves when some of it would leave', () => {
+  const me = guard(15);
+  const lines = [...upright(5, 3, 7), ...upright(9, 3, 7)];
+  const ring = drawn(me, lines, { ring: true, point: { x: 7, y: 5 } });
+  const jump = (at, altitude, to, d20 = 1) => {
+    const before = duel([`${me} C5`], [`balor ${at}`], { turn: 'balor', map: 'open-field-20x12', change: (copy, find) => { ring(copy); find('balor').altitude = altitude; } });
+    const option = legalOptions(before).find(({ label }) => /Teleport/.test(label));
+    return take(before, option, { change: { to }, dice: [[20, d20]] });
+  };
+  // From above, it isn't in the ring at all.
+  const above = jump('F4', 20, { x: 12, y: 4, altitude: 20 });
+  assert.equal(saves(above, 'balor').length, 0);
+  assert.equal(get(above.state, 'balor').position.x, 12);
+  // A Huge creature that would stand across the edge.
+  const across = jump('F4', 0, { x: 8, y: 3, altitude: 0 });
+  assert.equal(saves(across, 'balor').length, 1);
+  assert.equal(spot(across.state, 'balor'), 'F4');
+  // From the ground to a place above its power is out of it.
+  const up = jump('F4', 0, { x: 8, y: 3, altitude: 20 });
+  assert.equal(saves(up, 'balor').length, 1);
+  assert.equal(get(up.state, 'balor').altitude, 0);
+  const free = jump('F4', 0, { x: 8, y: 3, altitude: 0 }, 20);
+  assert.equal(get(free.state, 'balor').position.x, 8);
+});
+
+test('Hold the Threshold: from 5 feet up in the air, and no higher', () => {
+  const me = guard(3);
+  const from = (altitude) => {
+    const before = duel([`${me} C5`], ['ogre I5'], { map: 'open-field-20x12', change: (_, find) => { find(me).altitude = altitude; } });
+    const option = legalOptions(before).find(({ id }) => id.startsWith(HOLD));
+    return option ? whyNot(before, option).length === 0 : false;
+  };
+  assert.equal(from(0), true);
+  assert.equal(from(5), true);
+  assert.equal(from(10), false);
 });
 
 test('Close the Ring: it lasts while its paladin ends the turn within 60 feet of its middle', () => {

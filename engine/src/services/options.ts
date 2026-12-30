@@ -785,6 +785,8 @@ export function combatantOptions(
   for (const x of carriedPowers(carrierOf(ctx, c), ctx.catalog)) {
     if (x.blocked || x.power.reacts || x.power.hidden) continue;
     const { economy, recalls } = x.power;
+    // Cut a Furrow drags the blade across the ground, so not from the air.
+    if (x.spell?.mechanics?.zone?.halts && c.altitude > 0) continue;
     const from = recalls && `${x.instance.item}--${recalls}`;
     if (from && !e.combatants.some((y) => y.summon?.by === c.id && y.summon.source === from))
       continue;
@@ -1194,7 +1196,10 @@ function oddsOf(
           : a?.two_handed
             ? (line.two_handed_damage_parts ?? line.damage_parts)
             : line.damage_parts;
-    const dealt = parts.filter((p) => p.when !== "advantage" || result.roll.mode === "advantage");
+    // A Blow from Elsewhere (Mirage Walker) goes without a positive ability modifier.
+    const less = a?.from_image && line?.ability ? Math.max(0, me.modifiers[line.ability]) : 0;
+    const all = parts.map((p, i) => (less && !i && p.dice ? { ...p, bonus: p.bonus - less } : p));
+    const dealt = all.filter((p) => p.when !== "advantage" || result.roll.mode === "advantage");
     return { ...odds, ...chances, average_damage: round(onHit(dealt, chances)) };
   }
   if ("automatic_failure" in result) {

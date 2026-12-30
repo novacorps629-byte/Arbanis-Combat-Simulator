@@ -26,6 +26,7 @@ import { message } from "../rules/messages";
 import type { Rng } from "../rules/rng";
 import type { AttackLine } from "../rules/sheet";
 import type { EncounterContext } from "./encounter";
+import type { Harm } from "./subclasses-mirage";
 
 type C = EncounterCombatant;
 
@@ -129,6 +130,8 @@ export interface MonsterTools {
   bySave(by: C | null | undefined, t: C, label: string, what: () => void): void;
   /** What kills `t`, whatever its Hit Points (The Lamp Goes Dark). */
   outright(t: C, what: () => void): void;
+  /** No Harm Done (Mirage Walker): `t` has failed its save, and suffers nothing after all. */
+  spared(t: C, harm: Harm): boolean;
   current(): C | null | undefined;
   view(id: string): Combatant;
   sizeOf(c: C): string;
@@ -146,6 +149,8 @@ export interface MonsterTools {
   /** The feet between them for what has a range: infinite with one of them on another plane. */
   rangeApart(a: C, b: C): number;
   applyTo(c: C, actions: readonly PlayAction[]): void;
+  /** Runs what is one effect on several creatures, for whoever shields them all at once. */
+  together<T>(run: () => T): T;
   play(c: C, action: PlayAction): void;
   /** Hit Points back, not by a spell. */
   mends(c: C, amount: number): void;
@@ -163,7 +168,7 @@ export interface MonsterTools {
     t: C,
     by: string,
     label: string,
-    list: readonly { modifier: Modifier; ends: EffectEnd | null }[],
+    list: readonly { modifier: Modifier; ends: EffectEnd | null; tied?: boolean }[],
     concentration: boolean,
   ): void;
   endEffect(effect: EncounterEffect, why: Message): void;
@@ -567,6 +572,7 @@ export function monsterEffects(tools: MonsterTools) {
   const apply = (c: C, t: C, list: readonly MonsterEffect[], cause: EffectCause): void => {
     const { label } = cause;
     const saves = new Map<string, SaveResult>();
+    const escaped = new Set<string>();
     for (const x of list) {
       if (x.max_size && !smallEnough(t, x.max_size)) continue;
       if (x.types && !isOneOf(t, x.types)) continue;
@@ -620,6 +626,18 @@ export function monsterEffects(tools: MonsterTools) {
         }
         if (save.success) {
           if (x.immune) immune(c, t, label);
+          continue;
+        }
+        // No Harm Done (Mirage Walker): "it stops the poison, but the hit still deals its damage".
+        if (escaped.has(key)) continue;
+        const harm = {
+          by: c,
+          label,
+          amount: x.damage.reduce((sum, d) => sum + d.average, 0),
+          conditions: x.conditions.length,
+        };
+        if (tools.spared(t, harm)) {
+          escaped.add(key);
           continue;
         }
         if (x.fails_by && save.total > save.dc - x.fails_by) continue;

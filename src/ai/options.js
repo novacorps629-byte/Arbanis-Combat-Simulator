@@ -9,6 +9,7 @@ import { sparing, transmuted, twins } from './arcane.js';
 import { auraWorth } from './holy.js';
 import { groundWorth } from './lampbearer.js';
 import { formsOf } from './martial.js';
+import { decoysOf, nearestOf } from './mirage.js';
 import { bestBlow, bestWeapon, brokenWorth, burns, burstHarm, burstsBeside, caution, dangerAt, endsLater, feetLeft, feetTo, getsThrough, groundHarm, harm, heldWorth, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, wasted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
@@ -40,7 +41,8 @@ export function extrasOf({ view, me }, options) {
     const { id: name, kind, does, cost, action, label } = option;
     // Something for several at once is one use of its own, whoever it is named after.
     const target = does?.parts ? me.id : option.target ?? me.id;
-    if (!does || does.stabilizes || view.can.some(({ id }) => name.startsWith(id))) continue;
+    // An Earworm goes off where its carrier is, whoever stands there (cant.js).
+    if (!does || does.stabilizes || kind === 'earworm' || view.can.some(({ id }) => name.startsWith(id))) continue;
     // What is for several at once has its targets in its parts, and is a use of its own.
     const single = option.target && !does.parts;
     const id = single ? name.slice(0, -target.length - 1) : name;
@@ -131,13 +133,18 @@ export function usesOf(scene, extras = []) {
       : helps
       ? friends.filter((x) => x.space && (!entry.ways || entry.ways.has(x.id)) && (entry.aim !== 'self' || x === me))
       : foes.filter((x) => (!entry.ways || entry.ways.has(x.id)) && (does.down ? x.down && scene.profile.ruthless : !x.down || burns(scene, does, x) || (kind === 'attack' && scene.profile.ruthless)));
-    for (const x of consider) {
+    // Whoever can't tell the image of a Mirage Walker from the ranger strikes at either.
+    const fooled = kind === 'attack' && entry.cost === 'attack' && entry.action.type === 'attack' && !entry.ways ? decoysOf(scene) : [];
+    // With nothing else to tell them apart it goes for the nearer one, which comes first.
+    for (const x of [...consider, ...fooled].sort((a, b) => (fooled.length ? a.near - b.near : 0))) {
       // Some features only work on those it has hit, or done something else to, already.
       if (does.only && !does.only.includes(x.id)) continue;
       // Nor does it walk up to anyone to use a weapon: that is for whoever stands beside it already.
       if (me.wizard && kind === 'attack' && x.near > 5) continue;
       // Entangle and the like take hold of nobody in the air (P28).
       if (does.grounded && x.space.altitude > 0) continue;
+      // There is only one of a planted Healing Word, so it isn't for a scratch.
+      if (entry.action?.item === 'planted-verse' && does.heal && !x.down && x.left > x.max / 2) continue;
       // An attack can be made in more than one way: the best with Disadvantage, without either, and with Advantage.
       const forms = kind === 'attack' ? [-1, 0, 1].map((mode) => formsOf(scene, does, x, mode, attacks)) : null;
       // Which spells Dispel Magic could end is different for each creature.
@@ -443,7 +450,7 @@ function closer(scene, use, target, space, mode) {
  * is after them, so friends count for more in the same way. Someone at 0 Hit Points fails a Death
  * Saving Throw by any damage (page 18).
  */
-function regret(scene, does, x) {
+export function regret(scene, does, x) {
   const { me, profile, standing } = scene;
   // As much as the enemy it wants the most, or a blow at that one would outweigh a friend (P28).
   const keen = Math.max(1, ...standing.map((y) => wanted(scene, y)));
@@ -561,7 +568,7 @@ export function goalOf(scene, uses) {
     const value = (hidden * most) / (1 + feetLeft(scene, x, scene.me.space.position) / Math.max(20, scene.me.speed));
     if (!best || value > best.value) best = { x, value };
   }
-  return best?.x ?? null;
+  return nearestOf(scene, best?.x ?? null);
 }
 
 /**

@@ -172,7 +172,7 @@
       "traits": [
         {
           "name": "Open Account",
-          "text": "As a Bonus Action in combat, with no open loan or outstanding balance, open an account for up to 1 minute. You can take several loans, one on any turn. Each adds its opening number to one running total, and a total above 0 goes up by 1 at the start of each of your turns. You can't borrow past your Hit Point maximum divided by your Proficiency Bonus. You can't settle, sell or share meanwhile. Once per Long Rest."
+          "text": "As a Bonus Action in combat, with no open loan or outstanding balance, open an account for up to 1 minute. You can take several loans, one on any turn. Each adds its opening number to one running total, and a total above 0 goes up by 1 at the start of each of your turns. You can't borrow if the new total times your Proficiency Bonus would exceed half your Hit Point maximum. You can't settle, sell or share meanwhile. Once per Long Rest."
         },
         {
           "name": "Closing the account",

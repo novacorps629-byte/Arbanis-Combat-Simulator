@@ -414,6 +414,7 @@ export {
   type Wall,
 } from "./rules/grid";
 export { FIRES } from "./rules/items";
+export { sharesLanguage } from "./rules/languages";
 export {
   formatMessage,
   type MessageCatalog,
@@ -520,6 +521,7 @@ export {
   isWeaponAttack,
   jumpLimit,
   keepsShape,
+  knowsImage,
   lampSpace,
   lampSquares,
   lampsOf,

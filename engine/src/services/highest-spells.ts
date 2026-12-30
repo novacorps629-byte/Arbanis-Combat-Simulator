@@ -69,6 +69,8 @@ export interface HighestTools extends MonsterTools {
       half?: boolean;
       damage?: readonly DamagePart[];
       against?: readonly string[];
+      /** It reaches them only now, so No Harm Done (Mirage Walker) can be the answer. */
+      first?: boolean;
     },
     label: string,
   ): SpellTargetResult | undefined;
@@ -357,21 +359,23 @@ export function highestSpells(tools: HighestTools) {
     else violet(c, t, spell.name, dc);
   };
   const prismaticSpray = (c: C, spell: SpellDef, targets: readonly C[], r: SpellCastResult) => {
-    for (const hit of r.targets) {
-      const t = targets[hit.target] as C;
-      if (!hit.save || tools.outOfFight(t)) continue;
-      const first = dice("1d8", spell.name, t);
-      const rays = first < 8 ? [first] : [];
-      while (first === 8 && rays.length < 2) {
-        const next = dice("1d8", spell.name, t);
-        if (next < 8) rays.push(next);
+    tools.together(() => {
+      for (const hit of r.targets) {
+        const t = targets[hit.target] as C;
+        if (!hit.save || tools.outOfFight(t)) continue;
+        const first = dice("1d8", spell.name, t);
+        const rays = first < 8 ? [first] : [];
+        while (first === 8 && rays.length < 2) {
+          const next = dice("1d8", spell.name, t);
+          if (next < 8) rays.push(next);
+        }
+        for (const color of rays) {
+          if (tools.outOfFight(t)) break;
+          notes.push(message("spell.ray", { name: t.name, color }));
+          ray(c, spell, t, color, hit.save, r.save_dc ?? tools.spellDc(c, spell));
+        }
       }
-      for (const color of rays) {
-        if (tools.outOfFight(t)) break;
-        notes.push(message("spell.ray", { name: t.name, color }));
-        ray(c, spell, t, color, hit.save, r.save_dc ?? tools.spellDc(c, spell));
-      }
-    }
+    });
   };
 
   /** Reverse Gravity: up to the top, or a hold on something fixed right beside it. */
@@ -466,8 +470,10 @@ export function highestSpells(tools: HighestTools) {
       // "Very familiar" (p. 168): a mishap on 5 or lower, and then it is rolled again.
       while (dice("1d100", spell.name, c) <= 5) {
         const { total } = rollDamage([{ dice: "3d10", bonus: 0, type: "force" }], { rng });
-        for (const t of all)
-          tools.hurt(undefined, t, [{ amount: total, type: "force" }], spell.name);
+        tools.together(() => {
+          for (const t of all)
+            tools.hurt(undefined, t, [{ amount: total, type: "force" }], spell.name);
+        });
       }
     }
     for (const t of all) {
@@ -873,8 +879,10 @@ export function highestSpells(tools: HighestTools) {
     const under = caught(z);
     const all = (text: string, type: string) => {
       const { total } = rollDamage([{ dice: text, bonus: 0, type }], { rng });
-      for (const t of under)
-        if (!tools.outOfFight(t)) tools.hurt(c, t, [{ amount: total, type }], z.label);
+      tools.together(() => {
+        for (const t of under)
+          if (!tools.outOfFight(t)) tools.hurt(c, t, [{ amount: total, type }], z.label);
+      });
     };
     notes.push(message("spell.storm", { label: z.label, turn: Math.min(5, z.count) }));
     if (z.count === 2) all("4d6", "acid");

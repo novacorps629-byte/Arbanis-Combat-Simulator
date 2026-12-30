@@ -172,7 +172,8 @@ export function stillhandSubclass(tools: SubclassTools & StillhandTools, kit: Su
     }));
   };
 
-  /** Point: "one member of your file … can take a Reaction to make one weapon attack against the target". */
+  /** Point: "one member of your file … can take a Reaction to make one weapon attack against the target".
+   * "That attack can't deal Sneak Attack damage" (D273), so `strikes` isn't told to add it. */
   const points = (c: C, t: C, dealt: number): void => {
     const known = { expects: dealt };
     if (tools.trial || e.round === 0 || !up(t)) return;
@@ -251,7 +252,8 @@ export function stillhandSubclass(tools: SubclassTools & StillhandTools, kit: Su
       const one = weapons.find(({ way }) => way.id === use);
       const place = places.find(({ way }) => way.id === use);
       const spell = tools.cantripsAt(x, t).find(({ id }) => `cast:${id}` === use);
-      if (one) tools.strikes(x, t, one.line, [], one.thrown);
+      // Unlike Point, this can deal the Sneak Attack damage of another Rogue.
+      if (one) tools.strikes(x, t, one.line, [], one.thrown, true);
       else if (place) tools.walksTo(x, place.at, tools.walks(x), { why: CLOSED });
       else if (spell) tools.castsAt(x, t, spell);
       else hidden.push(x);

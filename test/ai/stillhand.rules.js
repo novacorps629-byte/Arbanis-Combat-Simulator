@@ -6,8 +6,10 @@ import { hero } from '../rules/heroes.js';
 import { content, withDice } from '../rules/arena.js';
 import { caster } from '../rules/casters.js';
 import { decide } from '../../src/ai/decide.js';
-import { applyOption, legalOptions } from '../../src/rules/fight.js';
+import { applyOption, legalOptions, observe } from '../../src/rules/fight.js';
 import { duel } from '../rules/duel.js';
+import { lookAt } from '../../src/ai/score.js';
+import { closedStrike } from '../../src/ai/stillhand.js';
 import { playOut, scene } from './tactics.js';
 
 const keen = { aggression: 0.6, cunning: 0.7, spending: 0.6, teamwork: 0.7 };
@@ -28,6 +30,8 @@ const answered = (state, option) => {
   }
   return { state: done.state, answers };
 };
+/** The fight as this one sees it. */
+const seen = (state, who) => lookAt(observe(state, 'left'), who, { ...content.profiles.get('front-line'), ...keen });
 const shot = (state, cunning) => {
   const option = legalOptions(state, { moves: false }).find(({ id }) => id.startsWith('attack:Shortbow'));
   return { ...option, action: { ...option.action, riders: [{ rider: 'sneak-attack' }], ...(cunning ? { cunning: [cunning] } : {}) } };
@@ -86,4 +90,24 @@ test('whole fights come to an end, with signals in them and nothing refused', ()
     });
   }
   assert.ok(['Hand Signal', 'Point', 'The Closed Hand'].some((name) => used.has(name)), [...used].join());
+});
+
+test('The Closed Hand: another Rogue counts its Sneak Attack, when it can use it', () => {
+  const me = still(17);
+  // A Finesse weapon with Sneak Attack does far more than a heavier one without.
+  const other = hero('rogue', 17, { wanted: ['thief', 'shortsword', 'shortbow'], name: 'ai-thief' });
+  const state = duel([`${me} C5`, `${other} H5`, `${friend} L5`], ['hill-giant I5']);
+  const { state: asked } = applyOption(withDice(state, [20, 15]), shot(state));
+  const known = seen(applyOption(asked, legalOptions(asked)[0]).state, other);
+  const worthOf = (change = {}) => {
+    const now = { ...known, ...change };
+    return closedStrike(now, now.me, now.foes[0]);
+  };
+  const full = worthOf();
+  assert.ok(full > 2 * worthOf({ me: { ...known.me, strikes: known.me.strikes.map(({ sneak, ...rest }) => rest) } }), 'nine more d6');
+  assert.ok(worthOf({ me: { ...known.me, conditions: ['poisoned'] } }) < full / 2, 'not with Disadvantage');
+  assert.ok(worthOf({ friends: known.friends.filter(({ id }) => id !== friend) }) < full / 2, 'not without a friend beside the target');
+  // Once a turn, and Point never has it.
+  const spent = duel([`${me} C5`, `${other} H5`, `${friend} L5`], ['hill-giant I5'], { change: (_, find) => { find(other).riders_used = ['sneak-attack']; } });
+  assert.ok(seen(spent, me).friends.find(({ id }) => id === other).strikes.every(({ sneak }) => !sneak));
 });

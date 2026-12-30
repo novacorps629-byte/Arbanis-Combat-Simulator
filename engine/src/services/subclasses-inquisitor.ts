@@ -88,13 +88,21 @@ export function inquisitorSubclass(tools: SubclassTools & InquisitorTools, kit: 
 
   const isInterference = (m: SpellMark): boolean =>
     m.kind === "unstable" || m.kind === "weakened" || m.label === "Broken Focus";
-  const interferes = (c: C, failed: readonly C[]): void => {
+  const interferes = (c: C, failed: readonly C[], spell: SpellDef): void => {
     if (!knows(c, "arcane_interference") || c.features_used.includes(INTERFERED)) return;
     const options = KINDS.flatMap(([id, label]) =>
       failed.map((t) => ({ id: `${id}:${t.id}`, label: `${label}: ${t.name}` })),
     );
     const only = failed.length === 1 ? (failed[0] as C) : null;
-    const picked = ask(c, INTERFERENCE, only, true, options);
+    // Broken Focus does nothing more to whoever attacks with Disadvantage already: `aims` are the
+    // others. Whoever fails a save against Counterspell has just cast a spell.
+    const aims = failed
+      .filter((t) =>
+        tools.view(t.id).condition_rolls.attack_rolls.every((x) => x.mode !== "disadvantage"),
+      )
+      .map(({ id }) => id);
+    const known = { aims, spell: spell.id };
+    const picked = ask(c, INTERFERENCE, only, true, options, "attack_hits", known);
     for (const [kind, label] of KINDS) {
       const t = failed.find(({ id }) => `${kind}:${id}` === picked);
       if (!t) continue;
@@ -124,7 +132,7 @@ export function inquisitorSubclass(tools: SubclassTools & InquisitorTools, kit: 
     const still = (): C[] =>
       [...new Set(failed)].filter((t) => t !== c && up(t) && !t.away && !tools.allied(t.id, c));
     if (still().length) restrains(c, still());
-    if (still().length) interferes(c, still());
+    if (still().length && spell) interferes(c, still(), spell);
   };
 
   // --- what an Arcane Interference does ----------------------------------------------------------

@@ -29,7 +29,9 @@ import { fallenSpireSteps } from './fallen-spire.js';
 import { firstSongSteps, shelterAt } from './first-song.js';
 import { lampSteps } from './lampbearer.js';
 import { ledgerSteps } from './ledger-keeper.js';
+import { atImage, mirageSteps } from './mirage.js';
 import { spellwiseSteps } from './spellwise.js';
+import { wyrmguardSteps } from './wyrmguard.js';
 import { stillhandSteps } from './stillhand.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
 import { wildSteps } from './wild.js';
@@ -210,7 +212,7 @@ function takeTurn(state, scene, ahead) {
   const doubt = others.find(({ id }) => id.startsWith('action:study:phantasm'));
   if (mayAct && doubt) add(doubt.chance * shareLost(18, Math.max(1, me.left), me.max) * worth({ power: Math.max(me.power, 4) }), doubt, 'to see through what hurts it');
   // Nothing to aim at but an image: it looks at that more closely.
-  const image = others.find(({ action }) => action.type === 'study' && action.zone);
+  const image = others.find(({ action }) => action.type === 'study' && action.zone && !scene.view.images?.some(({ id }) => id === action.zone));
   if (mayAct && !runs && image && mainBest <= LITTLE) add(image.chance * 0.2 * worth(me) + LITTLE, image, 'to see whether it is real');
 
   // Someone has hidden, and there is nobody else to strike: it looks for them (page 183).
@@ -256,7 +258,7 @@ function takeTurn(state, scene, ahead) {
     }
   }
   // Shut in by a wall that can be broken, it breaks it.
-  const batter = others.find(({ action }) => action.type === 'batter');
+  const batter = others.find(({ action }) => action.type === 'batter' && action.section);
   if (batter && scene.standing.length && mainBest <= LITTLE) add(0.5 * worth(me) / 12 + 0.1, batter, 'to break out');
 
   if (scene.standing.length) {
@@ -284,7 +286,8 @@ function takeTurn(state, scene, ahead) {
     const wantsMore = runs || (goal && !reached && feetWanted(scene, goal, range) > 0);
     const spent = me.moved > 0 || !moves.length;
     for (const cost of ['bonus_action', 'action']) {
-      if (!wantsMore || !spent || (cost === 'action' && (!mayAct || reached))) continue;
+      // With a Speed of 0, a Dash adds nothing (page 179).
+      if (!wantsMore || !spent || !me.speed || (cost === 'action' && (!mayAct || reached))) continue;
       // Expeditious Retreat is a Dash as well, for a spell slot.
       const option = others.find((o) => o.action.type === 'dash' && o.cost === cost) ?? others.find((o) => o.dashes && o.cost === cost);
       if (option) add((option.dashes ? -price(scene, { level: 1, concentration: true }) : 0) + (worth(me) / 12) * (runs ? 3 : 0.4 + profile.aggression) + 0.2, option, runs ? 'to run away' : `to reach ${goal.name}`);
@@ -308,6 +311,8 @@ function takeTurn(state, scene, ahead) {
     // Another action, once the first is spent and there is still something to use it on.
     for (const entry of scene.view.can) {
       if (!entry.does.extraAction || !me.used.action || me.attacksLeft) continue;
+      // Not to wake the only ones left, whom it has just dazed itself.
+      if (scene.standing.every((x) => x.dazed && me.keeps?.some(({ on, condition }) => on === x.id && condition))) continue;
       const again = bestStrike(scene, places);
       const rule = ruleWorth(scene, entry, null);
       const value = again - price(scene, entry.does) + (again > 0 ? rule : 0);
@@ -330,7 +335,9 @@ function takeTurn(state, scene, ahead) {
       return Math.max(0, ...(anywhere ? places.map(({ space }) => space) : [me.space]).map((space) => bestFrom(there, attacksOnly, space, !anywhere).main?.value ?? 0));
     };
     const top = Math.max(0, best.value, ...steps.map(({ value }) => value), ...compared.map(({ value }) => value));
-    const known = { options: others, strikes, elsewhere: best.value, main: mainHere, stay: here.stand, acted, reached: mainHere > LITTLE };
+    // The best turn may have a spell in it, or something else that isn't an attack.
+    const [{ does: { main: next } = {} } = {}] = compared;
+    const known = { casts: Boolean(next && next.use.entry.kind !== 'attack'), options: others, strikes, elsewhere: best.value, main: mainHere, stay: here.stand, acted, reached: mainHere > LITTLE };
     // For a steed's Dash and Disengage: nobody it can get to, or no way there without being struck at.
     const wants = goal !== null && mayAct && mainBest <= LITTLE && feetWanted(scene, goal, range) > 0;
     const unsafe = !me.disengaged && best !== here && Boolean(best.place.move?.provokes?.length);
@@ -341,8 +348,10 @@ function takeTurn(state, scene, ahead) {
       ...fallenSpireSteps(scene, known),
       ...firstSongSteps(scene, { ...known, best }),
       ...lampSteps(scene, { options: others, bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
-      ...ledgerSteps(scene, known),
+      ...ledgerSteps(scene, { ...known, bonus: Math.max(0, ...[best, here].map(({ does }) => does.bonus?.value ?? 0)) }),
+      ...mirageSteps(scene, { options: others, uses, best, plans, worthOf, main: mainHere, bound: boundFor(me, steps), bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
       ...spellwiseSteps(scene, known),
+      ...wyrmguardSteps(scene, known),
       ...cantSteps(scene, known),
       ...stillhandSteps(scene, known),
       ...wildNightSteps(scene, known),
@@ -358,6 +367,12 @@ function takeTurn(state, scene, ahead) {
     ]) {
       add(first && value > LITTLE ? top + value : value, option, why);
     }
+  }
+
+  // Whoever runs away gets out from beside an enemy with a Step, and walks on from there.
+  if (runs) {
+    const top = Math.max(0, ...steps.map(({ value }) => value));
+    for (const { value, option, why } of top < 900 ? mirageSteps(scene, { options: others, uses, best, plans, worthOf, main: 0, bonus: null, runs }) : []) add(top + value, option, why);
   }
 
   // A closed door on its way, when it can't do anything to anyone without opening it.
@@ -466,6 +481,7 @@ function optionOf(choice) {
   }
   const chosen = { ...entry.action, ...target.change, ...change };
   const action = { ...chosen, ...(use.scene && entry.kind === 'spell' ? changesFor(use.scene, choice, chosen) : {}) };
+  if (target.x.decoy) return atImage(use.scene.me, action, target.x);
   const { id: aimedAt, name } = target.x;
   const aimed = !area && entry.aim !== 'self' && !entry.does.everyone;
   if (['spell', 'ability'].includes(entry.kind) || action.type === 'cast') action.targets = aimed ? targets : [];
@@ -545,6 +561,13 @@ function bestStrike(scene, places, { attack = '*', count = scene.me.attacksPerAc
     }
   }
   return best;
+}
+
+/** Where it is about to teleport to, when that is the best of what it could do now. */
+function boundFor(me, steps) {
+  const next = steps.reduce((a, b) => (b.value > a.value ? b : a), { value: 0 });
+  const to = next.option?.action.type === 'cast' && next.option.action.to;
+  return to ? { position: { x: to.x, y: to.y }, size: me.size, altitude: to.altitude ?? 0 } : null;
 }
 
 /** Whether its profile says it has had enough. */

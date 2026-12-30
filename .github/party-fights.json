@@ -1,1 +1,1 @@
-{ "script": "balance-party-days.js", "options": "--harder 1.1,1.2,1.25,1.4 --days 36" }
+{ "script": "balance-party-days.js", "options": "--days 250" }

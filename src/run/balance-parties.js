@@ -5,7 +5,7 @@
 //   node src/run/balance-parties.js                    plays every run that isn't finished yet
 //   node src/run/balance-parties.js --srd              only the classic parties
 //   node src/run/balance-parties.js --pair martial     one pair, and --level 5 one level
-//   node src/run/balance-parties.js --swaps            the classic parties with one of Allen's subclasses at a time
+//   node src/run/balance-parties.js --swaps            also the classic parties with one of Allen's subclasses at a time
 //   node src/run/balance-parties.js --fights 40        how often each fight is played, 100 unless told otherwise
 //   node src/run/balance-parties.js --minutes 9        starts no new run after 9 minutes
 //   node src/run/balance-parties.js --only party-wild-seer-3,party-wild-classic-3    only runs whose names start so
@@ -43,7 +43,8 @@ export const PAIRS = {
   },
   sworn: {
     classic: ['bard/college-of-lore', 'paladin/oath-of-devotion', 'ranger/hunter', 'warlock/fiend-patron'],
-    arbanis: { arbanis: ['bard/college-of-the-cant', 'paladin/oath-of-the-fallen-spire', 'ranger/mirage-walker', 'warlock/ledger-keeper-patron'] },
+    // Arbanis has no warlock subclass (Allen, 29 December 2026), so the warlock stays the classic one.
+    arbanis: { 'arbanis-fiend': ['bard/college-of-the-cant', 'paladin/oath-of-the-fallen-spire', 'ranger/mirage-walker', 'warlock/fiend-patron'] },
   },
   hunters: {
     classic: ['fighter/champion', 'ranger/hunter', 'wizard/evoker', 'cleric/life-domain'],
@@ -53,11 +54,12 @@ export const PAIRS = {
 const LEVELS = [3, 5, 11, 17];
 const COUNTED = ['crowd', 'group', 'boss'];
 
-/** The parties of a pair by name: the classic one first, then Allen's, or the classic one with a single change. */
+/** The parties of a pair by name: the classic one first, then Allen's, and with `swaps` the classic one with a single change. */
 export function partiesOf({ classic, arbanis }, { swaps = false } = {}) {
   if (!swaps) return { classic, ...arbanis };
-  const changed = Object.values(arbanis).flatMap((party) => party.map((words, i) => [`with-${words.split('/')[1]}`, classic.with(i, words)]));
-  return { classic, ...Object.fromEntries(changed) };
+  const changed = Object.values(arbanis).flatMap((party) => party.map((words, i) => [`with-${words.split('/')[1]}`, classic.with(i, words)]))
+    .filter(([, party]) => party.some((words, i) => words !== classic[i]));
+  return { classic, ...arbanis, ...Object.fromEntries(changed) };
 }
 
 /** How long a run takes beside the others, roughly, from the trial fights. */

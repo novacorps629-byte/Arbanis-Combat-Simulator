@@ -33,8 +33,9 @@ test('both parties of a pair meet the same enemies, and no run is there twice', 
   }
 });
 
-test('with --swaps each party is the classic one with one change', () => {
+test('with --swaps there is also the classic party with one change at a time', () => {
   for (const pair of Object.values(PAIRS)) for (const [who, party] of Object.entries(partiesOf(pair, { swaps: true }))) {
+    if (pair.arbanis[who]) continue;
     assert.equal(party.filter((words, i) => words !== pair.classic[i]).length, who === 'classic' ? 0 : 1, who);
   }
 });

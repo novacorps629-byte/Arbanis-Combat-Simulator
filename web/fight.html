@@ -94,6 +94,8 @@ summary{cursor:pointer;padding:6px 0}
   <label>How many times
     <select id="times"><option value="1">Once</option><option value="20" selected>20 times</option><option value="100">100 times</option><option value="1000">1,000 times</option></select>
   </label>
+  <label title="The same seed plays exactly the same fights again">Seed <input id="seed" inputmode="numeric" pattern="[0-9]{1,15}" value="1" required style="width:110px"></label>
+  <button type="button" id="new-seed" title="Picks a random seed, for new dice">New seed</button>
   <button id="save" disabled>Save</button>
   <button id="run" class="main" disabled>Save and run</button>
   <p id="problem" role="alert" hidden></p>
@@ -656,10 +658,14 @@ $('save').addEventListener('click', during(async () => {
   $('told').textContent = `Saved as “${name}”. It is on the start page now.`;
 }));
 $('run').addEventListener('click', during(async () => {
+  if (!$('seed').reportValidity()) return;
   await save();
-  await ask('/api/run', { setup: from, fights: Number($('times').value) });
+  await ask('/api/run', { setup: from, fights: Number($('times').value), seed: $('seed').value });
   location.href = '/#run';
 }));
+// Six digits are short enough to read aloud or write down.
+const newSeed = () => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+$('new-seed').addEventListener('click', () => { $('seed').value = newSeed(); });
 $('name').addEventListener('input', () => { isChanged = true; });
 addEventListener('beforeunload', (e) => { if (isChanged) e.preventDefault(); });
 
@@ -678,6 +684,8 @@ addEventListener('beforeunload', (e) => { if (isChanged) e.preventDefault(); });
     $('told').textContent = 'This one came with the simulator, so it stays as it is. Yours is saved beside it.';
   }
   draw();
+  // The seed of the last run, so that a change can be tried with the same dice.
+  $('seed').value = (await ask('/api/run')).seed ?? '1';
   // The paste screen sends a creature that was just saved.
   const [, who] = /^add=([a-z0-9-]+)$/.exec(id) ?? [];
   if (who) change(() => ({ do: 'add', side: 1, who: { use: who } }));

@@ -42,6 +42,8 @@ This downloads Node.js for Windows, checks that it is the right file, and writes
 
 `npm start` opens the same page from the repository, on any computer. `src/run/serve.js` is the small server behind it, which only this computer can reach, and `web/start.html` is the page. `web/fight.html` is the fight screen, below. Results of the folder are in its own `results`. The page always uses the same address, because the browser keeps the marks of a replay by address.
 
+"New seed", here and on the fight screen, puts a random seed of six digits beside it, for new dice. Runs always use the seed that is shown, results and replays name it, and typing it again plays the same fights. The fight screen starts with the seed of the last run, so a change can be tried on the same seed. Without "New seed" the seed stays 1, and the command line is as it was.
+
 ## The fight screen
 
 "Make a new fight" and "Change this fight" on the start page open a screen for the party, the enemies, the map, where everyone starts and how they fight. `src/run/builder.js` does the work, with the same parts as `sim fight` below.

@@ -56,7 +56,7 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
     if (job?.state === 'running') throw new Refused(409, `${job.name} is still being played. Stop it first, or wait until it is done.`);
     if (!Number.isInteger(fights) || fights < 1 || fights > MOST_FIGHTS) throw new Refused(400, `The number of fights has to be a whole number from 1 to ${MOST_FIGHTS}.`);
     if (!/^\d{1,15}$/.test(seed)) throw new Refused(400, 'The seed has to be a whole number.');
-    const own = { state: 'running', setup, name: setup, done: 0, all: fights };
+    const own = { state: 'running', setup, name: setup, seed, done: 0, all: fights };
     const stopping = new AbortController();
     Object.defineProperty(own, 'stop', { value: () => stopping.abort(new Error('Stopped.')) }); // Kept out of the JSON.
     job = own;

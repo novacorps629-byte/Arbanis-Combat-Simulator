@@ -48,6 +48,7 @@ a{color:var(--ours)}footer{color:var(--soft);font-size:14px}
       </select>
     </label>
     <label title="The same seed plays exactly the same fights again">Seed <input id="seed" inputmode="numeric" pattern="[0-9]{1,15}" value="1" required></label>
+    <button type="button" id="new-seed" title="Picks a random seed, for new dice">New seed</button>
     <button class="main" id="go" disabled>Run the fight</button>
     <button type="button" id="change" disabled>Change this fight</button>
     <button type="button" id="make">Make a new fight</button>
@@ -55,7 +56,7 @@ a{color:var(--ours)}footer{color:var(--soft);font-size:14px}
     <button type="button" id="paste">Paste a stat block</button>
     <button type="button" id="mark">Mark a map</button>
   </form>
-  <p class="soft" style="margin-top:8px">Up to 100 fights, the computer looks ahead before each turn, which is slower. The same seed always plays the same fights, so change it for new dice.</p>
+  <p class="soft" style="margin-top:8px">Up to 100 fights, the computer looks ahead before each turn, which is slower. The same seed always plays the same fights. Press “New seed” for new dice, and type an old seed to see its fights again.</p>
   <p id="problem" role="alert" hidden></p>
   <div class="box" id="running" hidden>
     <p id="how-far"></p>
@@ -96,6 +97,8 @@ function complain(error) {
   $('problem').textContent = error.message;
   $('problem').hidden = false;
 }
+// Six digits are short enough to read aloud or write down.
+const newSeed = () => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
 const quiet = () => { $('problem').hidden = true; };
 
 /** A day has several fights, so it can't be opened on the fight screen. */
@@ -182,6 +185,7 @@ $('form').addEventListener('submit', async (event) => {
   }
 });
 $('setup').addEventListener('change', chooseFight);
+$('new-seed').addEventListener('click', () => { $('seed').value = newSeed(); });
 $('change').addEventListener('click', () => { location.href = `/fight#${$('setup').value}`; });
 $('make').addEventListener('click', () => { location.href = '/fight'; });
 $('characters').addEventListener('click', () => { location.href = '/character'; });
@@ -196,6 +200,7 @@ refresh().then((job) => {
   history.replaceState(null, '', '/');
   if (job && (isSent || job.state === 'running')) {
     $('setup').value = job.setup;
+    $('seed').value = job.seed;
     chooseFight();
     return follow();
   }

@@ -984,6 +984,9 @@
           "guard_spent": {
             "type": "boolean"
           },
+          "line_moved": {
+            "type": "boolean"
+          },
           "ledger": {
             "type": "object",
             "properties": {
@@ -4050,6 +4053,7 @@
             "anticipated",
             "unstable",
             "weakened",
+            "bound_once",
             "answers",
             "ironed",
             "snowing",

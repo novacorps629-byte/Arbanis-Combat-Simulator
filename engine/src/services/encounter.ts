@@ -315,6 +315,8 @@ export interface EncounterContext {
   readonly empty_handed?: readonly string[];
   /** Combatants that hold a weapon that isn't a Monk weapon, likewise: Martial Arts doesn't work. */
   readonly other_weapons?: readonly string[];
+  /** Whether someone has this weapon that it carries in hand, or can still draw it this turn; yes without it. */
+  readonly in_hand?: (id: string, item: string) => boolean;
   /** Only whether an action is allowed is asked: nobody casts Counterspell on it. */
   readonly trial?: boolean;
 }
@@ -1961,10 +1963,11 @@ function run(
       return !!held;
     },
     usedInspiration: (c, rolled) => useInspiration(c, rolled),
-    strikes: (c, t, line, more, thrown) => {
+    strikes: (c, t, line, more, thrown, sneak) => {
       const was = damager;
       damager = c;
-      const { hit } = attackOn(c, t, line.name, { thrown, more });
+      const riders = sneak && canSneak(c, t, line, thrown) ? [{ rider: "sneak-attack" }] : [];
+      const { hit } = attackOn(c, t, line.name, { thrown, more, riders });
       damager = was;
       return hit;
     },
@@ -2075,7 +2078,6 @@ function run(
       notice(t);
     },
     cantTeleport: (c) => cantTeleport(c) || !!highest.deadened(c),
-    standBetween: settings.stand_between ?? "not_a_target",
     emanation: (c, size) => {
       const aura = { area: { shape: "emanation", size, width: 5 }, point: null, by: c.id };
       return c.position ? zoneArea(e, ctx, aura as unknown as Zone) : null;
@@ -3320,13 +3322,14 @@ function run(
   const evaded = new Set<string>();
   /**
    * Moves it there, with all that the way brings except Opportunity Attacks (Evade). `along`: the way
-   * it takes, for something else than Evade.
+   * it takes, for something else than Evade. `forced`: it is made to, without its own movement, action,
+   * Bonus Action or Reaction, so a Threshold doesn't stop it.
    */
   const getsAway = (
     t: EncounterCombatant,
     to: AirPoint,
     feet: number,
-    along?: { why: string; path?: readonly AirPoint[] },
+    along?: { why: string; path?: readonly AirPoint[]; forced?: boolean },
   ): void => {
     const how = { left: feet, fresh: true, spent: 0 };
     const path = along?.path;
@@ -3343,7 +3346,7 @@ function run(
     for (const [i, square] of way.path.entries()) {
       const at = { ...t.position, altitude: t.altitude };
       const last = i === way.path.length - 1;
-      if (!subclasses.spire.faces(t, at, square)) break;
+      if (!along?.forced && !subclasses.spire.faces(t, at, square)) break;
       if (last) occupy(t, square);
       else putAt(t, square);
       entersSpaces(t, at);
@@ -3416,7 +3419,7 @@ function run(
       if (!stopped && way.slotted) subclasses.wards(x, way.spell, way.slot);
       if (stopped) continue;
       const plain = warded(x.id, c, encounterCombatant(e, c.id, ctx));
-      subclasses.begins(x, way.spell, way.action);
+      subclasses.begins(x, way.spell, [c], way.action);
       const target = subclasses.eases(x.id, way.spell.name, plain);
       const save = against({ by: x, what: "spell" }, () =>
         rollSavingThrow(target, "con", way.dc, {
@@ -4795,6 +4798,8 @@ function run(
   ): void => {
     const done = new Set<string>();
     for (const effect of effects) {
+      // Something else at the end of its turn, such as Spirit Guardians, may have finished it.
+      if (outOfFight(ctx, c)) return;
       const from = `${effect.source} ${effect.label}`;
       if (!effect.repeat_save || done.has(from) || !e.effects.includes(effect)) continue;
       done.add(from);
@@ -5213,7 +5218,10 @@ function run(
       canAct(c);
     } else if (power.economy === "bonus_action") takeAction(c, name, true);
     else if (power.economy === "attack") {
-      // Cut a Furrow: "When you take the Attack action, you can replace one of your attacks".
+      // Cut a Furrow: "When you take the Attack action, you can replace one of your attacks with
+      // dragging the blade across the ground".
+      if (power.does?.mechanics?.zone?.halts && c.altitude > 0)
+        fail(message("refusal.not_on_ground", { name: c.name, power: name }));
       canAct(c);
       spendAttack(c, false);
     } else {
@@ -6652,8 +6660,8 @@ function run(
     // Incapacitated condition, you and your allies within 10 feet".
     const steady = e.combatants.flatMap((c) => {
       if (outOfFight(ctx, c) || conditionsOf(ctx, c).has("incapacitated")) return [];
-      return magicOn(c).flatMap(({ magic }) =>
-        magic?.steadies ? [{ c, steadies: magic.steadies }] : [],
+      return magicOn(c).flatMap(({ id, magic }) =>
+        magic?.steadies && (ctx.in_hand?.(c.id, id) ?? true) ? [{ c, steadies: magic.steadies }] : [],
       );
     });
     const others = zones.length + hushed.length + steady.length;
@@ -9176,20 +9184,20 @@ function run(
     c: EncounterCombatant,
     t: EncounterCombatant,
     element: DamageType | undefined,
-  ): { dice: string; type: DamageType }[] =>
+  ): { dice: string; type: DamageType; from: string }[] =>
     e.zones.flatMap((z) => {
       if (!z.boosts || z.by !== c.id || !inZone(z).includes(t.id)) return [];
       const { dice, types } = z.boosts;
       if (element && !types.includes(element))
         fail(message("rule.choose_damage_type", { spell: z.label, options: types.join(" or ") }));
-      return [{ dice, type: element ?? (types[0] as DamageType) }];
+      return [{ dice, type: element ?? (types[0] as DamageType), from: z.label }];
     });
   const suffered = (
     c: EncounterCombatant,
     t: EncounterCombatant,
-  ): { dice: string; type: string }[] =>
-    modifiersOn(e, t.id).flatMap(({ by, modifier: m }) =>
-      m.suffers && by === c.id ? [m.suffers] : [],
+  ): { dice: string; type: string; from: string }[] =>
+    modifiersOn(e, t.id).flatMap(({ by, modifier: m, mark }) =>
+      m.suffers && by === c.id ? [{ ...m.suffers, from: mark.label }] : [],
     );
   const attackOn = (
     c: EncounterCombatant,
@@ -9494,22 +9502,24 @@ function run(
       ...(attacker.rules.includes("radiant_strikes") &&
       line?.kind === "melee" &&
       (line.weapon || isUnarmed(line))
-        ? [{ dice: "1d8", type: "radiant" }]
+        ? [{ dice: "1d8", type: "radiant", from: "Radiant Strikes" }]
         : []),
       // Crusader's Mantle (P35) adds to an Unarmed Strike as well.
-      ...modifiersOn(e, c.id).flatMap(({ modifier: { weapon_damage: extra } }) =>
+      ...modifiersOn(e, c.id).flatMap(({ modifier: { weapon_damage: extra }, mark }) =>
         extra && (line?.weapon || (extra.unarmed && isUnarmed(line)))
-          ? [{ dice: extra.dice, type: extra.type }]
+          ? [{ dice: extra.dice, type: extra.type, from: mark.label }]
           : [],
       ),
       ...(melee
         ? modifiersOn(e, c.id).flatMap(({ modifier: m, mark }) =>
             m.melee_damage && (!m.once || (current()?.id === c.id && !mark.ends?.skip_current))
-              ? [m.melee_damage]
+              ? [{ ...m.melee_damage, from: mark.label }]
               : [],
           )
         : []),
-      ...modifiersOn(e, c.id).flatMap(({ modifier: m }) => (m.next_hit ? [m.next_hit] : [])),
+      ...modifiersOn(e, c.id).flatMap(({ modifier: m, mark }) =>
+        m.next_hit ? [{ ...m.next_hit, from: mark.label }] : [],
+      ),
       ...(force?.charged ? [force.charged] : []),
       ...(band?.together ? [band.together] : []),
       ...suffered(c, t),
@@ -9628,7 +9638,10 @@ function run(
         ...(ambushes ? { rider_bonus: { rider: "sneak-attack", bonus: rogueLevel(c) } } : {}),
         extra_damage: [
           ...strikes.extra_damage,
-          ...quarry.map((m) => m.damage as { dice: string; type: string }),
+          ...quarry.map((m) => ({
+            ...(m.damage as { dice: string; type: string }),
+            from: m.label,
+          })),
           ...more,
           ...larger,
         ],
@@ -9644,6 +9657,7 @@ function run(
           subclasses.guard(t),
         ].flat(),
         outrun: () => !gone && outOfFight(ctx, t),
+        ignored_ac: () => (unhindered() ? spellsAc(t) : 0),
         boost: own.boost,
         certain: own.certain,
         on_hit: own.on_hit,
@@ -9814,8 +9828,9 @@ function run(
         spendLegendaryResistance(t, save);
         if (!save.success) instances = instances.map((d) => ({ ...d, amount: 2 * d.amount }));
       }
-      if (flown) instances = subclasses.hawk.softens(t, instances);
+      // Iron changes what the hit deals, so it comes before what anyone takes off that.
       instances = subclasses.ink.halves(c, instances);
+      if (flown) instances = subclasses.hawk.softens(t, instances);
       // Uncanny Dodge: the target's reaction once it knows it's hit.
       const dodge = reactionThatHalves(t, c);
       const hits = { name: c.name, target: t.name, attack: hit.attack, roll: rollMsg };
@@ -10416,17 +10431,16 @@ function run(
   const standsBetween = (
     targets: EncounterCombatant[],
     viewed: (t: EncounterCombatant) => Combatant,
-    aimed: Omit<Aimed, "ability" | "dc" | "targets" | "failed">,
+    aimed: Omit<Aimed, "ability" | "dc" | "failed">,
   ) => {
     let done = false;
     const all = [...targets];
-    const failed: EncounterCombatant[] = [];
-    return (index: number, save: SaveResult): Combatant | null => {
+    return (index: number, save: SaveResult, lost: readonly number[]): Combatant | null => {
       const t = targets[index];
       if (done || !t || ctx.trial) return null;
       const { ability, dc } = save;
-      const x = subclasses.spire.intercepts(t, { ...aimed, ability, dc, targets: all, failed });
-      failed.push(t);
+      const failed = lost.map((i) => all[i] as EncounterCombatant);
+      const x = subclasses.spire.intercepts(t, { ...aimed, ability, dc, failed });
       if (!x) return null;
       done = true;
       spendLegendaryResistance(t, save);
@@ -10483,7 +10497,8 @@ function run(
             by: c,
             label: name,
             conditions: line?.effects?.flatMap(threatens) ?? line?.conditions ?? [],
-            hurts: !!line?.damage_parts.length,
+            damage: line?.damage_parts.map((x) => x.type) ?? [],
+            more: (line?.effects ?? []).some((x) => !threatens(x).length),
           });
       r = useSaveAction(user, name, evading(targets, ready), { rng, decide, intercept });
     } catch (error) {
@@ -11626,7 +11641,7 @@ function run(
     });
     const nearby = followUpNearby(spell, targets, options.nearby);
     if (magic && !options.again && !options.force?.zone)
-      subclasses.begins(c, spell, options.spellcasting);
+      subclasses.begins(c, spell, targets, options.spellcasting);
     if (magic && m?.attack) modes.push(...subclasses.unstable(c, spell, options.spellcasting));
     const {
       cover,
@@ -12052,7 +12067,16 @@ function run(
                 by: c,
                 label: spell.name,
                 conditions: (m?.conditions ?? []).map((x) => x.condition),
-                hurts: !!m?.damage.length,
+                damage: (m?.damage ?? []).map((x) => cast.damage_type ?? x.type),
+                // Mind Blank, which keeps the damage of Mind Spike off, hides from its caster as well.
+                more:
+                  !!m?.on_failed_save.some((x) => x !== "tracked") ||
+                  // What only goes with a condition, such as a charm's terms, isn't more than that.
+                  !!m?.modifiers?.some(
+                    (x) => x.on === "failed_save" && !x.tied && !x.with_condition && !x.charmed,
+                  ) ||
+                  !!m?.banishes ||
+                  spell.id === "dissonant-whispers",
                 fits: (x) => {
                   const type = creatureTypeOf(ctx, x).toLowerCase();
                   return !m?.only_types || m.only_types.some((y) => y.toLowerCase() === type);
@@ -12100,6 +12124,17 @@ function run(
       const caster_actions = r.caster_actions.filter((a) => a.type !== "set_concentration");
       r = { ...r, caster_actions };
     }
+    // Iron (Inked Debt; our addition): only the first hit. It comes before what
+    // anyone takes off the damage.
+    if (spell.mechanics?.attack) {
+      const weaker = r.targets.map((hit) => {
+        if (!hit.attack?.hit) return hit;
+        const instances = subclasses.ink.halves(c, hit.instances);
+        const actions = hit.actions.map((a) => (a.type === "damage" ? { ...a, instances } : a));
+        return { ...hit, instances, actions };
+      });
+      r = { ...r, targets: weaker };
+    }
     // Into the Wind (Blood Hawk; our addition): only the hits it has taken.
     if (flown.size) {
       const softer = r.targets.map((hit) => {
@@ -12121,16 +12156,6 @@ function run(
           : hit,
       );
       r = { ...r, targets: parried };
-    }
-    // Iron (Inked Debt; our addition): only the first hit.
-    if (spell.mechanics?.attack) {
-      const weaker = r.targets.map((hit) => {
-        if (!hit.attack?.hit) return hit;
-        const instances = subclasses.ink.halves(c, hit.instances);
-        const actions = hit.actions.map((a) => (a.type === "damage" ? { ...a, instances } : a));
-        return { ...hit, instances, actions };
-      });
-      r = { ...r, targets: weaker };
     }
     // Beguiling Defenses (Archfey Patron; our addition): any attack roll.
     if (spell.mechanics?.attack) {
@@ -17022,6 +17047,26 @@ function run(
     if (effect) endEffect(effect, why);
     else notes.push(message("hide.ends", { name: c.name, why }));
   };
+  /** Whether `c` can add Sneak Attack to this attack: once a turn, and with what it asks for. */
+  const canSneak = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    line: AttackLine,
+    thrown = false,
+  ): boolean => {
+    if (!line.riders.some(({ id }) => id === "sneak-attack")) return false;
+    if (c.riders_used.includes("sneak-attack")) return false;
+    try {
+      const { modes, within_5ft, ally_adjacent } = attackGeometry(c, t, line, { thrown });
+      const [by, at] = [encounterCombatant(e, c.id, ctx), encounterCombatant(e, t.id, ctx)];
+      const riders = [{ rider: "sneak-attack" }];
+      checkAttack(by, line.name, at, { modes, within_5ft, ally_adjacent, riders });
+      return true;
+    } catch (error) {
+      if (error instanceof EncounterError || error instanceof RangeError) return false;
+      throw error;
+    }
+  };
   /**
    * Who keeps `c` from hiding where it is: "behind Three-Quarters Cover or Total Cover … out of any
    * enemy's line of sight" (SRD "Hide").
@@ -20816,13 +20861,20 @@ function run(
                 by: c,
                 label,
                 conditions: fs.conditions,
-                hurts: !!fs.damage,
+                damage: fs.damage && damageType ? [damageType] : [],
+                more: !!fs.damage && !damageType,
               });
+        const rolling = (x: EncounterCombatant) => {
+          const view = braced(x, viewed(x));
+          return { view, save: rolls(x, view) };
+        };
+        // Whoever could stand between saves first, so everyone does before anything comes of it.
+        const before = intercept ? targets.map(rolling) : [];
+        const lost = before.flatMap(({ save }, i) => (save.success ? [] : [i]));
         for (const [i, aimed] of targets.entries()) {
           let x = aimed;
-          let view = braced(x, viewed(x));
-          let save = rolls(x, view);
-          const other = save.success ? null : intercept?.(i, save);
+          let { view, save } = before[i] ?? rolling(x);
+          const other = save.success ? null : intercept?.(i, save, lost);
           if (other) {
             x = aims[i] as EncounterCombatant;
             view = other;

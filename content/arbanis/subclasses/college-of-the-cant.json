@@ -11,6 +11,12 @@
       ],
       "choices": [
         {
+          "id": "language",
+          "label": "Bardic Cant (language)",
+          "kind": "language",
+          "unless_known": "thieves-cant"
+        },
+        {
           "id": "skills",
           "label": "Bardic Cant (skills)",
           "kind": "skill",
@@ -21,7 +27,7 @@
             "investigation",
             "performance",
             "persuasion",
-            "sleight_of_hand",
+            "sleight-of-hand",
             "stealth"
           ]
         }

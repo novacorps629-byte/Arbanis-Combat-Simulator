@@ -23,12 +23,12 @@ export function stepsOf(events) {
 /** A creature as the log introduces it. */
 const introduced = ({ id, name, side, at, size = 1, hp, max, ac, owner, has = {} }) => ({
   id, name, side, at, size, hp, max, ac, owner: owner ?? null, up: 0, temporary: 0, conditions: [], effects: [], concentration: null,
-  dead: false, stable: false, gone: false, has: Object.fromEntries(Object.entries(has).map(([key, x]) => [key, { ...x }])),
+  dead: false, stable: false, gone: false, badges: [], has: Object.fromEntries(Object.entries(has).map(([key, x]) => [key, { ...x }])),
 });
 
 /** The map before anything has happened. */
 function atTheStart(fight) {
-  return { round: 0, turn: null, creatures: Object.fromEntries(fight.creatures.map((c) => [c.id, introduced(c)])), zones: {}, doors: {}, over: null };
+  return { round: 0, turn: null, creatures: Object.fromEntries(fight.creatures.map((c) => [c.id, introduced(c)])), zones: {}, lamps: [], doors: {}, over: null };
 }
 
 /** Changes a frame by one event. */
@@ -75,6 +75,14 @@ export function applyEvent(frame, event) {
       c.conditions = c.conditions.filter((x) => x !== event.condition);
       if (event.gained) c.conditions.push(event.condition);
       break;
+    // What features leave on a creature: who has studied it, or the die that a Bard gave it.
+    case 'badges':
+      c.badges = event.badges;
+      break;
+    // Every lit lamp and the squares of its light, whenever any of that has changed.
+    case 'lights':
+      frame.lamps = event.lamps;
+      break;
     case 'effect':
       c.effects = c.effects.filter((x) => x !== event.effect);
       if (event.gained) c.effects.push(event.effect);
@@ -89,7 +97,7 @@ export function applyEvent(frame, event) {
     }
     case 'zone-added':
     case 'zone-moved':
-      frame.zones[event.zone] = { ...frame.zones[event.zone], label: event.label, by: event.by ?? frame.zones[event.zone]?.by, squares: event.squares ?? [], ...(event.lines ? { lines: event.lines } : {}), ...(event.around ? { around: event.around } : {}) };
+      frame.zones[event.zone] = { ...frame.zones[event.zone], label: event.label ?? frame.zones[event.zone]?.label, by: event.by ?? frame.zones[event.zone]?.by, squares: event.squares ?? [], ...(event.lines ? { lines: event.lines } : {}), ...(event.around ? { around: event.around } : {}) };
       break;
     case 'zone-ended':
       delete frame.zones[event.zone];

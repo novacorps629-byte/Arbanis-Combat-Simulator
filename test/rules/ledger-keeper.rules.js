@@ -450,10 +450,13 @@ test('Open Account: A Spell again, without its normal use, and the credit limit'
   const fresh = take(field(14, { ledger: account(0), mine: { pact_slots_spent: 3 } }), 'spell:hex:str:ogre');
   assert.equal(left(fresh.state, keeper(14), 'a-spell'), 1);
   const start = field(14);
-  const most = Math.floor(viewOf(start, keeper(14)).max_hp / bonus(start, 14));
+  const most = Math.floor(viewOf(start, keeper(14)).max_hp / 2 / bonus(start, 14));
   const asked = (total) => asks(take(field(14, { ledger: account(total) }), BLAST, { dice: [[20, 2], [20, 2], [20, 2]] }), BLOW).length;
   assert.ok(asked(most - 1) > 0);
   assert.equal(asked(most), 0);
+  // With 101 Hit Points and a Proficiency Bonus of 5, two of A Spell in a fight and not a third (D271).
+  const spells = (total) => { const state = field(14, { ledger: account(total), mine: { pact_slots_spent: 3 } }); return [viewOf(state, keeper(14)).max_hp, offers(state, 'spell:hex:str:ogre')]; };
+  assert.deepEqual([0, 4, 8].map(spells), [[101, true], [101, true], [101, false]]);
 });
 
 test('Closing the account: the price, with any number of slots, and it can take the last Hit Point', () => {
@@ -527,4 +530,11 @@ test('Death Ward: closing an account that would take the last Hit Point leaves 1
   assert.equal(hp(done.state, keeper(14)), 1);
   assert.equal(balanceOf(done.state, 14), 6 * bonus(start, 14) - 9);
   assert.equal(stateOf(done.state, 14).lasting.length, 0);
+});
+
+test('a Short Rest tells of no payment toward a balance when there is nothing to pay with', () => {
+  const party = afterFight(closed(field(14, { debt: { balance: 15 }, mine: { hp: { current: 1, temp: 0 }, pact_slots_spent: 3 } })), 'left');
+  const { party: rested, events } = shortRest(party, content.catalog, 1);
+  assert.deepEqual(only(events, 'ledger'), []);
+  assert.equal(rested[keeper(14)].state.debt.balance, 15);
 });

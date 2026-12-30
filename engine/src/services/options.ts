@@ -785,6 +785,8 @@ export function combatantOptions(
   for (const x of carriedPowers(carrierOf(ctx, c), ctx.catalog)) {
     if (x.blocked || x.power.reacts || x.power.hidden) continue;
     const { economy, recalls } = x.power;
+    // Cut a Furrow drags the blade across the ground, so not from the air.
+    if (x.spell?.mechanics?.zone?.halts && c.altitude > 0) continue;
     const from = recalls && `${x.instance.item}--${recalls}`;
     if (from && !e.combatants.some((y) => y.summon?.by === c.id && y.summon.source === from))
       continue;

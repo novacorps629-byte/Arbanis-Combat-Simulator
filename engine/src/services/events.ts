@@ -80,7 +80,9 @@ export function encounterEvents(
   // The same creature again, one place on: Thief's Reflexes when nobody is between (our addition).
   const again =
     now === turnOf(before) &&
-    after.turn === before.turn + 1 &&
+    (after.turn === before.turn + 1 ||
+      // Past those who are out of the fight.
+      (action?.type === "next_turn" && after.turn > before.turn)) &&
     after.order.indexOf(now ?? "") !== after.order.lastIndexOf(now ?? "");
   if (now && (after.round !== before.round || now !== turnOf(before) || again)) {
     events.push({ type: "turn", round: after.round, id: now });
@@ -203,6 +205,8 @@ export function encounterEvents(
     else if (
       old.point?.x !== z.point?.x ||
       old.point?.y !== z.point?.y ||
+      // Moving the Line (Fallen Spire; our addition).
+      JSON.stringify(old.threshold?.lines) !== JSON.stringify(z.threshold?.lines) ||
       // A Grove grows where it is (First Song).
       (z.grove && old.area.size !== z.area.size)
     ) {

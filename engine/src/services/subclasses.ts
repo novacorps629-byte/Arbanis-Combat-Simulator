@@ -79,8 +79,18 @@ export interface SubclassTools
   /** The id of the option picked, or `null` for no. */
   pick(d: Decision): string | null;
   sheetOf(c: C): Sheet | null;
-  /** An attack that is part of something else, by `c`, with more dice on a hit. True when it hits. */
-  strikes(c: C, t: C, line: AttackLine, more: readonly DamagePart[], thrown?: boolean): boolean;
+  /**
+   * An attack that is part of something else, by `c`, with more dice on a hit. True when it hits.
+   * `sneak`: with Sneak Attack, if it has that and can use it here.
+   */
+  strikes(
+    c: C,
+    t: C,
+    line: AttackLine,
+    more: readonly DamagePart[],
+    thrown?: boolean,
+    sneak?: boolean,
+  ): boolean;
   /** Whether it could make this attack from where it stands. */
   canStrike(c: C, t: C, line: AttackLine, thrown?: boolean): boolean;
   /** "When you take the Attack action": it starts one, or has taken one this turn. */
@@ -237,6 +247,7 @@ export function subclassFeatures(tools: SubclassTools) {
     );
   const says = (c: C, feature: string, on: C | null = null): void => {
     notes.push(message("subclass.uses", { name: c.name, feature, target: on?.name ?? "none" }));
+    rng.note?.({ kind: "uses", by: c.id, dice: [], feature, ...(on ? { target: on.id } : {}) });
   };
 
   // --- Superiority Dice ------------------------------------------------------------------------
@@ -384,7 +395,9 @@ export function subclassFeatures(tools: SubclassTools) {
     if (!line) return;
     c.used.reaction = true;
     says(c, feature, t);
-    const more = die ? [{ dice: `1d${spendDie(c)}`, bonus: 0, type: line.damage_type }] : [];
+    const more = die
+      ? [{ dice: `1d${spendDie(c)}`, bonus: 0, type: line.damage_type, from: feature }]
+      : [];
     tools.strikes(c, t, line, more);
   };
 
@@ -491,9 +504,9 @@ export function subclassFeatures(tools: SubclassTools) {
       if (!line && !rolls) return [];
       const t = aim();
       const parts: DamagePart[] = [...facts.more, ...wyrm.opened(c, t, own)];
-      if (feint?.word) parts.push({ dice: feint.word, bonus: 0, type: own });
+      if (feint?.word) parts.push({ dice: feint.word, bonus: 0, type: own, from: feint.label });
       if (lunge?.word && facts.melee && facts.lunged) {
-        parts.push({ dice: lunge.word, bonus: 0, type: own });
+        parts.push({ dice: lunge.word, bonus: 0, type: own, from: lunge.label });
         e.marks = e.marks.filter((m) => m !== lunge);
         spent = true;
       }
@@ -509,10 +522,11 @@ export function subclassFeatures(tools: SubclassTools) {
             second = near.find(({ id }) => id === picked) ?? near[0] ?? null;
           }
           const dice = `1d${spendDie(c)}`;
-          says(c, ways.find(({ id }) => id === maneuver)?.label ?? maneuver, t);
+          const from = ways.find(({ id }) => id === maneuver)?.label ?? maneuver;
+          says(c, from, t);
           // The first target takes none of Sweeping Attack's die.
           if (second) sweeping = dice;
-          else parts.push({ dice, bonus: 0, type: own });
+          else parts.push({ dice, bonus: 0, type: own, from });
         }
       }
       parts.push(...dreadful(t, critical), ...also.on_hit(expects(critical).expects), ...lunar());
@@ -528,7 +542,7 @@ export function subclassFeatures(tools: SubclassTools) {
         if (ask(c, "Combat Inspiration", t, critical, undefined, "attack_hits", known)) {
           says(c, "Combat Inspiration", t);
           c.inspiration = null;
-          parts.push({ dice: `1d${die}`, bonus: 0, type: own });
+          parts.push({ dice: `1d${die}`, bonus: 0, type: own, from: "Combat Inspiration" });
         }
       }
       return parts;
@@ -553,7 +567,7 @@ export function subclassFeatures(tools: SubclassTools) {
       c.features_used.push(DREADFUL);
       tools.play(c, { type: "use", key: use.key });
       says(c, "Dreadful Strike", t);
-      return [{ dice: flurry ? "2d8" : "2d6", bonus: 0, type: "psychic" }];
+      return [{ dice: flurry ? "2d8" : "2d6", bonus: 0, type: "psychic", from: "Dreadful Strike" }];
     };
     /**
      * Borrowed Life (the half-lamp, Arbanis Chapter 5): once per turn, extra Necrotic damage with a
@@ -575,7 +589,7 @@ export function subclassFeatures(tools: SubclassTools) {
       says(c, "Borrowed Life", t);
       const dice = `${borrowedDice(sheet.classes.reduce((sum, x) => sum + x.level, 0))}d6`;
       const drains = type === "Humanoid" ? { drains: true as const } : {};
-      return [{ dice, bonus: 0, type: "necrotic", ...drains }];
+      return [{ dice, bonus: 0, type: "necrotic", from: "Borrowed Life", ...drains }];
     };
     const beside = (t: C): C[] =>
       foes(c).filter(
@@ -986,7 +1000,8 @@ export function subclassFeatures(tools: SubclassTools) {
         const way = ways.find(({ id }) => id === picked);
         if (!way) break;
         t.used.reaction = true;
-        const more = [{ dice: `1d${spendDie(c)}`, bonus: 0, type: way.line.damage_type }];
+        const dice = `1d${spendDie(c)}`;
+        const more = [{ dice, bonus: 0, type: way.line.damage_type, from: f.name }];
         tools.strikes(t, way.foe, way.line, more);
         break;
       }

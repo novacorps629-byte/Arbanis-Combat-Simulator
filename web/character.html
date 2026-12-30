@@ -85,6 +85,7 @@ label{display:grid;gap:4px;font-size:15px}
 details>summary{cursor:pointer;font-weight:600;padding:4px 0}
 .gear-tabs{display:flex;flex-wrap:wrap;gap:6px}
 .gear-tabs button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.features{list-style:none;margin:6px 0 0;padding:0}.features li{border-top:1px solid var(--line)}.features summary{min-height:36px;padding:6px 0}.features p{padding:0 0 10px;white-space:pre-line}
 .clean-list{margin:0;padding-left:20px;display:grid;gap:4px}
 @media(max-width:960px){
   .layout{grid-template-columns:minmax(0,1fr)}
@@ -94,10 +95,12 @@ details>summary{cursor:pointer;font-weight:600;padding:4px 0}
 }
 @media(max-width:640px){
   h1{font-size:24px}
-  .save{position:static}
+  .save{padding:8px 16px}.save>div{gap:8px}.save label:first-child{flex:1 1 100%}.save>div>button{flex:1}
   .scores-mini{grid-template-columns:repeat(3,minmax(0,1fr))}
   .ability-row{grid-template-columns:minmax(0,1fr) auto}
 }
+/* On a phone held sideways the bar would cover most of the page. */
+@media(max-height:480px){.save{position:static}}
 </style>
 </head>
 <body>
@@ -849,7 +852,7 @@ function renderUnfinishedBlock() {
       <h3>What doesn't fully work yet (named before saving)</h3>
       ${u.missing.length ? `<div><b>Doesn't work yet in fights:</b><ul class="clean-list small-text">${u.missing.map((x) => `<li>${esc(x.what)}${x.note ? ` — ${esc(x.note)}` : ''}</li>`).join('')}</ul></div>` : ''}
       ${u.simplified.length ? `<div><b>Works in a simpler way:</b><ul class="clean-list small-text">${u.simplified.map((x) => `<li>${esc(x.what)}${x.note ? ` — ${esc(x.note)}` : ''}</li>`).join('')}</ul></div>` : ''}
-      ${u.unlisted.length ? `<div><b>Not on the SRD coverage list (custom / unchecked):</b><ul class="clean-list small-text">${u.unlisted.map((x) => `<li>${esc(x.what)}</li>`).join('')}</ul></div>` : ''}
+      ${u.unlisted.length ? `<div><b>Not checked against the SRD, so it may not all work:</b><ul class="clean-list small-text">${u.unlisted.map((x) => `<li>${esc(x.what)}</li>`).join('')}</ul></div>` : ''}
       ${rNotes.length ? `<div><b>Builder notes:</b><ul class="clean-list small-text">${rNotes.map((x) => `<li>${esc(x.message)}</li>`).join('')}</ul></div>` : ''}
     </div>
   `;
@@ -898,10 +901,35 @@ function renderReviewTab() {
         </div>
       </div>
       ${sh.spells.length ? `<p class="small-text"><b>Spells (${sh.spells.length}):</b> ${sh.spells.map((s) => esc(s.name)).join(', ')}</p>` : ''}
-      ${sh.resources.length ? `<p class="small-text"><b>Resources:</b> ${sh.resources.map((r) => `${esc(r.name)} (${r.max}/${r.recharge} rest)`).join(', ')}</p>` : ''}
+      ${sh.resources.length ? `<p class="small-text"><b>Resources:</b> ${sh.resources.map((r) => `${esc(r.name)} (${restWords(r)})`).join(', ')}</p>` : ''}
       ${now.wildShape?.selected.length ? `<p class="small-text"><b>Wild Shape forms:</b> ${now.wildShape.selected.map((id) => esc(parts.beasts.find((m) => m.id === id)?.name ?? id)).join(', ')}</p>` : ''}
+      <p class="small-text"><b>Skills:</b> ${sh.skills.map((k) => skillWords(k)).join(' · ')}</p>
+      <p class="soft small-text">Bold is proficient, and two stars mean Expertise. Passive Perception ${sh.passivePerception}.</p>
+      ${sh.languages.length ? `<p class="small-text"><b>Languages:</b> ${sh.languages.map(esc).join(', ')}</p>` : ''}
+      ${sh.tools.length ? `<p class="small-text"><b>Tools:</b> ${sh.tools.map(esc).join(', ')}</p>` : ''}
+      ${sh.resistances.length ? `<p class="small-text"><b>Resistances:</b> ${sh.resistances.map(esc).join(', ')}</p>` : ''}
     </div>
+    ${featureGroups(sh.features, true)}
   `;
+}
+
+/** "3 uses: 1 back on a Short Rest, all on a Long Rest". */
+const restWords = ({ max, recharge, shortRest }) => `${max}: ${shortRest ? `${shortRest} back on a Short Rest, all on a Long Rest` : recharge === 'short' ? 'back on a Short or Long Rest' : 'back on a Long Rest'}`;
+const skillWords = ({ skill, modifier, proficient_from: from, expertise }) => {
+  const words = `${esc(cap(skill.replaceAll('-', ' ')))} ${signed(modifier)}${expertise ? '**' : ''}`;
+  return from ? `<b>${words}</b>` : words;
+};
+
+/** What the character can do, the subclass first. On the Review tab each group is open to read. */
+function featureGroups(groups, isWhole) {
+  if (!groups.length) return '';
+  const one = (f) => `<li><details><summary>${esc(f.name)}${f.dice ? `, ${esc(f.dice)}` : ''} <span class="soft small-text">level ${f.level}${f.costs ? `, ${esc(f.costs.join(' or '))}` : ''}</span></summary><p class="small-text">${esc(f.text)}</p></details></li>`;
+  if (!isWhole) {
+    const own = groups.filter(({ kind }) => kind === 'subclass');
+    return own.map((g) => `<div class="small-text"><b>${esc(g.source)}:</b> ${g.features.map((f) => esc(f.name)).join(', ')}</div>`).join('');
+  }
+  return `<div class="card"><h2>Features</h2><p class="soft small-text">Press one to read what it does.</p>
+    ${groups.map((g) => `<div><h3>${esc(g.source)}</h3><ul class="features">${g.features.map(one).join('')}</ul></div>`).join('')}</div>`;
 }
 
 // --- Live Character Sheet Sidebar ----------------------------------------------------------------
@@ -935,6 +963,8 @@ function renderSheetHtml() {
       </div>
       ${sh.attacks.length ? `<div class="small-text"><b>Top attacks:</b> ${sh.attacks.slice(0, 3).map((a) => `${esc(a.name)} (${signed(a.attackBonus)}, ${esc(a.damage)})`).join('; ')}</div>` : ''}
       ${sh.spellcasting.length ? `<div class="small-text"><b>Spell DC:</b> ${sh.spellcasting.map((sc) => `${sc.saveDc ?? '—'} (${sc.ability ? sc.ability.toUpperCase() : 'pick ability'})`).join(', ')}</div>` : ''}
+      ${featureGroups(sh.features, false)}
+      ${sh.skills.some((k) => k.proficient_from) ? `<div class="small-text"><b>Skills:</b> ${sh.skills.filter((k) => k.proficient_from).map(skillWords).join(', ')}</div>` : ''}
       ${uCount ? `<div class="small-text" style="color:var(--mark);font-weight:600">⚠ ${uCount} ability/item note${uCount === 1 ? '' : 's'} — check Review before saving.</div>` : ''}
       ${!now.canSave ? `<div class="small-text" style="color:var(--soft)">${now.issues.errors.length + now.issues.pending.filter((i) => i.step !== 'details').length} choice(s) still open.</div>` : '<div class="small-text" style="color:var(--good);font-weight:600">✓ Ready to save</div>'}
     </div>

@@ -81,7 +81,7 @@ export function lampbearerSubclass(tools: SubclassTools & LampTools, kit: Subcla
   const told = (
     by: string,
     does: "kindled" | "passed" | "set" | "drops" | "taken" | "shut" | "opened" | "out" | "clings",
-    more: { on?: string; at?: GridPoint; second?: boolean; why?: string } = {},
+    more: { on?: string; at?: GridPoint; from?: GridPoint; second?: boolean; why?: string } = {},
   ): void => rng.note?.({ kind: "lamp", by, dice: [], does, ...more });
 
   // --- kindling, and its end --------------------------------------------------------------------
@@ -191,7 +191,8 @@ export function lampbearerSubclass(tools: SubclassTools & LampTools, kit: Subcla
       tools.fail(message("refusal.lamp_place", { name: c.name }));
     once(c);
     lamp.at = { x: to.x, y: to.y };
-    told(c.id, "set", { at: lamp.at, second: lamp.second });
+    const from = far && c.position ? { from: { x: c.position.x, y: c.position.y } } : {};
+    told(c.id, "set", { at: lamp.at, second: lamp.second, ...from });
     if (!lamp.second) calls(c, lamp);
   };
   const takes = (c: C, id: string): void => {
@@ -386,7 +387,7 @@ export function lampbearerSubclass(tools: SubclassTools & LampTools, kit: Subcla
       c.features_used.push(SHOWS);
       shown = by.by;
       says(c, SHOWS, t);
-      return [{ dice: "1d6", bonus: 0, type: "radiant" }];
+      return [{ dice: "1d6", bonus: 0, type: "radiant", from: SHOWS }];
     };
     const done = (): void => {
       const t = aim();

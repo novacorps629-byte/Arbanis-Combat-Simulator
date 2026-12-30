@@ -1264,8 +1264,10 @@ The tests are in `test/rules/college-of-the-cant.rules.js` and `test/ai/college-
 - **`src/services/subclasses-fallen-spire.ts`** (new) has most of it. `subclasses.ts` passes it on as `spire`, and `src/models/content.ts` has its rule names. `src/index.ts` exports `thresholdsAhead`, `feetToLine`, `gridLines` and `ringLines` for the simulator's movement.
 - **A Threshold** is a zone with `threshold` (its lines, its DC, who has passed and who is held) and no squares. It ends with its paladin's Incapacitated condition (`settle`).
 - **The action `face`** makes the save and asks for The Guard's Blow before a step that would cross. The engine's own moves (the move loop, Evade, Into the Wind, sweeps) ask the same way.
-- **Seal the Passage** goes with `leavesCage`, for teleports by the creature or its own side.
-- **Stand Between**: `Intercept` in `src/rules/casting.ts` is asked after a failed save, in spells with one target, save actions and class features. The engine setting `stand_between` says whether the paladin may be a target too.
+- **Moving the Line** is the feature action `move_the_line`: it changes the `lines` of the same zone, and `line_moved` on a combatant keeps it to once a turn. `src/services/events.ts` reports it as `zone_moved`.
+- **Seal the Passage** goes with `leavesCage`, for teleports by the creature or its own side. It counts from inside the ring and less than 10 feet up, when any part of the creature would end up outside or above that.
+- **`repeatSaves`** stops for a creature that is out of the fight, so that Envenom Weapons doesn't hurt one that Spirit Guardians has just finished.
+- **Stand Between**: `Intercept` in `src/rules/casting.ts` is asked after a failed save, in spells with one target, save actions and class features. It is asked once all of the targets have saved, because a paladin who is one of them saves first.
 - **Last of the Guard**: `guard_spent` on a combatant keeps the additional Reaction apart from the usual one. The additional one is spent first.
 - `schemas/` and the list of exports in `tests/__snapshots__/api.test.ts.snap`: regenerated.
 
@@ -1276,8 +1278,8 @@ The tests are in `test/rules/fallen-spire.rules.js` and `test/ai/fallen-spire.ru
 - **`src/services/subclasses-stillhand.ts`** (new) has most of it. `subclasses.ts` passes it on as `stillhand`, and `src/models/content.ts` has its rule names.
 - **Signals.** Whoever is signalled is asked what it does: `go:x,y`, `attack:<name>`, `cast:<cantrip>` or `hide`. A move goes through `getsAway`, which Evade uses too and which is now told the reason, so nobody gets an Opportunity Attack.
 - **Hiding.** The Hide action is now made of `seesHiding` (who keeps it from hiding), `stealthOf` (the check) and `hides`. A shared check has Disadvantage and no Reliable Talent (`unreliable` in `rollAbilityCheck`) if anyone in it would have Disadvantage (`stealthHindered`).
-- **Point and Muffle** are Cunning Strikes. Point comes after the others. With Muffle, a hidden attacker is revealed only once the damage is dealt, and not when the target drops.
-- **The Closed Hand** comes after an attack that dealt Sneak Attack damage. `cantripsAt` lists the cantrips that harm that one creature, and `castsCantrip` casts one: a Counterspell, an Interrupting Strike and Sanctuary can still stop it.
+- **Point and Muffle** are Cunning Strikes. Point comes after the others. Its attack never has Sneak Attack (D273). With Muffle, a hidden attacker is revealed only once the damage is dealt, and not when the target drops.
+- **The Closed Hand** comes after an attack that dealt Sneak Attack damage. `cantripsAt` lists the cantrips that harm that one creature, and `castsCantrip` casts one: a Counterspell, an Interrupting Strike and Sanctuary can still stop it. The attack of another Rogue has its Sneak Attack when it could use it anyway (`sneak` in `strikes`, `canSneak`).
 - **First Sign** comes right after Initiative is rolled, as Study Opponent does.
 - **Read the Ground**: the marks `grounded` (it is feeling the ground) and `felt` (who has walked there). `feelsThroughGround` is exported. With Felt Through the Floor, `sightModes` and `seenThrough` leave out what not seeing each other does to attack rolls.
 - `src/messages/en.ts`: `refusal.no_silent_strikes`, `refusal.not_on_ground`, `refusal.reads_ground`, `reason.shares_check`, and Muffle in `cunning.save`. `schemas/`: regenerated.
@@ -1404,3 +1406,41 @@ The tests are in `test/rules/wyrmguard.rules.js` and `test/ai/wyrmguard.rules.js
 - `schemas/` and `src/content/data/srd-5.2.1.json`: regenerated.
 
 The tests are in `test/rules/sixth-corrections.rules.js` and `test/ai/sixth-corrections.rules.js`, outside the engine.
+
+## Fixes from the second review of Allen's subclasses (29 December 2026)
+
+- **The range of a magic weapon** that has one of its own, such as the Warden's Knotted Spear, comes before the range in a stat block (`src/services/items.ts`).
+- **`in_hand`** in the encounter's context (`src/services/encounter.ts`) says whether a creature has an item in hand, or can still draw it. `steadies` only works while it does. Without `in_hand` the item counts as held.
+- **A power whose zone `halts`** needs its user on the ground: `refusal.not_on_ground` in `src/messages/en.ts`. `src/services/options.ts` doesn't offer it in the air.
+- **The Ledger-Keeper's credit limit** is half the Hit Point maximum (`src/services/subclasses-ledger.ts`).
+
+The tests are in `test/rules/second-review-weapons.rules.js` and `test/rules/ledger-keeper.rules.js`, outside the engine.
+
+## Corrections after the review of the screens (29 December 2026)
+
+- **Iron before what the target takes off**: `src/services/encounter.ts` halves a hit for the Inked Debt before Into the Wind and Parry, with weapons and with spell attacks.
+- **`forced`** in `getsAway` and `walksTo`: a creature that Service moves makes no saving throw against a Threshold.
+- **Heroic Inspiration and a Bardic Inspiration die** (`src/rules/casting.ts`) are used on one attack roll of a spell that makes several, and are then gone for the others.
+- **`bound_once`**, a new kind of mark (`src/models/encounter.ts`, `src/services/lifetimes.ts`): the Inquisitor uses Arcane Restraint only once on a creature for each casting of a spell. `begins` in `src/services/subclasses-inquisitor.ts` gets the targets, because a new casting starts afresh.
+- **`SPARE_SKILLS`** (`src/rules/build-resolution.ts`): a skill choice with a list of its own offers any other skill once the character has too many of the listed ones. `option.first` in `src/messages/en.ts`.
+- **`unless_known`** works for a language too: Thieves' Cant and stillhand.
+- **Expertise in the only skill that a feature names** isn't asked for any more. It is `fixed`.
+- **`src/content/catalog.ts`** reports a skill or a language in a choice that doesn't exist.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/screens-corrections.rules.js`, `test/rules/screens-choices.rules.js` and `test/rules/inquisitor.rules.js`, outside the engine.
+
+## What the log and the replay need to say more clearly (30 December 2026)
+
+Nothing here changes a rule or a die roll. The review of the screens found log lines that didn't say what they were about.
+
+- **`uses`** (`src/rules/rng.ts`) is a new note: a feature that somebody uses, and on whom. `says` in `src/services/subclasses.ts` gives one each time.
+- **`from`** on a `DamagePart` (`src/rules/damage.ts`) is the feature, spell or effect that a part of the damage comes from. Riders, automatic damage such as Rage Damage, marks such as Hunter's Mark, and the subclasses' extra dice have it.
+- **`parts`** on a `bonus_die` note says what its total is made of (Into the Wind).
+- **`ignored_ac`** on an attack's result (`src/rules/combatant.ts`) is the AC from spells that Unhindered Strikes goes past.
+- **`inked`** is also given when marks are spent, with an `amount` below 0. Iron says what it halves, and Master of the Nest says when its extra Reaction is used.
+- **`lamp`** has `from` when the lamp was thrown.
+- **`encounterEvents`** (`src/services/events.ts`) tells a creature's second turn in a round also when those between are out of the fight (Thief's Reflexes). It gave no `turn` event before.
+- The Spellwise's question for its Reaction names both of its uses.
+
+The tests are in `test/log/screens-review.rules.js`, outside the engine, and `tests/effects.test.ts`.

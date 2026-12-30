@@ -76,13 +76,15 @@ test('it closes an account while it can still pay for it', () => {
 });
 
 test('it opens an account in a hard fight, and not for one ogre that is nearly down', () => {
+  const low = { mine: { pact_slots_spent: 2 } };
   // Compound Interest takes a Bonus Action too, and comes first. The account is opened a turn later, while the debt goes on.
-  const first = turnOf(field(14, { foes: ['ogre G5', 'ogre J5'] }));
+  const first = turnOf(field(14, { foes: ['ogre G5', 'ogre J5'], ...low }));
   assert.ok(first.ids.some((id) => id.startsWith('spell:compound-interest') || id.includes('open-account')));
   let { state } = first;
   do state = applyOption(withDice(state, [20, 1]), legalOptions(state).at(-1)).state; while (legalOptions(state)[0].who !== keeper(14));
   assert.ok([...first.ids, ...turnOf(state).ids].some((id) => id.includes('open-account')));
-  assert.ok(!turnOf(field(14, { foeHp: 5 })).ids.some((id) => id.includes('open-account')));
+  assert.ok(!turnOf(field(14, { foes: ['ogre G5', 'ogre J5'] })).ids.some((id) => id.includes('open-account')), 'not while it has slots of its own');
+  assert.ok(!turnOf(field(14, { foeHp: 5, ...low })).ids.some((id) => id.includes('open-account')));
 });
 
 test('whole fights come to an end, with every debt told and none below 1 but for an account', () => {
@@ -95,4 +97,15 @@ test('whole fights come to an end, with every debt told and none below 1 but for
     if (debt?.loan && !debt.loan.waits) assert.deepEqual([debt.loan.die, debt.loan.called], [6, true]);
     assert.equal(get(state, keeper(level)).ledger?.account, undefined);
   }
+});
+
+test('it does not close an account when paying would leave it nearly down', () => {
+  const { ids } = turnOf(field(17, { hp: 23, foes: ['fire-giant G5'], mine: { pact_slots_spent: 4 }, ledger: { collected: true, account: { total: 3, left: 6 } } }));
+  assert.ok(!ids.some((id) => id.includes('close-account')), ids.join());
+});
+
+test('it sells a dear loan before it moves Hex, which would take the Bonus Action every turn', () => {
+  const state = field(14, { debt: loan('spell', 5), foes: ['ogre G5', 'troll J5'], mine: { pact_slots_spent: 3, concentration: 'Hex', uses_spent: { 'warlock:a-spell': 1 } } });
+  const { ids } = turnOf(state);
+  assert.ok(ids.some((id) => id.includes('sell-the-debt')), ids.join());
 });

@@ -650,7 +650,7 @@ export function castSpell(
       const heroic =
         critical_miss || (roll.d20 !== 20 && total < target.armor_class)
           ? rerollInspired(
-              caster,
+              roller,
               roll,
               { kind: "attack", total, target: target.armor_class, at: target },
               what,
@@ -659,6 +659,7 @@ export function castSpell(
             )
           : null;
       if (heroic) {
+        roller = { ...roller, heroic_inspiration: false };
         ({ roll, total } = heroic);
         critical_miss = roll.d20 === 1;
       }
@@ -666,7 +667,8 @@ export function castSpell(
       const inspiration =
         roll.d20 === 20 || critical_miss
           ? null
-          : inspire(caster, total, target.armor_class, what, decide, rng);
+          : inspire(roller, total, target.armor_class, what, decide, rng);
+      if (inspiration !== null) roller = { ...roller, inspiration_die: null };
       total += inspiration ?? 0;
       // Peerless Skill (College of Lore level 14, SRD p. 35; P26): on a missed spell attack roll.
       const peerless =
@@ -1133,8 +1135,15 @@ function targetResult(
   };
 }
 
-/** Who saves instead of the target with this index, that has just failed (our addition). */
-export type Intercept = (target: number, save: SaveResult) => Combatant | null;
+/**
+ * Who saves instead of the target with this index, that has failed (our addition). Asked once all of
+ * the targets have saved. `failed`: the indices of those who did, or who didn't resist.
+ */
+export type Intercept = (
+  target: number,
+  save: SaveResult,
+  failed: readonly number[],
+) => Combatant | null;
 
 /** A saving throw effect: an ability, a DC, what happens on a success and on a failure. */
 export interface SaveEffect {
@@ -1221,13 +1230,17 @@ function resolveSave(
       deals: averageDamage(parts, { defenses: t.defenses }),
     });
   };
-  const saves = aimed.map((t, i) => {
-    const save = saveOf(t, i);
-    const other = save && !save.success ? metamagic.intercept?.(i, save) : null;
-    if (!other) return save;
-    targets[i] = other;
-    return saveOf(other, i);
-  });
+  const saves = aimed.map(saveOf);
+  if (metamagic.intercept) {
+    const failed = saves.flatMap((save, i) => (save?.success ? [] : [i]));
+    for (const i of failed) {
+      const save = saves[i];
+      const other = save ? metamagic.intercept(i, save, failed) : null;
+      if (!other) continue;
+      targets[i] = other;
+      saves[i] = saveOf(other, i);
+    }
+  }
   const damageRoll = metamagic.damageRoll ?? rollDamage;
   const damage = parts.length && targets.length ? damageRoll(parts, { rng }) : null;
   const results = targets.map((target, i) => {

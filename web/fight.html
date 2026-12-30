@@ -60,12 +60,15 @@ dialog>form,dialog>div{display:grid;gap:16px;padding:18px 20px}
 .dial{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);gap:0 16px;align-items:center}
 .dial .ends{grid-column:2;display:flex;justify-content:space-between;gap:12px;color:var(--soft);font-size:14px}
 fieldset{border:0;padding:0;margin:0;display:grid;gap:10px}legend{font-weight:700;padding:0;margin-bottom:8px}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
 .two select{width:100%}
 .tick{display:flex;gap:10px;align-items:center}
 summary{cursor:pointer;padding:6px 0}
 @media(max-width:1180px){.make{grid-template-columns:repeat(2,minmax(0,1fr))}.make>.map{grid-column:1/-1;grid-row:1}.make>[data-side="0"]{grid-column:1;grid-row:2}.make>[data-side="1"]{grid-column:2;grid-row:2}}
-@media(max-width:700px){.make{grid-template-columns:minmax(0,1fr)}.make>.map,.make>[data-side]{grid-column:1!important;grid-row:auto!important}.save{position:static}}
+@media(max-width:700px){.make{grid-template-columns:minmax(0,1fr)}.make>.map,.make>[data-side]{grid-column:1!important;grid-row:auto!important}.save{padding:8px 16px}.save>div{gap:8px}.save label:first-child{flex:1 1 100%}.save>div>button{flex:1}}
+@media(max-width:480px){.dial{grid-template-columns:minmax(0,1fr)}.dial .ends{grid-column:1}.dial>span:empty{display:none}}
+/* On a phone held sideways the bar would cover most of the page. */
+@media(max-height:480px){.save{position:static}}
 </style>
 </head>
 <body>
@@ -232,11 +235,13 @@ function lineOf(group, g, isSplit) {
   const kind = hero && parts.classes.find((x) => x.id === hero.class);
   const isChosen = all.some(({ creature }) => creature?.id === chosen);
   const strategy = strategies().get(member.profile);
+  const saved = !hero && !isMonster && parts.characters.find((x) => x.id === member.use);
   return `<li data-g="${side}:${g}" class="${isChosen ? 'chosen' : ''}">
     <div class="head"><button class="name" data-pick="${esc(id)}">${name}</button>${isMonster
       ? `<span class="count"><button data-less aria-label="One ${name} less">−</button><span>${all.length}</span><button data-more aria-label="One ${name} more">+</button></span>`
       : `<button class="small" data-drop aria-label="Remove ${name}">Remove</button>`}</div>
     <p class="soft">${isSplit ? `Number ${all.map(({ creature }) => creature.id.split('-').at(-1)).join(', ')}. ` : ''}AC ${ac}, ${max} Hit Points${isMonster && all.length > 1 ? ' each' : ''}</p>
+    ${saved ? `<p class="soft">Level ${saved.level} ${esc(saved.classes)}</p>` : ''}
     ${hero ? `<div class="level"><label>Level <input type="number" min="1" max="20" value="${hero.level}" data-level aria-label="Level of ${name}"></label>${
       hero.level >= kind.subclassFrom ? `<select data-subclass aria-label="Subclass of ${name}">${kind.subclasses.map((x) => `<option value="${esc(x.id)}"${x.id === hero.subclass ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}</div>` : ''}
     <div class="fights"><select data-strategy aria-label="Strategy of ${name}">${strategyOptions(member.profile)}</select><button class="small" data-tune>Adjust</button></div>
@@ -286,7 +291,7 @@ function drawBoard() {
       <rect width="${c.size * SIZE}" height="${c.size * SIZE}" fill="transparent"/>
       ${c.id === chosen ? `<circle cx="${middle}" cy="${middle}" r="${r + 4}" fill="var(--mark)"/>` : ''}
       <circle class="ring" cx="${middle}" cy="${middle}" r="${r}" fill="var(--${c.member[0] ? 'theirs' : 'ours'})"/>
-      <text x="${middle}" y="${middle + 5}" text-anchor="middle" font-size="${c.size > 1 ? 18 : text.length > 2 || c.isFamiliar ? 12 : 14}" font-weight="700" fill="var(--on)">${esc(text)}</text></g>`;
+      <text x="${middle}" y="${middle + 5}" text-anchor="middle" font-size="${c.size > 1 ? 18 : text.length > 3 ? 10 : text.length > 2 || c.isFamiliar ? 12 : 14}" font-weight="700" fill="var(--on)">${esc(text)}</text></g>`;
   }).join('');
   if (isFocused && chosen) $('live').querySelector(`[data-id="${chosen}"]`)?.focus({ preventScroll: true });
 }
@@ -489,9 +494,11 @@ function drawSubclasses() {
   $('subclass').innerHTML = subclasses.map(({ id, name }) => `<option value="${esc(id)}">${esc(name)}</option>`).join('');
 }
 async function join(who, count, name) {
+  // The change waits for the ones before it, and by then the window can be open for the other side.
+  const side = addTo;
   $('added').textContent = '';
-  const isDone = await change(() => ({ do: 'add', side: addTo, who, count }), 'added');
-  if (isDone) $('added').textContent = `${name} joined ${SIDES[addTo].toLowerCase()}.`;
+  const isDone = await change(() => ({ do: 'add', side, who, count }), 'added');
+  if (isDone && side === addTo) $('added').textContent = `${name} joined ${SIDES[side].toLowerCase()}.`;
   drawSheets();
 }
 $('add').addEventListener('click', (e) => {

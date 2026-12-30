@@ -48,7 +48,7 @@ const DEALT = /^(?:,? ?(?:plus|or)? ?\d+(?: \([^)]*\))? \w+ damage(?: (?:if|when
  * @param {object} content from loadContent, with the setup's own characters
  * @returns {{ missing: { who: string, what: string, note?: string }[], simplified: { who, what, note }[],
  *   unlisted: { who, what }[], unchecked: string[] }} `unlisted` is what the coverage list doesn't
- *   judge, and `unchecked` the creatures that aren't in the SRD, so their numbers aren't compared with it
+ *   judge (the Arbanis classes and subclasses, which are tested by themselves, aren't in it), and `unchecked` the creatures that aren't in the SRD, so their numbers aren't compared with it
  */
 export function unfinishedIn(setup, content) {
   const found = { missing: [], simplified: [], unlisted: [], unchecked: [] };
@@ -105,7 +105,13 @@ function ofCharacter(build, who, carry, { catalog, coverage }, found) {
     const cls = catalog.subclasses[id]?.class ?? id;
     const clsLevel = classLevels.get(cls) ?? build.levels.length + 1;
     const features = Object.entries(coverage.features).filter(([key]) => key.startsWith(`${id}:`));
-    if (!features.length) found.unlisted.push({ who, what: `the ${(catalog.classes[id] ?? catalog.subclasses[id]).name}` });
+    if (!features.length) {
+      const about = catalog.classes[id] ?? catalog.subclasses[id];
+      // Arbanis classes and subclasses aren't in the SRD, so its list has no place for them. Each was
+      // built and tested by itself, and what the simulator leaves out of one is in its own text.
+      if (about.source === 'arbanis') found.simplified.push(...leftOutOf(about, clsLevel).map((x) => ({ who, ...x })));
+      else found.unlisted.push({ who, what: `the ${about.name}` });
+    }
     for (const [key, entry] of features) {
       const [, from, feature] = key.split(':');
       if (Number(from) > clsLevel || !matters(feature, { sheet, chosen, catalog, holds })) continue;
@@ -113,11 +119,25 @@ function ofCharacter(build, who, carry, { catalog, coverage }, found) {
     }
   }
   for (const [id, entry] of Object.entries(coverage.options)) if (chosen.has(id)) judge(entry, catalog.features[id].name);
-  for (const { id } of sheet.spells) judge(coverage.spells[id], `the spell ${catalog.spells[id].name}`, `the spell ${catalog.spells[id].name}`);
+  for (const { id } of sheet.spells) {
+    // Like the Arbanis subclasses, an Arbanis spell isn't on the SRD's list. One that is only text does nothing.
+    const { source, mechanics } = catalog.spells[id];
+    if (!coverage.spells[id] && source === 'arbanis' && mechanics) continue;
+    judge(coverage.spells[id], `the spell ${catalog.spells[id].name}`, `the spell ${catalog.spells[id].name}`);
+  }
   const species = catalog.species[build.species_id];
   // A human's traits are feats and a skill, and the half-lamp's are all built and tested.
   if (species && !['human', 'half-lamp'].includes(species.id)) found.unlisted.push({ who, what: `the ${species.name}'s traits` });
   ofItems(carry, who, { catalog, coverage }, found);
+}
+
+/** What the texts of a class or subclass say that the simulator does in another way, or not at all. */
+function leftOutOf({ features }, level) {
+  return Object.entries(features ?? {}).filter(([from]) => Number(from) <= level).flatMap(([, { traits = [] }]) => traits)
+    .flatMap(({ name, text }) => {
+      const said = text.split(/(?<=\.)\s+/).filter((sentence) => /\bsimulator\b/.test(sentence));
+      return said.length ? [{ what: name, note: said.join(' ') }] : [];
+    });
 }
 
 /** Puts something in the right list by its mark. What the list doesn't have is `unlisted`. */

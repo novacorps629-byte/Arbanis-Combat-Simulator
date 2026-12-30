@@ -355,6 +355,8 @@ export const EncounterCombatantSchema = z.object({
   reacted_before: z.boolean().optional(),
   /** Never Relieved (Fallen Spire): its additional Reaction is spent. */
   guard_spent: z.boolean().optional(),
+  /** Moving the Line (Fallen Spire): it has moved its Threshold this turn. */
+  line_moved: z.boolean().optional(),
   /**
    * The Ledger-Keeper Patron: the turn of its last loan, whether the Keeper has tried to collect in
    * this fight, and its open account, with the turns that has left.
@@ -874,6 +876,8 @@ export const SpellMarkSchema = z.object({
     // The Inquisitor: Unstable Casting and Weakened Casting, on `on`.
     "unstable",
     "weakened",
+    // The Inquisitor: `by` has used Arcane Restraint on `on` for its latest casting of each of `spells`.
+    "bound_once",
     // The Blood Hawk: `by` has taken a hit of `on`'s, and has Advantage against them (Answer in Kind).
     "answers",
     // The Inked Debt: the next hit of `on` deals half damage (Iron).
@@ -895,7 +899,7 @@ export const SpellMarkSchema = z.object({
   ]),
   /** How far a spell has come on `on`: payments made, turns healed (Compound Interest, Witch's Vigil). */
   stage: z.int().optional(),
-  /** The spells that `on` has cast since it is `weakened`, by name. */
+  /** The spells that `on` has cast since it is `weakened`, by name; or those of a `bound_once`. */
   spells: z.array(z.string()).optional(),
   /** What a `kept` spell needs to do the same again. */
   kept: z
@@ -1476,8 +1480,6 @@ export const EncounterSettingsSchema = z
     redirect: z.enum(["before_roll", "after_hit"]).optional(),
     /** Whether who could cast Counterspell is told which spell it is ("unknown" when left out; our addition). */
     counterspell: z.enum(["unknown", "known"]).optional(),
-    /** Whether Stand Between works when its paladin is a target too: never, or while not `affected` yet (ours). */
-    stand_between: z.enum(["not_a_target", "not_affected"]).optional(),
     /** Whether Dispel Magic ends a spell on its target alone, as when left out, or everywhere (our addition). */
     dispel: z.enum(["target", "everywhere"]).optional(),
     /**

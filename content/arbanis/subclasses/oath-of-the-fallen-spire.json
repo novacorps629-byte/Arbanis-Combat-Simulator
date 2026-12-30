@@ -20,6 +20,12 @@
           "economy": "bonus_action",
           "subclass": "hold_the_threshold",
           "uses": "channel-divinity"
+        },
+        {
+          "id": "move-the-line",
+          "name": "Move the Threshold",
+          "economy": "free",
+          "subclass": "move_the_line"
         }
       ],
       "traits": [
@@ -29,7 +35,7 @@
         },
         {
           "name": "Hold the Threshold",
-          "text": "As a Bonus Action, spend one use of Channel Divinity to draw a straight line of light up to 20 feet long on the ground, part of it within 5 feet of you. For 1 minute, an enemy that would cross it with its own movement, up to 10 feet above it, makes a Wisdom save against your spell save DC. On a failure it stops there and can't cross until the start of its next turn. On a success the line no longer hinders it. Being pushed, pulled or carried over makes no save, and neither does teleporting. It stops no sight, attacks or spells. It ends early if you draw another, are Incapacitated, die, or end your turn more than 30 feet from it."
+          "text": "As a Bonus Action, spend one use of Channel Divinity to draw a straight line of light up to 40 feet long on the ground, part of it within 5 feet of you. For 1 minute, an enemy that would cross it with its own movement, up to 10 feet above it, makes a Wisdom save against your spell save DC. On a failure it stops there and can't cross until the start of its next turn. On a success the line no longer hinders it. Being pushed, pulled or carried over makes no save, and neither does teleporting. It stops no sight, attacks or spells. It ends early if you draw another, are Incapacitated, die, or end your turn more than 30 feet from it. Once on each of your turns you can move the line to another place where you could draw it, for no action: it is still the same one, for whoever has saved against it and for how long it lasts."
         },
         {
           "name": "The Guard's Blow",
@@ -90,7 +96,7 @@
         },
         {
           "name": "Stand Between",
-          "text": "When a willing ally in your aura fails an Intelligence, Wisdom or Charisma save against an effect aimed at single creatures, you can use your Reaction to become its target instead. You make the same save, and suffer what comes of it. Not against areas or repeated saves, nor when you are immune to the effect, already under it or one of its targets, and only once for each effect."
+          "text": "When a willing ally in your aura fails an Intelligence, Wisdom or Charisma save against an effect aimed at single creatures, you can use your Reaction to become its target instead. You make the same save, and suffer what comes of it. Not against areas or repeated saves, nor when you are immune to the effect or already under it, and only once for each effect. If it targets you as well, you save for yourself first: only if you succeed can you stand between, with a second save."
         }
       ]
     },
@@ -107,7 +113,7 @@
       "traits": [
         {
           "name": "Close the Ring",
-          "text": "Hold the Threshold can draw a ring instead, with a 10-foot radius around a point you can see within 30 feet: on the grid, a square 20 feet wide. It hinders leaving as well as entering. Enemies on its edge are moved to the nearest free space inside or outside, as you choose. An enemy that tries to leave it by teleportation or to another plane makes the save too, and on a failure stays. It ends early if you end your turn more than 60 feet from its center."
+          "text": "Hold the Threshold can draw a ring instead, with a 10-foot radius around a point you can see within 30 feet: on the grid, a square 20 feet wide. It hinders leaving as well as entering. Enemies on its edge are moved to the nearest free space inside or outside, as you choose. An enemy that tries to leave it by teleportation or to another plane makes the save too, and on a failure stays. It ends early if you end your turn more than 60 feet from its center. A ring can't be moved."
         }
       ]
     },

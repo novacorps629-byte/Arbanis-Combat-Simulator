@@ -5,6 +5,7 @@
 // adds its number, the round and whose turn it is.
 
 import { squareName } from '../core/grid.js';
+import { meaningOf } from './meaning.js';
 
 const COVER_AC = { half: 2, three_quarters: 5 };
 const UNARMED = { grapple: 'Grapple', prone: 'Shove (Prone)', push: 'Shove (push)' };
@@ -13,6 +14,11 @@ const UNARMED = { grapple: 'Grapple', prone: 'Shove (Prone)', push: 'Shove (push
 const compact = (event) => {
   for (const key in event) if (event[key] === undefined || event[key] === null) delete event[key];
   return event;
+};
+/** What the marks do that a feature leaves without a lasting effect of its own to say it. */
+const MARKED = {
+  'Unstable Casting': 'Disadvantage on its spell attack rolls for arcane spells',
+  'Weakened Casting': 'Advantage on saves against its arcane spells',
 };
 /** The engine's word for what a fall's damage comes from. */
 const FALLING = 'Falling';
@@ -44,12 +50,15 @@ function bonusParts(view, bonus, { source, ability, block }) {
  * @param {(id: string) => object} about.view a creature before the action: name, modifiers, max_hp...
  * @param {(kind: string, id: string) => string} about.nameOf the name of a spell, feature or condition
  * @param {string|null} about.ending whose turn it was before the action
+ * @param {(change: object) => boolean} [about.startsWith] whether something that ended was to last until the start of a turn
  * @param {object|null} [about.owed] the Legendary Action that the creature is in the middle of
  * @returns {object[]} events in the order they happened
  */
-export function describeAction({ action, notes, changes, dice, view, nameOf, ending, owed = null }) {
+export function describeAction({ action, notes, changes, dice, view, nameOf, ending, startsWith = () => false, owed = null }) {
   const events = [];
   const add = (event) => events.push(compact(event));
+  /** What ended with the last turn, and not at the start of the next one. */
+  const endedBefore = (change) => endsWithTurn(change, ending) && !startsWith(change);
   const actor = action.id;
   let cause = causeOf(action, nameOf);
 
@@ -75,8 +84,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     return mods;
   };
   const flush = () => {
-    for (const { source, value, dice: rolled, who } of takeExtra()) {
-      add({ type: 'roll', who, cause: source, dice: rolled, total: value });
+    for (const { source, value, dice: rolled, who, parts } of takeExtra()) {
+      add({ type: 'roll', who, cause: source, dice: rolled, total: value, parts });
     }
   };
   /** The mods of a roll. Whatever the known ones don't explain is shown as such, never hidden. */
@@ -120,6 +129,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         total: result.total,
         ac: result.target_ac,
         parry: result.parry && !result.parry.misses ? { cause: result.parry.feature, ac: result.parry.bonus } : undefined,
+        // What an attack goes past, such as the AC that spells give (Unhindered Strikes).
+        ignored: result.ignored_ac ? { cause: 'Unhindered Strikes', ac: result.ignored_ac } : undefined,
         cover: seen && { degree: seen.degree, by: seen.by ?? undefined, ac: COVER_AC[seen.degree] },
         hit: result.hit,
         // It would have hit, but for a Puppet Thread.
@@ -146,14 +157,15 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
             type: part.type,
             formula: part.dice,
             dice: part.rolls,
-            mods: part.bonus ? [mod(cause, part.bonus)] : [],
+            mods: part.bonus ? [mod(part.from ?? cause, part.bonus)] : [],
+            from: part.from === cause ? undefined : part.from,
             total: less.length ? Math.max(0, part.rolls.reduce((a, b) => a + b, part.bonus)) : part.total,
             because: part.when === 'advantage' ? 'the attack had Advantage' : undefined,
           }),
         ),
         // What Savage Attacker rolled and didn't use.
         unused: rolled.unused?.length ? rolled.unused : undefined,
-        less: less.length ? less.map(({ source, value, dice: from, who }) => ({ source, value, dice: from, who })) : undefined,
+        less: less.length ? less.map(({ source, value, dice: from, who, parts }) => compact({ source, value, dice: from, who, parts })) : undefined,
         total: rolled.total,
       });
     },
@@ -226,8 +238,15 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     },
     recharge: ({ by, dice: rolled, total, why }) =>
       add({ type: 'recharge', who: by, ability: why, dice: rolled, total }),
-    bonus_die: ({ by, dice: rolled, total, why }) =>
-      extra.push({ source: why, value: total, dice: rolled, who: by }),
+    bonus_die: ({ by, dice: rolled, total, why, parts }) =>
+      extra.push({ source: why, value: total, dice: rolled, who: by, ...(parts ? { parts } : {}) }),
+    // Somebody uses a feature of its own, unless what came before has just said so.
+    uses({ by, feature, target }) {
+      const last = events.at(-1);
+      if (events.some(({ type, who, does }) => type === 'action' && who === by && does === feature)) return;
+      if (last && last.who === by && [last.used, last.cause, last.feature].includes(feature)) return;
+      add({ type: 'uses', who: by, feature, target: target === by ? undefined : target, means: MARKED[feature] });
+    },
     empowered: ({ dice: rolled, rolled: { total } }) => add({ type: 'roll', who: actor, cause: 'Empowered Spell', dice: rolled, total }),
     hit_die: ({ dice: rolled, total, why }) => add({ type: 'roll', who: actor, cause: why, dice: rolled, total }),
     item: ({ dice: rolled, total, why }) => add({ type: 'roll', who: actor, cause: why, dice: rolled, total }),
@@ -253,7 +272,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     drops: ({ who, why }) => add({ type: 'drops', who, cause: why }),
     inked: ({ by, amount, total, most, why }) => add({ type: 'marks', who: by, gained: amount, marks: total, most, cause: why }),
     image: ({ by, why }) => add({ type: 'image', who: by, cause: why }),
-    lamp: ({ by, does, on, at, second, why }) => add({ type: 'lamp', who: by, does, ...(on ? { target: on } : {}), ...(at ? { at: squareName(at) } : {}), ...(second ? { second } : {}), ...(why ? { cause: why } : {}) }),
+    lamp: ({ by, does, on, at, from, second, why }) => add({ type: 'lamp', who: by, does, ...(on ? { target: on } : {}), ...(at ? { at: squareName(at) } : {}), ...(from ? { from: squareName(from) } : {}), ...(second ? { second } : {}), ...(why ? { cause: why } : {}) }),
     shape: ({ who, form, why }) => add({ type: 'shape', who, form, cause: why }),
     reacts: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'casts', used: why, target, label: `${why} at ${view(target).name}'s spell` }),
     duplicates: (note) => {
@@ -340,14 +359,14 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       add({ type: 'hp', who: target, change: 'healing', from, to, max: view(target).max_hp, cause }),
     turn({ by }) {
       // What ended with the last turn is told before the next one starts.
-      for (const change of changes) if (endsWithTurn(change, ending)) writeChange(change, add, nameOf, changes);
+      for (const change of changes) if (endedBefore(change)) writeChange(change, add, nameOf, changes);
       const { round } = changes.find(({ type }) => type === 'turn') ?? {};
       add({ type: 'turn', who: by, starts: round });
     },
   };
   const started = notes.find(({ kind }) => kind === 'turn')?.by;
   for (const note of notes) {
-    if (!['bonus_die', 'damage', 'attack', 'save', 'check', 'death_save'].includes(note.kind)) flush();
+    if (!['bonus_die', 'uses', 'damage', 'attack', 'save', 'check', 'death_save'].includes(note.kind)) flush();
     write[note.kind](note, started ?? actor);
   }
   flush();
@@ -355,7 +374,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
   // What changed and hasn't been told yet.
   cause ??= aside;
   for (const change of changes) {
-    if (started && endsWithTurn(change, ending)) continue;
+    if (started && endedBefore(change)) continue;
     if (change.type === 'hp') {
       const told = events.filter(({ type, who }) => type === 'hp' && who === change.id).at(-1);
       if (told?.to !== change.to || (!told && change.temp_from !== change.temp_to)) {
@@ -372,6 +391,12 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
 
   const unexplained = without(dice, notes.flatMap((note) => note.dice));
   if (unexplained.length) add({ type: 'unexplained-dice', who: actor, dice: unexplained, cause });
+  // Damage that was rolled and that nobody took, because everyone made the save.
+  if (!events.some(({ type }) => ['hp', 'wall-damage', 'roll'].includes(type))) {
+    for (const event of events) {
+      if (event.type === 'damage' && events.some(({ type, success }) => type === 'save' && success)) event.spared = true;
+    }
+  }
   return events;
 }
 
@@ -391,9 +416,17 @@ export function credit(events, before, after) {
     } else if (event.type === 'effect') {
       const mark = marks.find((x) => x.kind === 'modifier' && x.on === event.who && x.label === event.effect);
       if (mark) event.by = mark.by;
+      if (mark && event.gained) {
+        const same = marks.filter((x) => x.kind === 'modifier' && x.on === event.who && x.label === event.effect && x.by === mark.by);
+        event.means = [...new Set(same.map(({ modifier }) => meaningOf(modifier)).filter(Boolean))].join(', ') || undefined;
+        if (!event.means) delete event.means;
+      }
     } else if (event.type === 'zone-added') {
       const zone = after.zones.find(({ id }) => id === event.zone);
       if (zone) Object.assign(event, { by: zone.by }, zone.obscures ? { obscures: zone.obscures } : {}, zone.threshold ? { lines: zone.threshold.lines } : {});
+    } else if (event.type === 'zone-moved') {
+      const zone = after.zones.find(({ id }) => id === event.zone);
+      if (zone?.threshold) Object.assign(event, { label: zone.label, by: zone.by, lines: zone.threshold.lines });
     } else if (event.type === 'attack') {
       const guards = before.marks
         .filter(({ kind, on, modifier }) => kind === 'modifier' && on === event.target && modifier.ac)
@@ -418,7 +451,7 @@ function without(dice, told) {
 }
 
 /** What to call the thing that caused an action's rolls. */
-function causeOf(action, nameOf) {
+export function causeOf(action, nameOf) {
   switch (action.type) {
     case 'attack': return action.attack;
     case 'cast': return nameOf('spell', action.spell);
@@ -442,7 +475,7 @@ function causeOf(action, nameOf) {
     case 'weak_spot': return 'Weak Spot';
     case 'let_go': return 'Let go';
     case 'pull_up': return 'Pull up the rod';
-    case 'lamp': return 'Smother the lamp';
+    case 'lamp': return { set: 'Set the lamp down', take: 'Pick up the lamp', open: 'Open the lamp', shutter: 'Shutter the lamp' }[action.does] ?? 'Smother the lamp';
     case 'shift': return 'Wild Shape';
     case 'wake': return 'Shake awake';
     case 'wield': return nameOf('spell', action.spell);
@@ -516,7 +549,8 @@ function openingEvent(action, changes, nameOf, owed) {
     using: item === undefined || does.startsWith(item) ? undefined : item,
     choice: action.word ?? action.weapon ?? (action.condition && nameOf('condition', action.condition)) ?? pickedBy(action),
     target: action.target,
-    targets: action.targets?.length ? action.targets : undefined,
+    // A spell can go more than once at the same creature, which is named once.
+    targets: action.targets?.length ? [...new Set(action.targets)] : undefined,
     until: action.trigger,
     level: action.slot_level ?? action.action?.slot_level,
   };

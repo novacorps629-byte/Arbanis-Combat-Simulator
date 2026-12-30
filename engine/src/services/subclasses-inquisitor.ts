@@ -63,8 +63,43 @@ export function inquisitorSubclass(tools: SubclassTools & InquisitorTools, kit: 
     ["restrained", "incapacitated"].some((x) => tools.conditionsOf(t).has(x));
 
   // --- a creature fails a save against a spell --------------------------------------------------
-  const restrains = (c: C, failed: readonly C[]): void => {
-    const free = failed.filter((t) => !tools.magicProof(c, t).includes("restrained"));
+  /** "Only once on each creature per casting of a spell": what it has used on `t` already. */
+  const usedOn = (c: C, t: C): SpellMark | undefined =>
+    e.marks.find((m) => m.kind === "bound_once" && m.by === c.id && m.on === t.id);
+  const usesOn = (c: C, t: C, spell: SpellDef): void => {
+    const known = usedOn(c, t);
+    if (known) known.spells = [...(known.spells ?? []), spell.name];
+    else
+      e.marks.push({
+        kind: "bound_once",
+        label: RESTRAINT,
+        by: c.id,
+        on: t.id,
+        ends: null,
+        damage: null,
+        spells: [spell.name],
+      });
+  };
+  /**
+   * `c` casts `spell` anew, at `targets`. A spell of which an earlier casting can still be going on (no
+   * Concentration, such as Blindness/Deafness) starts afresh only for them.
+   */
+  const castsAnew = (c: C, spell: SpellDef, targets: readonly C[]): void => {
+    const lasts =
+      !spell.concentration && spell.duration !== "Instantaneous" && !spell.mechanics?.zone;
+    for (const m of e.marks) {
+      if (m.kind !== "bound_once" || m.by !== c.id) continue;
+      if (!lasts || targets.some(({ id }) => id === m.on))
+        m.spells = m.spells?.filter((name) => name !== spell.name);
+    }
+    e.marks = e.marks.filter((m) => m.kind !== "bound_once" || m.spells?.length);
+  };
+  const restrains = (c: C, failed: readonly C[], spell: SpellDef): void => {
+    const free = failed.filter(
+      (t) =>
+        !tools.magicProof(c, t).includes("restrained") &&
+        !usedOn(c, t)?.spells?.includes(spell.name),
+    );
     // "Each creature takes a use of its own": those who aren't held yet come first, and are `aims`.
     let left = [...free.filter((t) => !isHeld(t)), ...free.filter(isHeld)];
     while (left.length) {
@@ -79,6 +114,7 @@ export function inquisitorSubclass(tools: SubclassTools & InquisitorTools, kit: 
       if (!t) return;
       left = left.filter((x) => x !== t);
       tools.play(c, { type: "use", key: pool.key });
+      usesOn(c, t, spell);
       says(c, RESTRAINT, t);
       tools.applyTo(t, [{ type: "add_condition", condition: "restrained" }]);
       const how = { source: c.id, label: RESTRAINT, concentration: false };
@@ -128,11 +164,11 @@ export function inquisitorSubclass(tools: SubclassTools & InquisitorTools, kit: 
     failed: readonly C[],
   ): void => {
     const c = casterOf(by, spell, "containment_specialist");
-    if (!c) return;
+    if (!c || !spell) return;
     const still = (): C[] =>
       [...new Set(failed)].filter((t) => t !== c && up(t) && !t.away && !tools.allied(t.id, c));
-    if (still().length) restrains(c, still());
-    if (still().length && spell) interferes(c, still(), spell);
+    if (still().length) restrains(c, still(), spell);
+    if (still().length) interferes(c, still(), spell);
   };
 
   // --- what an Arcane Interference does ----------------------------------------------------------
@@ -145,7 +181,8 @@ export function inquisitorSubclass(tools: SubclassTools & InquisitorTools, kit: 
       ? [modeReason("disadvantage", lasting(c, "Unstable Casting"))]
       : [];
   /** `c` begins to cast a spell: Weakened Casting is for those it casts "while the effect lasts". */
-  const begins = (c: C, spell: SpellDef, action?: string): void => {
+  const begins = (c: C, spell: SpellDef, targets: readonly C[], action?: string): void => {
+    castsAnew(c, spell, targets);
     for (const m of e.marks)
       if (m.kind === "weakened" && m.on === c.id && isArcane(tools, c, { spell, action }))
         m.spells = [...new Set([...(m.spells ?? []), spell.name])];

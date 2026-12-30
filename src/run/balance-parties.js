@@ -11,6 +11,7 @@
 //   node src/run/balance-parties.js --only party-wild-seer-3,party-wild-classic-3    only runs whose names start so
 //   node src/run/balance-parties.js --part 3/18        one of 18 shares of about the same length, for several computers
 //   node src/run/balance-parties.js --report           says what the finished runs came to, without playing
+//   node src/run/balance-parties.js --print            also prints each result in full, to collect them from a log
 //
 // Both parties of a pair meet the same enemies on the same map, with ready-made characters, the tactics
 // of their class and the fast setting. The fights are PARTY_FIGHTS of balance-fights.js. As in D247, the crowd,
@@ -123,7 +124,7 @@ const shown = ({ won, fights, hp }) => `won ${percent(won / fights)} with ${perc
 
 async function main() {
   const { values } = parseArgs({ options: {
-    srd: { type: 'boolean' }, swaps: { type: 'boolean' }, report: { type: 'boolean' }, pair: { type: 'string' }, level: { type: 'string' },
+    srd: { type: 'boolean' }, swaps: { type: 'boolean' }, report: { type: 'boolean' }, print: { type: 'boolean' }, pair: { type: 'string' }, level: { type: 'string' },
     fights: { type: 'string', default: '100' }, minutes: { type: 'string' }, part: { type: 'string' }, only: { type: 'string', default: '' }, results: { type: 'string', default: join(RESULTS, 'balance-parties') },
   } });
   const all = runsOf({ ...values, fights: Number(values.fights) }).filter(({ name }) => values.only.split(',').some((start) => name.startsWith(start)));
@@ -143,6 +144,8 @@ async function main() {
     }, { until: values.minutes ? performance.now() + Number(values.minutes) * 60_000 : Infinity });
   }
   const results = runs.map(read).filter(Boolean);
+  // Without the plan, which "party-fights.json" and the code already say.
+  if (values.print) for (const { plan, ...result } of results) console.log(`RESULT ${JSON.stringify(result)}`);
   for (const { name, problem } of results) if (problem) console.log(`${name} stopped: ${problem.split('\n')[0]}`);
   for (const { pair, who, level, part, mine, classic, sign, by } of comparisons(results)) {
     const verdict = sign ? `${sign > 0 ? 'better' : 'worse'} by ${by === 'hp' ? 'Hit Points' : 'wins'}` : 'too close to call';

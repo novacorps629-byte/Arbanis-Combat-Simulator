@@ -43,7 +43,7 @@ jobs:
           pattern: party-fights-*
           merge-multiple: true
           path: results/balance-parties
-      - run: node src/run/balance-parties.js $(node -p "require('./.github/party-fights.json').options") --part ${{ matrix.part }}/18
+      - run: node src/run/balance-parties.js $(node -p "require('./.github/party-fights.json').options") --part ${{ matrix.part }}/18 --print
       - uses: actions/upload-artifact@v7
         if: always()
         with:

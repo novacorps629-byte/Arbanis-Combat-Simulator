@@ -200,7 +200,12 @@ export function encounterEvents(
   for (const z of after.zones) {
     const old = zones0.get(z.id);
     if (!old) events.push({ type: "zone_added", zone: z.id, label: z.label });
-    else if (old.point?.x !== z.point?.x || old.point?.y !== z.point?.y) {
+    else if (
+      old.point?.x !== z.point?.x ||
+      old.point?.y !== z.point?.y ||
+      // A Grove grows where it is (First Song).
+      (z.grove && old.area.size !== z.area.size)
+    ) {
       events.push({ type: "zone_moved", zone: z.id, to: z.point ? { ...z.point } : null });
     }
   }

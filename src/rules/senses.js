@@ -15,10 +15,15 @@ export const canSee = (state, viewer, target) =>
 /**
  * Whether a creature has hidden from another. Hiding gives the Invisible condition (page 183), and
  * Blindsight and Truesight see through that, so whoever has them there still knows where it is.
- * The Humming don't notice someone who stays still too far away either (P38).
+ * The Humming don't notice someone who stays still too far away either (P38). A Stillhand who reads
+ * the ground knows where whoever walks on it is.
  */
 export const isHiddenFrom = (state, viewer, target) =>
-  (find(state, target).hidden !== null || engine.isUnnoticed(state.encounter, context(state), find(state, viewer), find(state, target))) && !canSee(state, viewer, target) && !kinOf(state, viewer).some((x) => canSee(state, x.id, target));
+  (find(state, target).hidden !== null || engine.isUnnoticed(state.encounter, context(state), find(state, viewer), find(state, target))) && !canSee(state, viewer, target) && !kinOf(state, viewer).some((x) => canSee(state, x.id, target)) && !feels(state, viewer, target);
+
+/** Whether a Stillhand knows by its steps where a creature is (stillhand.json). */
+export const feels = (state, viewer, target) =>
+  engine.feelsThroughGround(state.encounter, context(state), find(state, viewer), find(state, target));
 
 /** Those whose every sight a creature shares (Of One Mind; P38): its kind, on its own side. */
 function kinOf(state, id) {

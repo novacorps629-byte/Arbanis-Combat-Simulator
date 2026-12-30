@@ -516,10 +516,15 @@ export {
   inShadow,
   isUnderwater,
   isUnnoticed,
+  feelsThroughGround,
   isVoiceless,
   isWeaponAttack,
   jumpLimit,
   keepsShape,
+  knowsImage,
+  lampSpace,
+  lampSquares,
+  lampsOf,
   type MapCover,
   mapCover,
   metalOn,
@@ -580,6 +585,13 @@ export {
 } from "./services/previews";
 export { refusalCode } from "./services/refusals";
 export { BORROWED, borrowedDice, superiorityOf } from "./services/subclasses";
+export {
+  feetToLine,
+  gridLines,
+  ringLines,
+  thresholdsAhead,
+} from "./services/subclasses-fallen-spire";
 export { isWarlocks } from "./services/subclasses-fifth";
+export { LOANS, lendsSpell } from "./services/subclasses-ledger";
 export { celestialResilience } from "./services/subclasses-fourth";
 export { brewDose } from "./services/witchcraft";

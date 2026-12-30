@@ -1259,6 +1259,122 @@ The tests are in `test/rules/inked-debt.rules.js` and `test/ai/inked-debt.rules.
 
 The tests are in `test/rules/college-of-the-cant.rules.js` and `test/ai/college-of-the-cant.rules.js`, outside the engine.
 
+## The Oath of the Fallen Spire, a Paladin subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-fallen-spire.ts`** (new) has most of it. `subclasses.ts` passes it on as `spire`, and `src/models/content.ts` has its rule names. `src/index.ts` exports `thresholdsAhead`, `feetToLine`, `gridLines` and `ringLines` for the simulator's movement.
+- **A Threshold** is a zone with `threshold` (its lines, its DC, who has passed and who is held) and no squares. It ends with its paladin's Incapacitated condition (`settle`).
+- **The action `face`** makes the save and asks for The Guard's Blow before a step that would cross. The engine's own moves (the move loop, Evade, Into the Wind, sweeps) ask the same way.
+- **Seal the Passage** goes with `leavesCage`, for teleports by the creature or its own side.
+- **Stand Between**: `Intercept` in `src/rules/casting.ts` is asked after a failed save, in spells with one target, save actions and class features. The engine setting `stand_between` says whether the paladin may be a target too.
+- **Last of the Guard**: `guard_spent` on a combatant keeps the additional Reaction apart from the usual one. The additional one is spent first.
+- `schemas/` and the list of exports in `tests/__snapshots__/api.test.ts.snap`: regenerated.
+
+The tests are in `test/rules/fallen-spire.rules.js` and `test/ai/fallen-spire.rules.js`, outside the engine.
+
+## The Stillhand, a Rogue subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-stillhand.ts`** (new) has most of it. `subclasses.ts` passes it on as `stillhand`, and `src/models/content.ts` has its rule names.
+- **Signals.** Whoever is signalled is asked what it does: `go:x,y`, `attack:<name>`, `cast:<cantrip>` or `hide`. A move goes through `getsAway`, which Evade uses too and which is now told the reason, so nobody gets an Opportunity Attack.
+- **Hiding.** The Hide action is now made of `seesHiding` (who keeps it from hiding), `stealthOf` (the check) and `hides`. A shared check has Disadvantage and no Reliable Talent (`unreliable` in `rollAbilityCheck`) if anyone in it would have Disadvantage (`stealthHindered`).
+- **Point and Muffle** are Cunning Strikes. Point comes after the others. With Muffle, a hidden attacker is revealed only once the damage is dealt, and not when the target drops.
+- **The Closed Hand** comes after an attack that dealt Sneak Attack damage. `cantripsAt` lists the cantrips that harm that one creature, and `castsCantrip` casts one: a Counterspell, an Interrupting Strike and Sanctuary can still stop it.
+- **First Sign** comes right after Initiative is rolled, as Study Opponent does.
+- **Read the Ground**: the marks `grounded` (it is feeling the ground) and `felt` (who has walked there). `feelsThroughGround` is exported. With Felt Through the Floor, `sightModes` and `seenThrough` leave out what not seeing each other does to attack rolls.
+- `src/messages/en.ts`: `refusal.no_silent_strikes`, `refusal.not_on_ground`, `refusal.reads_ground`, `reason.shares_check`, and Muffle in `cunning.save`. `schemas/`: regenerated.
+
+The tests are in `test/rules/stillhand.rules.js` and `test/ai/stillhand.rules.js`, outside the engine.
+
+## The Lampbearer, a Ranger subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-lampbearer.ts`** (new) has most of it. `subclasses.ts` passes it on as `lamp`, and `src/models/content.ts` has its rule names and the feature `kindle_lamp`.
+- **The lamps** are `lamps` in an encounter (`src/models/encounter.ts`), with the second flame as one of its own. A Lampbearer without one there carries an open lamp: `lampsOf` in `src/services/encounter.ts` adds it. `lampSpace` and `lampSquares` say where a lamp is and what its light reaches.
+- **The action `lamp`** sets a lamp down, picks it up, shutters, opens or smothers it. `along` kindles it with Hunter's Mark: after the spell, after Favored Enemy's free casting, and after `move_mark`.
+- **The light that clings** is the marks `revealed` and `no_opportunity_attacks`, with the lamp's owner in `word`.
+- **The Lamp Goes Dark** is the last of `rescues`. `outright` in `src/services/encounter.ts` keeps the Hit Points of someone who is killed by an effect and not by damage, and `src/services/monster-effects.ts` uses it too. `flares` blinds enemies once the creature has its Hit Points.
+- **`spend_hit_die`** in `src/services/play.ts` has `rolled`, for a die that is rolled and heals elsewhere.
+- The note `lamp` in `src/rules/rng.ts` is for the log.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/lampbearer.rules.js` and `test/ai/lampbearer.rules.js`, outside the engine.
+
+## The Ledger-Keeper Patron, a Warlock subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-ledger.ts`** (new) has most of it. `subclasses.ts` passes it on as `ledger`, and `src/models/content.ts` has its rule names.
+- **`debt`** in a character's state is what is owed between fights: a `loan` with its die, or the `balance` of an account. `ledger` on a combatant is what only matters in one fight: the turn of the last loan, whether the Keeper has collected, and the open account.
+- **A Blow** (`lends`) is asked after an attack roll has missed, in `src/rules/combatant.ts` and `src/rules/casting.ts`. **A Word** (`lendsWord`) is asked after an ability check has failed.
+- **A Reprieve** is one of the `rescues`, with the Wishbone. That hook now answers with the name of what turned the save, and is told what the save is against (`how`).
+- **A Spell**: `loan` on the `cast` action, on a readied spell and on a Counterspell. The spell is cast as with a Pact Magic slot, and `lent` in `src/services/encounter.ts` keeps that slot from being spent. `src/services/options.ts` offers it when no slot is left.
+- **Closing an account** loses Hit Points without damage, so there is no save for Concentration and no failed Death Saving Throw, and Temporary Hit Points take none of it. It can bring somebody to 0 Hit Points.
+- **`end_combat`** is a new action: it closes accounts and calls in loans.
+- `src/messages/en.ts`: `subclass.ledger`, and `refusal.no_loan`, `nothing_owed`, `cant_pay`, `borrowed_now`, `no_account` and `no_open_account`. `schemas/`: regenerated.
+
+The tests are in `test/rules/ledger-keeper.rules.js` and `test/ai/ledger-keeper.rules.js`, outside the engine.
+
+## The Wild Night Domain, a Cleric subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-wild-night.ts`** (new) has the subclass: the mask, what backfires, the first move, the new d20 and the snow. `subclasses.ts` passes it on as `night`, and `src/models/content.ts` has its rule names.
+- **An attack that misses can say what it would have dealt** (`missed` in `src/rules/combatant.ts` and `src/rules/casting.ts`). The damage is only rolled when something asks for it, so no other fight rolls different dice. A hit on a duplicate isn't a miss.
+- **A new roll of one d20** (`alone` in `rollDoubted`), whatever Advantage or Disadvantage the first roll had.
+- **A failed save rolled again** (`retries` in `rollSavingThrow`, `reroll` in its result). It goes by what the save is against, so the saves against Counterspell, Compulsion and what keeps creatures out of a zone now say that they are against a spell. The witches' charms see that too.
+- **Two marks**, `snowing` and `backfired`. `snowing` is in the list in `src/services/lifetimes.ts` of marks that don't end with Concentration.
+- **`features_used` has `attack-rolled`** once a creature has made an attack roll on its own turn.
+
+The tests are in `test/rules/wild-night.rules.js` and `test/ai/wild-night.rules.js`, outside the engine.
+
+## Allen's six spells of 29 December 2026
+
+Compound Interest, Pins and Needles, Witch's Vigil, Catchy Tune, Stillsong and Roots Reclaiming. Their numbers are in `content/arbanis/spells/` at the top of the project.
+
+- **`src/services/arbanis-spells.ts`** (new) has what they do that no other spell does. `arbanisSpells` gets the encounter's own tools, like `highestSpells`. `src/models/content.ts` has their names in `UNIQUE_SPELLS`.
+- **Three new marks**, `debt`, `vigil` and `tune`, say on whom such a spell is, and `stage` how far it has come. The doll of Pins and Needles is the `kept` mark that spells with `again` have already.
+- **`feature_choice`** also asks the caster where a debt ("Next of Kin") or a tune ("Catchy Tune") goes next. The enemies come first in the list.
+- **`stilled`** on a modifier is Stillsong: neither hearing nor Tremorsense notices its target, and `sure_saves` on a combatant makes its saves against what has to be heard succeed. `isHeard` lists the spells that count, and `isHeardAbility` reads the text of a stat block's ability.
+- **Whoever hums** can't hide. The Hide action is refused.
+- **Roots Reclaiming** has `passage` on its `cast` action, like Passwall, and `door` for the squares beside a door. A door's size and state are for the caller's map. In a wall, `ruinsOf` in `src/services/encounter.ts` finds the rows of the Cube. The pieces are lasting zones of Difficult Terrain.
+- **`hushedAt`** (`MonsterTools`, in `src/services/monster-effects.ts` and `src/services/encounter.ts`) says whether a Silence, or something Hollow, covers a place. The last notes of a Catchy Tune don't leave one.
+- **`tells`** is a new note for the log, with the line `spell.tells`. `src/messages/en.ts` also has `why.hums`, `refusal.hums` and `refusal.needs_level`. `schemas/`: regenerated.
+
+The tests are in `test/rules/allens-spells.rules.js` and `test/ai/allens-spells.rules.js`, outside the engine.
+
+## Allen's four magic weapons (29 December 2026)
+
+The Gate-Biter, the Ploughwife's Share, the Warden's Knotted Spear and the Answering Star are in `content/arbanis/magic-items`. What the engine needed for them can be used by other items too.
+
+- **An item** (`MagicItemSchema`) can have `breaks_objects` (double damage to a wall that can be broken), `breaks_focus` (Disadvantage on the save for Concentration from that attack's damage), `rings` (no hiding after a hit, except in magical silence), `steadies` (Advantage on some saves for its holder and allies near it, lent like the other auras) and `knots`. A changed weapon can have `returns`: it is back in hand after a throw.
+- **A hit** (`ItemHitSchema`) can have `sunders` (`sunder` in `src/services/encounter.ts`), `flying`, `once_per_turn` and `knotted`.
+- **A power** can have the economy `attack`: it takes the place of one attack of the Attack action.
+- **Modifiers**: `sundered` comes off the AC after everything else, `no_fly` takes away flight and hovering, and `rings` is for hiding.
+- **A zone** can have `halts`: only whoever moves into it by itself saves, and a failure stops it there. A Line with `stays` keeps its squares.
+- **Knots** are kept on the item in a character's state (`knots`, the play action `set_knots`). `knotted` on a combatant says that it has given one.
+- **`against: ["confused"]`** goes with the saves of the Confusion spell, which gives no condition.
+- `src/messages/en.ts`: `item.sunders`, `item.knot`, `refusal.rings` and `refusal.no_knots`. `schemas/`: regenerated.
+
+The tests are in `test/rules/arbanis-weapons.rules.js` and `test/ai/arbanis-weapons.rules.js`, outside the engine.
+
+## The Circle of the First Song, a Druid subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-first-song.ts`** (new) has most of it. `subclasses.ts` passes it on as `song`, and `src/models/content.ts` has its rule names and the features `first_song` and `sing_on`.
+- **The Grove** is a zone with `grove` (`src/models/encounter.ts`): how many verses it has grown by, those of this turn and the last, the last one that the land could repeat, and whether the thicket stands. `hinders_foes` makes it Difficult Terrain for enemies. `src/services/events.ts` says `zone_moved` when it grows too.
+- **The action `feature`** has `verse`. `area.point` is where the Grove starts or moves to, `target` whom the verse is for (for The Wild Comes In, whom it heals), `targets` whom The Wild Comes In harms, and `to` where a bough goes.
+- **The thicket**: `thicketOf` in `src/services/encounter.ts` stops sight, `sightModes` leaves out the Advantage it would give, and `hedges` in a `Terrain` with `hedgeCost` in `src/rules/grid.ts` has the 10 extra feet, for walking, flying, jumping and levitating.
+- **`trees`** in a `CallerGrid`: where living trees stand.
+- `carry` moves somebody without teleporting. The notes `song` and `joins` in `src/rules/rng.ts` are for the log.
+- `src/messages/en.ts`: `refusal.no_grove`, `refusal.no_song`, `refusal.no_verse` and `why.last_verse`. `schemas/`: regenerated.
+
+The tests are in `test/rules/first-song.rules.js` and `test/ai/first-song.rules.js`, outside the engine.
+
+## The Mirage Walker, a Ranger subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-mirage.ts`** (new) has most of it. `subclasses.ts` passes it on as `mirage`, and `src/models/content.ts` has its rule names and the features `leave_image` and `image_step`.
+- **An image** is a zone with `after` (`src/models/encounter.ts`): one space, in nobody's way, with the `image` that a Study action works against. `strikesImage` in `src/services/encounter.ts` is the attack roll against AC 10, with the action `batter`, whose `section` is now optional. A combatant's `mirage` has who has seen the trick, and which lasting effects have reached the ranger.
+- **`knowsImage`** (new, exported) says whether a creature can tell an image from the ranger.
+- **`from_image`** on the action `attack` is A Blow from Elsewhere: `attackOn` takes reach, range, cover and the way to the target from the image's space, and sight from the ranger's own.
+- **No Harm Done** is `escapes` in `src/services/encounter.ts` and `spared` in `src/services/monster-effects.ts`. Each place where a failed save does something asks it once.
+- `teleport` takes the name of what did it, for the log. The note `image` in `src/rules/rng.ts` is for a trick that fails.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/mirage-walker.rules.js` and `test/ai/mirage-walker.rules.js`, outside the engine.
+
 ## Corrections after the review of the Spellwise, the Inquisitor, the Blood Hawk, the Inked Debt and the College of the Cant (29 December 2026)
 
 - **`src/rules/languages.ts`** (new): which languages somebody can speak, and whether two creatures share one. Planting a verse needs it. `sharesLanguage` is exported for the tactics.

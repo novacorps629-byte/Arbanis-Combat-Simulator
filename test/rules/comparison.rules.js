@@ -10,7 +10,7 @@ import { applyOption, createFight, legalOptions, viewOf } from '../../src/rules/
 import { effectOf } from '../../src/rules/effects.js';
 import { decide } from '../../src/ai/decide.js';
 import { readableLog } from '../../src/log/readable.js';
-import { changed, content, fight, onTurnOf, strike, withDice, withDiceIn } from './arena.js';
+import { changed, content, fight, onTurnOf, optionCalled, strike, withDice, withDiceIn } from './arena.js';
 
 const only = (events, type) => events.filter((event) => event.type === type);
 const hp = (state, id) => viewOf(state, id).hp;
@@ -31,7 +31,7 @@ const ready = (state, who) =>
     Object.assign(get(who), { used: { action: false, bonus_action: false, reaction: false }, moved: 0, attacks_left: 0, cast_this_turn: { slot: false, quickened: false, leveled: false } });
   });
 function option(state, id) {
-  const found = legalOptions(state).find((o) => o.id === id);
+  const found = optionCalled(state, id);
   if (!found) throw new Error(`${id} isn't an option. There are: ${ids(state).filter((x) => !x.startsWith('move')).join(', ')}`);
   return found;
 }

@@ -39,6 +39,14 @@ function answers(state, who, { by }) {
       });
     }
   }
+  // Without a slot, A Spell of the Ledger-Keeper.
+  const lent = pact === null && !levels.length ? engine.lendsSpell(state.encounter, me, sheet, now.debt, around(state).catalog.spells['hellish-rebuke']) : null;
+  if (lent !== null) {
+    const action = { type: 'cast', id: who, spell: 'hellish-rebuke', targets: [by], slot_level: lent, pact: true, loan: true };
+    if (!engineCheck(state, action).length) {
+      options.push({ id: `hellish-rebuke:loan:${lent}`, label: `Hellish Rebuke (level ${lent}, borrowed) at ${them.name}`, slot: lent, pact: true, loan: true, action });
+    }
+  }
   for (const level of levels) {
     const action = { type: 'cast', id: who, spell: 'hellish-rebuke', targets: [by], slot_level: level };
     if (!engineCheck(state, action).length) {
@@ -57,8 +65,8 @@ function answers(state, who, { by }) {
 addReaction({
   id: 'hellish-rebuke',
   moment: 'hurt',
-  choices: (state, who, moment) => (who !== moment.who ? [] : answers(state, who, moment).map(({ id, label, slot, pact }) => ({
-    id, label, target: moment.by, slot, pact, dc: dcOf(state, who),
+  choices: (state, who, moment) => (who !== moment.who ? [] : answers(state, who, moment).map(({ id, label, slot, pact, loan }) => ({
+    id, label, target: moment.by, slot, pact, ...(loan ? { loan } : {}), dc: dcOf(state, who),
   }))),
   take: (work, who, moment, choice) => {
     const picked = answers(work.state, who, moment).find(({ id }) => id === choice);

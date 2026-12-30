@@ -173,8 +173,10 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally, t
   if (me.attackAdvantage === 'target_damaged' && target.damage > 0) up++;
   if (me.attackAdvantage === 'avenges' && me.wronged.includes(target.id)) up++;
   if (favors && favored(scene, favors, target)) up++;
-  if (has(me, ...HINDERED)) down++;
-  if ((target.dodging && !has(me, 'invisible')) || has(target, 'invisible') || target.seen === false) down++;
+  // A Stillhand who feels its steps strikes at it as if it saw it.
+  const felt = me.file?.feels.includes(target.id);
+  if (has(me, ...(felt ? HINDERED.filter((id) => id !== 'blinded') : HINDERED))) down++;
+  if ((target.dodging && !has(me, 'invisible')) || (!felt && (has(target, 'invisible') || target.seen === false))) down++;
   if (!melee && (threatened || feet > normal)) down++;
   if (tooHeavy) down++;
   if (impeded) down++;
@@ -452,9 +454,11 @@ function spiritWorth({ me, friends, profile: { priorities }, standing }) {
 /** What a spell of level 6 to 9 does that isn't a condition or a changed roll. Looking ahead doesn't see it. */
 function highWorth(scene) {
   const { me, everyone, profile: { priorities, teamwork }, standing } = scene;
-  return (me.holding?.does ?? []).reduce((sum, { on, condition, modifier }) => {
+  return (me.holding?.does ?? []).reduce((sum, { on, condition, modifier, goesOn }) => {
     const x = everyone.find(({ id }) => id === on);
     if (!x || x.down) return sum;
+    // The payments, pins or healing that are still to come (Allen's own spells).
+    if (goesOn) return sum + worthOn(scene, goesOn, x);
     if (modifier) return sum + (x.space ? ((priorities.protect * (0.5 + teamwork)) / 3) * modifierWorth(x, [modifier], dangerAt(scene, x, x.space) * 1.5, standing) : 0);
     // With the form it has now it does more, and an enemy that has one does less than it could.
     if (x.friend) return sum + (condition === 'shaped' ? (priorities.kill / 3) * 0.6 * worth(x) : 0);
@@ -844,12 +848,19 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   // A wound, a stomach or a fire goes on hurting (P31).
   if (does.later) expected += does.later * chance * dulls;
   if (does.starts) expected += does.starts * dulls;
+  // Pins and Needles: once the doll is bound, a pin on each later turn as well, as with Heat Metal.
+  if (does.pins) expected += 0.6 * (TURNS - 1) * chance * does.pins * dulls;
   // Festering Hex: again with each failed save, as long as they go on failing. Ripening needs another of her curses.
   if (does.festers) {
     const again = failChance(does.dc, save);
     expected += does.festers.reduce((all, hurts, i) => all + chance * again ** (i + 1) * hurts, 0) * dulls;
   }
   if (does.ripens && target.cursedBy.includes(me.id)) expected += chance * does.ripens * dulls;
+  // Catchy Tune: when it sticks, it goes on to the enemies beside this one, two more at most.
+  if (does.jumps && target.space) {
+    const near = scene.standing.filter((x) => x !== target && x.space && distance(scene.grid, x.space, target.space) <= 30).length;
+    expected += [chance, chance ** 2].slice(0, near).reduce((all, comes) => all + 0.75 * comes * full(does.damage), 0) * dulls;
+  }
   // Dissonant Whispers: whoever fails runs, past the strikes of everyone beside it.
   if (does.bolts && target.space) {
     const strikers = scene.friends.filter((x) => !x.down && x.space && distance(scene.grid, x.space, target.space) <= 5);

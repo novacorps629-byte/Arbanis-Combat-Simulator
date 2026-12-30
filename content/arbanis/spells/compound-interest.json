@@ -1,0 +1,35 @@
+{
+  "id": "compound-interest",
+  "name": "Compound Interest",
+  "source": "arbanis",
+  "level": 2,
+  "school": "necromancy",
+  "lists": [
+    "warlock"
+  ],
+  "casting_time": "Bonus Action",
+  "range": "90 feet",
+  "components": "V, S, M (a copper coin with a notch cut in it)",
+  "duration": "Concentration, up to 1 minute",
+  "concentration": true,
+  "description": "Our own summary. You place a debt on one creature you can see. It takes 1d6 Necrotic damage at once, without an attack roll or a save. At the end of each of its turns it makes a Wisdom save. On a failed save it takes the next payment, 2d6, then 4d6, then 8d6. On a successful one it takes nothing and the spell ends. The spell also ends after the fourth payment. If the target drops to 0 Hit Points before that, you can move the debt at once to another creature you can see within 30 feet of it, or else the spell ends. The new target takes no damage as the debt moves, and the payments go on from where they stopped. Each payment is 1d6 more for each slot level above 2.",
+  "mechanics": {
+    "damage": [
+      {
+        "dice": "1d6",
+        "type": "necrotic"
+      }
+    ],
+    "upcast": {
+      "damage": [
+        {
+          "dice": "1d6",
+          "type": "necrotic"
+        }
+      ]
+    },
+    "targets": 1,
+    "unique": "compound_interest",
+    "ends_when_free": true
+  }
+}

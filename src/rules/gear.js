@@ -11,8 +11,9 @@ const MOST_ATTUNED = 3;
 
 /**
  * An item as a setup names it: "flame-tongue", "ring-of-resistance:fire" for one of its kinds, or
- * "flame-tongue:greatsword" to say which ordinary weapon or armor it is.
- * @returns {{ item: string, variant?: string, base?: string, problem?: string }} `problem` says what is
+ * "flame-tongue:greatsword" to say which ordinary weapon or armor it is. "wardens-knotted-spear:2-knots"
+ * has knots in its cord already, from fights before this one.
+ * @returns {{ item: string, variant?: string, base?: string, knots?: number, problem?: string }} `problem` says what is
  *   wrong with the name, in words
  */
 export function itemOf(written, catalog) {
@@ -22,7 +23,9 @@ export function itemOf(written, catalog) {
   const kinds = (magic?.variants ?? []).map(({ id }) => id);
   const found = { item };
   for (const word of words) {
+    const [, knots] = /^(\d+)-knots?$/.exec(word) ?? [];
     if (kinds.includes(word)) found.variant = word;
+    else if (magic?.knots && knots) found.knots = Number(knots);
     else if (magic && engine.magicItemBases(catalog, item).includes(word)) found.base = word;
     else return { ...found, problem: `"${word}" isn't a kind of "${item}".` };
   }
@@ -62,12 +65,13 @@ export function withGear(build, character, catalog, carry) {
   // Ordinary things first, so that "a +1 weapon" can be the longsword that comes with it.
   const isMagic = (written) => Number(Boolean(catalog.magic_items[written.split(':')[0]]));
   for (const [written, qty] of Object.entries(carry).sort(([a], [b]) => isMagic(a) - isMagic(b))) {
-    const { item, variant, base: said, problem } = itemOf(written, catalog);
+    const { item, variant, base: said, knots, problem } = itemOf(written, catalog);
     if (problem) throw new Error(problem);
     const magic = catalog.magic_items[item];
     const base = said ?? (magic?.base ? baseFor(magic, build, state, catalog, carry) : null);
     act({ type: 'add_item', item, qty, ...(variant ? { variant } : {}), ...(base ? { base } : {}) });
     const added = state.inventory.findLast((x) => x.item === item && !x.equipped);
+    if (added && knots) act({ type: 'set_knots', id: added.id, knots });
     const isArmor = Boolean(catalog.armor[item]) || magic?.category === 'armor';
     if (!added || !(isArmor || WORN.includes(magic?.category))) continue;
     if (magic?.attunement) tryTo({ type: 'attune', id: added.id, attuned: true });
@@ -143,7 +147,7 @@ export function itemsFor(monster, catalog, carry) {
   let attuned = 0;
   const worn = new Set();
   return Object.entries(carry).map(([written, qty], i) => {
-    const { item, variant = null, base, problem } = itemOf(written, catalog);
+    const { item, variant = null, base, knots, problem } = itemOf(written, catalog);
     const magic = catalog.magic_items[item];
     if (problem) throw new Error(problem);
     if (!magic) throw new Error(`${monster.name} can't carry "${item}". A creature has what its stat block says, and only magic items can be given to it besides.`);
@@ -156,7 +160,7 @@ export function itemsFor(monster, catalog, carry) {
     const kind = ['armor', 'shield'].includes(magic.base?.kind) ? magic.base.kind : null;
     const equipped = WORN.includes(magic.category) && !(kind && worn.has(kind));
     if (kind && equipped) worn.add(kind);
-    return { id: `i${i + 1}`, item, base: base ?? monsterBase(magic, monster, wielded, catalog), variant, qty, equipped, attuned: fits, charges_spent: engine.spentAtFirst(magic), notes: '' };
+    return { id: `i${i + 1}`, item, base: base ?? monsterBase(magic, monster, wielded, catalog), variant, qty, equipped, attuned: fits, charges_spent: engine.spentAtFirst(magic), ...(knots ? { knots } : {}), notes: '' };
   });
 }
 

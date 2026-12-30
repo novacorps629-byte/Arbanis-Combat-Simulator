@@ -134,6 +134,7 @@ export function sweepOutcome(facts: {
         "vibrations",
         "known",
         "studied",
+        "grounded",
         "tree_life",
         "stolen",
         "omen",
@@ -141,6 +142,7 @@ export function sweepOutcome(facts: {
         "linked",
         "sly",
         "doubled",
+        "snowing",
         "surge",
       ].includes(m.kind)
     )

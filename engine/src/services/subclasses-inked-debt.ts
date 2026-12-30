@@ -67,8 +67,12 @@ export function inkedDebtSubclass(tools: SubclassTools & InkedDebtTools, kit: Su
     tools.play(c, { type: "set_inked", amount: total });
     rng.note?.({ kind: "inked", by: c.id, dice: [], amount: total - had, total, most, why });
   };
-  const spends = (c: C, amount: number): void =>
-    tools.play(c, { type: "set_inked", amount: marksOf(c) - amount });
+  const spends = (c: C, amount: number, why: string): void => {
+    const total = marksOf(c) - amount;
+    tools.play(c, { type: "set_inked", amount: total });
+    const { proficiency_bonus: most } = tools.view(c.id);
+    rng.note?.({ kind: "inked", by: c.id, dice: [], amount: -amount, total, most, why });
+  };
   const idle = (c: C): boolean => tools.conditionsOf(c).has("incapacitated");
 
   // --- Inked Debts ------------------------------------------------------------------------------
@@ -149,9 +153,9 @@ export function inkedDebtSubclass(tools: SubclassTools & InkedDebtTools, kit: Su
       const picked = Number(said?.replace("marks-", "") ?? 0);
       if (!picked) return [];
       c.features_used.push(BLOOD);
-      spends(c, picked);
+      spends(c, picked, BLOOD);
       says(c, BLOOD, aim());
-      return [{ dice: `${picked}d6`, bonus: 0, type: line.damage_type }];
+      return [{ dice: `${picked}d6`, bonus: 0, type: line.damage_type, from: BLOOD }];
     };
     const done = (): void => {
       if (!may(COLLECT) || !knows(c, "goats_iron_service")) return;
@@ -177,9 +181,9 @@ export function inkedDebtSubclass(tools: SubclassTools & InkedDebtTools, kit: Su
       const way = ways.find(({ id }) => id === picked);
       if (!way) return;
       c.features_used.push(COLLECT);
-      spends(c, 1);
-      says(c, way.label, t);
       const friend = near.find(({ id }) => way.id === `goats:${id}`);
+      spends(c, 1, friend ? "Goats" : way.label);
+      says(c, friend ? "Goats" : way.label, friend ?? t);
       if (friend) {
         tools.applyTo(friend, [{ type: "set_temp_hp", amount: level }]);
         tools.notes.push(message("feature.temp_hp", { name: friend.name, amount: level }));
@@ -232,7 +236,11 @@ export function inkedDebtSubclass(tools: SubclassTools & InkedDebtTools, kit: Su
     e.marks = e.marks.filter((m) => !irons.includes(m));
     const name = e.combatants.find((x) => x.id === irons[0]?.by)?.name ?? c.name;
     tools.notes.push(message("reaction.halves", { name, reaction: "Iron" }));
-    return instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));
+    const halved = instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));
+    const sum = (all: readonly DamageInstance[]) => all.reduce((n, d) => n + d.amount, 0);
+    const does = `halves the hit with Iron, ${sum(instances)} damage to ${sum(halved)}`;
+    rng.note?.({ kind: "tells", by: irons[0]?.by ?? c.id, dice: [], does });
+    return halved;
   };
 
   // --- movement of its own ----------------------------------------------------------------------
@@ -278,7 +286,7 @@ export function inkedDebtSubclass(tools: SubclassTools & InkedDebtTools, kit: Su
       const to = goes(c, OUTRUN, t, ways, wise);
       if (!to) continue;
       c.used.reaction = true;
-      spends(c, 1);
+      spends(c, 1, OUTRUN);
       says(c, OUTRUN, t);
       walks(c, to, feetOf(c), OUTRUN);
       if (!up(t)) return;

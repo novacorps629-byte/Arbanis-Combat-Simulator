@@ -161,7 +161,9 @@ test('Into the Wind: the reduction goes where it helps the most', () => {
   } });
   const strike = ids(before).find((id) => id.startsWith('attack:') && id.endsWith(`:${friend}`));
   const done = take(before, strike, { dice: [[20, 19]], answers: FLIES });
-  const cut = only(done.events, 'roll').find(({ cause }) => cause === 'Into the Wind').total + wis(before, me) + 5;
+  // The log gives the whole reduction: the die, the Wisdom modifier and the Monk level.
+  const { dice: [die], total: cut } = only(done.events, 'roll').find(({ cause }) => cause === 'Into the Wind');
+  assert.equal(cut, die + wis(before, me) + 5);
   const taken = only(done.events, 'hp').find(({ who }) => who === me).parts;
   const rolled = only(done.events, 'damage')[0].parts;
   const of = (parts, wanted, what) => parts.find(({ type }) => type === wanted)[what];

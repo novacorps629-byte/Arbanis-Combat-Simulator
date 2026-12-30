@@ -9184,20 +9184,20 @@ function run(
     c: EncounterCombatant,
     t: EncounterCombatant,
     element: DamageType | undefined,
-  ): { dice: string; type: DamageType }[] =>
+  ): { dice: string; type: DamageType; from: string }[] =>
     e.zones.flatMap((z) => {
       if (!z.boosts || z.by !== c.id || !inZone(z).includes(t.id)) return [];
       const { dice, types } = z.boosts;
       if (element && !types.includes(element))
         fail(message("rule.choose_damage_type", { spell: z.label, options: types.join(" or ") }));
-      return [{ dice, type: element ?? (types[0] as DamageType) }];
+      return [{ dice, type: element ?? (types[0] as DamageType), from: z.label }];
     });
   const suffered = (
     c: EncounterCombatant,
     t: EncounterCombatant,
-  ): { dice: string; type: string }[] =>
-    modifiersOn(e, t.id).flatMap(({ by, modifier: m }) =>
-      m.suffers && by === c.id ? [m.suffers] : [],
+  ): { dice: string; type: string; from: string }[] =>
+    modifiersOn(e, t.id).flatMap(({ by, modifier: m, mark }) =>
+      m.suffers && by === c.id ? [{ ...m.suffers, from: mark.label }] : [],
     );
   const attackOn = (
     c: EncounterCombatant,
@@ -9502,22 +9502,24 @@ function run(
       ...(attacker.rules.includes("radiant_strikes") &&
       line?.kind === "melee" &&
       (line.weapon || isUnarmed(line))
-        ? [{ dice: "1d8", type: "radiant" }]
+        ? [{ dice: "1d8", type: "radiant", from: "Radiant Strikes" }]
         : []),
       // Crusader's Mantle (P35) adds to an Unarmed Strike as well.
-      ...modifiersOn(e, c.id).flatMap(({ modifier: { weapon_damage: extra } }) =>
+      ...modifiersOn(e, c.id).flatMap(({ modifier: { weapon_damage: extra }, mark }) =>
         extra && (line?.weapon || (extra.unarmed && isUnarmed(line)))
-          ? [{ dice: extra.dice, type: extra.type }]
+          ? [{ dice: extra.dice, type: extra.type, from: mark.label }]
           : [],
       ),
       ...(melee
         ? modifiersOn(e, c.id).flatMap(({ modifier: m, mark }) =>
             m.melee_damage && (!m.once || (current()?.id === c.id && !mark.ends?.skip_current))
-              ? [m.melee_damage]
+              ? [{ ...m.melee_damage, from: mark.label }]
               : [],
           )
         : []),
-      ...modifiersOn(e, c.id).flatMap(({ modifier: m }) => (m.next_hit ? [m.next_hit] : [])),
+      ...modifiersOn(e, c.id).flatMap(({ modifier: m, mark }) =>
+        m.next_hit ? [{ ...m.next_hit, from: mark.label }] : [],
+      ),
       ...(force?.charged ? [force.charged] : []),
       ...(band?.together ? [band.together] : []),
       ...suffered(c, t),
@@ -9636,7 +9638,10 @@ function run(
         ...(ambushes ? { rider_bonus: { rider: "sneak-attack", bonus: rogueLevel(c) } } : {}),
         extra_damage: [
           ...strikes.extra_damage,
-          ...quarry.map((m) => m.damage as { dice: string; type: string }),
+          ...quarry.map((m) => ({
+            ...(m.damage as { dice: string; type: string }),
+            from: m.label,
+          })),
           ...more,
           ...larger,
         ],
@@ -9652,6 +9657,7 @@ function run(
           subclasses.guard(t),
         ].flat(),
         outrun: () => !gone && outOfFight(ctx, t),
+        ignored_ac: () => (unhindered() ? spellsAc(t) : 0),
         boost: own.boost,
         certain: own.certain,
         on_hit: own.on_hit,

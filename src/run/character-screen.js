@@ -648,6 +648,40 @@ export function viewCharacter(build, carry, content, notes = []) {
   };
 }
 
+const titled = (id) => String(id).split('-').map((x) => x[0].toUpperCase() + x.slice(1)).join(' ');
+/** Class features that are only a choice, which the sheet shows by what was chosen. */
+const ONLY_CHOICES = /^(?:Ability Score Improvement|Epic Boon|.* Subclass)$/;
+const ECONOMY = { action: 'Action', bonus_action: 'Bonus Action', reaction: 'Reaction' };
+
+/**
+ * What the character can do, in groups: its subclass first, because that is what others know least,
+ * then its class, its species and its feats. Each has its rules text, and what it costs to use.
+ */
+function featuresOf(build, sheet, catalog) {
+  const named = (table) => new Set(Object.values(table).map(({ name }) => name));
+  const [subclasses, classes] = [named(catalog.subclasses), named(catalog.classes)];
+  const kindOf = (source) => (subclasses.has(source) ? 'subclass' : classes.has(source) ? 'class' : source === catalog.species[build.species_id]?.name ? 'species' : 'other');
+  const groups = new Map();
+  for (const { name, text, source, level } of sheet.traits) {
+    if (ONLY_CHOICES.test(name)) continue;
+    const kind = kindOf(source);
+    if (!groups.has(source)) groups.set(source, { source, kind, features: [] });
+    const uses = sheet.actions.filter((x) => x.name === name || x.name.replace(/ \(.*\)$/, '') === name);
+    const costs = [...new Set(uses.map(({ economy }) => ECONOMY[economy]).filter(Boolean))];
+    groups.get(source).features.push({ name, text, level, ...(costs.length ? { costs } : {}), ...(diceOf(name, sheet) ? { dice: diceOf(name, sheet) } : {}) });
+  }
+  const order = ['subclass', 'class', 'species', 'other'];
+  return [...groups.values()].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+}
+
+/** What a feature adds at this level: "9d6" for Sneak Attack, "+4" for Rage. */
+function diceOf(name, sheet) {
+  const value = (wanted) => sheet.resources.find((x) => x.name.toLowerCase().replaceAll('_', ' ') === wanted)?.value;
+  if (name === 'Sneak Attack') return value('sneak attack');
+  const more = name === 'Rage' && value('rage damage');
+  return more ? `+${String(more).replace('+', '')} damage` : undefined;
+}
+
 /** Builds a clean combat sheet preview including carried weapons, armor and magic items. */
 function summarizeSheet(build, carry, catalog, derived) {
   let play = null;
@@ -743,7 +777,15 @@ function summarizeSheet(build, carry, catalog, derived) {
       name: catalog.spells[sp.id]?.name ?? sp.name,
       level: catalog.spells[sp.id]?.level ?? sp.level ?? 0,
     })),
-    resources: (play?.play.uses ?? []).map(({ name, max, recharge }) => ({ name, max, recharge })),
+    // Some only count how often something was used, such as Relentless Rage, whose DC goes by it.
+    resources: (play?.play.uses ?? []).filter(({ name }) => !/\(uses since /.test(name)).map(({ key, name, max, recharge }) => {
+      const back = s.limited_uses.find((x) => x.key === key)?.short_rest_regain;
+      return { name, max, recharge, ...(back ? { shortRest: back } : {}) };
+    }),
+    features: featuresOf(build, s, catalog),
+    languages: Object.keys(s.languages ?? {}).map((id) => catalog.languages?.[id]?.name ?? titled(id)).sort(),
+    tools: Object.keys(s.tools ?? {}).map((id) => catalog.tools?.[id]?.name ?? catalog.gear[id]?.name ?? titled(id)).sort(),
+    resistances: (s.resistances ?? []).map((x) => titled(typeof x === 'string' ? x : x.type ?? x.name)),
     startingEquipment: starting.items.map(({ name, qty }) => ({ name, qty })),
     startingGp: starting.gp,
     carried,

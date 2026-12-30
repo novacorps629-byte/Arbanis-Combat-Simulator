@@ -2233,7 +2233,7 @@ function withRiders(
     if (!riderApplies(r.def, line, beastly)) continue;
     const type = r.def.type === "weapon" ? line.damage_type : r.def.type;
     if (r.def.automatic && typeof type === "string") {
-      const part = { dice: r.dice, bonus: r.bonus, type };
+      const part = { dice: r.dice, bonus: r.bonus, type, from: r.def.name };
       parts = [...parts, part];
       if (twoHanded) twoHanded = [...twoHanded, part];
       if (lightExtra) lightExtra = [...lightExtra, part];

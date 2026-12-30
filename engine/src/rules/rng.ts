@@ -67,6 +67,16 @@ export type RollNote =
       readonly exhaustion?: number;
       /** What Disciplined Survivor adds to it, likewise. */
       readonly trained?: number;
+      /** What `total` has in it besides the dice, for a log that explains it (Into the Wind). */
+      readonly parts?: readonly { readonly source: string; readonly value: number }[];
+    }
+  /** Not a roll: `by` uses a subclass's feature, on `target` if it is for one creature (our addition). */
+  | {
+      readonly kind: "uses";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly feature: string;
+      readonly target?: string;
     }
   /** Not a roll: `by` swapped places with `with`, with the feature `why` (Redirect Attack). */
   | {
@@ -199,7 +209,10 @@ export type RollNote =
       readonly dice: readonly [];
       readonly why: string;
     }
-  /** `by` gains marks, `amount` of them, and has `total` of at most `most` now (Inked Debt). */
+  /**
+   * `by` gains marks, `amount` of them, or spends them when that is below 0, and has `total` of at
+   * most `most` now (Inked Debt).
+   */
   | {
       readonly kind: "inked";
       readonly by: string;
@@ -226,6 +239,8 @@ export type RollNote =
         | "clings";
       readonly on?: string;
       readonly at?: { readonly x: number; readonly y: number };
+      /** Where it was thrown from, when that is more than 5 feet away. */
+      readonly from?: { readonly x: number; readonly y: number };
       readonly second?: boolean;
       readonly why?: string;
     }

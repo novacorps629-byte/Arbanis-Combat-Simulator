@@ -458,7 +458,8 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
       const own = tools.current()?.id === c.id;
       if (own && attuned && knows(c, "elemental_epitome") && !c.features_used.includes(EPITOME)) {
         c.features_used.push(EPITOME);
-        parts.push({ dice: `1d${martialDie(c)}`, bonus: 0, type: line.damage_type });
+        const dice = `1d${martialDie(c)}`;
+        parts.push({ dice, bonus: 0, type: line.damage_type, from: "Empowered Strikes" });
       }
       if (knows(c, "hand_of_harm") && !c.features_used.includes(HARM)) {
         const free = freely(c, facts.flurry);
@@ -476,7 +477,8 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
           says(c, "Hand of Harm", t);
           harmed = true;
           const bonus = tools.view(c.id).modifiers.wis;
-          parts.push({ dice: `1d${martialDie(c)}`, bonus, type: "necrotic" });
+          const dice = `1d${martialDie(c)}`;
+          parts.push({ dice, bonus, type: "necrotic", from: "Hand of Harm" });
         }
       }
       return parts;

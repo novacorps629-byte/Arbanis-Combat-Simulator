@@ -5,6 +5,7 @@
 import { distance } from '../core/grid.js';
 import { shinesBetter } from './holy.js';
 import { exploits } from './spellwise.js';
+import { gapAdds } from './wyrmguard.js';
 import { silentForms } from './stillhand.js';
 import { dangerAt, failChance, getsThrough, harm, looksImmune, price, shareLost, TURNS, worth, worthOn } from './score.js';
 
@@ -50,7 +51,7 @@ export function formsOf(scene, does, x, mode, attacks) {
     ...(does.twoHanded ? { two_handed: true } : {}),
   };
   const damage = { ...does.damage, ...does.twoHanded };
-  damage.flat += exploits(scene, does, x, attacks);
+  damage.flat += exploits(scene, does, x, attacks) + gapAdds(scene, does, x, attacks);
   if (change.force_damage) damage.types = ['force'];
   // The first element that isn't known to do nothing.
   if (scene.me.attuned && isFist(scene, does)) {

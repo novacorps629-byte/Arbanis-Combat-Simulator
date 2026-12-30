@@ -487,3 +487,19 @@ test('No Harm Done: also for a verse of the First Song, and for the Fox\'s Mask'
   assert.ok(lost(masked, take(masked, strike, { dice: [[20, 1], [20, 1]], answers }), me) > 0, 'into the ground');
   assert.equal(lost(masked, take(masked, strike, { dice: [[20, 1], [20, 1]], answers: { ...answers, [HARM]: 'zone-91' } }), me), 0);
 });
+
+test('No Harm Done: also for the Wyrmguard\'s hook, which has read it all the same', () => {
+  const me = walker(15);
+  const guard = hero('fighter', 5, { wanted: ['wyrmguard', 'greatsword', 'defense', 'nature'], background: 'soldier', bonus: { str: 2, con: 1 }, name: 'mirage-guard' });
+  const state = mirage(15, ['ME F5'], [`${guard} J5`], { images: ['A9'], turn: guard });
+  const throws = `feature:fighter:throw-hook:${me}`;
+  const hurt = take(state, throws, { dice: MISS });
+  assert.equal(asks(hurt, HARM).length, 1);
+  assert.ok(lost(state, hurt, me) > 0);
+  assert.ok(has(hurt.state, me, 'hooked'));
+  const spared = take(state, throws, { dice: MISS, answers: { [HARM]: 'zone-91' } });
+  assert.equal(lost(state, spared, me), 0);
+  assert.ok(!has(spared.state, me, 'hooked'));
+  assert.equal(where(spared, me), 'A9');
+  assert.deepEqual(spared.state.encounter.marks.filter(({ kind }) => kind === 'read').map(({ on }) => on), [me]);
+});

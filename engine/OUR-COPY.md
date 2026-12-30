@@ -1374,3 +1374,16 @@ The tests are in `test/rules/first-song.rules.js` and `test/ai/first-song.rules.
 - `schemas/`: regenerated.
 
 The tests are in `test/rules/mirage-walker.rules.js` and `test/ai/mirage-walker.rules.js`, outside the engine.
+
+## The Wyrmguard, a Fighter subclass of Allen's own (29 December 2026)
+
+- **`src/services/subclasses-wyrmguard.ts`** (new) has all of it. `subclasses.ts` calls it at the same moments as its own subclasses, and `src/models/content.ts` has its rule names and `throw_hook`, `haul`, `haul_down` and `let_go`.
+- **The hook** asks `spared` when its save fails (No Harm Done), after the read. It is an effect with the condition `hooked` (in the Arbanis content) and a `range`, the length of the chain. `moverOf` refuses a step that takes the creature, its rider or its steed farther away than that, and the sweep after each action ends the effect when the two are farther apart. It repeats its save at the end of its turns and with the action `recover`. `or` on `repeat_save` is a second ability, of which the creature uses the better one.
+- **New marks** in `src/models/encounter.ts`: `read`, which every throw of the hook sets, hit or miss, and which lasts until another creature is read (`lifetimes.ts`) and keeps the form that was read, and `gap`, more damage for the next hit. `shared` on it says who has had that already (level 18).
+- **Haul.** `displace` can pull something down as well as closer (`slopes`), and `dragDown` pulls it straight down without damage. Whoever flies below stops it, and whoever stands below doesn't (`openBelow`). `ceiling` on a modifier is how high a creature can fly, and with 0 its Fly Speed is 0.
+- **Hold the Line.** A `Blow` is one attack or effect while its damage is dealt. `during` sets it, `blowOn` works out what everyone is about to take, and `applyFrom` asks `subclasses.holds` before Resistance counts. Attacks, spells, zones, bursts, stat blocks' save actions and features with a save set one. Falling doesn't.
+  Damage auras and a spell's follow-up burst (Ice Knife) set one as well. `together` (a tool of `monster-effects.ts`) does so for loops whose damage isn't all known at first: Storm of Vengeance, Prismatic Spray, Teleport's mishap, a broken staff, Searing Vengeance, Dreadful Step, Warping Implosion, wild magic and Curse Burst.
+- **`about.hurts`** (`src/rules/combatant.ts`) says whom it is about to hurt and how much, for whoever has to answer.
+- `src/messages/en.ts`: `refusal.nobody_hooked`, `refusal.not_in_the_air`, `refusal.chain_too_short`, `refusal.ceiling` and `move.dragged_down`. `schemas/`: regenerated.
+
+The tests are in `test/rules/wyrmguard.rules.js` and `test/ai/wyrmguard.rules.js`, outside the engine.

@@ -775,6 +775,8 @@ function curseEffect(state, me, f, sheet) {
 
 /** What a subclass outside the SRD does in its turn. The rest is weighed in ai/martial.js. */
 function subclassEffect(state, me, f, sheet) {
+  // The hook goes in place of one attack, which ai/wyrmguard.js weighs against that attack.
+  if (['throw_hook', 'haul', 'haul_down', 'let_go'].includes(f.subclass)) return null;
   if (f.subclass === 'battle_magic') return { roll: 'none', damage: { ...NOTHING }, range: 0, grants: { attack: '*', count: 1 } };
   if (f.subclass === 'hand_of_healing') {
     return { roll: 'none', damage: { ...NOTHING }, range: 5, limited: true, share: 1 / Math.max(1, focusLeft(state, me)), heal: average(f.heal.dice).dice + f.heal.bonus };
@@ -895,6 +897,27 @@ function debtPart(state, c) {
     },
   };
 }
+/** What a Wyrmguard goes by: who is on its hook, whom it has read, and what it can still do. */
+function wyrmPart(state, c) {
+  const { rules, modifiers, proficiency_bonus: bonus, level } = viewOf(state, c.id);
+  if (!rules.includes('find_the_gap')) return {};
+  const mod = Math.max(modifiers.str, modifiers.dex);
+  return {
+    wyrm: {
+      hooked: state.encounter.effects.find(({ source, condition }) => source === c.id && condition === 'hooked')?.target ?? null,
+      read: state.encounter.marks.find(({ kind, by }) => kind === 'read' && by === c.id)?.on ?? null,
+      found: c.features_used.includes('find-the-gap'),
+      // On average.
+      die: rules.includes('everyone_kills_it') ? 6.5 : rules.includes('hold_the_line') ? 5.5 : 4.5,
+      dc: 8 + bonus + mod,
+      mod,
+      grounds: rules.includes('ground_it'),
+      eyes: rules.includes('eyes_on_me'),
+      less: 5.5 + (sheetOf(state, c.character).classes.find(({ class_id: id }) => id === 'fighter')?.level ?? level),
+      left: poolOf(state, c, 'fighter:hold-the-line')?.left ?? 0,
+    },
+  };
+}
 /**
  * The mask of a Cleric of the Wild Night: its save DC, whether the snow would come with it,
  * how many attacks can still backfire, and what is left of Channel Divinity.
@@ -945,6 +968,7 @@ function martialPart(state, c) {
     ...sorcererPart(state, c),
     ...feyPart(state, c),
     ...wisePart(state, c),
+    ...wyrmPart(state, c),
     ...debtPart(state, c),
     ...filePart(state, c),
     ...nightPart(state, c),

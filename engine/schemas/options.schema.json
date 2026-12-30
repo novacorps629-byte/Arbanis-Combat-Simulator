@@ -8631,6 +8631,11 @@
                   "speed_zero": {
                     "type": "boolean"
                   },
+                  "ceiling": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
                   "lends_temp_hp": {
                     "type": "boolean"
                   },

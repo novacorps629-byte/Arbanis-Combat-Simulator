@@ -365,6 +365,12 @@ export function offerHighest(state, me, { spell, slot, targets }, offer) {
 export function heldBy(state, { id }) {
   const { encounter } = state;
   const danced = encounter.effects.find((x) => x.target === id && x.action_save);
+  if (danced?.repeat_save?.or) {
+    // The wyrmhook: a creature knows its own saves, and takes the better one.
+    const { saving_throws: saves } = viewOf(state, id);
+    const { ability, or, dc } = danced.repeat_save;
+    return { label: danced.label, chance: Math.max(0, Math.min(1, (21 + Math.max(saves[ability], saves[or]) - dc) / 20)) };
+  }
   if (danced) return { label: danced.label, chance: 0.4 };
   const maze = encounter.marks.find((x) => x.on === id && x.label === 'Maze');
   if (!maze) return null;

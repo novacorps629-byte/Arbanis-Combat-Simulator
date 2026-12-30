@@ -3122,6 +3122,26 @@
                             "deals": {
                               "type": "number"
                             },
+                            "hurts": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "amount": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "amount"
+                                ]
+                              }
+                            },
                             "rolled": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -3876,6 +3896,17 @@
                     "cha"
                   ]
                 },
+                "or": {
+                  "type": "string",
+                  "enum": [
+                    "str",
+                    "dex",
+                    "con",
+                    "int",
+                    "wis",
+                    "cha"
+                  ]
+                },
                 "dc": {
                   "type": "integer",
                   "minimum": -9007199254740991,
@@ -4437,6 +4468,8 @@
             "snowing",
             "backfired",
             "listens",
+            "read",
+            "gap",
             "debt",
             "vigil",
             "tune"
@@ -4520,6 +4553,12 @@
         },
         "allies": {
           "type": "boolean"
+        },
+        "shared": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "label": {
           "type": "string"
@@ -4862,6 +4901,11 @@
         },
         "speed_zero": {
           "type": "boolean"
+        },
+        "ceiling": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         },
         "lends_temp_hp": {
           "type": "boolean"

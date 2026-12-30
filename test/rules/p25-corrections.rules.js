@@ -5,15 +5,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { moverOf } from '../../engine/dist/index.js';
 import { applyOption, context, legalOptions, resourcesOf, viewOf, whyNot } from '../../src/rules/fight.js';
-import { calmly, changed, content, endTurn, fight, onTurnOf, strike, withDice } from './arena.js';
+import { calmly, changed, content, endTurn, fight, onTurnOf, optionCalled, strike, withDice } from './arena.js';
 import { hero, mage } from './heroes.js';
 
 const only = (events, type) => events.filter((event) => event.type === type);
 const at = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 const ids = (state) => legalOptions(state).map(({ id }) => id);
 const find = (state, id) => {
-  const found = legalOptions(state).find((o) => o.id === id);
-  assert.ok(found, `${id} isn't an option. These are: ${ids(state).filter((x) => !x.startsWith('move:')).join(', ')}`);
+  const found = optionCalled(state, id);
+  if (!found) assert.fail(`${id} isn't an option. These are: ${ids(state).filter((x) => !x.startsWith('move:')).join(', ')}`);
   return found;
 };
 /** Takes an option. Whoever is asked something says yes, or no with `answer` 'no'. */

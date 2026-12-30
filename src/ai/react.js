@@ -10,14 +10,20 @@ import { arbanisAnswer } from './arbanis.js';
 import { bardWarlockAnswer } from './bard-warlock.js';
 import { bloodHawkAnswer } from './blood-hawk.js';
 import { cantAnswer } from './cant.js';
+import { fallenSpireAnswer } from './fallen-spire.js';
+import { firstSongAnswer } from './first-song.js';
 import { holyAnswer } from './holy.js';
 import { inkedDebtAnswer } from './inked-debt.js';
 import { inquisitorAnswer } from './inquisitor.js';
+import { lampAnswer } from './lampbearer.js';
+import { ledgerAnswer } from './ledger-keeper.js';
 import { legendaryAnswer, putsBack } from './legendary.js';
 import { martialAnswer } from './martial.js';
 import { spellwiseAnswer } from './spellwise.js';
 import { wyrmguardAnswer } from './wyrmguard.js';
+import { stillhandAnswer } from './stillhand.js';
 import { wildAnswer } from './wild.js';
+import { wildNightAnswer } from './wild-night.js';
 import { dangerAt, failChance, hitChance, price, shareLost, wanted, worth, worthOn, returns } from './score.js';
 
 const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated'];
@@ -33,26 +39,44 @@ export function answerFor(scene, options, ahead = false) {
   const { asked } = scene.view;
   const debt = inkedDebtAnswer(scene, ways);
   if (debt !== undefined) return debt ?? no;
+  const lamp = lampAnswer(scene, ways);
+  if (lamp !== undefined) return lamp ?? no;
+  const song = firstSongAnswer(scene, ways);
+  if (song !== undefined) return song ?? no;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
-  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, wyrmguardAnswer, inquisitorAnswer, bloodHawkAnswer, cantAnswer, arcaneAnswer, bardWarlockAnswer]) {
+  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, wyrmguardAnswer, stillhandAnswer, inquisitorAnswer, bloodHawkAnswer, ledgerAnswer, cantAnswer, wildNightAnswer, fallenSpireAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);
     if (own !== undefined) return own ?? no;
   }
+  if (asked?.kind === 'feature_choice' && ['Next of Kin', 'Catchy Tune'].includes(asked.feature)) return nextFoe(scene, ways) ?? no;
   const chosen = asked ? afterRoll(scene, asked, ways, no, ahead) : strikeBack(scene, ways);
   return chosen ?? no;
+}
+
+/** Chromatic Orb, a debt of Compound Interest and a Catchy Tune go on to the enemy it wants most, and never to a friend. */
+function nextFoe(scene, ways) {
+  const next = ways.map((option) => ({ option, x: scene.foes.find(({ id }) => option.id === `use:${id}`) })).filter(({ x }) => x && !x.down);
+  next.sort((a, b) => wanted(scene, b.x) * worth(b.x) - wanted(scene, a.x) * worth(a.x));
+  return next[0]?.option;
 }
 
 /** A free move, such as the Champion's after a Critical Hit: to a better place, if there is one.
  * The list says which of them provoke: only Instinctive Pounce's do. */
 function stepAside(scene, ways) {
-  if (!scene.standing.length) return null;
+  return stepGain(scene, ways).move;
+}
+
+/** The best of these moves, and how much better than here that is. No move when it is no better. */
+export function stepGain(scene, ways) {
+  if (!scene.standing.length || !ways.length) return { move: null, gain: 0 };
   const goal = goalOf(scene, usesOf(scene));
   const range = likedRange(scene);
   const [here, ...places] = placesOf(scene, ways).map((place) => ({
     move: place.move, value: placeWorth(scene, place.space, goal, range) - (place.move ? wayHarm(scene, place.move) : 0),
   }));
   const best = places.reduce((a, b) => (b.value > a.value ? b : a));
-  return best.value > here.value + 0.05 ? best.move : null;
+  const gain = best.value - here.value;
+  return gain > 0.05 ? { move: best.move, gain } : { move: null, gain: 0 };
 }
 
 /** Where to come back from the Ethereal Plane (Blink): the best place to stand, or else the nearest. */
@@ -123,7 +147,7 @@ function worseToCome(scene, roller) {
  * friend, or takes it below half, is not.
  * @returns {{ gain: number, cost: number }} it is worth it when the gain is more than the cost
  */
-function weighCharge(scene, roller, aimed, ahead) {
+export function weighCharge(scene, roller, aimed, ahead) {
   const { profile } = scene;
   const misses = 1 - hitChance(roller.hit, aimed.ac);
   const damage = hitOf(roller);
@@ -212,10 +236,7 @@ function afterRoll(scene, asked, ways, no, ahead) {
     return yes;
   }
   if (kind === 'leap') {
-    // Chromatic Orb goes on to the enemy it wants most, and never to a friend.
-    const next = ways.map((option) => ({ option, x: foes.find(({ id }) => option.id === `use:${id}`) })).filter(({ x }) => x && !x.down);
-    next.sort((a, b) => wanted(scene, b.x) * worth(b.x) - wanted(scene, a.x) * worth(a.x));
-    return next[0]?.option ?? null;
+    return nextFoe(scene, ways) ?? null;
   }
   // Magic Missile always hits: three darts, and Shield stops them all.
   if (kind === 'parry' && moment === 'missiles') {
@@ -228,6 +249,8 @@ function afterRoll(scene, asked, ways, no, ahead) {
   // Resist Enchantment works once a day, so it isn't for a cantrip.
   if (kind === 'resist_enchantment') return level === 0 && !isDire(me, find(by)) ? null : yes;
   if (kind === 'reflect_enchantment') return worthCastingBack(scene, find(by), asked) ? yes : null;
+  // A borrowed slot costs Hit Points: not when that would leave few.
+  if (kind === 'counterspell' && asked.loan && me.left <= 8 * me.ledger.each) return null;
   if (kind === 'counterspell') return worthCountering(scene, find(by), level) ? yes : null;
   if (kind === 'before_roll' && asked.d20 !== undefined) return foresees(scene, asked) ? yes : null;
   // Tides of Chaos comes back with the next spell, and brings a surge (Wild Magic Sorcery, P53).
@@ -264,13 +287,13 @@ const isDire = (me, roller) => !roller || me.left <= 1.5 * hitOf(roller);
 const worthCastingBack = (scene, caster, { does, level }) =>
   Boolean(does && caster && !caster.down) && !(level === 0 && does.charge.last) && worthOn(scene, does, caster) > price(scene, does);
 
-/** The power of a weapon that is worth the most for this hit, and more than it costs (Staff of Striking). */
+/** The power of a weapon that is worth the most for this hit, and more than it costs (Staff of Striking). One that costs nothing is always used. */
 function hitWith(scene, ways, target) {
   if (!target) return null;
   const { powers } = scene.view.asked;
   const valued = ways.map((option) => {
     const { effects, cost } = powers[option.id.slice('use:'.length)];
-    return { option, value: effects.reduce((sum, does) => sum + worthOn(scene, does, target), 0) - price(scene, cost) };
+    return { option, value: effects.reduce((sum, does) => sum + worthOn(scene, does, target), 0) - price(scene, cost) + (cost.free ? 0.01 : 0) };
   });
   const best = valued.reduce((a, b) => (b.value > a.value ? b : a));
   return best.value > 0 ? best.option : null;

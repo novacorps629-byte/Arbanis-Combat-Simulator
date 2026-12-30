@@ -1,0 +1,37 @@
+{
+  "id": "answering-star",
+  "name": "The Answering Star",
+  "source": "arbanis",
+  "category": "weapon",
+  "rarity": "Rare",
+  "attunement": true,
+  "description": "You have a +1 bonus to attack rolls and damage rolls made with this weapon, and it deals an extra 1d8 Thunder damage on a hit.\n\n_Break Focus._ When you hit a creature with this weapon, it has Disadvantage on any saving throw it makes to maintain Concentration as a result of that attack's damage.\n\n_Steady Note._ While you are holding this weapon and don't have the Incapacitated condition, you and your allies within 10 feet of you have Advantage on saving throws to avoid or end the Charmed or Frightened condition, and on saving throws against the Confusion spell.\n\n_Never Quiet._ When you hit with this weapon, it rings until the end of your next turn. While it rings, it can be heard up to 300 feet away, and you can't hide. The ringing reveals your location to creatures that can hear it, but it doesn't end magical Invisibility. Magical silence suppresses the audible ringing while the weapon is within its area.",
+  "base": {
+    "kind": "weapon",
+    "ids": [
+      "morningstar"
+    ]
+  },
+  "bonus": {
+    "attack": 1,
+    "damage": 1
+  },
+  "breaks_focus": true,
+  "rings": "Never Quiet",
+  "steadies": {
+    "name": "Steady Note",
+    "feet": 10,
+    "against": [
+      "charmed",
+      "frightened",
+      "confused"
+    ]
+  },
+  "on_hit": [
+    {
+      "name": "Ringing Blow",
+      "dice": "1d8",
+      "type": "thunder"
+    }
+  ]
+}

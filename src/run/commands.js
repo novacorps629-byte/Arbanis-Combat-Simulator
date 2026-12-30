@@ -38,9 +38,9 @@ export const isCommand = (name) => Object.hasOwn(COMMANDS, name);
 /**
  * @param {string} name
  * @param {string[]} args what was typed after it
- * @param {{ onProgress?: (done: number, all: number) => void, contentRoot?: string, root?: string, signal?: AbortSignal }} [how] `contentRoot` is the
- *   folder with the content and saved fights, when it isn't this one, `root` the one with the results, and
- *   `signal` stops a run
+ * @param {{ onProgress?: (done: number, all: number) => void, contentRoot?: string, root?: string, load?: Function, signal?: AbortSignal }} [how] `contentRoot` is the
+ *   folder with the content and saved fights, when it isn't this one, `root` the one with the results,
+ *   `load` gives the content when it is loaded already, and `signal` stops a run
  * @returns {Promise<{ sentence: string, lines: string[], data: object, json: boolean }>}
  */
 export async function runCommand(name, args, how = {}) {
@@ -74,13 +74,13 @@ function whole(value, option, otherwise) {
 }
 
 const named = ({ id, name }) => ({ id, name: name ?? id });
-async function list([what = 'setups'], _, { root, contentRoot }) {
+async function list([what = 'setups'], _, { root, contentRoot, load }) {
   if (what === 'results') {
     const results = listResults(root).map(({ name, summary }) => ({ id: name, name: headline(summary) }));
     return table(results, 'result');
   }
   const { loadContent } = await import('./content.js');
-  const { catalog, characters, setups, days, profiles, maps, problems } = await loadContent(contentRoot);
+  const { catalog, characters, setups, days, profiles, maps, problems } = await (load ?? loadContent)(contentRoot);
   if (problems.length) throw new Error(`Some content has problems, so it can't be listed. Run "sim check" to see them.`);
   const lists = {
     setups: () => table([...[...setups.values()].map(named), ...[...days.values()].map((day) => ({ ...named(day), about: 'a day', isDay: true }))], 'saved fight', 'saved fights and days'),
@@ -221,11 +221,11 @@ async function replay([said], options, { root }) {
 }
 
 /** The replay page. Each result can name its own fights: "the-crowd-100-seed-1:12,40", or ":loss". */
-async function page(said, { fight, kind = [], who, out = 'replay.html' }, { root, contentRoot }) {
+async function page(said, { fight, kind = [], who, out = 'replay.html' }, { root, contentRoot, load }) {
   const [{ loadContent }, { chooseFights, kindsOfFight, makePage }] = await Promise.all([import('./content.js'), import('./page.js')]);
   const unknown = kind.find((word) => !kindsOfFight.includes(word));
   if (unknown) throw new Error(`"--kind ${unknown}" has to be ${listing(kindsOfFight, 'or')}.`);
-  const { maps, problems } = await loadContent(contentRoot);
+  const { maps, problems } = await (load ?? loadContent)(contentRoot);
   if (problems.length) throw new Error('Some content has problems, so no page was made. Run "sim check" to see them.');
   const chosen = [];
   const missing = [];

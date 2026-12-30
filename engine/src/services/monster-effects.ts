@@ -16,6 +16,7 @@ import type {
 } from "../models/encounter";
 import type { Message } from "../models/messages";
 import type { PlayAction } from "../models/state";
+import type { GridPoint } from "../rules/areas";
 import { threatens } from "../rules/casting";
 import { type Combatant, type Decide, rollSavingThrow, type SaveResult } from "../rules/combatant";
 import { type DamagePart, rollDamage } from "../rules/damage";
@@ -126,6 +127,8 @@ export interface MonsterTools {
   find(id: string): C;
   /** Damage of `by` to `t` that comes with a saving throw (Inked Debts). */
   bySave(by: C | null | undefined, t: C, label: string, what: () => void): void;
+  /** What kills `t`, whatever its Hit Points (The Lamp Goes Dark). */
+  outright(t: C, what: () => void): void;
   current(): C | null | undefined;
   view(id: string): Combatant;
   sizeOf(c: C): string;
@@ -137,6 +140,8 @@ export interface MonsterTools {
   seesSpace(a: C, b: C): boolean;
   /** Whether `b` can hear what `a` says. */
   canHear(a: C, b: C): boolean;
+  /** Whether no sound can be made where `c` would stand at this point (Silence). */
+  hushedAt(c: C, point: GridPoint): boolean;
   feetApart(a: C, b: C): number | null;
   /** The feet between them for what has a range: infinite with one of them on another plane. */
   rangeApart(a: C, b: C): number;
@@ -327,7 +332,9 @@ export function monsterEffects(tools: MonsterTools) {
     if (hp === 0 && t.monster !== null) return;
     const amount = hp + temp_hp + (how === "dead" ? max_hp : 0);
     if (how === "dead") notes.push(message("monster.slays", { name: t.name }));
-    if (amount) tools.applyTo(t, [{ type: "damage", amount }]);
+    const ends = () => tools.applyTo(t, [{ type: "damage", amount }]);
+    if (amount && how === "dead") tools.outright(t, ends);
+    else if (amount) ends();
   };
   const corrode = (t: C, which: "armor" | "any", label: string) => {
     // "one nonmagical metal object—armor or a weapon" (Antennae); acid eats any armor.

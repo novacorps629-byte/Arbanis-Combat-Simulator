@@ -12,6 +12,7 @@ import type { PlayAction } from "../models/state";
 import {
   type AttackDice,
   aimTrue,
+  usualDamage,
   attackMode,
   type Combatant,
   type CombatantSpellcasting,
@@ -36,8 +37,8 @@ import {
   rerollHit,
   rerollInspired,
   resistsMagic,
-  rollAgain,
   rollD20,
+  rollDoubted,
   rollLowAgain,
   rollSavingThrow,
   type SaveResult,
@@ -124,6 +125,8 @@ export interface CastOptions {
   condition?: string;
   /** More reasons for Advantage or Disadvantage on `targets[target]`'s save (Ensnaring Strike). */
   saveModesFor?: (target: number) => readonly ModeReason[];
+  /** Somebody who takes a target's place after its failed save (Stand Between; our addition). */
+  intercept?: Intercept;
   /** Targets (by index) that succeed on the save without a roll, and why (Sleep: Trance). */
   succeed?: ReadonlyMap<number, string>;
   /** More damage when an attack roll hits `targets[target]` (Hunter's Mark; our addition). */
@@ -141,8 +144,17 @@ export interface CastOptions {
    * it leaps no further (Chromatic Orb; ours). Asked after a hit whose dice allow it.
    */
   leapFrom?: (target: number) => number | null;
-  /** Told of each attack roll that misses, before the next beam is rolled (Studied Attacks; ours). */
-  missed?: (target: number) => void;
+  /**
+   * Told of each attack roll that misses, before the next beam is rolled (Studied Attacks; ours).
+   * `damage` rolls what a hit would have dealt; `null` when a duplicate took the hit. `before` is
+   * what the attack rolls before it did, or `null` for the last one. Returns the caster as it is
+   * now when the miss changed it (The Fox's Mask), and `"stops"` when it can't go on.
+   */
+  missed?: (
+    target: number,
+    damage: (() => readonly DamageInstance[]) | null,
+    before: readonly SpellTargetResult[] | null,
+  ) => Combatant | "stops" | null;
   /** Called with each attack roll that hits (Multiattack Defense). */
   landed?: (target: number) => void;
   /** Concentration already goes on for this spell (Spiritual Weapon's later attacks). */
@@ -327,6 +339,7 @@ export function castSpell(
     heightened = [],
     condition,
     saveModesFor,
+    intercept,
     succeed,
     extraOnHit,
     willing,
@@ -591,6 +604,8 @@ export function castSpell(
     const bonus = line?.attack_bonus ?? 0;
     // What the caster has left for its attack rolls: each is spent by one beam.
     let roller = caster;
+    // The caster as its own misses have left it: on the ground, for one (The Fox's Mask).
+    let striker = caster;
     const shots = new Map<number, number>();
     /** AC that a target's own Reaction added, which counts for the next beams too (Shield). */
     const raised = new Map<number, number>();
@@ -613,13 +628,13 @@ export function castSpell(
         within_5ft: near(),
         modes: [...(m.attack === "ranged" ? modes : []), ...(modesFor?.(index, shot) ?? [])],
       };
-      const plain = attackMode(caster, target, how).mode;
+      const plain = attackMode(striker, target, how).mode;
       const before = reactBefore(
         { kind: "attack", roller: caster, at: target, mode: () => plain },
         what,
         decide,
       );
-      const effective = attackMode(caster, target, {
+      const effective = attackMode(striker, target, {
         ...how,
         modes: [...how.modes, ...before.modes],
         balanced: before.balanced,
@@ -739,10 +754,7 @@ export function castSpell(
         ? rerollHit(caster, target, { d20: roll.d20, total }, what, decide, rng)
         : null;
       const doubted = hit && !reroll ? (decide.again?.(caster, "attack", target) ?? null) : null;
-      if (doubted) {
-        const { again, from, ...now } = rollAgain(roll, total, rng);
-        reroll = { ...doubted, from, again, d20: now.roll.d20 };
-      }
+      if (doubted) reroll = rollDoubted(doubted, roll, total, rng);
       if (reroll) {
         total += reroll.d20 - roll.d20;
         roll = { ...roll, d20: reroll.d20 };
@@ -776,14 +788,27 @@ export function castSpell(
         hit = true;
         critical_miss = false;
       }
+      // A Blow (the Ledger-Keeper; our addition), once nothing else helps.
+      const lent =
+        !hit &&
+        !thwarted &&
+        !dodged &&
+        !decoy &&
+        !target.magic_proof &&
+        decide.lends?.(caster, target, total, roll.d20, usualDamage(partsFor(beam === 0))) ===
+          true;
+      if (lent) {
+        hit = true;
+        critical_miss = false;
+      }
       if (decoy) hit = false;
       if (peerless && hit) {
         const uses = (roller.peerless_uses ?? 1) - 1;
         roller = { ...roller, peerless_uses: uses, ...(uses > 0 ? {} : { peerless_skill: null }) };
       }
       const natural = roll.d20 === 20 && !target.magic_proof && !thwarted && !dodged;
-      const doomed = fated || (hit && !kept && decide.dooms?.(caster, target) === true);
-      const critical_hit = !decoy && (natural || (hit && (critical_on_hit || doomed)));
+      const doomed = fated || (hit && !lent && !kept && decide.dooms?.(caster, target) === true);
+      const critical_hit = !decoy && !lent && (natural || (hit && (critical_on_hit || doomed)));
       decide.attacked?.(caster, target, { hit, melee: m.attack === "melee" });
       const { reasons, reason_messages } = effective;
       const attack = {
@@ -809,8 +834,19 @@ export function castSpell(
       const names = { attacker: caster.name, target: target.name, attack: spell.name };
       const result = { ...names, attack_bonus: bonus, target_ac: target.armor_class, ...attack };
       rng.note?.({ kind: "attack", by: caster.id, target: target.id, dice, result });
+      let stops = false;
       if (hit) landed?.(index);
-      else missed?.(index);
+      else {
+        const would = () => [...partsFor(beam === 0), ...(extraOnHit?.(index) ?? [])];
+        const now = missed?.(
+          index,
+          decoy ? null : () => toInstances(rollDamage(would(), { rng }), caster),
+          beam < aimed.length - 1 ? results : null,
+        );
+        if (now === "stops") stops = true;
+        // Whoever only counts the misses can return anything.
+        else if (now && typeof now === "object") striker = now;
+      }
       const more_on_hit: DamagePart[] = [
         ...(hit ? (extraOnHit?.(index) ?? []) : []),
         ...(hit ? (strike?.on_hit(total, critical_hit) ?? []) : []),
@@ -838,6 +874,7 @@ export function castSpell(
       const on_hit = hit ? m.on_hit : [];
       const r = { attack, instances, critical: critical_hit, conditions, on_hit };
       results.push(targetResult(index, target, r));
+      if (stops) break;
       // "If you roll the same number on two or more of the d8s, the orb leaps": a new attack roll
       // and new damage, no more times than the slot's level.
       const own = rolled?.parts[0]?.rolls ?? [];
@@ -852,6 +889,8 @@ export function castSpell(
       dc: line?.save_dc ?? 0,
       conditions: conditionsOn("failed_save"),
       ...(m.pushes || m.carries ? { against: [...conditionsOn("failed_save"), "moved"] } : {}),
+      // Steady Note helps against the Confusion spell, which gives no condition (our addition).
+      ...(m.modifiers?.some((x) => x.confused) ? { against: ["confused"] } : {}),
     };
     const resolved = resolveSave(effect, delivered(partsFor(true)), targets, rng, decide, potent, {
       careful,
@@ -859,6 +898,7 @@ export function castSpell(
       magic: !nonmagical,
       spell: !not_a_spell,
       modesFor: saveModesFor,
+      intercept,
       succeed,
       willing,
       damageRoll,
@@ -1088,6 +1128,9 @@ function targetResult(
   };
 }
 
+/** Who saves instead of the target with this index, that has just failed (our addition). */
+export type Intercept = (target: number, save: SaveResult) => Combatant | null;
+
 /** A saving throw effect: an ability, a DC, what happens on a success and on a failure. */
 export interface SaveEffect {
   readonly ability: Ability;
@@ -1107,7 +1150,7 @@ export interface SaveEffect {
 function resolveSave(
   effect: SaveEffect,
   parts: readonly DamagePart[],
-  targets: readonly Combatant[],
+  aimed: readonly Combatant[],
   rng: Rng,
   decide: Decide,
   potent = false,
@@ -1119,6 +1162,7 @@ function resolveSave(
     /** `false`: a magical effect that isn't a spell. */
     spell?: boolean;
     modesFor?: CastOptions["saveModesFor"];
+    intercept?: Intercept;
     succeed?: CastOptions["succeed"];
     willing?: CastOptions["willing"];
     /** How its damage is rolled (Empowered Spell, Overchannel). */
@@ -1127,7 +1171,8 @@ function resolveSave(
     dealer?: Combatant;
   } = {},
 ): { damage: RolledDamage | null; targets: SpellTargetResult[] } {
-  const saves = targets.map((t, i): SaveResult | null => {
+  const targets = [...aimed];
+  const saveOf = (t: Combatant, i: number): SaveResult | null => {
     if (metamagic.willing?.has(i)) return null;
     // Careful Spell: "A chosen creature automatically succeeds on its saving throw".
     const automatic =
@@ -1170,6 +1215,13 @@ function resolveSave(
       against: effect.against ?? effect.conditions,
       deals: averageDamage(parts, { defenses: t.defenses }),
     });
+  };
+  const saves = aimed.map((t, i) => {
+    const save = saveOf(t, i);
+    const other = save && !save.success ? metamagic.intercept?.(i, save) : null;
+    if (!other) return save;
+    targets[i] = other;
+    return saveOf(other, i);
   });
   const damageRoll = metamagic.damageRoll ?? rollDamage;
   const damage = parts.length && targets.length ? damageRoll(parts, { rng }) : null;
@@ -1189,8 +1241,9 @@ function resolveSave(
       !target.conditions.includes("incapacitated");
     if (save.success) instances = effect.on_success === "half" || potent ? half() : [];
     // "it takes no damage if it would normally take half damage on a successful save"
-    // Greater Magic Resistance only succeeds.
-    if (save.automatic_success && save.automatic_success !== target.magic_proof) instances = [];
+    // Greater Magic Resistance and Stillsong only succeed.
+    const plain = [target.magic_proof, target.sure_saves];
+    if (save.automatic_success && !plain.includes(save.automatic_success)) instances = [];
     if (evasion) instances = save.success ? [] : half();
     const conditions = save.success ? [] : [...effect.conditions];
     return targetResult(i, target, { save, instances, conditions });
@@ -1241,7 +1294,11 @@ export function useSaveAction(
   user: Combatant,
   name: string,
   targets: readonly Combatant[],
-  { rng = mathRng, decide = (d) => d.recommended }: { rng?: Rng; decide?: Decide } = {},
+  {
+    rng = mathRng,
+    decide = (d) => d.recommended,
+    intercept,
+  }: { rng?: Rng; decide?: Decide; intercept?: Intercept } = {},
 ): SaveActionResult {
   const action = user.save_actions.find((a) => a.name === name);
   if (!action) {
@@ -1252,7 +1309,17 @@ export function useSaveAction(
   }
   // What a failure brings is in its effects when it has any.
   const against = action.effects?.flatMap(threatens) ?? action.conditions;
-  const resolved = resolveSave({ ...action, against }, action.damage_parts, targets, rng, decide);
+  const resolved = resolveSave(
+    { ...action, against },
+    action.damage_parts,
+    targets,
+    rng,
+    decide,
+    false,
+    {
+      intercept,
+    },
+  );
   return {
     action: action.name,
     ability: action.ability,

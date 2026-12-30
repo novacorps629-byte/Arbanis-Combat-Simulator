@@ -143,6 +143,8 @@ export interface AttackLine {
   readonly ignores_resistance?: boolean;
   /** Throwing it takes one of the weapon's charges. */
   readonly throw_charge?: boolean;
+  /** It is back in hand right after a throw (our addition). */
+  readonly returns?: boolean;
   /** One attack with it can be a Bonus Action, against a creature this many feet away. */
   readonly bonus_attack?: number;
   /** A spell attack of a creature's own, such as Ill-Wishing (our addition). */
@@ -381,6 +383,8 @@ export interface CarriedItem {
   /** It isn't in its holder's hands: planted in the ground, or a snake (P46; our addition). */
   readonly away?: boolean;
   readonly variant: string | null;
+  /** Knots tied in its cord (our addition). */
+  readonly knots?: number;
   /** Charges it has left; `null` without any. */
   readonly charges_left?: number | null;
 }
@@ -1057,7 +1061,7 @@ export function computeSheet(
       const item = play?.items.find((x) => x.id === id);
       if (!item?.magic || (item.magic.attunement && !item.attuned)) continue;
       const on = (toggle: string) => play?.active?.has(`item:${item.id}:${toggle}`) ?? false;
-      attacks[i] = withItemHits(attacks[i] as AttackLine, item.magic, on, item.variant);
+      attacks[i] = withItemHits(attacks[i] as AttackLine, item.magic, on, item.variant, item.knots);
     }
   }
   if (d20Penalty) {

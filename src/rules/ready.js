@@ -40,7 +40,7 @@ import { canReact, canSee, isHiddenFrom } from './senses.js';
 const HOLDS = {
   attack: ['attack', 'two_handed', 'thrown', 'riders', 'mastery', 'cunning', 'brutal'],
   unarmed: ['option', 'shove'],
-  cast: ['spell', 'via', 'slot_level', 'pact', 'damage_type', 'metamagic', 'unaffected'],
+  cast: ['spell', 'via', 'slot_level', 'pact', 'loan', 'damage_type', 'metamagic', 'unaffected'],
   save_action: ['ability'],
   move: [],
 };
@@ -121,9 +121,9 @@ export function addReadied(state, me, listed, add) {
     if (cost !== 'action' || !mechanics || mechanics.no_combat_effect || mechanics.wall || mechanics.summon || mechanics.force) continue;
     const helps = isHelpful(mechanics);
     if (helps ? !mechanics.heal : !harms(mechanics)) continue;
-    const { spell, via, slot_level: level, pact } = action;
+    const { spell, via, slot_level: level, pact, loan } = action;
     const spared = mechanics.save?.spares === 'chosen' ? { unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) } : {};
-    const cast = JSON.parse(JSON.stringify({ type: 'cast', spell, via, slot_level: level, pact, ...spared }));
+    const cast = JSON.parse(JSON.stringify({ type: 'cast', spell, via, slot_level: level, pact, loan, ...spared }));
     offer([spell, via].filter(Boolean).join(':'), label, { on: helps ? 'falls' : 'target' }, cast, levels.length > 1 ? { slot_level: levels } : {});
   }
   // "First, you decide what perceivable circumstance will trigger your Reaction. Then, you choose the

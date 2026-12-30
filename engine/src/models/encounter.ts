@@ -353,6 +353,19 @@ export const EncounterCombatantSchema = z.object({
   nest_spent: z.boolean().optional(),
   nest_holds: z.boolean().optional(),
   reacted_before: z.boolean().optional(),
+  /** Never Relieved (Fallen Spire): its additional Reaction is spent. */
+  guard_spent: z.boolean().optional(),
+  /**
+   * The Ledger-Keeper Patron: the turn of its last loan, whether the Keeper has tried to collect in
+   * this fight, and its open account, with the turns that has left.
+   */
+  ledger: z
+    .object({
+      borrowed: z.string().optional(),
+      collected: z.boolean().optional(),
+      account: z.object({ total: z.int().min(0), left: z.int().min(0) }).optional(),
+    })
+    .optional(),
   /** It is under the snow, as long as there is any where it is. */
   snowed: z.boolean().optional(),
   /** The spells that it has been a target of, for whoever is wary of them. */
@@ -443,6 +456,8 @@ export const EncounterCombatantSchema = z.object({
     .default(null),
   /** Once-per-turn features used this turn. */
   features_used: z.array(z.string()).default([]),
+  /** It has given a knot to the Warden's Knotted Spear, and gives no other (our addition). */
+  knotted: z.boolean().optional(),
   // Our additions, for P50 to P53: a failed save was rerolled in this Rage (Fanatical Focus); a
   // move it may make at once, up to half its Speed, without Opportunity Attacks (until the next
   // action).
@@ -730,6 +745,9 @@ export const CUNNING_STRIKES = [
   "obscure",
   // The Thief's Supreme Sneak (our addition).
   "stealth_attack",
+  // The Stillhand's Silent Strikes (our addition).
+  "point",
+  "muffle",
 ] as const;
 export type CunningStrike = (typeof CUNNING_STRIKES)[number];
 export const CUNNING_STRIKE_DICE: Readonly<Record<CunningStrike, number>> = {
@@ -740,6 +758,8 @@ export const CUNNING_STRIKE_DICE: Readonly<Record<CunningStrike, number>> = {
   knock_out: 6,
   obscure: 3,
   stealth_attack: 1,
+  point: 2,
+  muffle: 1,
 };
 
 /**
@@ -778,6 +798,9 @@ export const SpellMarkSchema = z.object({
     // Our additions: `by` always knows where `on` is (Mind Spike); a phantasm of `by`'s hurts `on`
     // on each of `by`'s turns (Phantasmal Force); and `on` takes `damage` when this ends (Acid Arrow).
     "tracked",
+    // The Stillhand: `by` reads the ground, and has felt `on` walk on it.
+    "grounded",
+    "felt",
     "phantasm",
     "corroding",
     "dazed",
@@ -850,13 +873,23 @@ export const SpellMarkSchema = z.object({
     "answers",
     // The Inked Debt: the next hit of `on` deals half damage (Iron).
     "ironed",
+    // The Wild Night Domain (ours): snow falls around `by`; an attack has backfired for `by`.
+    "snowing",
+    "backfired",
     // The College of the Cant: `by` hears what its carrier `on` hears (An Ear in Every Room).
     "listens",
     // The Wyrmguard: `by` has read `on`, in the form `word`; and `by` has found the gap in `on`, for
     // `word` more damage.
     "read",
     "gap",
+    // Allen's own spells: `on` owes `by` the next payment (Compound Interest); it heals on each of its
+    // turns (Witch's Vigil); and it hums (Catchy Tune), or with a `word` the last notes linger.
+    "debt",
+    "vigil",
+    "tune",
   ]),
+  /** How far a spell has come on `on`: payments made, turns healed (Compound Interest, Witch's Vigil). */
+  stage: z.int().optional(),
   /** The spells that `on` has cast since it is `weakened`, by name. */
   spells: z.array(z.string()).optional(),
   /** What a `kept` spell needs to do the same again. */
@@ -920,6 +953,17 @@ export type SpellMark = z.infer<typeof SpellMarkSchema>;
  * comes from `point`, or from its caster's space for an Emanation (`point: null`); without
  * positions, `zone_save` makes the creatures the caller names save.
  */
+/** The verses of the First Song (our addition). */
+export const VERSES = ["roots", "bough", "wild", "thicket"] as const;
+export type SongVerse = (typeof VERSES)[number];
+/** A verse as it was sung: at whom, where to, and whether the land repeated it. */
+const SungSchema = z.object({
+  verse: z.enum(VERSES),
+  on: z.string().nullable(),
+  repeat: z.boolean(),
+});
+export type SungVerse = z.infer<typeof SungSchema>;
+
 export const ZoneSchema = z.object({
   /** As for a mark (War God's Blessing; P35). */
   blessed: z.boolean().optional(),
@@ -1034,6 +1078,37 @@ export const ZoneSchema = z.object({
   // the pieces of a wall that can be broken, whose lines `segments` has too.
   level: z.int().optional(),
   opaque: z.boolean().optional(),
+  /**
+   * A Threshold (Fallen Spire): the grid lines it lies on, who can cross it since a save, and who
+   * can't until the start of its next turn. It stops nothing but that, so `segments` has none of it.
+   */
+  threshold: z
+    .object({
+      ring: z.boolean(),
+      lines: z.array(
+        z.object({
+          from: z.object({ x: z.int(), y: z.int() }),
+          to: z.object({ x: z.int(), y: z.int() }),
+        }),
+      ),
+      dc: z.int(),
+      passed: z.array(z.string()).default([]),
+      held: z.array(z.string()).default([]),
+    })
+    .optional(),
+  /**
+   * The Grove of a First Song: how many verses it has grown by, those of its druid's last turn and
+   * of this one, the last one that the land could repeat, and whether the thicket stands around it.
+   */
+  grove: z
+    .object({
+      sung: z.int(),
+      last: z.array(SungSchema).default([]),
+      now: z.array(SungSchema).default([]),
+      recent: SungSchema.nullable().default(null),
+      thicket: z.boolean().default(false),
+    })
+    .optional(),
   /** An illusion of its caster, who can cast from there (Invoke Duplicity; P53). */
   double: z.object({ altitude: z.int() }).optional(),
   /** An image that stops the sight of everyone but `unaffected`, and the check to see through it. */
@@ -1046,6 +1121,8 @@ export const ZoneSchema = z.object({
   pushes: z.int().optional(),
   wind: z.boolean().optional(),
   gas: z.boolean().optional(),
+  /** Only who moves into it by itself saves, and stops there on a failure (Cut a Furrow). */
+  halts: z.boolean().optional(),
   /** A strong wind blows in it, which disperses gas and vapor (Storm of Vengeance, from turn 5). */
   gusts: z.boolean().optional(),
   /** Disintegrate has made a hole in it: it keeps nobody in (a Forcecage's cage). */
@@ -1197,6 +1274,8 @@ export const PendingSchema = z.object({
       /** Counterspell: the spell being cast and its level, when `settings.counterspell` tells. */
       spell: z.string().optional(),
       level: z.int().optional(),
+      /** The Ledger-Keeper lends the slot for it. */
+      loan: z.boolean().optional(),
       /** P37: a save before it is rolled: its DC. */
       dc: z.int().optional(),
       /** P37: the number the d20 would be. */
@@ -1211,6 +1290,11 @@ export const PendingSchema = z.object({
       deals: z.number().optional(),
       /** Whom it is about to hurt, and how much (Hold the Line). */
       hurts: z.array(z.object({ id: z.string(), amount: z.int() })).optional(),
+      /** The d20 of a save that failed (Nearly Had Me; our addition). */
+      rolled: z.int().optional(),
+      /** An attack that missed: its damage types, and whether it was a melee attack (The Fox's Mask). */
+      types: z.array(z.string()).optional(),
+      melee: z.boolean().optional(),
     })
     .optional(),
 });
@@ -1271,6 +1355,35 @@ export const PointOfInterestSchema = z.object({
 });
 export type PointOfInterest = z.infer<typeof PointOfInterestSchema>;
 
+/**
+ * The lamp of a Lampbearer, or the second flame lit from it (our addition). Without one here, a
+ * Lampbearer carries an open lamp that isn't kindled.
+ */
+export const LampSchema = z.object({
+  id: z.string(),
+  /** Whose lamp it is. */
+  by: z.string(),
+  /** Who carries it, or may pick it up. */
+  bearer: z.string(),
+  second: z.boolean().default(false),
+  /** The square where it is set, or `null` while it is carried. */
+  at: z.object({ x: z.int(), y: z.int() }).nullable().default(null),
+  shut: z.boolean().default(false),
+  /** While it is kindled. */
+  kindled: z
+    .object({
+      /** How many more of its owner's turns begin before it ends. */
+      left: z.int().min(1),
+      /** Who has used Safe Ground. */
+      rested: z.array(z.string()).default([]),
+      /** The Call has been used. */
+      called: z.boolean().default(false),
+    })
+    .nullable()
+    .default(null),
+});
+export type Lamp = z.infer<typeof LampSchema>;
+
 export const EncounterSchema = z.object({
   /** The document format (`DOCUMENT_VERSION`); missing means 1. */
   version: DocumentVersionSchema,
@@ -1298,6 +1411,8 @@ export const EncounterSchema = z.object({
   marks: z.array(SpellMarkSchema).default([]),
   /** Spell areas that last (Moonbeam, Spirit Guardians). */
   zones: z.array(ZoneSchema).default([]),
+  /** The lamps of Lampbearers. */
+  lamps: z.array(LampSchema).optional(),
   /** An action waiting for a decision (`decide`); nothing else can happen until it's answered. */
   pending: z
     .preprocess(
@@ -1354,6 +1469,8 @@ export const EncounterSettingsSchema = z
     redirect: z.enum(["before_roll", "after_hit"]).optional(),
     /** Whether who could cast Counterspell is told which spell it is ("unknown" when left out; our addition). */
     counterspell: z.enum(["unknown", "known"]).optional(),
+    /** Whether Stand Between works when its paladin is a target too: never, or while not `affected` yet (ours). */
+    stand_between: z.enum(["not_a_target", "not_affected"]).optional(),
     /** Whether Dispel Magic ends a spell on its target alone, as when left out, or everywhere (our addition). */
     dispel: z.enum(["target", "everywhere"]).optional(),
     /**
@@ -1648,6 +1765,8 @@ const CastActionSchema = z.object({
   /** Part of the legendary action it has begun (P33, our addition). */
   legendary: z.boolean().optional(),
   spell: z.string(),
+  /** Borrowed from the Ledger-Keeper: no slot is expended (A Spell; our addition). */
+  loan: z.boolean().optional(),
   via: z.string().optional(),
   /** Part of a monster's Multiattack, in the place of `replaces` of its attacks (P32, our addition). */
   multiattack: z.boolean().optional(),
@@ -1709,6 +1828,11 @@ const CastActionSchema = z.object({
   to: z.object({ x: n, y: n, altitude: n.optional() }).optional(),
   /** Passwall's opening: a straight row of squares, from one side of the wall to the other (P24). */
   passage: z.object({ from: z.object({ x: n, y: n }), to: z.object({ x: n, y: n }) }).optional(),
+  /**
+   * The squares under a door that Roots Reclaiming takes apart: `passage` goes through that door, and
+   * the caller's map opens it (our addition).
+   */
+  door: z.array(z.object({ x: n, y: n })).optional(),
   /** The type of the extra damage of Conjure Minor Elementals (P24). */
   element: z.enum(DAMAGE_TYPES).optional(),
   /** The familiar that delivers a spell with a range of touch (Find Familiar); our addition. */
@@ -1916,6 +2040,8 @@ export const EncounterActionSchema = z
     /** Answer it: yes, no, or the id of one of its `options` (yes takes the first). */
     z.object({ type: z.literal("decide"), use: z.union([z.boolean(), z.string()]) }),
     z.object({ type: z.literal("remove"), id: z.string() }),
+    /** The fight is over: what comes due then does (the Ledger-Keeper Patron; our addition). */
+    z.object({ type: z.literal("end_combat") }),
     /**
      * Our addition: what a spell its caster still concentrates on does again. Levitate moves its
      * target up or down, with a Magic action unless that is the caster. Telekinesis takes hold of a
@@ -2088,6 +2214,12 @@ export const EncounterActionSchema = z
     z.object({ type: z.literal("shift"), force, id: z.string(), form: z.string().nullable() }),
     /** It comes down from a leap that was cut short, or from a High Jump (our addition). */
     z.object({ type: z.literal("land"), id: z.string() }),
+    /** It is about to step there, over a Threshold (Fallen Spire; our addition). */
+    z.object({
+      type: z.literal("face"),
+      id: z.string(),
+      to: z.object({ x: z.int(), y: z.int(), altitude: z.int().optional() }),
+    }),
     /** The Disengage action: its movement doesn't provoke Opportunity Attacks this turn. */
     z.object({
       type: z.literal("disengage"),
@@ -2428,6 +2560,10 @@ export const EncounterActionSchema = z
       amount: n.min(1).optional(),
       /** Where it takes someone, or the middle of a spell it moves (P53; our addition). */
       to: z.object({ x: half, y: half, altitude: n.min(0).optional() }).optional(),
+      /** The straight line of a Threshold, from corner to corner (Fallen Spire; our addition). */
+      line: z.object({ from: square, to: square }).optional(),
+      /** The verse of a First Song; `target` is who The Wild Comes In heals (our addition). */
+      verse: z.enum(VERSES).optional(),
       /** The spell slot level a slot exchange expends or creates (Font of Magic). */
       level: n.min(1).max(9).optional(),
       /** The square a feature's Cone or Line is aimed toward (Breath Weapon; our addition). */
@@ -2496,6 +2632,19 @@ export const EncounterActionSchema = z
     z.object({ type: z.literal("end_zone"), zone: z.string() }),
     /** Our addition: a Magic action to pull a planted rod from the ground (Rod of Alertness; P46). */
     z.object({ type: z.literal("pull_up"), force, id: z.string(), zone: z.string() }),
+    /**
+     * Our addition: something done with the lamp of a Lampbearer, or with the flame lit from it. Its
+     * bearer sets it down in the square `to`, takes it up again, shutters or opens it, and an enemy
+     * smothers it.
+     */
+    z.object({
+      type: z.literal("lamp"),
+      force,
+      id: z.string(),
+      lamp: z.string(),
+      does: z.enum(["set", "take", "shutter", "open", "smother"]),
+      to: z.object({ x: z.int(), y: z.int() }).optional(),
+    }),
     /**
      * Move a Hunter's Mark or Hex to a new creature (a Bonus Action), once its target dropped to 0
      * Hit Points; `spell` picks the mark when the caster has several.

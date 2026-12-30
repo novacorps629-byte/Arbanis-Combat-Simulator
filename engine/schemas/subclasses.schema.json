@@ -3206,6 +3206,9 @@
         },
         "unless_proficient": {
           "$ref": "#/$defs/__schema54"
+        },
+        "unless_known": {
+          "$ref": "#/$defs/__schema55"
         }
       },
       "required": [
@@ -3549,6 +3552,13 @@
       ]
     },
     "__schema54": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "__schema55": {
       "default": null,
       "type": [
         "string",

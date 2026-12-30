@@ -1489,6 +1489,11 @@ export interface ChoiceDef {
    * other type of Artisan's Tools of your choice").
    */
   unless_proficient: string | null;
+  /**
+   * `kind: spell`: this spell, unless another choice with the same `tag` has it by then; then one of
+   * the choice's own ("If it's already there, add another", our addition).
+   */
+  unless_known: string | null;
 }
 
 /** A feature you switch on in play (Rage). Its key is like a resource's: `barbarian:rage`. */
@@ -1643,6 +1648,7 @@ export const ChoiceDefSchema: z.ZodType<ChoiceDef, unknown> = z
         rest_change: z.enum(["short", "long"]).nullable().default(null),
         weapon_kind: z.enum(["melee", "ranged"]).nullable().default(null),
         unless_proficient: z.string().nullable().default(null),
+        unless_known: z.string().nullable().default(null),
       })
       .refine((c) => c.swap === null || c.tag !== null, {
         error: (issue) =>

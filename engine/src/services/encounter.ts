@@ -128,6 +128,7 @@ import {
   type DamageInstance,
   type DamagePart,
   formatDamage,
+  isPlain,
   lessDamage,
   lowDice,
   mostOf,
@@ -163,6 +164,7 @@ import {
 } from "../rules/grid";
 import { withBonus } from "../rules/items";
 import { message, plainMessage, ruleReason, texts, toMessage } from "../rules/messages";
+import { averageDamage } from "../rules/odds";
 import { becauseOf, mathRng, passNotes, type Rng } from "../rules/rng";
 import {
   challenge,
@@ -1972,7 +1974,16 @@ function run(
     within: (t, feet) => placesWithin(t, feet),
     walksTo: (t, to, feet, along) => getsAway(t, to, feet, along),
     waysOf: (t, feet, harmless) => waysOf(t, feet, harmless),
-
+    // In the air it flies. On the ground it walks, or if it hardly can, it flies or swims.
+    moves: (t) => {
+      const by = (kind: SpeedKind) => speedOf(ctx, t, e, kind);
+      if (t.altitude) return by("fly");
+      const walk = by("walk");
+      if (walk >= 10 || conditionsOf(ctx, t).has("prone")) return walk;
+      return Math.max(walk, by("fly"), by("swim"));
+    },
+    languagesOf: (c) => (c.monster === null ? null : monsterDef(ctx, c).languages),
+    shapeIsMute: (c) => isMute(ctx, c),
     walledOff: (c, t) =>
       !!c.position && !!t.position && coverBetween(e, ctx, c, t).degree === "total",
     reelIn: (t, c, feet) => {
@@ -3036,6 +3047,7 @@ function run(
       conditionSays(ctx, x, "no_verbal") ||
       modifiersOn(e, x.id).some(({ modifier: m }) => m.no_verbal);
     if (mute || encounterCombatant(e, x.id, ctx).no_spells) return undefined;
+    if (isMute(ctx, x) || isWild(ctx, x)) return undefined;
     const spell = lookup(ctx.catalog.spells, verse.spell);
     return spell?.mechanics?.[does] ? spell : undefined;
   };
@@ -3269,19 +3281,40 @@ function run(
         return cost !== undefined && fits(at) && path.every(safe) ? [{ at, cost, path }] : [];
       });
     }
-    const found = reachable(terrainOf(e, ctx, t), from, { size, maxCost: feet });
-    return [...found.values()]
-      .filter(({ point }) => fits(point) && wider.isFree(t, point))
-      .map(({ point, cost }) => {
-        const path: AirPoint[] = [];
-        for (let at = point; squareKey(at) !== squareKey(from); ) {
-          path.unshift({ x: at.x, y: at.y });
-          at = found.get(squareKey(at))?.from ?? from;
-        }
-        return { at: { ...point }, cost, path };
-      })
-      .filter(({ path }) => path.every(safe))
-      .sort((a, b) => a.cost - b.cost || a.at.y - b.at.y || a.at.x - b.at.x);
+    const land = terrainOf(e, ctx, t);
+    // Whoever hardly walks flies over the ground, or swims.
+    const other = speedOf(ctx, t, e, "fly") / 2 >= feet ? { flies: true } : { swims: true };
+    const ground = speedOf(ctx, t, e) >= feet ? land : { ...land, way: { ...land.way, ...other } };
+    const found = reachable(ground, from, { size, maxCost: feet });
+    return (
+      [...found.values()]
+        .filter(({ point }) => fits(point) && wider.isFree(t, point))
+        .map(({ point, cost }) => {
+          const path: AirPoint[] = [];
+          for (let at = point; squareKey(at) !== squareKey(from); ) {
+            path.unshift({ x: at.x, y: at.y });
+            at = found.get(squareKey(at))?.from ?? from;
+          }
+          return { at: { ...point }, cost, path };
+        })
+        .filter(({ path }) => path.every(safe))
+        // Whoever hardly walks has to fly or swim there: a swimmer needs water.
+        .filter(({ path }) => speedOf(ctx, t, e) >= feet || withinHalf(t, path, feet))
+        .sort((a, b) => a.cost - b.cost || a.at.y - b.at.y || a.at.x - b.at.x)
+    );
+  };
+  /** Whether half of the Speed that each step of a path takes is enough for it (Service). */
+  const withinHalf = (t: EncounterCombatant, path: AirPoint[], feet: number): boolean => {
+    const plan = probe(() => planMove(e, ctx, t, { path }, { left: feet, fresh: true, spent: 0 }));
+    if (!plan) return false;
+    const half = (kind: SpeedKind) => speedOf(ctx, t, e, kind) / 2;
+    // Whoever can fly can do so along the ground.
+    const air = conditionsOf(ctx, t).has("prone") ? 0 : half("fly");
+    let sum = 0;
+    return plan.steps.every((cost, i) => {
+      sum += cost;
+      return sum <= Math.max(air, half(plan.kinds[i] ?? "walk"));
+    });
   };
   /** Who has moved out of a spell's way while it was cast (Evade). */
   const evaded = new Set<string>();
@@ -3556,14 +3589,18 @@ function run(
    * Into the Wind (P38): someone on `t`'s side that sees it, near enough, moves up to a part of its
    * Speed there without provoking anyone, and takes the hit. Returns who does.
    */
-  const takesHitFor = (c: EncounterCombatant, t: EncounterCombatant): EncounterCombatant | null => {
+  const takesHitFor = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    expects?: number,
+  ): EncounterCombatant | null => {
     if (e.round === 0 || !t.position) return null;
     const pushed = passesHit(c, t);
     if (pushed) return pushed;
     for (const x of inTurnOrder()) {
       if (x.id === t.id || x.id === c.id || !alliesOf(e, x.id, t)) continue;
       if (x.monster === null) {
-        if (hawkFlies(x, c, t)) return x;
+        if (hawkFlies(x, c, t, expects)) return x;
         continue;
       }
       const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "ally_hit");
@@ -3601,13 +3638,15 @@ function run(
     x: EncounterCombatant,
     c: EncounterCombatant,
     t: EncounterCombatant,
+    /** What the hit should do on average. */
+    expects?: number,
   ): boolean => {
     const way = subclasses.hawk.wind(x);
     if (!way || !x.position || !subclasses.hawk.canFly(x)) return false;
     if (rangeApart(ctx, x, t) > way.within || !canSee(e, ctx, x, t)) return false;
     const feet = Math.floor((speedOf(ctx, x, e) * way.share) / 5) * 5;
     const to = placeBeside(x, t, feet, (at) => !fearedBy(e, ctx, x, at));
-    if (!to || !subclasses.hawk.fliesFor(x, t, c)) return false;
+    if (!to || !subclasses.hawk.fliesFor(x, t, c, expects)) return false;
     subclasses.hawk.paysToFly(x);
     const from = { ...x.position };
     if (!subclasses.spire.faces(x, { ...from, altitude: x.altitude }, to)) return false;
@@ -9626,7 +9665,11 @@ function run(
             return target;
           }
           const { armor_class } = target;
-          const guard = takesHitFor(c, t);
+          const guard = takesHitFor(
+            c,
+            t,
+            line && Math.round(averageDamage(line.damage_parts.filter(isPlain))),
+          );
           if (!guard) return null;
           // It "takes the hit instead", so its own AC makes no difference.
           t = guard;
@@ -11456,7 +11499,7 @@ function run(
       seek?: CastOptions["seek"];
       maximized?: boolean;
       radiance?: number;
-      delivery?: number;
+      delivery?: CastOptions["delivery"];
       /** Cast through a feature that spends its own uses: no spell slot. */
       no_slot?: boolean;
       /** Metamagic: Careful Spell's and Heightened Spell's creatures; Twinned Spell's level. */
@@ -11701,11 +11744,11 @@ function run(
      * Redirect Attack: the ally takes the target's place for this roll. It's added to the targets,
      * except that a spell with a save after the attack (Ice Knife) centers on the new target.
      */
-    const redirect = (index: number, total: number | null): number | null => {
+    const redirect = (index: number, total: number | null, expects?: number): number | null => {
       const t = targets[index] as EncounterCombatant;
       const swapped = redirectAttack(c, t, spell.name, total);
       // Behind Me and the like (P38): a spell attack that hits is a hit as well.
-      const guard = swapped || total === null ? null : takesHitFor(c, t);
+      const guard = swapped || total === null ? null : takesHitFor(c, t, expects);
       const ally = swapped ?? guard;
       if (!ally) return null;
       // It "takes the hit instead", so its own AC makes no difference.
@@ -14009,8 +14052,10 @@ function run(
       }
     } else if (m.arrives && options.to) teleport(c, options.to);
     if (m.restores_slot && c.character !== null) {
-      const { spell_slots_spent: spent } = characterRef(ctx, c).state;
-      const best = [...spent.slice(0, m.restores_slot).keys()].reverse().find((i) => spent[i]);
+      const { spell_slots_spent: spent, spell_slots_committed: held } = characterRef(ctx, c).state;
+      const best = [...spent.slice(0, m.restores_slot).keys()]
+        .reverse()
+        .find((i) => (spent[i] ?? 0) > (held?.[i] ?? 0));
       if (best === undefined)
         fail(message("refusal.no_spent_level_slot", { level: m.restores_slot }));
       play(c, { type: "restore_slot", level: (best as number) + 1 });
@@ -14018,7 +14063,8 @@ function run(
     if (m.makes_slot && c.character !== null) {
       // Rod of Absorption (p. 241; P46): stored levels "in place of your slots".
       const level = r.slot_level ?? 1;
-      if (!characterRef(ctx, c).state.spell_slots_spent[level - 1])
+      const { spell_slots_spent: spent, spell_slots_committed: held } = characterRef(ctx, c).state;
+      if ((spent[level - 1] ?? 0) <= (held?.[level - 1] ?? 0))
         fail(message("refusal.no_spent_level_slot", { level }));
       play(c, { type: "restore_slot", level });
     }
@@ -20935,8 +20981,11 @@ function run(
           e.combatants.find((x) => x.id === speaker),
           { targets: action.targets, point: action.area?.point },
         );
+      // "a creature that can't speak can't release a verse".
+      if (verse && !subclasses.cant.speaks(c))
+        refuse(message("refusal.no_verbal", { name: c.name, spell: spell.name }));
       // Rage and the like stop a verse as they stop any other spell.
-      if (verse && encounterCombatant(e, c.id, ctx).no_spells)
+      if (verse && (encounterCombatant(e, c.id, ctx).no_spells || isWild(ctx, c)))
         fail(message("rule.cant_cast_spells_right", { name: c.name }));
       if (through && through.spell !== spell) {
         fail(message("refusal.cant_cast", { name: c.name, spell: spell.name }));
@@ -20957,7 +21006,8 @@ function run(
             encounterCombatant(e, c.id, ctx).rules.includes("improved_illusions")) ||
           // "spells with a casting time of an action have one of a Bonus Action" (P53).
           subclasses.surging(c, "quick"));
-      if (action.bonus_action && !through && !swift)
+      // A verse takes "the spell's normal casting time", and it is no magic item for Fast Hands.
+      if (action.bonus_action && (!through || verse) && !swift)
         fail(message("refusal.not_an_action", { power: spell.name }));
       const charges = through ? (action.charges ?? through.power.cost) : 0;
       if (through && !through.charges.includes(charges)) {
@@ -21456,7 +21506,7 @@ function run(
           break;
         }
       }
-      let delivery = 0;
+      let delivery: CastOptions["delivery"];
       if (verse) {
         // "If you speak the trigger line, the release counts as you expending a spell slot on that
         // turn, instead of the creature".
@@ -22348,6 +22398,33 @@ function inSlowingZone(e: Encounter, ctx: EncounterContext, c: EncounterCombatan
     const squares = zoneArea(e, ctx, z);
     return !!squares && inArea(squares, gridSpace(ctx, c));
   });
+}
+
+/**
+ * Whether the shape it has now can't speak: Polymorph (p. 153), a vampire's bat, and a lycanthrope
+ * whose stat block says so ("can't speak in wolf form"). For the verses of the College of the Cant.
+ */
+function isMute(ctx: EncounterContext, c: EncounterCombatant): boolean {
+  if (c.monster === null) {
+    const source = characterRef(ctx, c).state.shape?.source;
+    // Wild Shape and Shapechange leave the "ability to speak".
+    return !!source && source !== "wild-shape" && source !== "shapechange";
+  }
+  // The stat block of a Beast has no languages.
+  if (c.shape) return false;
+  const own = ownMonsterDef(ctx, c);
+  const shift = shiftOf(own);
+  if (!shift) return false;
+  const { is, mute, mist } = formNow(ctx, c, shift);
+  return !!mute || !!mist || own.languages.includes(`can't speak in ${is} form`);
+}
+
+/** Whether it is in Wild Shape, and "can't cast spells" there (p. 43) before Beast Spells. */
+function isWild(ctx: EncounterContext, c: EncounterCombatant): boolean {
+  if (c.character === null) return false;
+  const { build, state } = characterRef(ctx, c);
+  if (state.shape?.source !== "wild-shape") return false;
+  return !computePlaySheet(build, state, ctx.catalog).rules.includes("beast_spells");
 }
 
 /** Whether its own Shape-Shift has made it a cloud of mist (the vampire; P32). */

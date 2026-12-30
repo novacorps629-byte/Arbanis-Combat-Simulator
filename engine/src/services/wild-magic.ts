@@ -149,7 +149,7 @@ export function wildMagic(tools: SubclassTools, kit: SubclassKit) {
     const slot = (t: C) => {
       const now = tools.sheetOf(t)?.play;
       const spent = (now?.spell_slots ?? [])
-        .filter((x) => x.spent > 0)
+        .filter((x) => x.spent > (x.committed ?? 0))
         .sort((a, b) => a.level - b.level)[0];
       const pact = now?.pact_magic;
       if (pact?.spent && (!spent || pact.slot_level < spent.level)) {
@@ -177,7 +177,8 @@ export function wildMagic(tools: SubclassTools, kit: SubclassKit) {
     } else if (d6 === 3) slot(c);
     else if (d6 === 4) {
       const lacking = (x: C) =>
-        x.character !== null && tools.sheetOf(x)?.play.spell_slots.some((s) => s.spent > 0);
+        x.character !== null &&
+        tools.sheetOf(x)?.play.spell_slots.some((s) => s.spent > (s.committed ?? 0));
       const t = ally((x) => Number(!!lacking(x)));
       if (t) slot(t);
     } else if (d6 === 5) {

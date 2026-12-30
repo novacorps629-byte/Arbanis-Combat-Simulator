@@ -21,9 +21,9 @@ import {
   rollSavingThrow,
 } from "../rules/combatant";
 import { type DamageInstance, type DamagePart, type Defenses, rollDamage } from "../rules/damage";
-import { parseDiceExpression } from "../rules/dice";
 import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
+import { averageDamage } from "../rules/odds";
 import { type AttackLine, type FeatureActionLine, isUnarmed } from "../rules/sheet";
 import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
@@ -196,12 +196,8 @@ export function maneuverSkills(rules: readonly string[]): string[] {
   ];
 }
 
-const averageOf = (dice: string): number => {
-  const { count, sides } = parseDiceExpression(dice);
-  return (count * (sides + 1)) / 2;
-};
-const worthOf = (line: AttackLine): number =>
-  line.damage_parts.reduce((sum, p) => sum + (p.dice ? averageOf(p.dice) : 0) + p.bonus, 0);
+const averageOf = (dice: string): number => averageDamage([{ dice, bonus: 0, type: "none" }]);
+const worthOf = (line: AttackLine): number => averageDamage(line.damage_parts);
 
 export function subclassFeatures(tools: SubclassTools) {
   const { e, rng, notes } = tools;

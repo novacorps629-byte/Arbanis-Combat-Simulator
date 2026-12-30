@@ -1,1 +1,1 @@
-{ "script": "balance-party-days.js", "options": "--singles --days 250" }
+{ "script": "balance-party-days.js", "options": "--swaps --days 250 --only day-hunters-arbanis-wyrmguard,day-hunters-with-wyrmguard,day-hunters-with-inquisitor,day-hunters-with-wild-night-domain" }

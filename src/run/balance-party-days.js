@@ -32,7 +32,7 @@ export function runsOf({ only = '', harder } = {}) {
   const sizes = harder?.split(',').map(Number);
   return Object.entries(PAIRS).flatMap(([pair, both]) => Object.entries(partiesOf(both)).filter(([who]) => !sizes || who === 'classic').flatMap(([who, party]) =>
     Object.keys(DAY_FIGHTS).map(Number).flatMap((level) => (sizes ?? [HARDER[pair][level]]).map((size) =>
-      ({ name: `day-${pair}-${who}-${level}${sizes ? `-x${size}` : ''}`, pair, who, party, level, fights: partyDay(level, size) })))))
+      ({ name: `day-${pair}-${who}-${level}${sizes ? `-x${String(size).replace(".", "-")}` : ''}`, pair, who, party, level, fights: partyDay(level, size) })))))
     .filter(({ name }) => only.split(',').some((start) => name.startsWith(start)));
 }
 

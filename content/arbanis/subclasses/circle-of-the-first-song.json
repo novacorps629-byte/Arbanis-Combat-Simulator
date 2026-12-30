@@ -1,0 +1,135 @@
+{
+  "id": "circle-of-the-first-song",
+  "name": "Circle of the First Song",
+  "source": "arbanis",
+  "class": "druid",
+  "description": "A Druid who sings the wild awake. Allen's own subclass, an untested draft, from Allen's outline as saved on 29 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "rules": [
+        "first_song"
+      ],
+      "spells": [
+        "entangle",
+        "shatter",
+        "spike-growth"
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "plant-growth",
+              "roots-reclaiming"
+            ]
+          }
+        },
+        {
+          "level": 7,
+          "grants": {
+            "spells": [
+              "conjure-woodland-beings",
+              "stone-shape"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "commune-with-nature",
+              "tree-stride"
+            ]
+          }
+        }
+      ],
+      "actions": [
+        {
+          "id": "the-first-song",
+          "name": "The First Song",
+          "economy": "bonus_action",
+          "uses": "wild-shape",
+          "target": "creature",
+          "subclass": "first_song"
+        },
+        {
+          "id": "sing-on",
+          "name": "The First Song: Another Verse",
+          "economy": "bonus_action",
+          "target": "creature",
+          "subclass": "sing_on"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Circle of the First Song Spells",
+          "text": "Always prepared: Entangle, Shatter and Spike Growth at level 3, Plant Growth and Roots Reclaiming at 5, Conjure Woodland Beings and Stone Shape at 7, Commune with Nature and Tree Stride at 9."
+        },
+        {
+          "name": "The First Song",
+          "text": "As a Bonus Action, use Wild Shape to start a song at a point on the ground you can see within 60 feet, and sing one verse. The Grove around it is 20 feet high, with a radius of 5 feet for each verse sung, up to 15 feet, and a living tree within 10 feet of the point counts as one verse. The Grove is Difficult Terrain for your enemies. On later turns you can sing another verse as a Bonus Action, and move the Grove up to 15 feet along the ground just before. The song lasts 1 minute without Concentration, also in Wild Shape. It ends early after the last verse, if you start another, are Incapacitated, die, or end your turn more than 120 feet from the Grove. You can't sing while you can't speak. Verse dice are 2d6, 3d6 from level 10 and 4d6 from level 14."
+        },
+        {
+          "name": "The Roots Wake",
+          "text": "A verse. One creature you can see in the Grove makes a Strength save against your spell save DC, or takes your verse dice in Bludgeoning damage and, if it is Large or smaller, has a Speed of 0 until the start of your next turn."
+        },
+        {
+          "name": "A Tree Bends",
+          "text": "A verse. A bough carries one willing creature in the Grove, which can be you, to a free space you can see within 30 feet that it can be carried to without going through anything solid. It provokes no Opportunity Attacks, and has Half Cover until the start of your next turn."
+        },
+        {
+          "name": "The Wild Comes In",
+          "text": "The last verse, as the third of the song or later. Each creature of your choice in the Grove makes a Dexterity save, and takes your verse dice in Bludgeoning damage and falls Prone, or takes half the damage on a success. One creature of your choice in the Grove regains Hit Points equal to another roll of those dice. Then the song ends."
+        },
+        {
+          "name": "Ask the Land",
+          "text": "Sing to the land for 1 minute for a path through rough ground, a living bridge up to 30 feet long, or a memory of who passed by in the last 24 hours. Once per Long Rest, or for a use of Wild Shape. It has no part in a fight."
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "voices_join_in"
+      ],
+      "resources": [
+        {
+          "id": "voices-join-in",
+          "name": "Voices Join In",
+          "max": {
+            "ability": "wis",
+            "min": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Voices Join In",
+          "text": "Once per turn when you sing a verse, an ally within 60 feet who can hear you and speak can use its Reaction to join in, and you sing a second, different verse at once. Neither can be The Wild Comes In. You can do this as many times as your Wisdom modifier (at least once) per Long Rest."
+        }
+      ]
+    },
+    "10": {
+      "rules": [
+        "thicket_closes"
+      ],
+      "traits": [
+        {
+          "name": "The Thicket Closes",
+          "text": "A new verse, which can't be the last. A thicket 20 feet high stands around the edge of the Grove until the start of your next turn, and moves and grows with it. Nobody sees through it, but it gives no cover, and nobody has Advantage on an attack because of it. An enemy spends 10 extra feet of movement to pass through."
+        }
+      ]
+    },
+    "14": {
+      "rules": [
+        "land_sings_back"
+      ],
+      "traits": [
+        {
+          "name": "The Land Sings Back",
+          "text": "At the start of each of your turns while the song lasts, the land can repeat one verse you sang on your last turn, with new targets and without an action, but never The Wild Comes In or a repeat. On a turn when it does, you can't sing that verse or use Voices Join In. The song no longer ends when you are Incapacitated. While you are, or can't speak, the land can repeat its own repeats. While you are Unconscious it repeats the most recent verse with the same targets."
+        }
+      ]
+    }
+  }
+}

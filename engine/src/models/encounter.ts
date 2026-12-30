@@ -945,6 +945,17 @@ export type SpellMark = z.infer<typeof SpellMarkSchema>;
  * comes from `point`, or from its caster's space for an Emanation (`point: null`); without
  * positions, `zone_save` makes the creatures the caller names save.
  */
+/** The verses of the First Song (our addition). */
+export const VERSES = ["roots", "bough", "wild", "thicket"] as const;
+export type SongVerse = (typeof VERSES)[number];
+/** A verse as it was sung: at whom, where to, and whether the land repeated it. */
+const SungSchema = z.object({
+  verse: z.enum(VERSES),
+  on: z.string().nullable(),
+  repeat: z.boolean(),
+});
+export type SungVerse = z.infer<typeof SungSchema>;
+
 export const ZoneSchema = z.object({
   /** As for a mark (War God's Blessing; P35). */
   blessed: z.boolean().optional(),
@@ -1075,6 +1086,19 @@ export const ZoneSchema = z.object({
       dc: z.int(),
       passed: z.array(z.string()).default([]),
       held: z.array(z.string()).default([]),
+    })
+    .optional(),
+  /**
+   * The Grove of a First Song: how many verses it has grown by, those of its druid's last turn and
+   * of this one, the last one that the land could repeat, and whether the thicket stands around it.
+   */
+  grove: z
+    .object({
+      sung: z.int(),
+      last: z.array(SungSchema).default([]),
+      now: z.array(SungSchema).default([]),
+      recent: SungSchema.nullable().default(null),
+      thicket: z.boolean().default(false),
     })
     .optional(),
   /** An illusion of its caster, who can cast from there (Invoke Duplicity; P53). */
@@ -2528,6 +2552,8 @@ export const EncounterActionSchema = z
       to: z.object({ x: half, y: half, altitude: n.min(0).optional() }).optional(),
       /** The straight line of a Threshold, from corner to corner (Fallen Spire; our addition). */
       line: z.object({ from: square, to: square }).optional(),
+      /** The verse of a First Song; `target` is who The Wild Comes In heals (our addition). */
+      verse: z.enum(VERSES).optional(),
       /** The spell slot level a slot exchange expends or creates (Font of Magic). */
       level: n.min(1).max(9).optional(),
       /** The square a feature's Cone or Line is aimed toward (Breath Weapon; our addition). */

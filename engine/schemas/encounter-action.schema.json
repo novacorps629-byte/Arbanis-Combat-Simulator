@@ -6050,6 +6050,15 @@
             "to"
           ]
         },
+        "verse": {
+          "type": "string",
+          "enum": [
+            "roots",
+            "bough",
+            "wild",
+            "thicket"
+          ]
+        },
         "level": {
           "type": "integer",
           "minimum": 1,

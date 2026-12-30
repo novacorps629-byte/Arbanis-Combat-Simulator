@@ -44,6 +44,8 @@ export interface Terrain {
   readonly grid?: CallerGrid;
   /** Squares of it that a spell has made easy to cross (our addition). */
   readonly clear?: ReadonlySet<string>;
+  /** Groves with a thicket around them that hinders this mover (First Song; our addition). */
+  readonly hedges?: readonly ReadonlySet<string>[];
   /** How the mover goes: `climbs` with a Climb Speed. */
   readonly way?: Way;
   /** What stops this mover: not walls, not its size, not rock (our addition). */
@@ -133,6 +135,8 @@ export interface CallerGrid {
   ): number;
   /** Where plants grow, for the spells that need them (our addition). */
   readonly plants?: ReadonlySet<string>;
+  /** Where living trees stand (our addition). */
+  readonly trees?: ReadonlySet<string>;
   /** Whether ground between two squares is too high to be pushed over, or pulled. */
   pushBlocked?(from: AirPoint, to: AirPoint, size: number, way?: "push" | "pull"): boolean;
   /** Feet the ground falls away between two squares, for someone moved without climbing down. */
@@ -285,8 +289,31 @@ export function stepBlocked(
   return null;
 }
 
-/** Feet a step costs: 5, or 10 when a square it enters is Difficult Terrain. */
+/** How high a thicket stands, and the feet of movement that it takes to pass through it. */
+const HEDGE = { height: 20, cost: 10 };
+/**
+ * What a thicket adds to a step (First Song; our addition): 10 feet, once, as a creature starts to
+ * go from one side to the other. Whoever stands across it already pays nothing more.
+ */
+export function hedgeCost(terrain: Terrain, from: AirPoint, to: AirPoint, size = 1): number {
+  if (!terrain.hedges || Math.min(from.altitude ?? 0, to.altitude ?? 0) >= HEDGE.height) return 0;
+  const [before, after] = [from, to].map((at) => spaceSquares(at, size).map(key));
+  const crossed = terrain.hedges.filter((hedge) => {
+    const was = before?.filter((sq) => hedge.has(sq)).length ?? 0;
+    const is = after?.filter((sq) => hedge.has(sq)).length ?? 0;
+    return (was === 0 && is > 0) || (was === size * size && is < was);
+  });
+  return HEDGE.cost * crossed.length;
+}
+
+/**
+ * Feet a step costs: 5, or 10 when a square it enters is Difficult Terrain, and what a thicket
+ * on the way adds.
+ */
 export function stepCost(terrain: Terrain, from: AirPoint, to: AirPoint, size = 1): number {
+  return groundCost(terrain, from, to, size) + hedgeCost(terrain, from, to, size);
+}
+function groundCost(terrain: Terrain, from: AirPoint, to: AirPoint, size: number): number {
   const before = new Set(spaceSquares(from, size).map(key));
   const way = terrain.way ?? {};
   // Rough ground doesn't slow down someone in the air above it.

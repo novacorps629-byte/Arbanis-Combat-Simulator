@@ -26,6 +26,7 @@ import { bloodHawkSteps } from './blood-hawk.js';
 import { inkedDebtSteps } from './inked-debt.js';
 import { cantSteps } from './cant.js';
 import { fallenSpireSteps } from './fallen-spire.js';
+import { firstSongSteps, shelterAt } from './first-song.js';
 import { lampSteps } from './lampbearer.js';
 import { ledgerSteps } from './ledger-keeper.js';
 import { spellwiseSteps } from './spellwise.js';
@@ -135,7 +136,7 @@ function takeTurn(state, scene, ahead) {
     ? (space) => -feetOut(scene, out, space) / 5 - harm(scene, dangerAt(scene, me, space))
     // A familiar is there to Help, and minds the danger less than its few Hit Points say.
     // So does a witch's, which attacks: it comes back after the fight (P35).
-    : (space) => (me.helper ? 0.3 : me.huntsFor ? 0.6 : 1) * placeWorth(scene, space, goal, range, aid);
+    : (space) => (me.helper ? 0.3 : me.huntsFor ? 0.6 : 1) * placeWorth(scene, space, goal, range, aid) + shelterAt(scene, space);
 
   const prone = me.conditions.includes('prone');
   if (runs && others.some(({ id }) => id === 'move:leave')) {
@@ -339,6 +340,7 @@ function takeTurn(state, scene, ahead) {
       ...bloodHawkSteps(scene, known),
       ...inkedDebtSteps(scene, known),
       ...fallenSpireSteps(scene, known),
+      ...firstSongSteps(scene, { ...known, best }),
       ...lampSteps(scene, { options: others, bonus: [here, best].map(({ does }) => does.bonus).reduce((a, b) => ((b?.value ?? 0) > (a?.value ?? 0) ? b : a)) }),
       ...ledgerSteps(scene, { ...known, bonus: Math.max(0, ...[best, here].map(({ does }) => does.bonus?.value ?? 0)) }),
       ...spellwiseSteps(scene, known),

@@ -36,9 +36,11 @@ jobs:
         with:
           node-version: 22
       - run: npm run engine:install
+      # Some of GitHub's computers are almost half as fast as others. With four test files at a time, a long test then
+      # took over its 5 seconds. With two at a time each test gets more of the computer, and the limit stays as it is.
       - run: npm run engine:test -- -- --testTimeout=5000
         env:
-          VITEST_MAX_WORKERS: 4
+          VITEST_MAX_WORKERS: 2
 
   # The quick tests, our content, and the P02 trial. All of them need the built engine.
   github-other:

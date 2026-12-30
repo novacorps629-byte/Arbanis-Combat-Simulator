@@ -268,6 +268,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       add({ type: 'ledger', who: by, does });
       for (const { id, from, to } of paid) add({ type: 'hp', who: id, change: 'paid', from, to, max: view(id).max_hp, cause: 'On Credit' });
     },
+    song: ({ by, verse, target, feet, repeat }) => add({ type: 'song', who: by, verse, target, feet, repeat: repeat || undefined }),
+    joins: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'joins', used: why, target, label: `${why} with ${view(target).name}` }),
     fizzles: ({ by, why }) => add({ type: 'spell-stopped', who: by, cause: why }),
     aims_at: ({ by, target, why }) => add({ type: 'aims-at', who: by, target, cause: why }),
     away({ by, why, to, forever }) {

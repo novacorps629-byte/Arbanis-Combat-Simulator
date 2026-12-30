@@ -12,7 +12,7 @@ import { at, FAIL, find, formulas, has, ids, later, lost, MAKE, only, scene, tak
 const holds = (state, id = 'mage') => state.characters[id].state.concentration ?? null;
 const marks = (state, id, label) => state.encounter.marks.filter((m) => m.on === id && m.label === label);
 const zone = (state, label) => state.encounter.zones.find((z) => z.label === label);
-const starting = (state, start) => { const id = ids(state).find((x) => x.startsWith(start)); assert.ok(id, `${start}: ${ids(state).filter((x) => x.startsWith('spell:')).join()}`); return id; };
+const starting = (state, start) => { const id = ids(state).find((x) => x.startsWith(start)); if (!id) assert.fail(`${start}: ${ids(state).filter((x) => x.startsWith('spell:')).join()}`); return id; };
 /** Puts a creature somewhere on its own turn, and lets it end that. */
 const standAt = (state, id, x, y) => later(state, id, (_, get) => { get(id).position = { x, y }; });
 /** A caster with an area around it, as if a rival had cast it. */

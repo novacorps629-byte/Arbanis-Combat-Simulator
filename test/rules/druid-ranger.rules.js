@@ -6,15 +6,15 @@ import assert from 'node:assert/strict';
 import { applyOption, legalOptions, viewOf, whyNot } from '../../src/rules/fight.js';
 import { readableLog } from '../../src/log/readable.js';
 import { tallyFight } from '../../src/run/tally.js';
-import { calmly, changed, content, endTurn, fight, onTurnOf, strike, withDice } from './arena.js';
+import { calmly, changed, content, endTurn, fight, onTurnOf, optionCalled, strike, withDice } from './arena.js';
 import { mage } from './heroes.js';
 
 const only = (events, type) => events.filter((event) => event.type === type);
 const at = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 const ids = (state) => legalOptions(state).map(({ id }) => id);
 const find = (state, id) => {
-  const found = legalOptions(state).find((o) => o.id === id);
-  assert.ok(found, `${id} isn't an option. These are: ${ids(state).filter((x) => !x.startsWith('move:')).join(', ')}`);
+  const found = optionCalled(state, id);
+  if (!found) assert.fail(`${id} isn't an option. These are: ${ids(state).filter((x) => !x.startsWith('move:')).join(', ')}`);
   return found;
 };
 /** "You can force that creature to make a saving throw": whoever is asked says yes. */

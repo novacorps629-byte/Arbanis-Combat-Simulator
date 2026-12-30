@@ -170,6 +170,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         dice: rolled,
         mode: result.roll.mode === 'normal' ? undefined : result.roll.mode,
         why: result.reasons.length ? result.reasons : undefined,
+        reroll: result.reroll && { cause: result.reroll.feature, from: result.reroll.from, again: result.reroll.again },
         heroic: result.heroic,
         d20: made ? result.roll.d20 : undefined,
         replaced: result.roll.replaced,
@@ -180,7 +181,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         automatic: result.automatic_failure ?? result.automatic_success ?? undefined,
         legendaryResistance: result.legendary_resistance || undefined,
         // A charm turned it around.
-        turned: result.undone ? "Witch's Ladder" : result.rescued ? 'Wishbone' : undefined,
+        turned: result.undone ? "Witch's Ladder" : result.rescued_by,
         cause: why ?? cause,
       });
     },
@@ -251,6 +252,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     // A Beast's form, or its own again when there is no `form`.
     drops: ({ who, why }) => add({ type: 'drops', who, cause: why }),
     inked: ({ by, amount, total, most, why }) => add({ type: 'marks', who: by, gained: amount, marks: total, most, cause: why }),
+    lamp: ({ by, does, on, at, second, why }) => add({ type: 'lamp', who: by, does, ...(on ? { target: on } : {}), ...(at ? { at: squareName(at) } : {}), ...(second ? { second } : {}), ...(why ? { cause: why } : {}) }),
     shape: ({ who, form, why }) => add({ type: 'shape', who, form, cause: why }),
     reacts: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'casts', used: why, target, label: `${why} at ${view(target).name}'s spell` }),
     duplicates: (note) => {
@@ -259,7 +261,15 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     catches: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'falls', used: why, target, label: `${why} for ${view(target).name}` }),
     foretold: ({ by, dice: rolled, why }) => add({ type: 'roll', who: by ?? actor, cause: why, dice: rolled }),
     chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: why, dice: rolled, total }),
+    tells: ({ by, does }) => add({ type: 'tells', who: by, does }),
     item_does: ({ by, item, does }) => add({ type: 'item', who: by || actor, item, does }),
+    // What the Ledger-Keeper lends, and what is paid for it.
+    ledger: ({ by, does, paid }) => {
+      add({ type: 'ledger', who: by, does });
+      for (const { id, from, to } of paid) add({ type: 'hp', who: id, change: 'paid', from, to, max: view(id).max_hp, cause: 'On Credit' });
+    },
+    song: ({ by, verse, target, feet, repeat }) => add({ type: 'song', who: by, verse, target, feet, repeat: repeat || undefined }),
+    joins: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'joins', used: why, target, label: `${why} with ${view(target).name}` }),
     fizzles: ({ by, why }) => add({ type: 'spell-stopped', who: by, cause: why }),
     aims_at: ({ by, target, why }) => add({ type: 'aims-at', who: by, target, cause: why }),
     away({ by, why, to, forever }) {
@@ -382,7 +392,7 @@ export function credit(events, before, after) {
       if (mark) event.by = mark.by;
     } else if (event.type === 'zone-added') {
       const zone = after.zones.find(({ id }) => id === event.zone);
-      if (zone) Object.assign(event, { by: zone.by }, zone.obscures ? { obscures: zone.obscures } : {});
+      if (zone) Object.assign(event, { by: zone.by }, zone.obscures ? { obscures: zone.obscures } : {}, zone.threshold ? { lines: zone.threshold.lines } : {});
     } else if (event.type === 'attack') {
       const guards = before.marks
         .filter(({ kind, on, modifier }) => kind === 'modifier' && on === event.target && modifier.ac)
@@ -431,6 +441,7 @@ function causeOf(action, nameOf) {
     case 'weak_spot': return 'Weak Spot';
     case 'let_go': return 'Let go';
     case 'pull_up': return 'Pull up the rod';
+    case 'lamp': return 'Smother the lamp';
     case 'shift': return 'Wild Shape';
     case 'wake': return 'Shake awake';
     case 'wield': return nameOf('spell', action.spell);
@@ -441,6 +452,7 @@ function causeOf(action, nameOf) {
     case 'effects':
     case 'use':
     case 'land':
+    case 'end_combat':
     case 'next_turn': return undefined;
     case 'ready': return `Ready: ${causeOf(action.action, nameOf)}`;
     default: return action.type[0].toUpperCase() + action.type.slice(1);
@@ -489,7 +501,9 @@ function openingEvent(action, changes, nameOf, owed) {
       }),
     };
   }
-  if (['attack', 'batter', 'sever', 'effects', 'use', 'land', 'next_turn', 'place', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
+  // What its bearer does with a lamp is told by a note of its own.
+  if (type === 'lamp' && action.does !== 'smother') return null;
+  if (['attack', 'batter', 'sever', 'effects', 'use', 'land', 'face', 'next_turn', 'place', 'remove', 'end_combat', 'roll_initiative', 'start'].includes(type)) return null;
   const does = causeOf(action, nameOf);
   const item = type === 'cast' && action.item !== undefined ? nameOf('item', action.item) : undefined;
   return {

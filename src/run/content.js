@@ -13,7 +13,7 @@
 //   content/maps/      maps, with their pictures beside them
 //   setups/, profiles/   a setup is one fight, or with "type": "day" several with rests between
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONDITIONS, DEEDS, TARGETS } from '../ai/profile.js';
@@ -267,6 +267,36 @@ export async function loadContent(root = HOME) {
     problems,
   };
 }
+
+/**
+ * loadContent for a program that keeps running and asks again and again. It reads the content again only when a file
+ * was added, changed or removed since the last time. Everyone who asks gets the same maps, creatures and so on, so
+ * they have to be copied before they are changed. The lists of them are new each time.
+ * @returns {() => ReturnType<typeof loadContent>}
+ */
+export function keepContent(root = HOME) {
+  let kept = {};
+  return async () => {
+    // Looked at before the files are read, so that a change made meanwhile is seen the next time.
+    const files = filesNow(root);
+    if (kept.files !== files) {
+      const own = { files, loading: loadContent(root) };
+      kept = own;
+      own.loading.catch(() => { if (kept === own) kept = {}; });
+    }
+    const content = await kept.loading;
+    const lists = ['maps', 'setups', 'days', 'profiles', 'characters'].map((name) => [name, new Map(content[name])]);
+    return { ...content, ...Object.fromEntries(lists) };
+  };
+}
+
+/** Every file that loadContent can read, with its size and when it was changed. */
+const filesNow = (root) =>
+  ['content', 'setups', 'profiles'].filter((folder) => existsSync(join(root, folder))).flatMap((folder) =>
+    readdirSync(join(root, folder), { recursive: true }).sort().map((name) => {
+      const file = statSync(join(root, folder, name), { throwIfNoEntry: false });
+      return `${folder}/${name} ${file?.size} ${file?.mtimeMs} ${file?.ctimeMs}`;
+    })).join('\n');
 
 /** A function that says what is wrong with a tactics profile, its words too. */
 export function profileChecker(catalog, characters) {

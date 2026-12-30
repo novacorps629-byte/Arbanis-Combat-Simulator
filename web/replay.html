@@ -214,6 +214,11 @@ function drawMap({ frame, drawn }) {
   const areas = Object.values(frame.zones).map((zone) => {
     const color = frame.creatures[zone.by] && !isOurs(frame.creatures[zone.by]) ? 'var(--theirs)' : 'var(--ours)';
     const inside = zone.squares.filter((s) => { const { x, y } = placeOf(s); return x < w && y < h; });
+    // A Threshold is only the lines it lies on.
+    if (zone.lines?.length) {
+      const ends = zone.lines.map(({ from, to }) => `<line x1="${from.x * SIZE}" y1="${from.y * SIZE}" x2="${to.x * SIZE}" y2="${to.y * SIZE}" stroke="${color}" stroke-width="5" stroke-linecap="round" opacity=".8"/>`);
+      return `${ends.join('')}<text x="${zone.lines[0].from.x * SIZE + 3}" y="${zone.lines[0].from.y * SIZE + 13}" font-size="12" font-weight="700" fill="${color}" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${esc(zone.label)}</text>`;
+    }
     if (!inside.length) return '';
     const { x, y } = placeOf(inside[0]);
     return inside.map((s) => box(s, `fill="${color}" fill-opacity=".2"`)).join('') + `<text x="${x * SIZE + 3}" y="${y * SIZE + 13}" font-size="12" font-weight="700" fill="${color}" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${esc(zone.label)}</text>`;

@@ -614,17 +614,17 @@ export function witchcraft(tools: WitchTools) {
    * Wishbone: "when she or an ally she can see within 60 ft fails a saving throw, it succeeds
    * instead".
    */
-  const rescues = (roller: Combatant, total: number): boolean => {
+  const rescues = (roller: Combatant, total: number): string | null => {
     const t = byId(roller.id);
-    if (!t) return false;
+    if (!t) return null;
     const from = tools.saving()?.by ?? null;
     for (const h of holders("wishbone", from && from !== t ? from : null)) {
       const { x } = h;
       if (x !== t && (!tools.allied(x.id, t) || !within(x, t, 60) || !tools.canSee(x, t))) continue;
       const about = { moment: "save_fails", by: t.id, target: t.id, total } as const;
-      if (ask(h, about, true) !== null) return true;
+      if (ask(h, about, true) !== null) return "Wishbone";
     }
-    return false;
+    return null;
   };
   /** Witch Bottle: "if she succeeds, the source takes 2d8 psychic damage". */
   const saved = (roller: Combatant, success: boolean): void => {

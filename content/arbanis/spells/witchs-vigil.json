@@ -1,0 +1,23 @@
+{
+  "id": "witchs-vigil",
+  "name": "Witch's Vigil",
+  "source": "arbanis",
+  "level": 1,
+  "school": "necromancy",
+  "lists": [],
+  "casting_time": "Action",
+  "range": "30 feet",
+  "components": "V, S, M (a needle and a length of red thread)",
+  "duration": "Concentration, up to 1 minute",
+  "concentration": true,
+  "description": "Our own summary. One creature you can see that has 0 Hit Points and isn't dead regains 1 Hit Point. At the start of each of its turns it regains more: 1d4, then 1d6, 1d8, 1d10 and 1d12, at any distance from you. The die grows even while it has all its Hit Points. The spell ends after the fifth of those turns, or when the target drops to 0 Hit Points again. Each of those turns heals 2 more for each slot level above 1. Only a Cauldron Witch has this spell, always prepared.",
+  "mechanics": {
+    "heal": {
+      "dice": null,
+      "bonus": 1
+    },
+    "targets": 1,
+    "unique": "witchs_vigil",
+    "ends_when_free": true
+  }
+}

@@ -18,7 +18,9 @@ import { inventoryOf, quickly } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
 import { offerCompanion, placesNear } from './nature.js';
 import { isHiddenFrom } from './senses.js';
+import { offerVerses } from './song.js';
 import { squaresToAppear } from './spell-options.js';
+import { offerLines, offerRings } from './threshold.js';
 
 /** Making Death Saving Throws: at 0 Hit Points, not dead and not Stable. */
 const isDying = (state, { character }) => {
@@ -314,6 +316,13 @@ function offerSubclass(state, me, feature, entry, { offer, canAimAt }) {
   } else if (what === 'know_your_enemy') {
     const known = new Set(state.encounter.marks.filter(({ kind }) => kind === 'known').map(({ on: id }) => id));
     on(others(state, me, { ally: false }).filter(({ id }) => !known.has(id)));
+  } else if (what === 'settle_up' || what === 'settle_up_with_slot') {
+    // Toward a balance it can pay a part: all it can spare, or less.
+    const { balance = 0 } = state.characters[me.character].state.debt ?? {};
+    const rest = Math.max(0, balance - (what === 'settle_up' ? 0 : 3 * sheet.proficiency_bonus));
+    const most = Math.min(rest, viewOf(state, me.id).hp - 1);
+    if (!balance || most < 1) offer();
+    else offer({ amount: most }, { label: `${entry.label} (${most} Hit Points)`, choose: { amount: most } });
   } else if (what === 'study_opponent') {
     const known = new Set(state.encounter.marks.filter(({ kind, by }) => kind === 'studied' && by === me.id).map(({ on: id }) => id));
     on(others(state, me, { ally: false }).filter(({ id }) => !known.has(id)));
@@ -340,11 +349,45 @@ const surging = (state, { id }, word) => state.encounter.marks.some((m) => m.kin
 export const beastOf = (state, me) => state.encounter.combatants.find((x) => x.summon?.by === me.id && x.summon.source.endsWith(':primal-companion') && !isDead(state, x));
 export const heeds = (state, beast) => state.encounter.marks.find(({ kind, on }) => kind === 'heeding' && on === beast.id)?.word;
 
+/** Last of the Guard (Fallen Spire) is active. */
+const isLastGuard = (sheet) => sheet.toggles.some(({ key, active }) => active && key.endsWith(':last-of-the-guard'));
+
 const SECOND = {
+  first_song({ state, me, entry, offer }) {
+    offerVerses(state, me, entry, offer);
+  },
+  sing_on({ state, me, entry, offer }) {
+    offerVerses(state, me, entry, offer);
+  },
+  kindle_lamp({ state, me, offer }) {
+    const { play } = sheetOf(state, me);
+    const left = (name) => play.uses.some(({ key: id, max, spent }) => id.endsWith(`:${name}`) && spent < max);
+    // Once it has gone dark there is no kindling it before a rest.
+    if (play.uses.some(({ key: id }) => id.endsWith(':lamp-goes-dark')) && !left('lamp-goes-dark')) return;
+    if (left('kindling')) offer();
+    else {
+      const level = play.spell_slots.find(({ total, spent }) => spent < total)?.level ?? play.pact_magic?.slot_level;
+      if (level) offer({}, { label: `Kindle the Lamp (a level ${level} spell slot)` });
+    }
+  },
   the_reckoning({ state, me, sheet, offer }) {
     if (!sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':rage'))) return;
     const near = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 30;
     if (others(state, me, { ally: false }).some((x) => x.position && near(x) && engine.canSee(state.encounter, context(state), me, x))) offer();
+  },
+  hold_the_threshold({ state, me, sheet, entry, offer }) {
+    // With Last of the Guard the same line costs no Channel Divinity.
+    if (!isLastGuard(sheet)) offerLines(state, me, entry, offer);
+  },
+  close_the_ring({ state, me, entry, offer }) {
+    offerRings(state, me, entry, offer);
+  },
+  last_of_the_guard({ state, me, entry, offer }) {
+    offerLines(state, me, { ...entry, label: `${entry.label}, with a line` }, offer);
+    offer({}, { label: entry.label });
+  },
+  every_door_is_yours({ state, me, sheet, entry, offer }) {
+    if (isLastGuard(sheet)) offerLines(state, me, entry, offer);
   },
   surge_teleport({ state, me, offer }) {
     if (!surging(state, me, 'hops')) return;
@@ -595,7 +638,7 @@ export function featureRefusal(state, me, { feature }) {
 
 /** What a Warrior of the Elements can strike with (warrior-of-the-elements.json). */
 const ELEMENTS = ['fire', 'cold', 'lightning', 'acid', 'thunder'];
-const CUNNING = { poison: 'cunning_strike', trip: 'cunning_strike', withdraw: 'cunning_strike', stealth_attack: 'supreme_sneak', daze: 'devious_strikes', knock_out: 'devious_strikes', obscure: 'devious_strikes' };
+const CUNNING = { poison: 'cunning_strike', trip: 'cunning_strike', withdraw: 'cunning_strike', stealth_attack: 'supreme_sneak', daze: 'devious_strikes', knock_out: 'devious_strikes', obscure: 'devious_strikes', point: 'silent_strikes', muffle: 'silent_strikes' };
 const BRUTAL = { forceful: 'brutal_strike', hamstring: 'brutal_strike', staggering: 'improved_brutal_strike', sundering: 'improved_brutal_strike' };
 
 /**

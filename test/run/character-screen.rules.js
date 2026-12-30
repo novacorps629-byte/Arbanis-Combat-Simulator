@@ -242,7 +242,8 @@ test('Arbanis class (Witch) and Arbanis subclass (Weird Sisterhood Monk) build, 
     { do: 'fillRest' },
   );
   assert.equal(witch.canSave, true);
-  assert.ok(witch.unfinished.unlisted.some((u) => /Witch/i.test(u.what)));
+  // What was made for Arbanis is tested by itself, so it isn't called unchecked (the screens review, U2).
+  assert.ok(!witch.unfinished.unlisted.some((u) => /Witch/i.test(u.what)));
   const savedWitch = await post('api/character/save', { build: witch.build, carry: witch.carry, name: 'Morag of Glen' });
   assert.equal(savedWitch.id, 'morag-of-glen');
 
@@ -255,7 +256,10 @@ test('Arbanis class (Witch) and Arbanis subclass (Weird Sisterhood Monk) build, 
     { do: 'fillRest' },
   );
   assert.equal(monk.canSave, true);
-  assert.ok(monk.unfinished.unlisted.some((u) => /Weird Sisterhood/i.test(u.what)));
+  assert.ok(!monk.unfinished.unlisted.some((u) => /Weird Sisterhood/i.test(u.what)));
+  const [first] = monk.sheet.features;
+  assert.deepEqual([first.kind, first.source], ['subclass', 'Warrior of the Weird Sisterhood']);
+  assert.ok(first.features.length && first.features.every(({ name, text, level }) => name && text && level <= 6));
   const savedMonk = await post('api/character/save', { build: monk.build, carry: monk.carry, name: 'Sister Niamh' });
   assert.equal(savedMonk.id, 'sister-niamh');
   assert.ok((await check(contentRoot)).ok);

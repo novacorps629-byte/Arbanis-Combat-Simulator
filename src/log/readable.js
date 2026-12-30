@@ -45,6 +45,34 @@ const added = (mods, named = true) =>
     })
     .join('');
 
+/** " (5 + 2 from Wisdom + 7 from Monk level)": what a number was made of, when that is more than one die. */
+const madeOf = (parts) => (parts?.length ? ` (${parts.map(({ source, value }, i) => `${i ? `${value < 0 ? '-' : '+'} ` : ''}${i ? Math.abs(value) : value}${source ? ` from ${source}` : ''}`).join(' ')})` : '');
+
+/** "attacks Archmage with Shortbow", "casts Fireball", "uses Cutting Words". */
+const doing = ({ does, how, target }, name) => {
+  if (how === 'attack') return `attacks ${target ? `${name(target)} ` : ''}with ${does}`;
+  return `${how === 'cast' ? 'casts' : 'uses'} ${does}${target ? ` on ${name(target)}` : ''}`;
+};
+
+/** What ends on somebody because it has died, or after that, isn't worth telling. */
+function endedByDeath(events) {
+  const moot = new Set();
+  const dead = new Set();
+  const isEnd = (e) => ['condition', 'effect'].includes(e.type) && !e.gained;
+  events.forEach((event, i) => {
+    if (event.type === 'status') {
+      if (['dead', 'knocked-out'].includes(event.status)) dead.add(event.who);
+      else dead.delete(event.who);
+      if (event.status !== 'dead') return;
+      for (let j = i - 1; j >= 0 && events[j].type !== 'turn' && events[j].type !== 'decision'; j--) {
+        if (isEnd(events[j]) && events[j].who === event.who) moot.add(events[j]);
+        if (events[j].type === 'hp' && events[j].who === event.who) break;
+      }
+    } else if (isEnd(event) && dead.has(event.who)) moot.add(event);
+  });
+  return moot;
+}
+
 /** The d20s and what they add up to: "17 and 4 with Advantage, 17 + 3 = 20". */
 function test({ dice, mode, why, d20, mods = [], total = d20, heroic, reroll, replaced }, quiet = []) {
   let text = replaced ? `${replaced} makes the d20 ${d20}, ` : '';
@@ -68,6 +96,11 @@ function teller(events) {
   /** Where each image of a Mirage Walker is. */
   const images = new Map(events.filter(({ type, label }) => type === 'zone-added' && label === IMAGE).map((e) => [e.zone, e.squares?.[0]]));
   const name = (id) => creatures.get(id)?.name ?? id;
+  /** What every area is called, for when it ends. */
+  const areas = new Map(events.filter(({ type }) => type === 'zone-added').map((e) => [e.zone, e]));
+  const moot = endedByDeath(events);
+  /** What gave each creature the move of its own that comes next. */
+  const goes = new Map();
   /** What was picked: a creature, or a curse to pass on to one (Passed Down). */
   const answered = (use) => {
     const [, curse, to] = /^pass:(.+)@(.+)$/.exec(use) ?? [];
@@ -123,7 +156,7 @@ function teller(events) {
       const way = `${e.from}${up(e.fromUp)} to ${e.to}${up(e.toUp)}`.replace(/,$/, '');
       if (e.cause === 'Falling') return `${name(e.who)} falls from ${way}`;
       // Being pushed uses none of its movement, so there are no feet to give.
-      return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `${e.legendary ? `${name(e.who)} ` : ''}${e.jumps ? 'jumps' : 'moves'} ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet${e.readied ? ' of a readied move' : ''}`})${e.drags ? `, dragging ${listing(e.drags.map(name))}` : ''}`;
+      return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `${e.legendary ? `${name(e.who)} ` : ''}${e.jumps ? 'jumps' : 'moves'} ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet${e.readied ? ` of ${goes.get(e.who) ?? 'a readied move'}` : ''}`})${e.drags ? `, dragging ${listing(e.drags.map(name))}` : ''}`;
     },
     joins: (e) => `${name(e.who)} appears at ${e.at} (AC ${e.ac}, ${e.hp}/${e.max} HP)`,
     arrives: ({ creature: c }) => {
@@ -133,7 +166,7 @@ function teller(events) {
     left: (e) => `${name(e.who)} leaves the map${e.from ? ` from ${e.from}` : ''}`,
     stopped: (e) => `${name(e.who)} stops at ${e.at} on the way to ${e.short}`,
     action: (e, turn) => {
-      const at = [e.target, ...(e.targets ?? [])].filter((id) => id && id !== e.who).map(name);
+      const at = [...new Set([e.target, ...(e.targets ?? [])])].filter((id) => id && id !== e.who).map(name);
       return `${e.who === turn ? '' : `${name(e.who)}: `}${e.does}${e.using ? ` from the ${e.using}` : ''}${e.choice ? ` (${e.choice})` : ''}${at.length ? ` at ${listing(at)}` : ''}${e.level ? ` (level ${e.level})` : ''}${e.until ? `, ${e.until}` : ''}`;
     },
     attack: (e, turn) => {
@@ -141,17 +174,21 @@ function teller(events) {
       const result = e.decoy ? `hits, but only a duplicate (${e.decoy.cause}, rolls ${listing(e.decoy.dice)})`
         : e.critical ? 'Critical Hit' : e.hit ? 'hits' : e.late ? `comes too late for ${name(e.target)}` : e.automaticMiss ? 'natural 1, misses' : e.thwarted ? `misses because of ${e.thwarted}` : 'misses';
       const who = e.who === turn ? '' : `${name(e.who)}: `;
-      return `${who}${e.with} at ${name(e.target)}, ${test(e, [e.with])} against AC ${e.ac}${e.parry ? ` (${e.parry.ac} from ${e.parry.cause})` : ''}${cover}, ${result}`;
+      return `${who}${e.with} at ${name(e.target)}, ${test(e, [e.with])} against AC ${e.ac}${e.parry ? ` (${e.parry.ac} from ${e.parry.cause})` : ''}${e.ignored ? ` (${e.ignored.cause} ignores ${e.ignored.ac} from spells)` : ''}${cover}, ${result}`;
     },
     damage: (e) => {
       rolled = e;
-      const parts = e.parts.map(({ type, formula, dice, mods, total, because }) => {
+      // What it rolls can also heal, or take something off the damage (Deflect Attacks).
+      const kind = (type) => (type === 'healing' ? 'Hit Points' : type === 'none' ? 'off the damage' : type);
+      const parts = e.parts.map(({ type, formula, dice, mods, total, because, from }) => {
         const rolled = dice.length ? `${doubled(formula, e.critical)} (${dice.join(', ')})${added(mods, false)} = ` : '';
-        return `${rolled}${total} ${type}${because ? ` because ${because}` : ''}`;
+        return `${rolled}${total} ${kind(type)}${from ? ` from ${from}` : ''}${because ? ` because ${because}` : ''}`;
       });
+      const hurts = e.parts.some(({ type }) => !['healing', 'none'].includes(type));
       const unused = e.unused ? ` (Savage Attacker didn't use ${listing(e.unused)})` : '';
       const less = e.less ? `, less ${listing(e.less.map(({ source, value }) => `${-value} from ${source}`))}` : '';
-      return `${parts.join(' plus ')}${less}${parts.length > 1 || less ? `, ${e.total} damage` : ' damage'}${unused}`;
+      const whole = !hurts ? '' : parts.length > 1 || less || e.parts[0].from ? `, ${e.total} damage` : ' damage';
+      return `${parts.join(' plus ')}${less}${whole}${unused}${e.spared ? ', and nobody takes it' : ''}`;
     },
     hp: (e) => {
       const c = creatures.get(e.who);
@@ -185,31 +222,46 @@ function teller(events) {
       return `Death Saving Throw, ${e.mods ? test(e) : listing(e.dice)}, ${result}`;
     },
     recharge: (e) => `${e.ability} recharge, rolls ${e.total}`,
-    roll: (e) => `${e.cause}, rolls ${listing(e.dice)}${e.total === undefined ? '' : `, ${e.total}`}`,
-    condition: (e) => `${name(e.who)} ${e.gained ? 'is now' : 'is no longer'} ${e.condition}`,
-    effect: (e) => `${e.effect} ${e.gained ? 'now affects' : 'no longer affects'} ${name(e.who)}`,
+    roll: (e) => {
+      const whole = e.total === undefined ? null : Math.abs(e.total);
+      const made = e.parts?.length > 1 ? `, ${whole}${madeOf(e.parts)}` : whole === null || (e.dice.length === 1 && e.dice[0] === whole) ? '' : `, ${e.total}`;
+      return `${e.cause}, rolls ${listing(e.dice)}${made}`;
+    },
+    uses: (e) => `${name(e.who)} uses ${e.feature}${e.target ? ` on ${name(e.target)}` : ''}`,
+    condition: (e) => moot.has(e) ? null : `${name(e.who)} ${e.gained ? 'is now' : 'is no longer'} ${e.condition}`,
+    effect: (e) => moot.has(e) ? null : `${e.effect} ${e.gained ? 'now affects' : 'no longer affects'} ${name(e.who)}${e.means ? ` (${e.means})` : ''}`,
     // A vampire that has turned to mist isn't dead (Misty Escape).
     status: (e) => `${name(e.who)} ${e.status === 'dead' && escaped.has(e.who) ? 'is out of the fight' : STATUS[e.status]}`,
     concentration: (e) => `${name(e.who)} ${e.on ? `concentrates on ${e.on}` : `stops concentrating on ${e.ended}`}`,
-    choice: (e) => `${name(e.who)} has a choice: ${e.question}`,
+    // The choice often comes in the middle of something that is only told once it is done.
+    choice: (e) => {
+      const own = `${name(e.who)}: `;
+      const asks = e.question.startsWith(own) ? e.question.slice(own.length) : e.question;
+      return `${e.during ? `as ${name(e.during.who)} ${doing(e.during, name)}, ` : ''}${name(e.who)} has a choice: ${asks}`;
+    },
     answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' && e.use !== 'yes' ? `yes, with ${e.with ?? answered(e.use)}` : e.use ? 'yes' : 'no'}`,
     reaction: (e) => {
       if (e.moment === 'turn_over') return e.used === null ? `${name(e.who)} takes no Legendary Action` : `${name(e.who)} takes a Legendary Action: ${e.label}`;
       // The attack or the move that comes next says it all.
       if (e.moment === 'legendary_goes_on') return null;
+      if (e.feature) {
+        goes.set(e.who, e.feature);
+        return e.used === null ? `${name(e.who)} doesn't move with ${e.feature}` : `${name(e.who)} uses ${e.feature}: ${e.label}`;
+      }
+      goes.delete(e.who);
       return e.used === null ? `${name(e.who)} doesn't react` : `${name(e.who)} reacts: ${e.label}`;
     },
     door: (e, turn) => e.broken ? `the door ${e.where} falls to pieces` : `${e.who === turn ? '' : `${name(e.who)} `}opens the door ${e.where}`,
     drops: (e) => `${name(e.who)} drops what it holds`,
-    marks: (e) => `${name(e.who)} gains ${e.gained} ${e.gained === 1 ? 'mark' : 'marks'}, ${e.marks} of ${e.most} now (${e.cause})`,
+    marks: (e) => e.gained < 0 ? `${name(e.who)} spends ${-e.gained} ${e.gained === -1 ? 'mark' : 'marks'} on ${e.cause}, ${e.marks} of ${e.most} left` : `${name(e.who)} gains ${e.gained} ${e.gained === 1 ? 'mark' : 'marks'}, ${e.marks} of ${e.most} now (${e.cause})`,
     image: (e) => `${name(e.who)} can't get to the image, so ${e.cause} fails`,
     lamp: (e) => {
       const what = e.second ? 'the flame' : 'the lamp';
       const whose = `${name(e.who)}'s ${e.second ? 'second flame' : 'lamp'}`;
       switch (e.does) {
-        case 'kindled': return `${name(e.who)} kindles the lamp`;
-        case 'passed': return `${name(e.who)} lights a second flame for ${name(e.target)}`;
-        case 'set': return `${name(e.who)} sets ${what} down at ${e.at}`;
+        case 'kindled': return `${name(e.who)} kindles the lamp, which lights 20 feet around it`;
+        case 'passed': return `${name(e.who)} lights a second flame for ${name(e.target)}, which lights 10 feet around it`;
+        case 'set': return e.from ? `${name(e.who)} throws ${what} from ${e.from} to ${e.at}` : `${name(e.who)} sets ${what} down at ${e.at}`;
         case 'drops': return `${name(e.who)} drops ${what} at ${e.at}, and it burns on`;
         case 'taken': return `${name(e.who)} picks up ${what}`;
         case 'clings': return `The light clings to ${name(e.target)}`;
@@ -239,7 +291,7 @@ function teller(events) {
       images.set(e.zone, e.squares?.[0]);
       return `the image is at ${e.squares?.[0]} now`;
     },
-    'zone-ended': (e) => (e.label === IMAGE ? 'the image vanishes' : 'an area ends'),
+    'zone-ended': (e) => (e.label === IMAGE ? 'the image vanishes' : `${e.label ?? areas.get(e.zone)?.label ?? 'an area'} ends`),
     ruling: (e) => `the dungeon master decides: ${e.why}`,
     'unexplained-dice': (e) => `also rolled ${listing(e.dice)}, and the engine didn't say why`,
   };
@@ -317,7 +369,7 @@ export function readableLog(events) {
 export function readableRest(events, names) {
   const name = (id) => names.get(id) ?? id;
   const tell = {
-    action: (e) => `${name(e.who)}: ${e.does}${e.target || e.targets ? ` on ${listing([e.target, ...(e.targets ?? [])].filter(Boolean).map(name))}` : ''}${e.level ? ` (level ${e.level})` : ''}`,
+    action: (e) => `${name(e.who)}: ${e.does}${e.target || e.targets ? ` on ${listing([...new Set([e.target, ...(e.targets ?? [])])].filter(Boolean).map(name))}` : ''}${e.level ? ` (level ${e.level})` : ''}`,
     roll: (e) => `${e.cause}, rolls ${listing(e.dice)}${added(e.mods, false)} = ${e.total}`,
     hp: (e) => `${name(e.who)} heals ${e.to - e.from}, ${e.to}/${e.max} (${e.cause})`,
     status: (e) => `${name(e.who)} ${STATUS[e.status]}`,

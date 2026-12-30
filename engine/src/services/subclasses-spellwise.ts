@@ -153,7 +153,7 @@ export function spellwiseSubclass(tools: SubclassTools & SpellwiseTools, kit: Su
       const int = Math.max(1, cunning(c));
       if (id.startsWith("exploit")) {
         const type = id.split(":")[1] ?? line?.damage_type ?? "none";
-        return [{ dice: exploit(c), bonus: int, type }];
+        return [{ dice: exploit(c), bonus: int, type, from: "Exploit" }];
       }
       const ends = until(c, "start");
       if (id === "disrupt") {
@@ -321,7 +321,12 @@ export function spellwiseSubclass(tools: SubclassTools & SpellwiseTools, kit: Su
     wise: boolean,
   ): string | null => {
     const { spell, level, aims } = how;
-    const names = { name: x.name, feature: what, target: `${c.name}, ${spell.name}` };
+    // What it could react with, so that "use Reaction" says which.
+    const kinds = [STRIKE, WARNING, STUDY].filter((kind) =>
+      options.some(({ label }) => label.startsWith(kind)),
+    );
+    const feature = what === "Reaction" ? `${what}: ${kinds.join(" or ")}` : what;
+    const names = { name: x.name, feature, target: `${c.name}, ${spell.name}` };
     const about = {
       moment: "spell_cast",
       by: c.id,

@@ -23,12 +23,12 @@ export function stepsOf(events) {
 /** A creature as the log introduces it. */
 const introduced = ({ id, name, side, at, size = 1, hp, max, ac, owner, has = {} }) => ({
   id, name, side, at, size, hp, max, ac, owner: owner ?? null, up: 0, temporary: 0, conditions: [], effects: [], concentration: null,
-  dead: false, stable: false, gone: false, has: Object.fromEntries(Object.entries(has).map(([key, x]) => [key, { ...x }])),
+  dead: false, stable: false, gone: false, badges: [], has: Object.fromEntries(Object.entries(has).map(([key, x]) => [key, { ...x }])),
 });
 
 /** The map before anything has happened. */
 function atTheStart(fight) {
-  return { round: 0, turn: null, creatures: Object.fromEntries(fight.creatures.map((c) => [c.id, introduced(c)])), zones: {}, doors: {}, over: null };
+  return { round: 0, turn: null, creatures: Object.fromEntries(fight.creatures.map((c) => [c.id, introduced(c)])), zones: {}, lamps: [], doors: {}, over: null };
 }
 
 /** Changes a frame by one event. */
@@ -74,6 +74,14 @@ export function applyEvent(frame, event) {
     case 'condition':
       c.conditions = c.conditions.filter((x) => x !== event.condition);
       if (event.gained) c.conditions.push(event.condition);
+      break;
+    // What features leave on a creature: who has studied it, or the die that a Bard gave it.
+    case 'badges':
+      c.badges = event.badges;
+      break;
+    // Every lit lamp and the squares of its light, whenever any of that has changed.
+    case 'lights':
+      frame.lamps = event.lamps;
       break;
     case 'effect':
       c.effects = c.effects.filter((x) => x !== event.effect);

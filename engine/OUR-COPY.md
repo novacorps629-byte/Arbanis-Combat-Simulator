@@ -1415,3 +1415,18 @@ The tests are in `test/rules/sixth-corrections.rules.js` and `test/ai/sixth-corr
 - **The Ledger-Keeper's credit limit** is half the Hit Point maximum (`src/services/subclasses-ledger.ts`).
 
 The tests are in `test/rules/second-review-weapons.rules.js` and `test/rules/ledger-keeper.rules.js`, outside the engine.
+
+## What the log and the replay need to say more clearly (30 December 2026)
+
+Nothing here changes a rule or a die roll. The review of the screens found log lines that didn't say what they were about.
+
+- **`uses`** (`src/rules/rng.ts`) is a new note: a feature that somebody uses, and on whom. `says` in `src/services/subclasses.ts` gives one each time.
+- **`from`** on a `DamagePart` (`src/rules/damage.ts`) is the feature, spell or effect that a part of the damage comes from. Riders, automatic damage such as Rage Damage, marks such as Hunter's Mark, and the subclasses' extra dice have it.
+- **`parts`** on a `bonus_die` note says what its total is made of (Into the Wind).
+- **`ignored_ac`** on an attack's result (`src/rules/combatant.ts`) is the AC from spells that Unhindered Strikes goes past.
+- **`inked`** is also given when marks are spent, with an `amount` below 0. Iron says what it halves, and Master of the Nest says when its extra Reaction is used.
+- **`lamp`** has `from` when the lamp was thrown.
+- **`encounterEvents`** (`src/services/events.ts`) tells a creature's second turn in a round also when those between are out of the fight (Thief's Reflexes). It gave no `turn` event before.
+- The Spellwise's question for its Reaction names both of its uses.
+
+The tests are in `test/log/screens-review.rules.js`, outside the engine, and `tests/effects.test.ts`.

@@ -333,7 +333,7 @@ export function mirageSubclass(tools: SubclassTools, kit: SubclassKit) {
       if (!beside && !c.features_used.includes(STEPPED)) return [];
       c.features_used.push(HAZE);
       says(c, HAZE, t);
-      return [{ dice: "1d6", bonus: 0, type: type ?? "none" }];
+      return [{ dice: "1d6", bonus: 0, type: type ?? "none", from: HAZE }];
     };
     return { on_hit };
   };

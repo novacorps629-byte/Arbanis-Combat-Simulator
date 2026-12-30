@@ -315,3 +315,20 @@ test('every class of a multiclass character is named, on this screen and on the 
   assert.equal(opened.classNames, 'Fighter (Champion)');
   assert.equal((await get('api/parts')).characters.find(({ id }) => id === 'halvard').classes, 'Fighter (Champion)');
 });
+
+test('the six Arbanis spells of 29 December 2026 can be picked here, or come with their subclass', async () => {
+  const picks = [['catchy-tune', 'bard', 3], ['roots-reclaiming', 'bard', 5], ['roots-reclaiming', 'druid', 5], ['stillsong', 'cleric', 5], ['pins-and-needles', 'witch', 5], ['compound-interest', 'warlock', 5]];
+  for (const [spell, value, level] of picks) {
+    let now = await steps(await get('api/character'), { do: 'class', value }, { do: 'level', value: level }, { do: 'fillRest' });
+    const choice = now.choices.find((c) => c.kind === 'spell' && !c.isReplace && c.options.some((o) => o.id === spell && !o.unavailable));
+    assert.ok(choice, `${value}: ${spell}`);
+    if (!choice.selected.includes(spell)) now = await steps(now, { do: 'choice', key: choice.key, values: [...choice.selected.slice(1), spell] });
+    assert.ok(now.canSave && now.sheet.spells.some(({ id }) => id === spell), `${value}: ${spell}`);
+  }
+  for (const [spell, value, subclass] of [['witchs-vigil', 'witch', 'cauldron-witch'], ['compound-interest', 'warlock', 'ledger-keeper-patron']]) {
+    let now = await steps(await get('api/character'), { do: 'class', value }, { do: 'level', value: 5 });
+    const { key } = now.choices.find(({ kind }) => kind === 'subclass');
+    now = await steps(now, { do: 'choice', key, values: [subclass] }, { do: 'fillRest' });
+    assert.ok(now.sheet.spells.some(({ id }) => id === spell), `${subclass}: ${spell}`);
+  }
+});

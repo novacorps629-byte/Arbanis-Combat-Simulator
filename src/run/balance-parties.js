@@ -48,7 +48,8 @@ export const PAIRS = {
   },
   hunters: {
     classic: ['fighter/champion', 'ranger/hunter', 'wizard/evoker', 'cleric/life-domain'],
-    arbanis: { arbanis: ['fighter/spellwise', 'ranger/lampbearer', 'wizard/inquisitor', 'cleric/wild-night-domain'] },
+    // The Spellwise is for Ravenguard NPCs only (Allen, 29 December 2026), so the Wyrmguard is here too.
+    arbanis: { 'arbanis-wyrmguard': ['fighter/wyrmguard', 'ranger/lampbearer', 'wizard/inquisitor', 'cleric/wild-night-domain'] },
   },
 };
 const LEVELS = [3, 5, 11, 17];

@@ -29,6 +29,8 @@ const BODY = {
   stores: (_, spell) => `has ${spell} stored in it`,
   carries: (_, spell) => `now carries ${spell} in a planted verse`,
 };
+/** What an image of a Mirage Walker is called among the areas. */
+const IMAGE = 'Afterimage';
 const COVER = { half: 'Half Cover', three_quarters: 'Three-Quarters Cover' };
 /** The name of a condition: "hag-ridden" reads "Hag Ridden". */
 const words = (id) => id.split('-').map((x) => x[0].toUpperCase() + x.slice(1)).join(' ');
@@ -63,6 +65,8 @@ function teller(events) {
   if (!fight) throw new Error('A log starts with the "fight" event, which names the creatures.');
   const creatures = new Map(fight.creatures.map((c) => [c.id, { ...c }]));
   const escaped = new Set();
+  /** Where each image of a Mirage Walker is. */
+  const images = new Map(events.filter(({ type, label }) => type === 'zone-added' && label === IMAGE).map((e) => [e.zone, e.squares?.[0]]));
   const name = (id) => creatures.get(id)?.name ?? id;
   /** What was picked: a creature, or a curse to pass on to one (Passed Down). */
   const answered = (use) => {
@@ -89,6 +93,10 @@ function teller(events) {
     if (level) return `a level ${level} spell slot`;
     if (use === 'ground') return 'Into the Ground';
     if (use === 'snow') return 'the snow';
+    const [, imageX, imageY] = /^image:(?:here|(\d+),(\d+))$/.exec(use) ?? [];
+    if (use === 'image:here') return 'an image in its own space';
+    if (imageX) return `an image at ${squareName({ x: Number(imageX), y: Number(imageY) })}`;
+    if (images.has(use)) return `the image at ${images.get(use)}`;
     return what ? `Evade to ${squareName({ x, y })}` : name(use);
   };
   /** The damage rolled last, and who has made a save against it: a creature can take half of it. */
@@ -194,6 +202,7 @@ function teller(events) {
     door: (e, turn) => e.broken ? `the door ${e.where} falls to pieces` : `${e.who === turn ? '' : `${name(e.who)} `}opens the door ${e.where}`,
     drops: (e) => `${name(e.who)} drops what it holds`,
     marks: (e) => `${name(e.who)} gains ${e.gained} ${e.gained === 1 ? 'mark' : 'marks'}, ${e.marks} of ${e.most} now (${e.cause})`,
+    image: (e) => `${name(e.who)} can't get to the image, so ${e.cause} fails`,
     lamp: (e) => {
       const what = e.second ? 'the flame' : 'the lamp';
       const whose = `${name(e.who)}'s ${e.second ? 'second flame' : 'lamp'}`;
@@ -216,7 +225,7 @@ function teller(events) {
     song: (e) => `${e.repeat ? `The land repeats ${name(e.who)}'s verse` : `${name(e.who)} sings`} ${e.verse}${e.target ? ` on ${name(e.target)}` : ''} (the Grove reaches ${e.feet} feet)`,
     'aims-at': (e) => `${e.cause} makes ${name(e.who)} aim at ${name(e.target)} instead`,
     away: (e) => (e.gone ? `${name(e.who)} is gone${e.forever ? ' for good' : ''} (${e.cause})` : `${name(e.who)} is back at ${e.at} (${e.cause})`),
-    'attack-wall': (e) => `${e.with} at the ${e.label}${e.target ? ` on ${name(e.target)}` : ''}, ${test(e, ['other effects'])} against AC ${e.ac}, ${e.critical ? 'Critical Hit' : e.hit ? 'hits' : 'misses'}`,
+    'attack-wall': (e) => `${e.with} at the ${e.label === IMAGE ? 'image' : e.label}${e.target ? ` on ${name(e.target)}` : ''}, ${test(e, ['other effects'])} against AC ${e.ac}, ${e.critical ? 'Critical Hit' : e.hit ? 'hits' : 'misses'}`,
     body: (e) => {
       if (e.what === 'escapes') escaped.add(e.who);
       // Each half of a pudding has a Hit Point maximum of its own.
@@ -224,8 +233,13 @@ function teller(events) {
       return `${name(e.who)} ${BODY[e.what](e.count, e.label)}`;
     },
     'wall-damage': (e) => (e.target ? `(the ${e.label} on ${name(e.target)} ${e.left ? `has ${e.left} HP left` : 'is destroyed'})` : e.left ? `(that section of the ${e.label} has ${e.left} HP left)` : `(that section of the ${e.label} breaks)`),
-    'zone-added': (e) => `${e.label} appears`,
-    'zone-ended': () => 'an area ends',
+    'zone-added': (e) => (e.label === IMAGE ? `An image of ${name(e.by)} appears${e.squares?.length ? ` at ${e.squares[0]}` : ''}` : `${e.label} appears`),
+    'zone-moved': (e) => {
+      if (e.label !== IMAGE) return null;
+      images.set(e.zone, e.squares?.[0]);
+      return `the image is at ${e.squares?.[0]} now`;
+    },
+    'zone-ended': (e) => (e.label === IMAGE ? 'the image vanishes' : 'an area ends'),
     ruling: (e) => `the dungeon master decides: ${e.why}`,
     'unexplained-dice': (e) => `also rolled ${listing(e.dice)}, and the engine didn't say why`,
   };

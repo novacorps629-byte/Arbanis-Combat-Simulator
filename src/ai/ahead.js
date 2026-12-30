@@ -120,6 +120,8 @@ export function boardOf(scene) {
   const now = Math.max(0, order.indexOf(view.turn));
   const next = [...order.slice(now + 1), ...order.slice(0, now + 1)];
   const at = new Map(pieces.map(({ id }, i) => [id, i]));
+  // A blow at an image that passes for the ranger counts as one at the ranger.
+  for (const { id, by, fools } of view.images ?? []) if (fools && at.has(by)) at.set(id, at.get(by));
   return { pieces, me: at.get(me.id), at, turns: next.filter((id) => at.has(id)).map((id) => at.get(id)), priorities };
 }
 

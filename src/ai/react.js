@@ -19,6 +19,7 @@ import { lampAnswer } from './lampbearer.js';
 import { ledgerAnswer } from './ledger-keeper.js';
 import { legendaryAnswer, putsBack } from './legendary.js';
 import { martialAnswer } from './martial.js';
+import { mirageAnswer } from './mirage.js';
 import { spellwiseAnswer } from './spellwise.js';
 import { stillhandAnswer } from './stillhand.js';
 import { wildAnswer } from './wild.js';
@@ -42,6 +43,8 @@ export function answerFor(scene, options, ahead = false) {
   if (lamp !== undefined) return lamp ?? no;
   const song = firstSongAnswer(scene, ways);
   if (song !== undefined) return song ?? no;
+  const mirage = mirageAnswer(scene, ways);
+  if (mirage !== undefined) return mirage ?? no;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
   for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, spellwiseAnswer, stillhandAnswer, inquisitorAnswer, bloodHawkAnswer, ledgerAnswer, cantAnswer, wildNightAnswer, fallenSpireAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);

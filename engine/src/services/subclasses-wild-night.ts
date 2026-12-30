@@ -202,7 +202,7 @@ export function wildNightSubclass(tools: SubclassTools & WildNightTools, kit: Su
       const told = { feature: MASK, name: c.name, success: save.success };
       notes.push(message("subclass.save", { ...told, save: tools.saveText(save) }));
       tools.spendLegendaryResistance(c, save);
-      if (save.success) continue;
+      if (save.success || kit.spares(c, { by, label: MASK, conditions: 1 })) continue;
       const near = others();
       const ways = [
         { id: "ground", label: "Into the Ground" },

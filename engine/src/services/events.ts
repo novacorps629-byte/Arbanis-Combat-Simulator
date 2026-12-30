@@ -204,7 +204,9 @@ export function encounterEvents(
       old.point?.x !== z.point?.x ||
       old.point?.y !== z.point?.y ||
       // Moving the Line (Fallen Spire; our addition).
-      JSON.stringify(old.threshold?.lines) !== JSON.stringify(z.threshold?.lines)
+      JSON.stringify(old.threshold?.lines) !== JSON.stringify(z.threshold?.lines) ||
+      // A Grove grows where it is (First Song).
+      (z.grove && old.area.size !== z.area.size)
     ) {
       events.push({ type: "zone_moved", zone: z.id, to: z.point ? { ...z.point } : null });
     }

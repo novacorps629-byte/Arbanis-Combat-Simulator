@@ -1,0 +1,155 @@
+{
+  "id": "mirage-walker",
+  "name": "Mirage Walker",
+  "source": "arbanis",
+  "class": "ranger",
+  "description": "A Ranger who leaves images of themself behind, trades places with them and turns out to have been standing somewhere else. From the rules in Allen's outline, 29 December 2026.",
+  "features": {
+    "3": {
+      "spells": [
+        "disguise-self"
+      ],
+      "cantrips": [
+        "minor-illusion"
+      ],
+      "rules": [
+        "afterimage"
+      ],
+      "resources": [
+        {
+          "id": "the-wrong-one",
+          "name": "The Wrong One",
+          "max": {
+            "value": 2
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "leave-image",
+          "name": "Leave an Image",
+          "economy": "bonus_action",
+          "subclass": "leave_image"
+        },
+        {
+          "id": "image-step",
+          "name": "Step",
+          "economy": "free",
+          "subclass": "image_step"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Afterimage",
+          "text": "As a Bonus Action, or as part of the one that casts Hunter's Mark or moves its mark, you leave an image of yourself in your space for 1 minute. You can have one at a time, and a new one makes the first vanish. It looks just like you, stays where it is, makes no sound and doesn't occupy its space. A creature that touches it, or that takes the Study action and succeeds on an Intelligence (Investigation) check against your spell save DC, knows that it is an illusion. It has AC 10 and vanishes when an attack roll hits it, and nothing else can damage it. It also vanishes if you are Incapacitated, die or end your turn more than 60 feet from it."
+        },
+        {
+          "name": "Afterimage: Step",
+          "text": "Once on each of your turns, you can spend 15 feet of movement to trade places with your image if it is within 30 feet of you. You teleport, and don't need to see it. If another creature is in its space or you can't fit there, you stay where you are, spend no movement and can still use Step later that turn."
+        },
+        {
+          "name": "Afterimage: Strike from the Haze",
+          "text": "Once on each of your turns, when you hit a creature with an attack roll, the attack deals an extra 1d6 damage of its own type if you have used Step this turn or if the creature is within 5 feet of your image."
+        },
+        {
+          "name": "Afterimage: The Wrong One",
+          "text": "When an attack roll hits you while your image is within 30 feet of you, you can take a Reaction to have been the image all along. The attack misses, even if it was a Critical Hit, you teleport to the image's space, and the image vanishes. If another creature is in that space or you can't fit there, the attack hits as normal and the Reaction is spent, but not a use. You have two uses per Long Rest, and three once you are a level 11 Ranger."
+        },
+        {
+          "name": "Bring Back the News",
+          "text": "You know the Minor Illusion cantrip and cast it with Wisdom. If you know it already, you learn a Druid cantrip instead. As a Magic action you can also replay up to 1 minute of something you saw or heard in the last 10 days, as you remember it. The simulator doesn't play the replay."
+        }
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "mirror-image"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "major-image"
+            ]
+          }
+        },
+        {
+          "level": 13,
+          "grants": {
+            "spells": [
+              "dimension-door"
+            ]
+          }
+        },
+        {
+          "level": 17,
+          "grants": {
+            "spells": [
+              "mislead"
+            ]
+          }
+        }
+      ]
+    },
+    "7": {
+      "rules": [
+        "nobody_there"
+      ],
+      "traits": [
+        {
+          "name": "Nobody There",
+          "text": "When you leave an image, it can appear in any unoccupied space you can see within 30 feet of you instead of in your own. Step costs no movement, and Step and The Wrong One both work while your image is within 60 feet of you."
+        },
+        {
+          "name": "Nobody There: Vanish",
+          "text": "When you use The Wrong One, you have the Invisible condition until the end of your next turn. It ends early right after you make an attack roll, deal damage or cast a spell."
+        }
+      ]
+    },
+    "11": {
+      "rules": [
+        "two_places_at_once"
+      ],
+      "resources": [
+        {
+          "id": "the-wrong-one",
+          "name": "The Wrong One",
+          "max": {
+            "value": 3
+          },
+          "recharge": "long"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Two Places at Once",
+          "text": "You can have two images at a time. You still leave one at a time, and with a third you choose which of the others vanishes. Whenever a feature uses your image, you choose which one. Each ends on its own."
+        },
+        {
+          "name": "Two Places at Once: A Blow from Elsewhere",
+          "text": "When you take the Attack action on your turn, you can make one extra attack with a Melee or Ranged weapon as part of it, from the space of one of your images within 60 feet of you. Reach, range, cover and a clear path count from the image's space, but you must see the target from your own. Don't add your ability modifier to this attack's damage unless the modifier is negative. Right after the attack that image vanishes, hit or miss."
+        }
+      ]
+    },
+    "15": {
+      "rules": [
+        "never_there"
+      ],
+      "traits": [
+        {
+          "name": "Never There at All: No Harm Done",
+          "text": "You can also use The Wrong One when you fail a saving throw against an effect from outside your body that targets you or includes you in its area. You suffer none of it. If it covers an area, the image must be outside that area. This works only at the moment the effect first reaches you, and not on later saves, on effects already inside your body, on saves to keep Concentration or on Death Saving Throws. If a hit forces the save, the hit still deals its damage."
+        },
+        {
+          "name": "Never There at All: One More Trick",
+          "text": "When you roll Initiative and have no uses of The Wrong One left, you regain one."
+        }
+      ]
+    }
+  }
+}

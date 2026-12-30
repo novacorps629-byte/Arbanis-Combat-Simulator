@@ -226,7 +226,7 @@ function grip(state, who, action) {
   const cost = costOf(kept);
   if (cost > left) return null;
   return {
-    held: [...kept, ...Array(thrown ? alike - 1 : alike).fill(line.name)],
+    held: [...kept, ...Array(thrown && !line.returns ? alike - 1 : alike).fill(line.name)],
     left: left - cost,
     fired: part && !action.reaction ? [...(goesOn ? now.fired : []), ...(has('loading') ? [line.name] : [])] : now.fired,
   };

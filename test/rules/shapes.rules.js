@@ -5,15 +5,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyOption, legalOptions, observe, resourcesOf, viewOf, whyNot } from '../../src/rules/fight.js';
 import { readableLog } from '../../src/log/readable.js';
-import { calmly, changed, content, fight, onTurnOf, withDice } from './arena.js';
+import { calmly, changed, content, fight, onTurnOf, optionCalled, withDice } from './arena.js';
 import { hero, mage } from './heroes.js';
 
 const { monsters } = content.catalog;
 const only = (events, type) => events.filter((event) => event.type === type);
 const at = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 const find = (state, id) => {
-  const found = legalOptions(state).find((o) => o.id === id);
-  assert.ok(found, `${id} isn't an option. These are: ${legalOptions(state).map((o) => o.id).join(', ')}`);
+  const found = optionCalled(state, id);
+  if (!found) assert.fail(`${id} isn't an option. These are: ${legalOptions(state).map((o) => o.id).join(', ')}`);
   return found;
 };
 const ids = (state) => legalOptions(state).map(({ id }) => id);

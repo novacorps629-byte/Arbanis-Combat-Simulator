@@ -7,7 +7,9 @@ import { distance, inWater, key, parseSquare, spaceSquares } from '../core/grid.
 import { coverFrom, lineClear, look } from '../core/sight.js';
 import { sparing, transmuted, twins } from './arcane.js';
 import { auraWorth } from './holy.js';
+import { groundWorth } from './lampbearer.js';
 import { formsOf } from './martial.js';
+import { decoysOf, nearestOf } from './mirage.js';
 import { bestBlow, bestWeapon, brokenWorth, burns, burstHarm, burstsBeside, caution, dangerAt, endsLater, feetLeft, feetTo, getsThrough, groundHarm, harm, heldWorth, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, wasted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
@@ -74,6 +76,8 @@ function chosenFor(scene, { does }, x) {
   if (does.weaponBonus) return { weapon: bestWeapon(x)?.name };
   // The damage type, ability or curse that goes with it (holy.js in src/rules).
   if (does.picks) return does.picks;
+  // Pins and Needles: the first pin goes into the hand, or into the head of whoever is concentrating.
+  if (does.pins) return { choice: x.concentrating ? 'head' : 'hand' };
   if (does.removes) return { condition: does.removes.find((id) => suffers(x, id)) };
   // Dragon's Breath is given to a friend, for the enemy who is nearest.
   if (does.choices) return { damage_type: typeFor(does, x.friend ? scene.standing.reduce((a, b) => (a && a.near <= b.near ? a : b), null) ?? {} : x) };
@@ -128,7 +132,10 @@ export function usesOf(scene, extras = []) {
       : helps
       ? friends.filter((x) => x.space && (!entry.ways || entry.ways.has(x.id)) && (entry.aim !== 'self' || x === me))
       : foes.filter((x) => (!entry.ways || entry.ways.has(x.id)) && (does.down ? x.down && scene.profile.ruthless : !x.down || burns(scene, does, x) || (kind === 'attack' && scene.profile.ruthless)));
-    for (const x of consider) {
+    // Whoever can't tell the image of a Mirage Walker from the ranger strikes at either.
+    const fooled = kind === 'attack' && entry.cost === 'attack' && entry.action.type === 'attack' && !entry.ways ? decoysOf(scene) : [];
+    // With nothing else to tell them apart it goes for the nearer one, which comes first.
+    for (const x of [...consider, ...fooled].sort((a, b) => (fooled.length ? a.near - b.near : 0))) {
       // Some features only work on those it has hit, or done something else to, already.
       if (does.only && !does.only.includes(x.id)) continue;
       // Nor does it walk up to anyone to use a weapon: that is for whoever stands beside it already.
@@ -313,7 +320,7 @@ export function placeWorth(scene, space, goal, range = likedRange(scene), aid = 
   for (const zone of view.zones) {
     if (zone.harms && !zone.spares.includes(me.id) && holds(zone, space.position)) sum -= zoneHarm(scene, zone, 7);
   }
-  sum += auraWorth(scene, space);
+  sum += auraWorth(scene, space) + groundWorth(scene, space);
   // Someone sturdy stands between the enemy and those behind them.
   const wards = friends.filter((x) => x !== me && !x.down && x.space && x.left < me.left);
   if (wards.length && range[1] <= 10) {
@@ -558,7 +565,7 @@ export function goalOf(scene, uses) {
     const value = (hidden * most) / (1 + feetLeft(scene, x, scene.me.space.position) / Math.max(20, scene.me.speed));
     if (!best || value > best.value) best = { x, value };
   }
-  return best?.x ?? null;
+  return nearestOf(scene, best?.x ?? null);
 }
 
 /**

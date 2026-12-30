@@ -12,6 +12,7 @@
 //   - a Sorcerer uses Sorcerous Restoration in the first rest where all of it helps (page 66)
 //   - a healer who has Prayer of Healing casts it when it helps at least two (page 154): 2d8 Hit
 //     Points and a Short Rest of their own for up to five, once each until a Long Rest
+//   - a Warlock of the Ledger-Keeper pays what it owes before the rest, if it can
 //   - whoever has a wound that rests don't heal (Gray Wound; P38) is treated before the rest, with one
 //     Medicine check by whoever is best at it. If that fails, it has to wait for the next rest, and no
 //     Hit Dice are spent on nothing
@@ -155,6 +156,31 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     act(who, { type: 'heal', amount: 1 });
     tell('wait', who, { dice: [hours], hours });
     healed(who, who, 'Time', 0);
+  }
+
+  // The Ledger-Keeper is paid before the rest gives anything back (1 minute): with a Pact Magic slot when
+  // there is one, because those come back with it. Someone who can't afford it still owes it afterwards.
+  for (const who of awake()) {
+    const { debt } = all[who].state;
+    if (!debt) continue;
+    const { play, proficiency_bonus: each } = sheet(who);
+    const slot = (play.pact_magic?.slots ?? 0) > (play.pact_magic?.spent ?? 0);
+    const owed = debt.balance ? Math.max(0, debt.balance - (slot ? 3 * each : 0)) : Math.max(0, debt.loan.die - (slot ? 3 : 0)) * each;
+    const from = play.hp.current;
+    // Part of a balance can be paid, and a loan only in full. Whoever A Reprieve saved helps when it has to.
+    const helper = debt.loan?.kind === 'reprieve' && awake().includes(debt.loan.saved) && debt.loan.saved !== who ? debt.loan.saved : null;
+    const mine = Math.min(owed, from - 1);
+    const theirs = owed - mine;
+    if (!debt.balance && theirs && (!helper || theirs > hp(helper).current - 1)) continue;
+    if (slot) act(who, { type: 'spend_pact_slot' });
+    if (mine) act(who, { type: 'set_hp', current: from - mine });
+    if (!debt.balance && theirs) act(helper, { type: 'set_hp', current: hp(helper).current - theirs });
+    const left = debt.balance ? theirs : 0;
+    act(who, { type: 'set_debt', debt: left ? { balance: left } : null });
+    const helped = !debt.balance && theirs ? ` (${theirs} of them from ${sheet(helper).name})` : '';
+    tell('ledger', who, { does: `pays the Ledger-Keeper ${debt.balance ? mine : owed} Hit Points${helped}${slot ? ' and a Pact Magic slot' : ''}${left ? `, and still owes ${left}` : ''}` });
+    if (mine) tell('hp', who, { change: 'paid', from, to: hp(who).current, max: hp(who).max, cause: 'On Credit' });
+    if (helped) tell('hp', helper, { change: 'paid', from: hp(helper).current + theirs, to: hp(helper).current, max: hp(helper).max, cause: 'On Credit' });
   }
 
   const medicine = (id) => sheet(id).skills.find(({ skill }) => skill === 'medicine').modifier;

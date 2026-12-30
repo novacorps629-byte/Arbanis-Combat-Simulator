@@ -20,6 +20,7 @@ button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 form{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
 label{display:grid;gap:4px;font-size:15px}
 #setup{min-width:240px}#seed{width:110px}
+.keep{display:flex;align-items:center;gap:8px;min-height:44px}.keep input{min-height:0;width:20px;height:20px;margin:0;accent-color:var(--ours)}
 .box{background:var(--panel);border-radius:8px;padding:14px 16px;margin-top:16px;display:grid;gap:10px;justify-items:start}
 progress{width:100%;height:12px;accent-color:var(--ours)}
 #problem{color:var(--theirs);margin-top:16px;font-weight:600}
@@ -47,8 +48,8 @@ a{color:var(--ours)}footer{color:var(--soft);font-size:14px}
         <option value="1000">1,000 times</option>
       </select>
     </label>
-    <label title="The same seed plays exactly the same fights again">Seed <input id="seed" inputmode="numeric" pattern="[0-9]{1,15}" value="1" required></label>
-    <button type="button" id="new-seed" title="Picks a random seed, for new dice">New seed</button>
+    <label title="Every run gets a new random seed. Keep a seed to play exactly the same fights again">Seed <input id="seed" inputmode="numeric" pattern="[0-9]{1,15}" placeholder="Random"></label>
+    <label class="keep" title="Without this, every run gets a new random seed"><input type="checkbox" id="keep"> Keep this seed</label>
     <button class="main" id="go" disabled>Run the fight</button>
     <button type="button" id="change" disabled>Change this fight</button>
     <button type="button" id="make">Make a new fight</button>
@@ -56,7 +57,7 @@ a{color:var(--ours)}footer{color:var(--soft);font-size:14px}
     <button type="button" id="paste">Paste a stat block</button>
     <button type="button" id="mark">Mark a map</button>
   </form>
-  <p class="soft" style="margin-top:8px">Up to 100 fights, the computer looks ahead before each turn, which is slower. The same seed always plays the same fights. Press “New seed” for new dice, and type an old seed to see its fights again.</p>
+  <p class="soft" style="margin-top:8px">Up to 100 fights, the computer looks ahead before each turn, which is slower. Every run gets new dice from a random seed. To play the same fights again, keep the seed or type an old one.</p>
   <p id="problem" role="alert" hidden></p>
   <div class="box" id="running" hidden>
     <p id="how-far"></p>
@@ -97,8 +98,19 @@ function complain(error) {
   $('problem').textContent = error.message;
   $('problem').hidden = false;
 }
-// Six digits are short enough to read aloud or write down.
+// Every run gets a new random seed, unless a seed is kept. A kept one goes along to the other screen
+// and is forgotten with the tab. Six digits are short enough to read aloud or write down.
 const newSeed = () => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+function keepSeed(isKept) {
+  $('keep').checked = $('seed').required = isKept;
+  if (isKept) sessionStorage.setItem('seed', $('seed').value);
+  else sessionStorage.removeItem('seed');
+}
+function showSeed(last = '') {
+  const kept = sessionStorage.getItem('seed');
+  $('seed').value = kept ?? last;
+  keepSeed(kept !== null);
+}
 const quiet = () => { $('problem').hidden = true; };
 
 /** A day has several fights, so it can't be opened on the fight screen. */
@@ -176,6 +188,7 @@ $('form').addEventListener('submit', async (event) => {
   $('go').disabled = true;
   $('outcome').hidden = $('replay').hidden = true;
   $('replay').removeAttribute('src');
+  if (!$('keep').checked) $('seed').value = newSeed();
   try {
     await ask('/api/run', { setup: $('setup').value, fights: Number($('fights').value), seed: $('seed').value });
     await follow();
@@ -185,7 +198,8 @@ $('form').addEventListener('submit', async (event) => {
   }
 });
 $('setup').addEventListener('change', chooseFight);
-$('new-seed').addEventListener('click', () => { $('seed').value = newSeed(); });
+$('keep').addEventListener('change', () => keepSeed($('keep').checked));
+$('seed').addEventListener('input', () => keepSeed($('seed').value !== '')); // Whoever types a seed wants that one.
 $('change').addEventListener('click', () => { location.href = `/fight#${$('setup').value}`; });
 $('make').addEventListener('click', () => { location.href = '/fight'; });
 $('characters').addEventListener('click', () => { location.href = '/character'; });
@@ -194,13 +208,13 @@ $('mark').addEventListener('click', () => { location.href = '/mark'; });
 $('stop').addEventListener('click', () => ask('/api/stop', {}).catch(complain));
 
 refresh().then((job) => {
+  showSeed(job?.seed);
   $('go').disabled = false;
   // The fight screen has started a run, which may be over already.
   const isSent = location.hash === '#run';
   history.replaceState(null, '', '/');
   if (job && (isSent || job.state === 'running')) {
     $('setup').value = job.setup;
-    $('seed').value = job.seed;
     chooseFight();
     return follow();
   }

@@ -66,6 +66,7 @@ fieldset{border:0;padding:0;margin:0;display:grid;gap:10px}legend{font-weight:70
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
 .two select{width:100%}
 .tick{display:flex;gap:10px;align-items:center}
+.save label.keep{display:flex;align-items:center;gap:8px;min-height:44px}
 summary{cursor:pointer;padding:6px 0}
 @media(max-width:1180px){.make{grid-template-columns:repeat(2,minmax(0,1fr))}.make>.map{grid-column:1/-1;grid-row:1}.make>[data-side="0"]{grid-column:1;grid-row:2}.make>[data-side="1"]{grid-column:2;grid-row:2}}
 @media(max-width:700px){.make{grid-template-columns:minmax(0,1fr)}.make>.map,.make>[data-side]{grid-column:1!important;grid-row:auto!important}.save{padding:8px 16px}.save>div{gap:8px}.save label:first-child{flex:1 1 100%}.save>div>button{flex:1 0 auto}}
@@ -97,8 +98,8 @@ summary{cursor:pointer;padding:6px 0}
   <label>How many times
     <select id="times"><option value="1">Once</option><option value="20" selected>20 times</option><option value="100">100 times</option><option value="1000">1,000 times</option></select>
   </label>
-  <label title="The same seed plays exactly the same fights again">Seed <input id="seed" inputmode="numeric" pattern="[0-9]{1,15}" value="1" required style="width:110px"></label>
-  <button type="button" id="new-seed" title="Picks a random seed, for new dice">New seed</button>
+  <label title="Every run gets a new random seed. Keep a seed to play exactly the same fights again">Seed <input id="seed" inputmode="numeric" pattern="[0-9]{1,15}" placeholder="Random" style="width:110px"></label>
+  <label class="keep" title="Without this, every run gets a new random seed"><input type="checkbox" id="keep"> Keep this seed</label>
   <button id="save" disabled>Save</button>
   <button id="run" class="main" disabled>Save and run</button>
   <p id="problem" role="alert" hidden></p>
@@ -766,13 +767,26 @@ $('save').addEventListener('click', during(async () => {
 }));
 $('run').addEventListener('click', during(async () => {
   if (!$('seed').reportValidity()) return;
+  if (!$('keep').checked) $('seed').value = newSeed();
   await save();
   await ask('/api/run', { setup: from, fights: Number($('times').value), seed: $('seed').value });
   location.href = '/#run';
 }));
-// Six digits are short enough to read aloud or write down.
+// Every run gets a new random seed, unless a seed is kept. A kept one goes along to the other screen
+// and is forgotten with the tab. Six digits are short enough to read aloud or write down.
 const newSeed = () => String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
-$('new-seed').addEventListener('click', () => { $('seed').value = newSeed(); });
+function keepSeed(isKept) {
+  $('keep').checked = $('seed').required = isKept;
+  if (isKept) sessionStorage.setItem('seed', $('seed').value);
+  else sessionStorage.removeItem('seed');
+}
+function showSeed(last = '') {
+  const kept = sessionStorage.getItem('seed');
+  $('seed').value = kept ?? last;
+  keepSeed(kept !== null);
+}
+$('keep').addEventListener('change', () => keepSeed($('keep').checked));
+$('seed').addEventListener('input', () => keepSeed($('seed').value !== '')); // Whoever types a seed wants that one.
 $('name').addEventListener('input', () => { isChanged = true; });
 addEventListener('beforeunload', (e) => { if (isChanged) e.preventDefault(); });
 
@@ -791,8 +805,8 @@ addEventListener('beforeunload', (e) => { if (isChanged) e.preventDefault(); });
     $('told').textContent = 'This one came with the simulator, so it stays as it is. Yours is saved beside it.';
   }
   draw();
-  // The seed of the last run, so that a change can be tried with the same dice.
-  $('seed').value = (await ask('/api/run')).seed ?? '1';
+  // The seed of the last run, so that it can be kept to try a change with the same dice.
+  showSeed((await ask('/api/run')).seed);
   // The paste screen sends a creature that was just saved.
   const [, who] = /^add=([a-z0-9-]+)$/.exec(id) ?? [];
   if (who) change(() => ({ do: 'add', side: 1, who: { use: who } }));

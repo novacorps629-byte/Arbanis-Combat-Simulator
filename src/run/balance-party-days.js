@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
 import { DAY_FIGHTS, partyDay } from './balance-fights.js';
-import { atLevel, PAIRS, partiesOf } from './balance-parties.js';
+import { PAIRS, partiesOf } from './balance-parties.js';
 import { limitsOf } from './totals.js';
 
 /** How much harder than the witch's days each pair's are. Chosen from 36 days of the classic party at each of
@@ -37,7 +37,7 @@ export function runsOf({ only = '', harder, swaps, singles } = {}) {
   const sizes = harder?.split(',').map(Number);
   return Object.entries(PAIRS).flatMap(([pair, both]) => Object.entries(partiesOf(both, { swaps, singles })).filter(([who]) => !sizes || who === 'classic').flatMap(([who, party]) =>
     Object.keys(DAY_FIGHTS).map(Number).flatMap((level) => (sizes ?? [HARDER[pair][level]]).map((size) =>
-      ({ name: `day-${pair}-${who}-${level}${sizes ? `-x${String(size).replace('.', '-')}` : ''}`, pair, who, party: singles ? atLevel(party, level) : party, level, fights: partyDay(level, size) })))))
+      ({ name: `day-${pair}-${who}-${level}${sizes ? `-x${String(size).replace('.', '-')}` : ''}`, pair, who, party, level, fights: partyDay(level, size) })))))
     .filter(({ name }) => only.split(',').some((start) => name.startsWith(start)));
 }
 

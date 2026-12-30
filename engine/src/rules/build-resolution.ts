@@ -46,6 +46,13 @@ import { abilityModifier } from "./dice";
 import { message } from "./messages";
 import { isWeaponProficient } from "./weapons";
 
+/**
+ * What a skill choice with a list of its own gives a character who already has too many of the
+ * skills on it (our addition, D276). The SRD doesn't say. `any_other`: the picks that are left over
+ * can be any other skill. `nothing`: they are lost.
+ */
+export const SPARE_SKILLS: "any_other" | "nothing" = "any_other";
+
 /** Ability score used when none has been assigned yet. */
 export const DEFAULT_SCORE = 10;
 
@@ -144,9 +151,14 @@ function activeChoice(src: ActiveSource, definition: ChoiceDef): ActiveChoice {
     label: definition.label,
     step: choiceStep(definition),
     level: src.level,
-    fixed: value !== undefined ? [value] : null,
+    fixed: value !== undefined ? [value] : onlyExpertise(definition),
     replaces: null,
   };
+}
+
+/** Expertise in a skill that the feature names ("Expertise in Arcana") isn't a choice (our addition). */
+function onlyExpertise({ kind, allowed, count }: ChoiceDef): readonly string[] | null {
+  return kind === "expertise" && allowed && allowed.length <= count ? allowed : null;
 }
 
 function view(id: string, name: string, description = "", why: Message | null = null) {
@@ -283,7 +295,8 @@ export class Resolution {
     if (choice.replaces) return 0;
     const count = this.countOf(choice);
     const { kind, spell_list } = choice.definition;
-    if (kind !== "expertise" && kind !== "spell") return count;
+    const spare = kind === "skill" && SPARE_SKILLS === "nothing";
+    if (kind !== "expertise" && kind !== "spell" && !spare) return count;
     if (kind === "spell" && spell_list?.some((l) => this.resolveRef(choice.source, l) === null)) {
       return count;
     }
@@ -851,8 +864,15 @@ function resolvePass(build: CharacterBuild, catalog: Catalog, prev: Resolution |
     if (tool && c.fixed === null && !draft.tools(c.key, c.level).has(tool)) {
       choices[i] = { ...c, fixed: [tool] };
     }
-    // The same for a spell in a spellbook (our addition).
-    const spell = c.definition.unless_known;
+    // The same for a language, and for a spell in a spellbook (our additions).
+    const known = c.definition.unless_known;
+    if (known && c.definition.kind === "language") {
+      if (c.fixed === null && !draft.languages(c.key, c.level).has(known)) {
+        choices[i] = { ...c, fixed: [known] };
+      }
+      continue;
+    }
+    const spell = known;
     const has = (x: ActiveChoice) =>
       x.key !== c.key &&
       x.definition.tag === c.definition.tag &&
@@ -1210,8 +1230,20 @@ function proficientFrom(src: string | undefined): Message | null {
 
 function skillViews(res: Resolution, choice: ActiveChoice, ok: (id: string) => boolean) {
   const owned = res.skills(choice.key, at(choice));
-  return SKILLS.filter(ok).map((s) =>
-    view(s, skillName(s), `${ABILITY_NAMES[SKILL_ABILITY[s]]} skill`, proficientFrom(owned.get(s))),
+  const free = SKILLS.filter((s) => ok(s) && !owned.has(s));
+  // Fewer left on the feature's own list than it gives: those first, then any other skill (D276).
+  const spare =
+    SPARE_SKILLS === "any_other" &&
+    choice.definition.kind === "skill" &&
+    free.length < res.countOf(choice);
+  const picked = res.selected(choice);
+  const first = free.filter((s) => !picked.includes(s));
+  const why = (s: Skill) => {
+    if (owned.has(s) || ok(s) || first.length === 0) return proficientFrom(owned.get(s));
+    return message("option.first", { names: first.map(skillName).join(", ") });
+  };
+  return SKILLS.filter((s) => ok(s) || spare).map((s) =>
+    view(s, skillName(s), `${ABILITY_NAMES[SKILL_ABILITY[s]]} skill`, why(s)),
   );
 }
 

@@ -1513,7 +1513,19 @@ export function applyOption(state, option) {
     carryOn(work);
   }
   if (work.state.over) work.events.push(...closeBooks(work.state), { type: 'end', ...work.state.over });
+  work.state.trail = trailOf(state, action);
   return { state: work.state, events: stamp(work.state, work.events, before) };
+}
+
+/**
+ * Where a creature has been since it last did something other than move, for the tactics: nobody goes
+ * straight back to where it just came from. Null once anyone has done anything else.
+ */
+function trailOf({ trail, encounter }, action) {
+  const me = action.type === 'move' && encounter.combatants.find(({ id }) => id === action.id);
+  if (!me?.position) return null;
+  const been = trail?.who === me.id ? trail.been : [];
+  return { who: me.id, been: [...been, { to: squareName(me.position), altitude: me.altitude ?? 0 }] };
 }
 
 /**
@@ -1533,6 +1545,7 @@ export function intervene(state, actions, why) {
   for (const action of actions) if (!work.state.over) work.act(action);
   carryOn(work);
   if (work.state.over) work.events.push(...closeBooks(work.state), { type: 'end', ...work.state.over });
+  work.state.trail = null;
   return { state: work.state, events: stamp(work.state, work.events, before) };
 }
 
@@ -1924,7 +1937,7 @@ export function observe(state, side) {
       dodging: c.dodging,
       // The spells, potions and other lasting magic on it, by name. Of an enemy, a side knows only
       // the spells that it cast itself.
-      under: [...new Set(encounter.marks.filter(({ on, by, modifier }) => on === c.id && (c.side === side || (modifier && memberOf(state, by)?.side === side))).map(({ label }) => label))],
+      under: [...new Set(encounter.marks.filter(({ kind, on, by, modifier }) => on === c.id && kind !== 'bound_once' && (c.side === side || (modifier && memberOf(state, by)?.side === side))).map(({ label }) => label))],
       // Magic that everyone can see: the next attack on it has Advantage, as after Guiding Bolt.
       // Distracting Strike's is only for others than whoever made it.
       opened: encounter.marks.some(({ kind, on, by, others, allies }) => on === c.id && ['advantage_against', 'outlined'].includes(kind) && !(others && by === encounter.order[encounter.turn]) && !(allies && memberOf(state, by)?.side !== side)) || isReckless(state, c),
@@ -1962,7 +1975,7 @@ export function observe(state, side) {
       ...hookedPart(state, c, side),
     };
     if (c.side === side) {
-      return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, ...ownPart(state, c.id), ...(shut && opensDoors(state, c.id) ? { opens: true } : {}) };
+      return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, been: state.trail?.who === c.id ? state.trail.been : [], ...ownPart(state, c.id), ...(shut && opensDoors(state, c.id) ? { opens: true } : {}) };
     }
     const learnt = knownOf(state, side, c);
     const known = { ...learnt, ...loreOf(state, side, c, learnt) };

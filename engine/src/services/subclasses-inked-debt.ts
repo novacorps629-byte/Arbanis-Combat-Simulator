@@ -213,7 +213,7 @@ export function inkedDebtSubclass(tools: SubclassTools & InkedDebtTools, kit: Su
     // The furthest from its friends first.
     ways.sort((a, b) => b.off - a.off || a.cost - b.cost);
     const to = goes(c, "Service", t, ways, true);
-    if (to) tools.walksTo(t, to.at, half, { why: "Service", path: to.path });
+    if (to) tools.walksTo(t, to.at, half, { why: "Service", path: to.path, forced: true });
   };
   /** Which of these places it picks. */
   const goes = (c: C, feature: string, on: C | null, ways: readonly Way[], wise: boolean) => {

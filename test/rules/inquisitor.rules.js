@@ -115,6 +115,46 @@ test('Arcane Restraint: also when a save against its spell is repeated on a late
   assert.equal(held(again.state, 'bandit'), 1);
 });
 
+test('Arcane Restraint: only once on a creature for each casting of a spell', () => {
+  const me = inq(5);
+  const before = duel([`${me} C3`], ['bandit G3', 'guard G5']);
+  const uses = left(before, me, 'arcane-restraint');
+  // Used on the first save, so not on a later one of the same casting.
+  const first = take(before, 'spell:hold-person:bandit', { dice: FAILS, answers: { [RESTRAINT]: 'use' } });
+  const later = take(take(first.state, 'end-turn').state, 'end-turn', { dice: FAILS });
+  assert.ok(has(later.state, 'bandit', 'paralyzed'));
+  assert.deepEqual(asks(later, RESTRAINT), []);
+  assert.equal(left(later.state, me, 'arcane-restraint'), uses - 1);
+  // Not used on the first, so on a later one, and then not again.
+  const none = take(before, 'spell:hold-person:bandit', { dice: FAILS });
+  const its = take(take(none.state, 'end-turn').state, 'end-turn', { dice: FAILS, answers: { [RESTRAINT]: 'bandit' } });
+  assert.equal(left(its.state, me, 'arcane-restraint'), uses - 1);
+  let { state } = its;
+  let done;
+  for (let i = 0; i < 6 && state.encounter.round < 3; i++) ({ state } = done = take(state, 'end-turn', { dice: FAILS }));
+  assert.deepEqual(asks(done, RESTRAINT), []);
+  // Another casting is another chance.
+  while (state.encounter.order[state.encounter.turn] !== me) ({ state } = take(state, 'end-turn', { dice: FAILS }));
+  assert.equal(asks(take(state, 'spell:hold-person:bandit', { dice: FAILS }), RESTRAINT).length, 1);
+});
+
+test('Arcane Restraint: a second Blindness on someone else leaves the first casting as it was', () => {
+  const me = hero('wizard', 5, { wanted: ['inquisitor', 'blindness-deafness'], background: 'sage', bonus: { int: 2, con: 1 }, scores: SCORES, name: 'inquisitor-blinds' });
+  const before = duel([`${me} C3`], ['bandit G3', 'guard G5']);
+  const one = take(before, 'spell:blindness-deafness:blinded:bandit', { dice: FAILS, answers: { [RESTRAINT]: 'use' } });
+  let state = take(one.state, 'end-turn').state;
+  const repeats = [];
+  for (let i = 0; i < 9 && state.encounter.round < 4; i++) {
+    const mine = state.encounter.order[state.encounter.turn] === me && state.encounter.round === 3;
+    if (mine) ({ state } = take(state, 'spell:blindness-deafness:blinded:guard', { dice: FAILS }));
+    const done = take(state, 'end-turn', { dice: FAILS });
+    repeats.push(...asks(done, RESTRAINT));
+    ({ state } = done);
+  }
+  assert.ok(has(state, 'bandit', 'blinded') && has(state, 'guard', 'blinded'));
+  assert.ok(repeats.length && repeats.every((x) => x.includes('use:guard') || !x.includes('bandit')), repeats.join());
+});
+
 test('Nonlethal Spellcasting: an enemy at 0 Hit Points is knocked out and lives', () => {
   const me = inq(3);
   const before = duel([`${me} C3`], ['bandit G3', 'guard G5'], { change: (_, find) => { find('bandit').hp = 1; } });

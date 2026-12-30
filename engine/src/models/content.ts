@@ -2370,6 +2370,13 @@ export const SpellMechanicsSchema = z
         targets: z.int().min(0).default(0),
         /** Feet added to the area's size (Fog Cloud; our addition). */
         area: z.int().min(0).optional(),
+        /** What the first of those levels adds besides that, and only once (Witchfire; our addition). */
+        first: z
+          .strictObject({
+            damage: z.array(z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) })).default([]),
+            area: z.int().min(0).default(0),
+          })
+          .optional(),
       })
       .nullable()
       .default(null),

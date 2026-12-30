@@ -1444,3 +1444,11 @@ Nothing here changes a rule or a die roll. The review of the screens found log l
 - The Spellwise's question for its Reaction names both of its uses.
 
 The tests are in `test/log/screens-review.rules.js`, outside the engine, and `tests/effects.test.ts`.
+
+## Witchfire (30 December 2026)
+
+- **`first`** in a spell's `upcast` (`src/models/content.ts`) is what the first slot level above the spell's own adds besides the usual, and only once: more damage dice, and feet to the area. Witchfire goes from 3d6 in 10 feet to 6d6 in 20 feet with it.
+- **`upcastFeet` and `withUpcastDamage`** in `src/rules/casting.ts` are used wherever a higher slot's area or its type of damage is worked out.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/witchfire.rules.js` and `test/ai/witchfire.rules.js`, outside the engine.

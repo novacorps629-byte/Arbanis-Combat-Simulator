@@ -294,6 +294,22 @@ export function cantripTier(level: number): number {
   return level >= 17 ? 4 : level >= 11 ? 3 : level >= 5 ? 2 : 1;
 }
 
+type Upcast = NonNullable<SpellMechanics["upcast"]>;
+
+/** Feet that so many slot levels above the spell's own add to its area. */
+export const upcastFeet = (m: SpellMechanics | null | undefined, above: number): number =>
+  above > 0 ? (m?.upcast?.area ?? 0) * above + (m?.upcast?.first?.area ?? 0) : 0;
+
+/** The same higher slots with other damage, such as another type. */
+export const withUpcastDamage = (
+  upcast: Upcast,
+  change: (parts: Upcast["damage"]) => Upcast["damage"],
+): Upcast => ({
+  ...upcast,
+  damage: change(upcast.damage),
+  ...(upcast.first ? { first: { ...upcast.first, damage: change(upcast.first.damage) } } : {}),
+});
+
 /**
  * Cast `spell` at `targets` (combatants, or none for a spell without targets). Each result's
  * `target` is an index into `targets`; each damage preview is against the target as it is now.
@@ -462,18 +478,21 @@ export function castSpell(
       type: d.type,
     };
   });
-  for (const extra of m.upcast?.damage ?? []) {
-    if (!above) break;
-    const { count, sides } = parseDiceExpression(extra.dice);
-    const i = parts.findIndex((p) => p.type === extra.type);
+  const extras = [
+    ...(m.upcast?.damage ?? []).map((extra) => ({ ...extra, times: above })),
+    ...(m.upcast?.first?.damage ?? []).map((extra) => ({ ...extra, times: 1 })),
+  ];
+  for (const { dice, type, times } of above ? extras : []) {
+    const { count, sides } = parseDiceExpression(dice);
+    const i = parts.findIndex((p) => p.type === type);
     const part = parts[i];
     if (part?.dice && parseDiceExpression(part.dice).sides === sides) {
       parts[i] = {
         ...part,
-        dice: `${parseDiceExpression(part.dice).count + count * above}d${sides}`,
+        dice: `${parseDiceExpression(part.dice).count + count * times}d${sides}`,
       };
     } else {
-      parts.push({ dice: `${count * above}d${sides}`, bonus: 0, type: extra.type });
+      parts.push({ dice: `${count * times}d${sides}`, bonus: 0, type });
     }
   }
 

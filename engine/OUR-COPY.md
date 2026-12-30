@@ -1335,3 +1335,18 @@ Compound Interest, Pins and Needles, Witch's Vigil, Catchy Tune, Stillsong and R
 - **`tells`** is a new note for the log, with the line `spell.tells`. `src/messages/en.ts` also has `why.hums`, `refusal.hums` and `refusal.needs_level`. `schemas/`: regenerated.
 
 The tests are in `test/rules/allens-spells.rules.js` and `test/ai/allens-spells.rules.js`, outside the engine.
+
+## Allen's four magic weapons (29 December 2026)
+
+The Gate-Biter, the Ploughwife's Share, the Warden's Knotted Spear and the Answering Star are in `content/arbanis/magic-items`. What the engine needed for them can be used by other items too.
+
+- **An item** (`MagicItemSchema`) can have `breaks_objects` (double damage to a wall that can be broken), `breaks_focus` (Disadvantage on the save for Concentration from that attack's damage), `rings` (no hiding after a hit, except in magical silence), `steadies` (Advantage on some saves for its holder and allies near it, lent like the other auras) and `knots`. A changed weapon can have `returns`: it is back in hand after a throw.
+- **A hit** (`ItemHitSchema`) can have `sunders` (`sunder` in `src/services/encounter.ts`), `flying`, `once_per_turn` and `knotted`.
+- **A power** can have the economy `attack`: it takes the place of one attack of the Attack action.
+- **Modifiers**: `sundered` comes off the AC after everything else, `no_fly` takes away flight and hovering, and `rings` is for hiding.
+- **A zone** can have `halts`: only whoever moves into it by itself saves, and a failure stops it there. A Line with `stays` keeps its squares.
+- **Knots** are kept on the item in a character's state (`knots`, the play action `set_knots`). `knotted` on a combatant says that it has given one.
+- **`against: ["confused"]`** goes with the saves of the Confusion spell, which gives no condition.
+- `src/messages/en.ts`: `item.sunders`, `item.knot`, `refusal.rings` and `refusal.no_knots`. `schemas/`: regenerated.
+
+The tests are in `test/rules/arbanis-weapons.rules.js` and `test/ai/arbanis-weapons.rules.js`, outside the engine.

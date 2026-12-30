@@ -889,6 +889,8 @@ export function castSpell(
       dc: line?.save_dc ?? 0,
       conditions: conditionsOn("failed_save"),
       ...(m.pushes || m.carries ? { against: [...conditionsOn("failed_save"), "moved"] } : {}),
+      // Steady Note helps against the Confusion spell, which gives no condition (our addition).
+      ...(m.modifiers?.some((x) => x.confused) ? { against: ["confused"] } : {}),
     };
     const resolved = resolveSave(effect, delivered(partsFor(true)), targets, rng, decide, potent, {
       careful,

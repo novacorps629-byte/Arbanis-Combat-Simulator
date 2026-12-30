@@ -4752,6 +4752,17 @@
         "no_spells": {
           "type": "boolean"
         },
+        "sundered": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "no_fly": {
+          "type": "boolean"
+        },
+        "rings": {
+          "type": "boolean"
+        },
         "one_attack": {
           "type": "boolean"
         },

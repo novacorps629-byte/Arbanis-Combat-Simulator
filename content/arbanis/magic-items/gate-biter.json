@@ -1,0 +1,29 @@
+{
+  "id": "gate-biter",
+  "name": "The Gate-Biter",
+  "source": "arbanis",
+  "category": "weapon",
+  "rarity": "Rare",
+  "attunement": true,
+  "description": "You have a +1 bonus to attack rolls and damage rolls made with this weapon.\n\n_Gate-Breaker._ When you hit an object or a structure with this weapon, such as a door or a wall, double the damage you deal to it. This doesn't apply to an object that a creature is wearing or carrying.\n\n_Bite Through._ Once on each of your turns, when you hit a creature with this weapon, you can reduce its Armor Class by 1. Further uses of this property reduce the creature's Armor Class again, to a maximum reduction of 3. This reduction applies to all attacks against the creature, regardless of the source of its Armor Class. The entire reduction ends when 1 minute has passed since you last hit the creature with this weapon.",
+  "base": {
+    "kind": "weapon",
+    "ids": [
+      "greataxe"
+    ]
+  },
+  "bonus": {
+    "attack": 1,
+    "damage": 1
+  },
+  "breaks_objects": true,
+  "on_hit": [
+    {
+      "name": "Bite Through",
+      "sunders": {
+        "most": 3,
+        "rounds": 10
+      }
+    }
+  ]
+}

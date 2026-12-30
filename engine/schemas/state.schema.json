@@ -412,6 +412,11 @@
           "gnawed": {
             "type": "boolean"
           },
+          "knots": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "notes": {
             "default": "",
             "type": "string"

@@ -79,8 +79,18 @@ export interface SubclassTools
   /** The id of the option picked, or `null` for no. */
   pick(d: Decision): string | null;
   sheetOf(c: C): Sheet | null;
-  /** An attack that is part of something else, by `c`, with more dice on a hit. True when it hits. */
-  strikes(c: C, t: C, line: AttackLine, more: readonly DamagePart[], thrown?: boolean): boolean;
+  /**
+   * An attack that is part of something else, by `c`, with more dice on a hit. True when it hits.
+   * `sneak`: with Sneak Attack, if it has that and can use it here.
+   */
+  strikes(
+    c: C,
+    t: C,
+    line: AttackLine,
+    more: readonly DamagePart[],
+    thrown?: boolean,
+    sneak?: boolean,
+  ): boolean;
   /** Whether it could make this attack from where it stands. */
   canStrike(c: C, t: C, line: AttackLine, thrown?: boolean): boolean;
   /** "When you take the Attack action": it starts one, or has taken one this turn. */

@@ -227,6 +227,17 @@ test('Point: no strike at someone who dropped, and none after a miss', () => {
   assert.equal(asks(shoot(state, { change: sneaks('point'), dice: [[20, 1]] }), 'use Point').length, 0);
 });
 
+test('Point: the strike of another Rogue deals no Sneak Attack damage', () => {
+  const [me, other] = [still(9), thief(9)];
+  const state = duel([`${me} C5`, `${other} H5`, `${friend} K5`], ['ogre I5']);
+  const done = shoot(state, { change: sneaks('point'), dice: [[20, 15], [20, 15]], answers: { [`${me}: use Point`]: other, [`${other}: use Point`]: 'attack:Shortsword' } });
+  assert.deepEqual(only(done.events, 'attack').map(({ who }) => who), [me, other]);
+  const [mine, theirs] = only(done.events, 'damage').map(({ parts }) => parts.map(({ formula }) => formula));
+  assert.ok(mine.includes('3d6'));
+  assert.equal(theirs.length, 1, 'only the Shortsword');
+  assert.ok(!theirs.includes('5d6'));
+});
+
 test('Muffle: a Constitution save, and a hidden Stillhand stays hidden when the target drops', () => {
   const me = still(9);
   const start = (left) => duel([`${me} C5`, `${friend} H5`], ['ogre I5', 'guard P5'], { change: (copy, find) => { hide(copy, find, me); find('ogre').hp = left; } });
@@ -325,6 +336,20 @@ test('The Closed Hand: only after Sneak Attack damage, not with Point, and not b
   const down = hand(17, (_, find) => { find('ogre').hp = 3; });
   const done = shoot(changed(down, (copy) => { copy.encounter.combatants.find(({ id }) => id === 'ogre').hp = 3; }), { change: sneaks(), dice: [[20, 15]], answers: { [`${still(17)}: ${CLOSED}`]: 'yes' } });
   for (const text of asks(done, `${friend}: ${CLOSED}`)) assert.doesNotMatch(text, /attack:/);
+});
+
+test('The Closed Hand: the strike of another Rogue deals Sneak Attack damage, if it could anyway', () => {
+  const [me, other] = [still(17), thief(9)];
+  const strike = (state) => {
+    const done = shoot(state, { change: sneaks(), dice: [[20, 15], [20, 15]], answers: { [`${me}: ${CLOSED}`]: 'yes', [`${other}: ${CLOSED}`]: 'attack:Shortsword' } });
+    assert.deepEqual(only(done.events, 'attack').map(({ who }) => who), [me, other]);
+    return only(done.events, 'damage')[1].parts.map(({ formula }) => formula);
+  };
+  const beside = duel([`${me} C5`, `${other} H5`, `${friend} K5`], ['ogre I5']);
+  assert.ok(strike(beside).includes('5d6'));
+  assert.ok(!strike(changed(beside, (_, find) => { find(other).riders_used = ['sneak-attack']; })).includes('5d6'), 'once a turn');
+  const without = duel([`${me} C5`, `${other} H5`, `${friend} A12`], ['ogre I5']);
+  assert.ok(!strike(without).includes('5d6'), 'not without Advantage or a friend beside the target');
 });
 
 test('The Closed Hand: allies who hide share one check, and four at most answer', () => {

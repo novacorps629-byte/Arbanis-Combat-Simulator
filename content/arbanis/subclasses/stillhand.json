@@ -36,7 +36,7 @@
       "traits": [
         {
           "name": "Silent Strikes",
-          "text": "You have two more Cunning Strike options. Point (cost 2d6): one member of your file that can see you can take a Reaction to make one weapon attack against the target, if it is within reach or range. Muffle (cost 1d6): the attack can't be heard more than 10 feet away, and the target makes a Constitution save or can't raise its voice above a whisper until the start of your next turn, though it can still cast spells. If a muffled attack made while you are hidden reduces the target to 0 Hit Points, the attack doesn't reveal you."
+          "text": "You have two more Cunning Strike options. Point (cost 2d6): one member of your file that can see you can take a Reaction to make one weapon attack against the target, if it is within reach or range. That attack can't deal Sneak Attack damage. Muffle (cost 1d6): the attack can't be heard more than 10 feet away, and the target makes a Constitution save or can't raise its voice above a whisper until the start of your next turn, though it can still cast spells. If a muffled attack made while you are hidden reduces the target to 0 Hit Points, the attack doesn't reveal you."
         }
       ]
     },

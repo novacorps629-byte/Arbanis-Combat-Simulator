@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { planOf } from '../../src/run/balance.js';
-import { actionsWithout, cursesAgainst, dayOf, familiarsWithout, groups, jobsOf, shareOf, witheringWithout } from '../../src/run/balance-fair.js';
+import { actionsWithout, brewsGone, cursesAgainst, dayOf, familiarsWithout, groups, jobsOf, mephitsWithout, shareOf, witchesWithout, witheringWithout } from '../../src/run/balance-fair.js';
 import { loadContent } from '../../src/run/content.js';
 import { playPlan } from '../../src/run/day.js';
 import { candidate, enemiesOf, fit, KINDS, LEVELS, PER_KIND, pool } from '../../src/run/fair-enemies.js';
@@ -171,4 +171,27 @@ test('curses: in a fight, the first save against a curse and the later ones are 
   };
   assert.deepEqual([...played(undefined)], ['cha']);
   assert.deepEqual([...played('wis')], ['wis']);
+});
+
+test('without: a witch without curses, charms or brews uses none of those, and the others as before; and mephits without damage are played with but hurt nobody', () => {
+  const group = groups().find(({ id }) => id === '3-boss-1');
+  const played = (id, changed, less = []) => {
+    const { party } = singles().find((x) => x.id === id);
+    const plan = brewsGone(planOf({ name: 'less', party, level: 3, enemies: group.enemies, map: group.map, lists: SPELL_LISTS }, changed), changed, less);
+    return playPlan(plan, contentFor(changed, plan), 'less-1', 'fast')[0];
+  };
+  const curses = (events) => events.filter(({ type, cause }) => type === 'save' && /^(Evil Eye|Heavy Limbs|Festering Hex|Witch's Brand|Stolen Voice|Ill Omen)/.test(cause ?? '')).length;
+  const charms = (events) => events.filter(({ type, resource }) => type === 'resource' && /charm-charges/.test(resource)).length;
+  const brews = (events) => events.filter(({ type, does }) => type === 'action' && /^(Healing Draught|Smoke Pot|Witchfire Flask|Boil Over)/.test(does ?? '')).length;
+  const uses = (events) => [curses, charms, brews].map((count) => count(events) > 0);
+  assert.deepEqual(uses(played('s72', content)), [true, true, true]);
+  assert.deepEqual(uses(played('s72', witchesWithout(content, ['curses']))), [false, true, true]);
+  assert.deepEqual(uses(played('s72', witchesWithout(content, ['charms']))), [true, false, true]);
+  assert.deepEqual(uses(played('s72', content, ['brews'])), [true, true, false]);
+  const hurts = (events) => events.filter(({ type, who, total }) => type === 'damage' && /mephit/.test(who ?? '') && total).length;
+  const boils = (events) => events.filter(({ type, does }) => type === 'action' && does === 'Boil Over').length;
+  const [normal, harmless] = [played('s72', content), played('s72', mephitsWithout(content, ['mephits:damage']))];
+  assert.ok(boils(normal) && hurts(normal));
+  assert.ok(boils(harmless));
+  assert.equal(hurts(harmless), 0);
 });

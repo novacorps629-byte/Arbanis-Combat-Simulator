@@ -17,6 +17,8 @@
 //                                                        without a spell of the lists, such as witchfire: what is it worth?
 //   node src/run/balance-fair.js --without withering:weird        without one spell of the witch's Withering
 //   node src/run/balance-fair.js --without action:boil-over       without an action that a subclass gives
+//   node src/run/balance-fair.js --without mephits:damage        mephits of Boil Over that hurt nobody, but are there to be hit
+//   node src/run/balance-fair.js --without curses                witches with no curses; also `charms` or `brews`
 //   node src/run/balance-fair.js --curses wis            a witch's curses against another save than Charisma
 //   node src/run/balance-fair.js --tactics fast           the quicker tactics of the earlier tests
 //
@@ -135,6 +137,45 @@ export function actionsWithout(content, names) {
   return { ...content, catalog: { ...content.catalog, subclasses: { ...subclasses, ...Object.fromEntries(changed) } } };
 }
 
+/**
+ * The same content, where the mephits of Boil Over do no damage (`mephits:damage`). The averages stay,
+ * which the tactics go by, so that everyone plays with and against them as before.
+ */
+export function mephitsWithout(content, names) {
+  if (!names.includes('mephits:damage')) return content;
+  const harmless = (x) => {
+    if (Array.isArray(x)) return x.map(harmless);
+    if (!x || typeof x !== 'object') return x;
+    return x.dice && x.type ? { ...x, bonus: -1000 } : Object.fromEntries(Object.entries(x).map(([key, value]) => [key, harmless(value)]));
+  };
+  const { summons } = content.catalog;
+  return { ...content, catalog: { ...content.catalog, summons: Object.fromEntries(Object.entries(summons).map(([id, summon]) => [id, /^cauldron-.*-mephit$/.test(id) ? harmless(summon) : summon])) } };
+}
+
+/** The same content, where no witch knows a curse (`curses`) or a charm (`charms`). */
+export function witchesWithout(content, names) {
+  const goes = (x) => (names.includes('curses') && x?.save?.curse) || (names.includes('charms') && x?.uses === 'charm-charges');
+  if (!names.includes('curses') && !names.includes('charms')) return content;
+  const freed = (x) => {
+    if (Array.isArray(x)) return x.filter((y) => !goes(y)).map(freed);
+    return x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([key, value]) => [key, freed(value)])) : x;
+  };
+  const { classes, subclasses } = content.catalog;
+  return { ...content, catalog: { ...content.catalog, classes: { ...classes, witch: freed(classes.witch) }, subclasses: { ...subclasses, 'malefic-witch': freed(subclasses['malefic-witch']) } } };
+}
+
+/** The same plan, where nobody carries a witch's brew (`brews`). */
+export function brewsGone(plan, content, names) {
+  if (!names.includes('brews')) return plan;
+  const { magic_items: items } = content.catalog;
+  const emptied = (x) => {
+    if (Array.isArray(x)) return x.map(emptied);
+    if (!x || typeof x !== 'object') return x;
+    return Object.fromEntries(Object.entries(x).map(([key, value]) => [key, key === 'carry' && value ? Object.fromEntries(Object.entries(value).filter(([id]) => !items[id]?.brew)) : emptied(value)]));
+  };
+  return { ...plan, parts: emptied(plan.parts) };
+}
+
 /** The same content, where every curse of a witch is saved against with `ability`. */
 export function cursesAgainst(content, ability) {
   if (!ability) return content;
@@ -152,9 +193,9 @@ export function cursesAgainst(content, ability) {
 /** One party's fights with one group. The dice differ from group to group, and are the same for every party. */
 function playGroup(all, { party, group: { id, level, enemies, map }, from, to, tactics, without, curses }) {
   const less = without?.split(',') ?? [];
-  const content = cursesAgainst(actionsWithout(witheringWithout(familiarsWithout(all, less), less), less), curses);
+  const content = cursesAgainst(witchesWithout(mephitsWithout(actionsWithout(witheringWithout(familiarsWithout(all, less), less), less), less), less), curses);
   const lists = Object.fromEntries(Object.entries(SPELL_LISTS).map(([who, spells]) => [who, spells.filter((spell) => !less.includes(spell))]));
-  const plan = planOf({ name: `fair-${id}`, party, level, enemies, map, lists }, content);
+  const plan = brewsGone(planOf({ name: `fair-${id}`, party, level, enemies, map, lists }, content), content, less);
   const own = contentFor(content, plan);
   const left = [];
   for (let fight = from; fight <= to; fight++) {

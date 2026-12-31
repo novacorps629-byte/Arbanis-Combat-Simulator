@@ -1,1 +1,1 @@
-{ "script": "balance-fair.js", "options": "--set singles --level 17 --only s71,s72 --without action:boil-over" }
+{ "script": "balance-fair.js", "options": "--set singles --level 17 --only s71,s72 --without mephits:damage" }

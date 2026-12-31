@@ -168,6 +168,7 @@ export function usesOf(scene, extras = []) {
     if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, scene, reach: does.melee && does.reach ? does.reach : does.long || does.range || does.reach || 0 });
   }
   withSequel(uses);
+  withNick(scene, uses);
   uses.push(...withAttacks(scene, uses));
   return uses.filter((one) => one.entry.kind !== 'attack' || !uses.some((two) => two !== one && beats(two, one)));
 }
@@ -205,6 +206,24 @@ function withSequel(uses) {
   }
   for (const use of uses.filter(({ sequel }) => sequel)) {
     use.targets = use.targets.map((target) => ({ ...target, by: target.by.map((value) => value + use.sequel), extra: target.extra + use.sequel }));
+  }
+}
+
+/**
+ * Nick: an attack with one Light weapon brings another with the one that has Nick, for nothing (page
+ * 90). So the first of two blades that do the same is the one without it.
+ */
+function withNick(scene, uses) {
+  for (const { first, does } of scene.me.nicks ?? []) {
+    for (const use of uses) {
+      const { kind, cost, action } = use.entry;
+      if (kind !== 'attack' || cost !== 'attack' || action.type !== 'attack' || action.attack !== first || action.thrown || use.nicked) continue;
+      use.nicked = true;
+      use.targets = use.targets.map((target) => {
+        const more = Math.max(0, worthOn(scene, does, target.x));
+        return { ...target, by: target.by.map((value) => value + more), extra: target.extra + more };
+      });
+    }
   }
 }
 

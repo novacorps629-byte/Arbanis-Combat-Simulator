@@ -133,8 +133,10 @@ export function mirageSteps(scene, { options, uses, best, plans, worthOf, bonus,
       const gain = value + haze - best.value + (deadly ? 0.5 * worth(me) : 0) - (beside && strikes && !me.mirage.hazed ? hazeOn(scene, [best.does.main.target.x]) : 0);
       if (gain > LITTLE) steps.push({ first: true, value: gain, option, why: 'to be somewhere else at once' });
     }
-    // The extra attack comes last, because the image goes with it.
-    if (me.used.action && !me.attacksLeft && !runs) {
+    // The extra attack comes last, because the image goes with it. It can also need the hand that holds
+    // the other blade, so what Nick still gives from here comes first.
+    const { free } = plansFor(scene, uses.filter(({ entry }) => entry.action?.light_extra), [{ space: me.space, move: null, feet: 0, cost: 0 }], worthOf).here.does;
+    if (me.used.action && !me.attacksLeft && !runs && !(free?.value > LITTLE)) {
       const blows = options.filter(({ id }) => id.startsWith('attack:from-image:')).flatMap((option) => {
         const x = standing.find(({ id }) => id === option.target);
         const strike = me.strikes.find(({ name, melee }) => name === option.action.attack && (option.action.thrown ? !melee : true));

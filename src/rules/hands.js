@@ -188,9 +188,34 @@ export function carriesShield(state, who) {
 
 const count = (list, name) => list.filter((x) => x === name).length;
 
-/** A character's hands after an attack or a Grapple, or null when it can't be done. */
-function grip(state, who, action) {
-  const now = handsOf(state, who);
+/**
+ * The attacks with a Light weapon after which Nick gives one more with another weapon that this
+ * character has, or can still draw (pages 89 and 90): the name of the first, and of the one with Nick.
+ * Once that extra attack is there to take, it is an option like any other, and isn't in here.
+ */
+export function nicksAfter(state, who) {
+  const me = memberOf(state, who);
+  if (me.character === null || me.light_extra_used) return [];
+  const { attacks } = viewOf(state, who);
+  const light = attacks.filter((line) => line.weapon && line.kind === 'melee' && !line.granted_only && line.properties.includes('light'));
+  const copies = (name) => light.filter((line) => line.name === name).length;
+  const isThere = (name) => me.light_attacks.some((one) => one !== name || copies(name) > 1);
+  const nicks = [...new Set(light.filter(({ mastery }) => mastery === 'Nick').map(({ name }) => name))].filter((name) => !isThere(name));
+  if (!nicks.length) return [];
+  return [...new Set(light.map(({ name }) => name))].flatMap((first) => {
+    const now = grip(state, who, { type: 'attack', id: who, attack: first });
+    if (!now) return [];
+    const made = [...me.light_attacks, first];
+    return nicks.filter((nick) => (nick !== first || copies(nick) > 1) && grip(state, who, { type: 'attack', id: who, attack: nick, light_extra: true }, now, made))
+      .map((nick) => ({ first, nick }));
+  });
+}
+
+/**
+ * A character's hands after an attack or a Grapple, or null when it can't be done. `now` is what it
+ * holds before that, and `made` the attacks with Light weapons that it has made this turn.
+ */
+function grip(state, who, action, now = handsOf(state, who), made = memberOf(state, who).light_attacks) {
   const lines = action.attack === undefined ? [] : viewOf(state, who).attacks.filter(({ name, weapon }) => weapon && name === action.attack);
   const [line] = lines;
   const part = inAttackAction(state, who, action, line);
@@ -219,7 +244,7 @@ function grip(state, who, action) {
   const loads = has('ammunition') && !both;
   const room = (both ? 1 : 2) - (both && taken ? 2 : taken) - (loads ? 1 : 0);
   // The extra attack of the Light property needs a second weapon, which can have the same name.
-  const alike = action.light_extra && memberOf(state, who).light_attacks.every((name) => name === line.name) ? 2 : 1;
+  const alike = action.light_extra && made.every((name) => name === line.name) ? 2 : 1;
   if (room < alike) return null;
 
   const start = now.held ?? [line.name];

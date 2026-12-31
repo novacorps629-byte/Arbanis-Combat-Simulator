@@ -7,7 +7,7 @@ import { parseDice } from '../core/dice.js';
 import { spaceSquares } from '../core/grid.js';
 import { lightAt } from '../core/sight.js';
 import { around, blockOf, castingFor, context, goesWith, isDown, memberOf, monsterOf, plain, viewOf } from './fight.js';
-import { holdsWeapon, readyHands } from './hands.js';
+import { holdsWeapon, nicksAfter, readyHands } from './hands.js';
 import { holyEffect, holyPart, isWorthAUse } from './holy.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { fromDouble } from './double.js';
@@ -1281,6 +1281,16 @@ function isWizard(state, c) {
   return classes.every(({ level }) => level <= (classes.find(({ class_id: id }) => id === 'wizard')?.level ?? 0));
 }
 
+/** The attacks that bring the extra one of Nick, each with what that one does (hands.js). */
+function nickPart(state, id) {
+  const nicks = nicksAfter(state, id).map(({ first, nick }) => {
+    // What comes once a turn, such as a Sneak Attack, is counted with the attack before it.
+    const { riders, choose, usual, ...does } = effectOf(state, { type: 'attack', id, attack: nick, light_extra: true });
+    return { first, does };
+  });
+  return nicks.length ? { nicks } : {};
+}
+
 /** The parts of a creature that only its own side knows. */
 export function ownPart(state, id) {
   const view = viewOf(state, id);
@@ -1339,6 +1349,8 @@ export function ownPart(state, id) {
     ...waitingPart(state, c),
     ...ledgerPart(state, c),
     ...miragePart(state, c),
+    // What Nick adds after an attack with another Light weapon, for the turn it is planning.
+    ...(state.encounter.order[state.encounter.turn] === id ? nickPart(state, id) : {}),
     rules: view.rules ?? [],
     // Who its Hunter's Mark or Hex is on, and the damage that adds to each hit.
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)

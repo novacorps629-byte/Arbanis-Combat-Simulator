@@ -57,8 +57,8 @@ export function shareOf(jobs, part = '1/1') {
 }
 
 export const LONGEST_DAY = 8;
-/** How large a day's fights are beside the single ones, which a rested party wins only half of. */
-const DAY_SIZE = { 3: 0.6, 5: 0.6, 11: 0.6, 17: 0.6 };
+/** How large a day's fights are beside the single ones, so that a standard party wins about four of the eight (tried out on 31 December 2026). */
+const DAY_SIZE = { 3: 0.4, 5: 0.35, 11: 0.5, 17: 0.5 };
 
 /**
  * One day: eight groups by chance, and where the Short Rests are. Every other day has one after each fight, and the

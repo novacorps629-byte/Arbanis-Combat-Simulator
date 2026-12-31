@@ -10,7 +10,7 @@ import { hero } from './heroes.js';
 
 const wise = hero('fighter', 10, { wanted: ['spellwise', 'greatsword', 'defense'], background: 'soldier', bonus: { str: 2, con: 1 }, scores: { str: 15, int: 14, con: 13, dex: 12, wis: 10, cha: 8 }, name: 'wise-10' });
 const barbarian = hero('barbarian', 11, { wanted: ['berserker', 'greataxe'] });
-content.characters.set('wizard', caster('Wizard', 'wizard', 9, ['slow', 'haste', 'hold-person', 'counterspell', 'fireball']));
+content.characters.set('wizard', caster('Wizard', 'wizard', 9, ['slow', 'haste', 'hold-person', 'counterspell', 'fireball', 'shocking-grasp']));
 content.characters.set('leaver', caster('Leaver', 'wizard', 13, ['plane-shift']));
 hero('rogue', 5, { wanted: ['thief', 'dagger', 'shortbow', 'shortsword'], name: 'rogue-5' });
 
@@ -102,4 +102,14 @@ test('whoever leaves while a legendary creature may act leaves once', () => {
   const { state, asked } = take(start, 'spell:plane-shift', { answers: { 'Arcane Prowl': 'legendary' } });
   assert.ok(asked.length, 'the sphinx may act after that turn');
   assert.deepEqual(state.fled.map(({ id }) => id).toSorted(), ['guard', 'leaver']);
+});
+
+test('Sanctuary: nobody the attack or the spell can\'t reach is offered as a new target', () => {
+  const warded = (left, right, more = () => {}) => duel(left, right, {
+    change: (copy, find) => { copy.encounter.marks.push(modifier('Sanctuary', 'ogre', 'ogre', { sanctuary: 30 })); more(copy, find); },
+  });
+  const offered = (state, option) => take(state, option, { dice: [[20, 2]] }).asked.join('\n').match(/use:[\w-]+/g) ?? [];
+  // Shocking Grasp has a range of Touch.
+  assert.deepEqual(offered(warded(['wizard C3'], ['ogre D3', 'bandit C2', 'guard C6']), 'spell:shocking-grasp:ogre'), ['use:bandit']);
+  assert.deepEqual(offered(warded(['rogue-5 C3'], ['ogre D3', 'bandit C2', 'guard C6']), 'attack:Dagger:ogre'), ['use:bandit']);
 });

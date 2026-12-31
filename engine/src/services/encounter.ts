@@ -3772,15 +3772,17 @@ function run(
     }
   };
   /** The enemies a spell could be aimed at instead, not those it is aimed at already. */
-  const otherTargets = (c: EncounterCombatant, spell: SpellDef, not: readonly string[]) => {
-    const range = spellRangeFeet(spell);
+  const otherTargets = (
+    c: EncounterCombatant,
+    spell: SpellDef,
+    not: readonly string[],
+    hands: EncounterCombatant,
+  ) => {
     return e.combatants.filter((x) => {
       if (x === c || not.includes(x.id) || alliesOf(e, x.id, c) || outOfFight(ctx, x)) return false;
       if (isAway(x) || isAway(c)) return false;
-      const d = feetApart(ctx, c, x);
-      if (d === null) return true;
-      if (range !== null && d > range) return false;
-      return canSee(e, ctx, c, x) && coverBetween(e, ctx, c, x).degree !== "total";
+      if (!reachesWith(c, x, spell, hands)) return false;
+      return feetApart(ctx, c, x) === null || canSee(e, ctx, c, x);
     });
   };
   /** The targets a damaging spell is left with after the Sanctuary of any of them. */
@@ -3788,12 +3790,14 @@ function run(
     c: EncounterCombatant,
     spell: SpellDef,
     ids: readonly string[],
+    /** Whose touch it is, when a familiar delivers it. */
+    hands: EncounterCombatant = c,
   ): string[] => {
     const m = spell.mechanics;
     if (!m?.attack && !m?.damage.length) return [...ids];
     const aimed = new Map<string, string | null>();
     for (const id of new Set(ids)) {
-      const others = () => otherTargets(c, spell, ids);
+      const others = () => otherTargets(c, spell, ids, hands);
       aimed.set(id, pastSanctuary(c, find(id), spell.name, others)?.id ?? null);
     }
     return ids.flatMap((id) => aimed.get(id) ?? []);
@@ -9340,11 +9344,10 @@ function run(
     const aim = pastSanctuary(c, t, attackName, () =>
       e.combatants.filter((x) => {
         if (x === c || x === t || !line || alliesOf(e, x.id, c) || outOfFight(ctx, x)) return false;
-        if (isAway(x)) return false;
-        const d = feetApart(ctx, c, x);
-        const far = melee ? (line.reach ?? 5) : (line.range?.long ?? line.reach ?? 5);
-        if (d !== null && d > far) return false;
-        return d === null || coverBetween(e, ctx, c, x).degree !== "total";
+        if (isAway(x) || lineBusy(e, line, c, x, attacker.bloodied)) return false;
+        // Within reach or range, and not behind a Wind Wall.
+        if (!probe(() => attackGeometry(c, x, line as AttackLine, options, stands))) return false;
+        return feetApart(ctx, c, x) === null || coverBetween(e, ctx, c, x).degree !== "total";
       }),
     );
     if (!aim) {
@@ -17166,9 +17169,14 @@ function run(
     });
   };
   /** Whether a spell still gets from `c` to `t`: within its range, seen if it asks for that, and not behind Total Cover. */
-  const reachesWith = (c: EncounterCombatant, t: EncounterCombatant, spell: SpellDef): boolean =>
+  const reachesWith = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    spell: SpellDef,
+    hands: EncounterCombatant = c,
+  ): boolean =>
     !!probe(() => {
-      checkSpellRange(c, spell, [t]);
+      checkSpellRange(c, spell, [t], hands);
       return coverBetween(e, ctx, c, t).degree !== "total";
     });
   /** One of those, cast now: it can be stopped like any other spell. */
@@ -21622,7 +21630,7 @@ function run(
       aimed = struckAt;
       // Sanctuary "doesn't protect the warded creature from areas of effect".
       if (area === null) {
-        aimed = spellPastSanctuary(c, cast, struckAt);
+        aimed = spellPastSanctuary(c, cast, struckAt, action.through ? deliverer(c, spell, action.through) : c);
         const level = slot_level ?? spell.level;
         const magic = !through || !!through.power.spell;
         if (magic && aimed.length && absorbed(c, spell, aimed, level)) aimed = [];

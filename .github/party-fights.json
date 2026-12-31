@@ -1,1 +1,1 @@
-{ "script": "balance-fair.js", "options": "--set days --fights 40" }
+{ "script": "balance-fair.js", "options": "--set singles --level 17 --only s11,s42,s16,s35 --give wizard:mass-suggestion,sorcerer:mass-suggestion" }

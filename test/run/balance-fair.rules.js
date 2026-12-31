@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { planOf } from '../../src/run/balance.js';
-import { actionsWithout, brewsGone, cursesAgainst, dayOf, familiarsWithout, groups, jobsOf, mephitsWithout, shareOf, witchesWithout, witheringWithout } from '../../src/run/balance-fair.js';
+import { actionsWithout, brewsGone, cursesAgainst, dayOf, familiarsWithout, groups, jobsOf, listsWith, mephitsWithout, shareOf, witchesWithout, witheringWithout } from '../../src/run/balance-fair.js';
 import { loadContent } from '../../src/run/content.js';
 import { playPlan } from '../../src/run/day.js';
 import { candidate, enemiesOf, fit, KINDS, LEVELS, PER_KIND, pool } from '../../src/run/fair-enemies.js';
@@ -194,4 +194,18 @@ test('without: a witch without curses, charms or brews uses none of those, and t
   assert.ok(boils(normal) && hurts(normal));
   assert.ok(boils(harmless));
   assert.equal(hurts(harmless), 0);
+});
+
+test('give: a spell that a list leaves out is taken first, by that class alone', () => {
+  const lists = listsWith('wizard:mass-suggestion,sorcerer:mass-suggestion', ['web']);
+  assert.equal(lists.wizard[0], 'mass-suggestion');
+  assert.deepEqual(lists.sorcerer.slice(1), SPELL_LISTS.sorcerer.filter((spell) => spell !== 'web'));
+  assert.deepEqual(lists.cleric, SPELL_LISTS.cleric);
+  assert.throws(() => listsWith('mage:mass-suggestion'), /wizard:mass-suggestion/);
+  const party = singles().find(({ id }) => id === 's16').party;
+  const knows = (give) => {
+    const plan = planOf({ name: 'give', party, level: 17, enemies: { ogre: 1 }, lists: listsWith(give) }, content);
+    return JSON.stringify([...contentFor(content, plan).characters.values()]).includes('"mass-suggestion"');
+  };
+  assert.deepEqual([knows(undefined), knows('sorcerer:mass-suggestion')], [false, true]);
 });

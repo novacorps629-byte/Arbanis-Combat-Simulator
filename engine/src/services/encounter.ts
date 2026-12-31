@@ -7297,6 +7297,8 @@ function run(
     const squares = squaresAround(c, save.area.size) ?? new Set<string>();
     for (const hit of r.targets) {
       const t = around[hit.target] as EncounterCombatant;
+      // The burst of one that died of this can have taken it along already.
+      if (t.defeated) continue;
       spendLegendaryResistance(t, hit.save);
       const harm: Harm = {
         by: c,
@@ -7338,6 +7340,7 @@ function run(
       const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
       const whole = eachTakes(who, instances);
       for (const t of who) {
+        if (t.defeated) continue;
         notes.push(
           message("trait.aura_damage", {
             trait: trait.name,

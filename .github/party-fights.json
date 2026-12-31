@@ -1,1 +1,1 @@
-{ "script": "balance-fair.js", "options": "--set singles --only s43,s44,s69,s70,s71,s72,s73,s74 --without charms" }
+{ "script": "balance-fair.js", "options": "--set singles --only s43,s44,s69,s70,s71,s72,s73,s74 --without brews" }

@@ -35,7 +35,7 @@ function charmWorth(scene, { feature, by, target, total = 0, stake }, choice) {
     case 'Blackthorn':
       if (!foe) return 0;
       return worthOn(scene, { roll: 'none', damage: damage(9, 'piercing') }, foe)
-        + (choice ? worthOn(scene, saving({ dc, ability: 'cha', conditions: [{ condition: choice, repeat_save: true }] }), foe) : 0);
+        + (choice ? worthOn(scene, saving({ dc, ability: me.curse_save ?? 'cha', conditions: [{ condition: choice, repeat_save: true }] }), foe) : 0);
     case 'Poppet':
       if (!foe) return 0;
       return worthOn(scene, { roll: 'none', damage: damage(18, 'psychic') }, foe) + worthOn(scene, saving({ dc, ability: 'wis', conditions: [{ condition: 'paralyzed', until: true }] }), foe);
@@ -73,7 +73,7 @@ function charmWorth(scene, { feature, by, target, total = 0, stake }, choice) {
       if (!next || next.friend || next.down) return 0;
       // A Festering Hex starts again with its smallest die, and hurts more with each failed save.
       const [first = 0, ...later] = condition === 'festering-hex' ? me.festers ?? [] : [];
-      const does = { dc, ability: 'cha', dire: true, damage: damage((me.bites ?? 0) + first, 'necrotic'), conditions: [{ condition, repeat_save: true }] };
+      const does = { dc, ability: me.curse_save ?? 'cha', dire: true, damage: damage((me.bites ?? 0) + first, 'necrotic'), conditions: [{ condition, repeat_save: true }] };
       return worthOn(scene, saving({ ...does, ...(later.length ? { festers: later.slice(0, 3) } : {}), ripens: me.ripens ?? 0 }), next);
     }
     default: return 0;

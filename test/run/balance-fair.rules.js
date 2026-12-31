@@ -4,11 +4,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { planOf } from '../../src/run/balance.js';
-import { dayOf, familiarsWithout, jobsOf, shareOf, witheringWithout } from '../../src/run/balance-fair.js';
+import { actionsWithout, cursesAgainst, dayOf, familiarsWithout, groups, jobsOf, shareOf, witheringWithout } from '../../src/run/balance-fair.js';
 import { loadContent } from '../../src/run/content.js';
+import { playPlan } from '../../src/run/day.js';
 import { candidate, enemiesOf, fit, KINDS, LEVELS, PER_KIND, pool } from '../../src/run/fair-enemies.js';
 import { ARBANIS, mixed, plain, SEATS, singles, SRD, withPlain } from '../../src/run/fair-parties.js';
 import { SPELL_LISTS } from '../../src/run/fair-spells.js';
+import { contentFor } from '../../src/run/fight.js';
 
 const content = withPlain(await loadContent());
 const { catalog } = content;
@@ -129,4 +131,44 @@ test('without: one spell of Withering is gone, and the rest stay', () => {
   assert.ok(lists(content).some((text) => text.includes('"weird"')));
   assert.deepEqual(lists(less), lists(content).map((text) => text.replace(',"weird"', '')));
   assert.equal(witheringWithout(content, ['weird']), content);
+});
+
+test('without: an action of a subclass is gone at every level, and nothing else is', () => {
+  const [before, after] = [content, actionsWithout(content, ['action:boil-over'])].map((from) => from.catalog.subclasses['cauldron-witch'].features);
+  const actions = (features) => Object.values(features).flatMap((given) => given.actions ?? []).map(({ id }) => id);
+  assert.ok(actions(before).includes('boil-over'));
+  assert.deepEqual(actions(after), actions(before).filter((id) => id !== 'boil-over'));
+  assert.deepEqual(Object.keys(after), Object.keys(before));
+  assert.throws(() => actionsWithout(content, ['action:nothing']), /No subclass gives/);
+});
+
+test('curses: every curse of a witch is saved against with Wisdom instead, and nothing else of hers is', () => {
+  const saves = (from) => {
+    const found = [];
+    const look = (x) => {
+      if (!x || typeof x !== 'object') return;
+      if (x.save) found.push([Boolean(x.save.curse), x.save.ability]);
+      Object.values(x).forEach(look);
+    };
+    look([from.catalog.classes.witch, from.catalog.subclasses['malefic-witch']]);
+    return found;
+  };
+  const [before, after] = [saves(content), saves(cursesAgainst(content, 'wis'))];
+  assert.ok(before.some(([curse]) => curse) && before.every(([curse, ability]) => !curse || ability === 'cha'));
+  assert.deepEqual(after, before.map(([curse, ability]) => [curse, curse ? 'wis' : ability]));
+  assert.equal(cursesAgainst(content, undefined), content);
+  assert.throws(() => cursesAgainst(content, 'luck'), /isn't an ability/);
+});
+
+test('curses: in a fight, the first save against a curse and the later ones are Wisdom saves', () => {
+  const group = groups().find(({ id }) => id === '3-mixed-1');
+  const { party } = singles().find(({ id }) => id === 's73');
+  const played = (ability) => {
+    const turned = cursesAgainst(content, ability);
+    const plan = planOf({ name: 'curses', party, level: 3, enemies: group.enemies, map: group.map, lists: SPELL_LISTS }, turned);
+    const [events] = playPlan(plan, contentFor(turned, plan), 'curses-1', 'fast');
+    return new Set(events.filter(({ type, cause }) => type === 'save' && /^(Evil Eye|Festering Hex|Witch's Brand)/.test(cause ?? '')).map((x) => x.ability));
+  };
+  assert.deepEqual([...played(undefined)], ['cha']);
+  assert.deepEqual([...played('wis')], ['wis']);
 });

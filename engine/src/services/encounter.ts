@@ -1423,10 +1423,10 @@ function withDodge(
     ? { ...calmer, advantages: [...calmer.advantages, "check.stealth" as const] }
     : calmer;
   // Aura of Authority: Advantage on saving throws (attack rolls: in the encounter's modes).
-  const hexed = encounter.effects.length ? hexedBy(encounter, ctx, c) : 0;
+  const hexed = encounter.effects.length ? hexedBy(encounter, ctx, c) : null;
   const saves = original.saving_throws;
-  const layered = hexed
-    ? { ...original, saving_throws: { ...saves, cha: saves.cha - hexed } }
+  const layered = hexed?.less
+    ? { ...original, saving_throws: { ...saves, [hexed.ability]: saves[hexed.ability] - hexed.less } }
     : original;
   const view = authorityOver(encounter, ctx, c)
     ? {

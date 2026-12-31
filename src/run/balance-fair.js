@@ -12,6 +12,7 @@
 //   node src/run/balance-fair.js --level 5 --only s1,s2   one level, or only these parties
 //   node src/run/balance-fair.js --set enemies --only 17-mixed-7 --draw 12   twelve more draws for one that found no fit
 //   node src/run/balance-fair.js --groups 5-boss-1,5-boss-2   only these groups
+//   node src/run/balance-fair.js --again                 against other groups, to see whether something shows up again
 //   node src/run/balance-fair.js --skip 104               without the first 104 groups, which have been played
 //   node src/run/balance-fair.js --without familiar:Ill-Wishing   without an action or a spell of a witch's familiar, or
 //                                                        without a spell of the lists, such as witchfire: what is it worth?
@@ -40,8 +41,13 @@ import { SPELL_LISTS } from './fair-spells.js';
 import { contentFor } from './fight.js';
 import { tallyFight } from './tally.js';
 
-const GROUPS = fileURLToPath(new URL('./fair-groups.json', import.meta.url));
-export const groups = () => (existsSync(GROUPS) ? JSON.parse(readFileSync(GROUPS, 'utf8')) : []);
+const read = (name) => {
+  const path = fileURLToPath(new URL(name, import.meta.url));
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : [];
+};
+export const groups = () => read('./fair-groups.json');
+/** Other groups, drawn later in the same way: whether something shows up again against them. */
+export const newGroups = () => read('./fair-groups-again.json');
 
 /** Every nth job, so that each share has some of every party, level and kind of enemy. */
 export function shareOf(jobs, part = '1/1') {
@@ -81,7 +87,7 @@ function smaller(enemies, size) {
 }
 
 /** Every job of a set. */
-export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full', size, skip = 0, draw = 0, groups: these, without, curses }) {
+export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full', size, skip = 0, draw = 0, groups: these, without, curses, again = false }) {
   const levels = LEVELS.filter((at) => !level || at === Number(level));
   if (set === 'enemies') return levels.flatMap((at) => KINDS.flatMap((kind) => Array.from({ length: PER_KIND }, (_, place) => ({ set, level: at, kind, place, draw: Number(draw) }))))
     .filter(({ level: at, kind, place }) => !only || only.split(',').includes(`${at}-${kind}-${place + 1}`));
@@ -94,7 +100,7 @@ export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full
     return levels.flatMap((at) => Array.from({ length: Number(fights) }, (_, i) => Number(from) + i).flatMap((day) => sizes.flatMap((one) =>
       wanted.filter(({ party }) => !size || standard.includes(party.join())).map(({ id, party }) => ({ set, id, party, level: at, day, size: one, tactics })))));
   }
-  return groups().slice(Number(skip)).filter((group) => levels.includes(group.level) && (!these || these.split(',').includes(group.id))).flatMap((group) => wanted.map(({ id, party }) => ({ set, id, party, group, from: Number(from), to: Number(from) + Number(fights) - 1, tactics, without, curses })));
+  return (again ? newGroups() : groups()).slice(Number(skip)).filter((group) => levels.includes(group.level) && (!these || these.split(',').includes(group.id))).flatMap((group) => wanted.map(({ id, party }) => ({ set, id, party, group, from: Number(from), to: Number(from) + Number(fights) - 1, tactics, without, curses })));
 }
 
 /** The same content, where a witch's familiar has some of its actions or spells less (`familiar:Ill-Wishing`). */
@@ -231,7 +237,7 @@ function fitOne(content, { level, kind, place, draw }) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { set: { type: 'string' }, level: { type: 'string' }, only: { type: 'string' }, fights: { type: 'string' }, from: { type: 'string' }, part: { type: 'string' }, tactics: { type: 'string' }, size: { type: 'string' }, skip: { type: 'string' }, draw: { type: 'string' }, groups: { type: 'string' }, without: { type: 'string' }, curses: { type: 'string' } } });
+  const { values } = parseArgs({ options: { set: { type: 'string' }, level: { type: 'string' }, only: { type: 'string' }, fights: { type: 'string' }, from: { type: 'string' }, part: { type: 'string' }, tactics: { type: 'string' }, size: { type: 'string' }, skip: { type: 'string' }, draw: { type: 'string' }, groups: { type: 'string' }, again: { type: 'boolean' }, without: { type: 'string' }, curses: { type: 'string' } } });
   const jobs = shareOf(jobsOf(values), values.part);
   await Promise.all(Array.from({ length: availableParallelism() }, () => new Promise((resolve, reject) => {
     const worker = new Worker(fileURLToPath(import.meta.url));

@@ -15554,6 +15554,8 @@ function run(
     covers: Harm["covers"] = null,
     stays?: "aura",
   ): void => {
+    // Another one that this killed took it along (a mephit's Death Burst beside a second mephit).
+    if (t.defeated) return;
     spendLegendaryResistance(t, hit.save); // notes Bardic Inspiration first: it changed the roll
     const harm: Harm = {
       by: c,

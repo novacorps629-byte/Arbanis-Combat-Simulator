@@ -1,8 +1,8 @@
-// Three mistakes that stopped a fight in the comparisons of whole parties (30 December 2026).
+// Mistakes that stopped a fight in the comparisons of parties and subclasses (30 and 31 December 2026).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { whyNot } from '../../src/rules/fight.js';
+import { applyOption, legalOptions, whyNot } from '../../src/rules/fight.js';
 import { content } from './arena.js';
 import { caster } from './casters.js';
 import { duel, get, hp, only, sheet, take } from './duel.js';
@@ -158,3 +158,14 @@ test('Trampling Charge: whoever flies above its end is not in the way, and is no
   assert.throws(() => charge(0), /is in that space/);
 });
 
+
+test('two mephits side by side: the first one that dies can take the other along before its own damage', () => {
+  for (const [who, use] of [['planetar C5', 'Holy Burst'], ['wizard C5', 'Fireball']]) {
+    // The ice mephit's Death Burst is Cold damage, which kills the other one first.
+    const start = duel([who], ['ice-mephit J5', 'magma-mephit K5'], { change: (_, find) => { for (const id of ['ice-mephit', 'magma-mephit']) find(id).hp = 1; } });
+    const { action } = legalOptions(start).find(({ label, action }) => label.includes(use) && action.area);
+    const { state, events } = applyOption(start, { ...legalOptions(start)[0], action: { ...action, targets: [], area: { ...action.area, point: { x: 10, y: 5 } } } });
+    assert.deepEqual(['ice-mephit', 'magma-mephit'].map((id) => get(state, id).defeated), [true, true], use);
+    assert.equal(only(events, 'status').filter(({ status, who: x }) => status === 'dead' && x === 'magma-mephit').length, 1, use);
+  }
+});

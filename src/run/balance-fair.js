@@ -15,6 +15,7 @@
 //   node src/run/balance-fair.js --skip 104               without the first 104 groups, which have been played
 //   node src/run/balance-fair.js --without familiar:Ill-Wishing   without an action or a spell of a witch's familiar, or
 //                                                        without a spell of the lists, such as witchfire: what is it worth?
+//   node src/run/balance-fair.js --without withering:weird        without one spell of the witch's Withering
 //   node src/run/balance-fair.js --tactics fast           the quicker tactics of the earlier tests
 //
 // It prints a line of JSON for every party and group: how many fights it won, and the Hit Points it had left in each.
@@ -105,10 +106,23 @@ export function familiarsWithout(content, names) {
   return { ...content, catalog: { ...content.catalog, summons: { ...summons, ...changed } } };
 }
 
+/** The same content, where a witch can't cast some spell with Withering (`withering:weird`). */
+export function witheringWithout(content, names) {
+  const gone = names.filter((name) => name.startsWith('withering:')).map((name) => name.slice('withering:'.length));
+  if (!gone.length) return content;
+  const witch = structuredClone(content.catalog.classes.witch);
+  const strip = (part) => {
+    if (part?.casts?.withers) part.casts.spells = part.casts.spells.filter((spell) => !gone.includes(spell));
+    if (part && typeof part === 'object') Object.values(part).forEach(strip);
+  };
+  strip(witch);
+  return { ...content, catalog: { ...content.catalog, classes: { ...content.catalog.classes, witch } } };
+}
+
 /** One party's fights with one group. The dice differ from group to group, and are the same for every party. */
 function playGroup(all, { party, group: { id, level, enemies, map }, from, to, tactics, without }) {
   const less = without?.split(',') ?? [];
-  const content = familiarsWithout(all, less);
+  const content = witheringWithout(familiarsWithout(all, less), less);
   const lists = Object.fromEntries(Object.entries(SPELL_LISTS).map(([who, spells]) => [who, spells.filter((spell) => !less.includes(spell))]));
   const plan = planOf({ name: `fair-${id}`, party, level, enemies, map, lists }, content);
   const own = contentFor(content, plan);

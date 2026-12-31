@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { planOf } from '../../src/run/balance.js';
-import { dayOf, familiarsWithout, jobsOf, shareOf } from '../../src/run/balance-fair.js';
+import { dayOf, familiarsWithout, jobsOf, shareOf, witheringWithout } from '../../src/run/balance-fair.js';
 import { loadContent } from '../../src/run/content.js';
 import { candidate, enemiesOf, fit, KINDS, LEVELS, PER_KIND, pool } from '../../src/run/fair-enemies.js';
 import { ARBANIS, mixed, plain, SEATS, singles, SRD, withPlain } from '../../src/run/fair-parties.js';
@@ -121,4 +121,12 @@ test('without: only a witch\'s familiar loses the action or the spell that is na
   assert.equal(actions(spell, 'crann').length, actions(content, 'crann').length);
   assert.equal(attack.catalog.summons['fey-spirit'], content.catalog.summons['fey-spirit']);
   assert.equal(familiarsWithout(content, ['witchfire']), content);
+});
+
+test('without: one spell of Withering is gone, and the rest stay', () => {
+  const lists = (from) => JSON.stringify(from.catalog.classes.witch).match(/"spells":\[[^\]]*\],"max_level":\d,"withers":true/g);
+  const less = witheringWithout(content, ['withering:weird']);
+  assert.ok(lists(content).some((text) => text.includes('"weird"')));
+  assert.deepEqual(lists(less), lists(content).map((text) => text.replace(',"weird"', '')));
+  assert.equal(witheringWithout(content, ['weird']), content);
 });

@@ -1,1 +1,1 @@
-{ "script": "balance-fair.js", "options": "--set enemies --level 17 --draw 24" }
+{ "script": "balance-fair.js", "options": "--set singles --only s69,s70,s71,s72,s73,s74 --curses wis" }

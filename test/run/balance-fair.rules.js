@@ -227,6 +227,21 @@ test('milder witches: the familiar waits for a Bonus Action, and the mephit, the
   const bites = (less) => played('s74', less).filter(({ type, cause }) => type === 'damage' && cause === 'Malign Bite').length;
   assert.ok(bites([]));
   assert.equal(bites(['early-bite']), 0);
+  // No Inflict Wounds from the familiar below level 5, and from then on as before.
+  const casts = (less, level) => {
+    const changed = milder(content, less);
+    const { party } = singles().find((x) => x.id === 's74');
+    const { enemies, map } = groups().find(({ id }) => id === `${level}-group-2`);
+    const plan = planOf({ name: 'x', party, level, enemies, map, lists: SPELL_LISTS }, changed);
+    return playPlan(plan, contentFor(changed, plan), 't-2', 'full')[0];
+  };
+  const wounds = (events) => does(events, 'crann', /^Inflict Wounds/).length;
+  const wished = (events) => does(events, 'crann', /^Ill-Wishing/).length;
+  assert.ok(wounds(casts([], 3)));
+  const late = casts(['early-wounds'], 3);
+  assert.equal(wounds(late), 0);
+  assert.ok(wished(late));
+  assert.deepEqual(casts(['early-wounds'], 5), casts([], 5));
   assert.equal(milder(content, ['curses']), content);
 });
 

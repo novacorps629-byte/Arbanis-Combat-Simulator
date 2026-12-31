@@ -23,6 +23,7 @@
 //   node src/run/balance-fair.js --without mephits:breath        mephits of Boil Over without their breath
 //   node src/run/balance-fair.js --without third-charge          a Seer below level 5 with two charm charges instead of three
 //   node src/run/balance-fair.js --without early-bite            a Malefic Witch below level 5 without Malign Bite
+//   node src/run/balance-fair.js --without early-wounds          the familiar of a witch below level 5 without Inflict Wounds
 //   node src/run/balance-fair.js --without "third-charge;early-bite"   first without the one, then without the other
 //   node src/run/balance-fair.js --without curses                witches with no curses; also `charms` or `brews`
 //   node src/run/balance-fair.js --give wizard:mass-suggestion   a spell of its class that its list leaves out, taken first
@@ -168,12 +169,13 @@ export function mephitsWithout(content, names) {
 /**
  * The same content with the milder witches of 31 December 2026, which are tests and no rules: the familiar waits for her
  * command (`free-familiar`), the mephits have no breath (`mephits:breath`), the Seer has two charm charges
- * (`third-charge`), and Malign Bite isn't there yet (`early-bite`). The last two are only for levels below 5.
+ * (`third-charge`), Malign Bite isn't there yet (`early-bite`), and the familiar can't cast Inflict Wounds yet
+ * (`early-wounds`). The last three are only for levels below 5.
  */
 export function milder(content, names) {
   const { classes, subclasses, summons } = content.catalog;
   const changed = { classes: { ...classes }, subclasses: { ...subclasses }, summons: { ...summons } };
-  const wanted = ['free-familiar', 'mephits:breath', 'third-charge', 'early-bite'].filter((name) => names.includes(name));
+  const wanted = ['free-familiar', 'mephits:breath', 'third-charge', 'early-bite', 'early-wounds'].filter((name) => names.includes(name));
   if (!wanted.length) return content;
   const at = (whole, level, change) => ({ ...whole, features: { ...whole.features, [level]: change(whole.features[level]) } });
   if (wanted.includes('free-familiar')) {
@@ -193,6 +195,16 @@ export function milder(content, names) {
   if (wanted.includes('early-bite')) {
     const later = at(subclasses['malefic-witch'], 2, (given) => ({ ...given, rules: given.rules.filter((rule) => rule !== 'malign_bite') }));
     changed.subclasses['malefic-witch'] = at(later, 5, (given = {}) => ({ ...given, rules: [...(given.rules ?? []), 'malign_bite'] }));
+  }
+  if (wanted.includes('early-wounds')) {
+    // The spells that come before level 5 stand in one action. Until then it has the others alone.
+    const wounds = ({ spell }) => spell === 'inflict-wounds';
+    const split = (action) => (!action.only && action.casts?.spells.some(wounds)
+      ? [{ ...action, only: 'class_level < 5', casts: { ...action.casts, spells: action.casts.spells.filter((x) => !wounds(x)) } }, { ...action, only: 'class_level >= 5' }]
+      : [action]);
+    for (const [id, summon] of Object.entries(summons).filter(([, { stat_block: block }]) => block.actions?.some(({ name }) => name === 'Ill-Wishing'))) {
+      changed.summons[id] = { ...summon, stat_block: { ...summon.stat_block, actions: summon.stat_block.actions.flatMap(split) } };
+    }
   }
   return { ...content, catalog: { ...content.catalog, ...changed } };
 }

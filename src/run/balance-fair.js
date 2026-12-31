@@ -23,6 +23,8 @@
 //   node src/run/balance-fair.js --without mephits:breath        mephits of Boil Over without their breath
 //   node src/run/balance-fair.js --without third-charge          a Seer below level 5 with two charm charges instead of three
 //   node src/run/balance-fair.js --without early-bite            a Malefic Witch below level 5 without Malign Bite
+//   node src/run/balance-fair.js --without early-wounds          the familiar of a witch below level 5 without Inflict Wounds
+//   node src/run/balance-fair.js --without third-brew            a witch below level 5 with one brew less: the one she makes last
 //   node src/run/balance-fair.js --without "third-charge;early-bite"   first without the one, then without the other
 //   node src/run/balance-fair.js --without curses                witches with no curses; also `charms` or `brews`
 //   node src/run/balance-fair.js --give wizard:mass-suggestion   a spell of its class that its list leaves out, taken first
@@ -168,12 +170,13 @@ export function mephitsWithout(content, names) {
 /**
  * The same content with the milder witches of 31 December 2026, which are tests and no rules: the familiar waits for her
  * command (`free-familiar`), the mephits have no breath (`mephits:breath`), the Seer has two charm charges
- * (`third-charge`), and Malign Bite isn't there yet (`early-bite`). The last two are only for levels below 5.
+ * (`third-charge`), Malign Bite isn't there yet (`early-bite`), and the familiar can't cast Inflict Wounds yet
+ * (`early-wounds`). The last three are only for levels below 5.
  */
 export function milder(content, names) {
   const { classes, subclasses, summons } = content.catalog;
   const changed = { classes: { ...classes }, subclasses: { ...subclasses }, summons: { ...summons } };
-  const wanted = ['free-familiar', 'mephits:breath', 'third-charge', 'early-bite'].filter((name) => names.includes(name));
+  const wanted = ['free-familiar', 'mephits:breath', 'third-charge', 'early-bite', 'early-wounds'].filter((name) => names.includes(name));
   if (!wanted.length) return content;
   const at = (whole, level, change) => ({ ...whole, features: { ...whole.features, [level]: change(whole.features[level]) } });
   if (wanted.includes('free-familiar')) {
@@ -194,6 +197,16 @@ export function milder(content, names) {
     const later = at(subclasses['malefic-witch'], 2, (given) => ({ ...given, rules: given.rules.filter((rule) => rule !== 'malign_bite') }));
     changed.subclasses['malefic-witch'] = at(later, 5, (given = {}) => ({ ...given, rules: [...(given.rules ?? []), 'malign_bite'] }));
   }
+  if (wanted.includes('early-wounds')) {
+    // The spells that come before level 5 stand in one action. Until then it has the others alone.
+    const wounds = ({ spell }) => spell === 'inflict-wounds';
+    const split = (action) => (!action.only && action.casts?.spells.some(wounds)
+      ? [{ ...action, only: 'class_level < 5', casts: { ...action.casts, spells: action.casts.spells.filter((x) => !wounds(x)) } }, { ...action, only: 'class_level >= 5' }]
+      : [action]);
+    for (const [id, summon] of Object.entries(summons).filter(([, { stat_block: block }]) => block.actions?.some(({ name }) => name === 'Ill-Wishing'))) {
+      changed.summons[id] = { ...summon, stat_block: { ...summon.stat_block, actions: summon.stat_block.actions.flatMap(split) } };
+    }
+  }
   return { ...content, catalog: { ...content.catalog, ...changed } };
 }
 
@@ -209,16 +222,23 @@ export function witchesWithout(content, names) {
   return { ...content, catalog: { ...content.catalog, classes: { ...classes, witch: freed(classes.witch) }, subclasses: { ...subclasses, 'malefic-witch': freed(subclasses['malefic-witch']) } } };
 }
 
-/** The same plan, where nobody carries a witch's brew (`brews`). */
-export function brewsGone(plan, content, names) {
-  if (!names.includes('brews')) return plan;
+/** The same plan, where nobody carries a witch's brew (`brews`), or a witch below level 5 has one less (`third-brew`). */
+export function brewsGone(plan, content, names, level) {
   const { magic_items: items } = content.catalog;
-  const emptied = (x) => {
-    if (Array.isArray(x)) return x.map(emptied);
-    if (!x || typeof x !== 'object') return x;
-    return Object.fromEntries(Object.entries(x).map(([key, value]) => [key, key === 'carry' && value ? Object.fromEntries(Object.entries(value).filter(([id]) => !items[id]?.brew)) : emptied(value)]));
+  const isBrew = ([id]) => items[id]?.brew;
+  // The bottles stand in the order in which she makes them, so the last one is the least useful.
+  const oneLess = (carried) => {
+    const last = carried.findLast(isBrew);
+    return carried.map((each) => (each === last ? [each[0], each[1] - 1] : each)).filter(([, count]) => count > 0);
   };
-  return { ...plan, parts: emptied(plan.parts) };
+  const less = names.includes('brews') ? (carried) => carried.filter((each) => !isBrew(each)) : names.includes('third-brew') && level < 5 ? oneLess : null;
+  if (!less) return plan;
+  const changed = (x) => {
+    if (Array.isArray(x)) return x.map(changed);
+    if (!x || typeof x !== 'object') return x;
+    return Object.fromEntries(Object.entries(x).map(([key, value]) => [key, key === 'carry' && value ? Object.fromEntries(less(Object.entries(value))) : changed(value)]));
+  };
+  return { ...plan, parts: changed(plan.parts) };
 }
 
 /** The same content, where every curse of a witch is saved against with `ability`. */
@@ -251,7 +271,7 @@ function playGroup(all, { party, group: { id, level, enemies, map }, from, to, t
   const less = without?.split(',') ?? [];
   const content = contentWith(all, less, curses);
   const lists = listsWith(give, less);
-  const plan = brewsGone(planOf({ name: `fair-${id}`, party, level, enemies, map, lists }, content), content, less);
+  const plan = brewsGone(planOf({ name: `fair-${id}`, party, level, enemies, map, lists }, content), content, less, level);
   const own = contentFor(content, plan);
   const left = [];
   for (let fight = from; fight <= to; fight++) {
@@ -263,9 +283,10 @@ function playGroup(all, { party, group: { id, level, enemies, map }, from, to, t
 
 /** One day of one party: the Hit Points it had left after each fight that it won. */
 function playOneDay(all, { party, level, day, size, tactics, without, curses }) {
-  const content = contentWith(all, without?.split(',') ?? [], curses);
+  const less = without?.split(',') ?? [];
+  const content = contentWith(all, less, curses);
   const { fights, restAfter } = dayOf(groups(), level, day, size);
-  const plans = fights.map(({ id, map, enemies }, i) => planOf({ name: `fair-day-${i + 1}-${id}`, party, level, enemies, map, lists: SPELL_LISTS }, content));
+  const plans = fights.map(({ id, map, enemies }, i) => brewsGone(planOf({ name: `fair-day-${i + 1}-${id}`, party, level, enemies, map, lists: SPELL_LISTS }, content), content, less, level));
   const parts = plans.flatMap((plan, i) => [...plan.parts, ...(restAfter.includes(i + 1) && i + 1 < plans.length ? [{ rest: 'short' }] : [])]);
   const plan = { ...plans[0], id: 'fair-day', name: 'fair-day', kind: 'day', parts, healers: healersOf(plans[0].parts[0].setup), profiles: Object.assign({}, ...plans.map(({ profiles }) => profiles)) };
   const tallies = playPlan(plan, contentFor(content, plan), `fair-day-${level}-${day}`, tactics).filter(([first]) => first?.type === 'fight').map(tallyFight);

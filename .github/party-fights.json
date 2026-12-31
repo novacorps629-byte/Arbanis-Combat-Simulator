@@ -1,1 +1,1 @@
-{ "script": "balance-fair.js", "options": "--set days --level 3 --fights 40 --only s43,s44,s69,s70,s71,s72,s73,s74 --without free-familiar;mephits:breath,third-charge,early-bite;free-familiar,mephits:breath,third-charge,early-bite" }
+{ "script": "balance-fair.js", "options": "--set singles --level 3 --fights 5 --only s43,s44,s69,s70,s71,s72,s73,s74 --without free-familiar,third-brew" }

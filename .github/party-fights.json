@@ -1,1 +1,1 @@
-{ "script": "balance-fair.js", "options": "--set singles --level 3 --fights 5 --only s73,s74 --without familiar-command" }
+{ "script": "balance-fair.js", "options": "--set days --level 3 --fights 40 --only s73,s74 --without familiar-command" }

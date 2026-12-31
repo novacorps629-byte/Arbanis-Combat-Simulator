@@ -1,1 +1,1 @@
-{ "script": "balance-fair.js", "options": "--set singles --fights 5 --skip 153" }
+{ "script": "balance-fair.js", "options": "--set singles --fights 5 --only s69,s70,s71,s72,s73,s74 --without familiar:Ill-Wishing" }

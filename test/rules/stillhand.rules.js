@@ -372,6 +372,15 @@ test('The Closed Hand: a cantrip needs its words, and every beam goes to that cr
   assert.equal(asks(shoot(mute, { change: sneaks(), dice: [[20, 15]], answers }), `File Warlock: ${CLOSED}`).length, 0);
 });
 
+test('The Closed Hand: whoever answers with Sorcerous Burst picks its damage type', () => {
+  content.characters.set('file-sorcerer', caster('File Sorcerer', 'sorcerer', 5, ['sorcerous-burst']));
+  const me = still(17);
+  const state = duel([`${me} C5`, 'file-sorcerer D8', `${friend} H5`], ['ogre I5']);
+  const done = shoot(state, { change: sneaks(), dice: [[20, 15]], answers: { [`${me}: ${CLOSED}`]: 'yes', [`File Sorcerer: ${CLOSED}`]: 'cast:sorcerous-burst:cold' } });
+  assert.equal(only(done.events, 'attack').filter(({ who }) => who === 'file-sorcerer').length, 1);
+  assert.ok(only(done.events, 'damage').some((x) => JSON.stringify(x).includes('cold')));
+});
+
 test('nobody who was summoned during the fight knows the signs', () => {
   const me = still(3);
   const state = duel([`${me} C5`, 'guard D5'], ['ogre R5']);

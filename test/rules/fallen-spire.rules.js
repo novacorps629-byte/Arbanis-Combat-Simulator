@@ -456,3 +456,15 @@ test('Last of the Guard: the Guard\'s Blow teleports to whoever faces the line, 
   const next = take(done.state, 'end-turn').state;
   assert.equal(get(next, me).guard_spent, undefined);
 });
+
+test('Hold the Threshold: a charge that could never go its whole way is refused before anyone saves at the line', () => {
+  const me = guard(7);
+  content.maps.set('charge-wall', { ...content.maps.get('open-field-20x12'), id: 'charge-wall', walls: [{ from: [4, 0], to: [4, 12], blocks: ['move', 'sight'] }] });
+  const start = duel([`${me} N10`, 'guard G5'], ['centaur-trooper I5'], { turn: 'centaur-trooper', map: 'charge-wall', change: drawn(me, upright(8, 0, 12)) });
+  const charge = (...columns) => take(start, 'ability:Trampling Charge:guard', { change: { path: columns.map((x) => ({ x, y: 4 })) }, dice: [[20, 1]] });
+  assert.throws(() => charge(7, 6, 5, 4, 3), /3,4 is blocked/);
+  // One that could go all the way stops at the line on a failed save.
+  const done = charge(7, 6, 5, 4);
+  assert.equal(saves(done, 'centaur-trooper').length, 1);
+  assert.equal(spot(done.state, 'centaur-trooper'), 'I5');
+});

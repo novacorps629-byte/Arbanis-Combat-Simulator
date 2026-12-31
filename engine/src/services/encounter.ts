@@ -2002,9 +2002,9 @@ function run(
     hides: (c, total) => hides(c, total),
     grounded: (c) => onGround(ctx, c),
     cantripsAt: (c, t) => cantripsAt(c, t).map(({ spell }) => spell),
-    castsAt: (c, t, spell) => {
+    castsAt: (c, t, spell, type) => {
       const cantrip = cantripsAt(c, t).find((x) => x.spell.id === spell.id);
-      if (cantrip) castsCantrip(c, t, cantrip);
+      if (cantrip) castsCantrip(c, t, cantrip, type);
     },
     lampSpace: (lamp) => lampSpace(e, ctx, lamp),
     spaceIfHere: (c) => (c.position && !c.away ? gridSpace(ctx, c) : null),
@@ -10586,21 +10586,20 @@ function run(
     const met = new Set<string>();
     const results: SaveActionResult[] = [];
     const steps = sweeps.leap ? [to] : path;
-    for (const step of steps) {
-      const at = { ...(c.position as GridPoint), altitude: c.altitude };
-      const next = { x: step.x, y: step.y, altitude: step.altitude ?? c.altitude };
-      const far = Math.max(Math.abs(next.x - at.x), Math.abs(next.y - at.y));
-      const why = sweeps.leap
-        ? ctx.grid?.standBlocked(next, size)
-        : far !== 1 ||
-          stepBlocked(
+    const flat = steps.map((step) => ({ x: step.x, y: step.y, altitude: step.altitude ?? c.altitude }));
+    /** Why it can't take one step of its way, or `null`; and who is in its space there. */
+    const shut = (at: AirPoint, next: AirPoint): boolean =>
+      sweeps.leap
+        ? !!ctx.grid?.standBlocked(next, size)
+        : Math.max(Math.abs(next.x - at.x), Math.abs(next.y - at.y)) !== 1 ||
+          !!stepBlocked(
             { ...terrainOf(e, ctx, c, c.altitude), creatures: new Map() },
             at,
             next,
             size,
           );
-      if (why) fail(message("refusal.square_blocked", { x: next.x, y: next.y }));
-      const inside = e.combatants.filter(
+    const insideAt = (next: AirPoint) =>
+      e.combatants.filter(
         (x) =>
           x.id !== c.id &&
           x.position &&
@@ -10613,11 +10612,23 @@ function run(
           // Whoever flies high enough above isn't in the way either.
           overlap(ctx, c, x, next),
       );
-      const big = inside.find((x) => !special.smallEnough(x, sweeps.max_size));
-      if (big) fail(message("refusal.space", { taken: big.name }));
-      const last = step === steps[steps.length - 1];
-      if (last && sweeps.stops && inside.length)
-        fail(message("refusal.space", { taken: inside[0]?.name ?? "" }));
+    const tooBig = (x: EncounterCombatant) => !special.smallEnough(x, sweeps.max_size);
+    // The whole way has to be open before it sets off: what can stop it on the way (Hold the
+    // Threshold) must not hide a square that it could never have entered.
+    flat.forEach((next, i) => {
+      const at = flat[i - 1] ?? { ...(c.position as GridPoint), altitude: c.altitude };
+      if (shut(at, next)) fail(message("refusal.square_blocked", { x: next.x, y: next.y }));
+      const inside = insideAt(next);
+      const taken =
+        inside.find(tooBig) ?? (sweeps.stops && i === flat.length - 1 ? inside[0] : undefined);
+      if (taken) fail(message("refusal.space", { taken: taken.name }));
+    });
+    for (const [i, next] of flat.entries()) {
+      const at = { ...(c.position as GridPoint), altitude: c.altitude };
+      const inside = insideAt(next);
+      // Something on the way changed it: it goes no farther.
+      if (shut(at, next) || inside.some(tooBig)) break;
+      if (sweeps.stops && i === flat.length - 1 && inside.length) break;
       if (!subclasses.spire.faces(c, at, next)) break;
       const before = zoneOccupants();
       putAt(c, next);
@@ -17183,14 +17194,19 @@ function run(
       return coverBetween(e, ctx, c, t).degree !== "total";
     });
   /** One of those, cast now: it can be stopped like any other spell. */
-  const castsCantrip = (c: EncounterCombatant, t: EncounterCombatant, cantrip: Cantrip): void => {
+  const castsCantrip = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    cantrip: Cantrip,
+    damage_type?: DamageType,
+  ): void => {
     const { spell, said, action } = cantrip;
     becauseOf(rng, c.id, spell.name, () => {
       const still = (x: EncounterCombatant) => reachesWith(c, x, spell);
       const stopped = spellStopped(c, spell, said, false, { action, aims: [t.id], still });
       const aimed = stopped || outOfFight(ctx, t) || !still(t) ? [] : spellPastSanctuary(c, spell, [t.id]);
       if (!aimed.length || outOfFight(ctx, c)) castInVain(c, spell, said);
-      else castBy(c, { ...spell, components: said }, aimed, { spellcasting: action });
+      else castBy(c, { ...spell, components: said }, aimed, { spellcasting: action, damage_type });
     });
   };
   const spellNamed = (name: string) =>

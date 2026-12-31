@@ -1961,8 +1961,9 @@ function askedOf(state, side, { kind, recommended, about, action, options: ways,
   const powers = kind === 'item_hit' ? hitPowers(state, about.by, about.target) : null;
   // The cantrips that a member of the Stillhand's file could cast on its sign.
   const cantrips = Object.fromEntries((ways ?? []).flatMap(({ id }) => {
-    const [, spell] = /^cast:(.+)$/.exec(id) ?? [];
-    const cast = spell && effectOf(state, { type: 'cast', id: who, spell, targets: [about.target] });
+    // "cast:sorcerous-burst:fire": some let the caster pick the damage type.
+    const [, spell, type] = /^cast:([^:]+)(?::(.+))?$/.exec(id) ?? [];
+    const cast = spell && effectOf(state, { type: 'cast', id: who, spell, targets: [about.target], ...(type ? { damage_type: type } : {}) });
     return cast ? [[id, cast]] : [];
   }));
   return { kind, recommended, ...(powers ? { powers } : {}), ...(Object.keys(cantrips).length ? { cantrips } : {}), ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}), ...(against ?? failed ?? read ? { stake } : {}) };

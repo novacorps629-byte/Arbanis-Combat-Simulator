@@ -151,5 +151,11 @@
   {"id":"17-mixed-1","level":17,"kind":"mixed","map":"stone-yard-16x12","enemies":{"remorhaz":1,"fire-giant":1,"mage":8},"won":25,"fights":40},
   {"id":"17-mixed-3","level":17,"kind":"mixed","map":"light-woodland-16x12","enemies":{"erinyes":1,"adult-black-dragon":1,"frost-giant":9},"won":25,"fights":40},
   {"id":"17-mixed-4","level":17,"kind":"mixed","map":"stone-yard-16x12","enemies":{"sphinx-of-lore":1,"rakshasa":1,"young-copper-dragon":9},"won":24,"fights":40},
-  {"id":"17-mixed-10","level":17,"kind":"mixed","map":"open-field-20x12","enemies":{"adult-brass-dragon":1,"cloud-giant":1,"fire-elemental":9},"won":26,"fights":40}
+  {"id":"17-mixed-10","level":17,"kind":"mixed","map":"open-field-20x12","enemies":{"adult-brass-dragon":1,"cloud-giant":1,"fire-elemental":9},"won":26,"fights":40},
+  {"id":"17-boss-10","level":17,"kind":"boss","map":"light-woodland-16x12","enemies":{"ancient-green-dragon":1,"young-copper-dragon":5},"won":19,"fights":40},
+  {"id":"17-crowd-1","level":17,"kind":"crowd","map":"light-woodland-16x12","enemies":{"mage":13},"won":16,"fights":40},
+  {"id":"17-crowd-2","level":17,"kind":"crowd","map":"light-woodland-16x12","enemies":{"mage":13},"won":16,"fights":40},
+  {"id":"17-crowd-9","level":17,"kind":"crowd","map":"stone-yard-16x12","enemies":{"young-brass-dragon":17},"won":25,"fights":40},
+  {"id":"17-mixed-6","level":17,"kind":"mixed","map":"stone-yard-16x12","enemies":{"young-gold-dragon":1,"young-blue-dragon":1,"assassin":9},"won":26,"fights":40},
+  {"id":"17-mixed-7","level":17,"kind":"mixed","map":"light-woodland-16x12","enemies":{"adult-white-dragon":1,"adult-copper-dragon":1,"invisible-stalker":5},"won":26,"fights":40}
 ]

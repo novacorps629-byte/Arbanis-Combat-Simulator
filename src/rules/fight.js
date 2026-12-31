@@ -21,7 +21,7 @@ import { abilitiesOf, castBack, cursersOf, effectOf, failedSave, healReachOf, hi
 import { feels, isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
 import { addTask, answer, answerRefusal, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
 import { fromDouble, onlyFromDouble } from './double.js';
-import { addFeature, addMore, inAttacks, recoverable, swiftly, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful, vinePoints } from './more-options.js';
+import { addFeature, addMore, inAttacks, recoverable, swiftly, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, heeds, isHelpful, vinePoints, waitingFamiliar } from './more-options.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { addEarworms, plantVerses } from './verses.js';
 import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.js';
@@ -913,6 +913,14 @@ function beastRefusal(state, me, action) {
   return `${me.name} waits for a command from ${ranger.name}.`;
 }
 
+/** What a witch's familiar does only on her command, in a test (`free-familiar`). It moves, Dodges and so on by itself. */
+function familiarRefusal(state, me, { type }) {
+  if (!me.summon?.source.endsWith(':familiar-bond') || !['attack', 'cast', 'ready'].includes(type)) return null;
+  const witch = memberOf(state, me.summon.by);
+  if (!witch || waitingFamiliar(state, witch)?.id !== me.id || heeds(state, me)) return null;
+  return `${me.name} waits for a command from ${witch.name}.`;
+}
+
 /** Our own rules on top of the engine's. Returns why not, or null. */
 function refusal(state, action) {
   if (state.over) return 'The fight is over.';
@@ -952,8 +960,8 @@ function refusal(state, action) {
     return refusal(there, cast);
   }
   if (isSentAway(state, who) && !GOING.includes(action.type)) return `${me.name} only wants to leave.`;
-  const heeds = beastRefusal(state, me, action);
-  if (heeds) return heeds;
+  const waits = beastRefusal(state, me, action) ?? familiarRefusal(state, me, action);
+  if (waits) return waits;
   // Fast Hands is the engine's to check, for an item or a door.
   if (action.bonus_action && !['use_item', 'cast', 'open'].includes(action.type) && !quickActions(state, who).includes(action.type)) {
     return `${me.name} can't take the ${capital(action.type)} action as a Bonus Action.`;

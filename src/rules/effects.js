@@ -12,7 +12,7 @@ import { holyEffect, holyPart, isWorthAUse } from './holy.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { fromDouble } from './double.js';
 import { feetBetween, spaceOf } from './movement.js';
-import { GRIPPED, attackChoices, beastOf, brewsToThrow, doseOf, heeds, recoverable } from './more-options.js';
+import { GRIPPED, attackChoices, beastOf, brewsToThrow, doseOf, heeds, recoverable, waitingFamiliar } from './more-options.js';
 import { formOf } from './shapes.js';
 import { isHighest } from './highest-options.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
@@ -1222,6 +1222,17 @@ function companionPart(state, c) {
   return beast ? { companion: { id: beast.id, told: heeds(state, beast) ?? null, trained: Boolean(blockOf(state, beast)?.bonus_actions.length) } } : {};
 }
 
+/** A witch's familiar that waits for her command (`free-familiar` in balance-fair.js), and the spells it still has. */
+function waitingPart(state, c) {
+  const pet = waitingFamiliar(state, c);
+  if (!pet) return {};
+  const spells = (blockOf(state, pet)?.actions ?? []).flatMap(({ name, casts, per_day: whole }) => (whole && pet.daily_used[name] >= whole ? [] : (casts?.spells ?? [])
+    .filter(({ spell, per_day: most }) => !(most && pet.daily_used[`${name}#${spell}`] >= most))
+    .map(({ spell, level }) => effectOf(state, { type: 'cast', id: pet.id, spell, via: name, ...(level ? { slot_level: level } : {}) }))))
+    .filter((does) => does?.damage?.dice);
+  return { waiting: { id: pet.id, spells } };
+}
+
 /** What a Warlock of the Ledger-Keeper owes, and what it could pay with. */
 function ledgerPart(state, c) {
   if (c.character === null) return {};
@@ -1325,6 +1336,7 @@ export function ownPart(state, id) {
     // A witch's save DC, and her familiar (P35).
     ...witchPart(state, c),
     ...companionPart(state, c),
+    ...waitingPart(state, c),
     ...ledgerPart(state, c),
     ...miragePart(state, c),
     rules: view.rules ?? [],

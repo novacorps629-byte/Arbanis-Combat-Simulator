@@ -158,10 +158,13 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     return [{ dice, bonus: 0, type: "psychic", from: "Dreadful Strikes" }];
   };
   // --- Beast Master ----------------------------------------------------------------------------
-  /** Whom `c` commands: the companion it brought to the fight. */
+  /** Whom `c` commands: the companion it brought to the fight, or a witch's familiar in a test. */
   const beastOf = (c: C): C | undefined =>
     e.combatants.find(
-      (x) => x.summon?.by === c.id && x.summon.source.endsWith(":primal-companion") && up(x),
+      (x) =>
+        x.summon?.by === c.id &&
+        /:(primal-companion|familiar-bond)$/.test(x.summon.source) &&
+        up(x),
     );
   /** What the companion may do on its next turn, which comes right after its Ranger's. */
   const commands = (c: C, f: FeatureActionLine): void => {

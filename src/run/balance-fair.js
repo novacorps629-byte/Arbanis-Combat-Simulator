@@ -19,6 +19,11 @@
 //   node src/run/balance-fair.js --without withering:weird        without one spell of the witch's Withering
 //   node src/run/balance-fair.js --without action:boil-over       without an action that a subclass gives
 //   node src/run/balance-fair.js --without mephits:damage        mephits of Boil Over that hurt nobody, but are there to be hit
+//   node src/run/balance-fair.js --without free-familiar         a witch's familiar attacks and casts only when she spends a Bonus Action
+//   node src/run/balance-fair.js --without mephits:breath        mephits of Boil Over without their breath
+//   node src/run/balance-fair.js --without third-charge          a Seer below level 5 with two charm charges instead of three
+//   node src/run/balance-fair.js --without early-bite            a Malefic Witch below level 5 without Malign Bite
+//   node src/run/balance-fair.js --without "third-charge;early-bite"   first without the one, then without the other
 //   node src/run/balance-fair.js --without curses                witches with no curses; also `charms` or `brews`
 //   node src/run/balance-fair.js --give wizard:mass-suggestion   a spell of its class that its list leaves out, taken first
 //   node src/run/balance-fair.js --curses wis            a witch's curses against another save than Charisma
@@ -94,14 +99,15 @@ export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full
     .filter(({ level: at, kind, place }) => !only || only.split(',').includes(`${at}-${kind}-${place + 1}`));
   const parties = { singles, mixed, days: singles }[set]?.();
   if (!parties) throw new Error(`There is no set called "${set}". The sets are enemies, singles, mixed and days.`);
+  const variants = without?.split(';') ?? [undefined];
   const wanted = parties.filter(({ id }) => !only || only.split(',').includes(id));
   if (set === 'days') {
     const sizes = size?.split(',').map(Number) ?? [undefined];
     const standard = Object.values(TEAMS).map((party) => party.join());
     return levels.flatMap((at) => Array.from({ length: Number(fights) }, (_, i) => Number(from) + i).flatMap((day) => sizes.flatMap((one) =>
-      wanted.filter(({ party }) => !size || standard.includes(party.join())).map(({ id, party }) => ({ set, id, party, level: at, day, size: one, tactics })))));
+      wanted.filter(({ party }) => !size || standard.includes(party.join())).flatMap(({ id, party }) => variants.map((less) => ({ set, id, party, level: at, day, size: one, tactics, without: less, curses }))))));
   }
-  return (again ? newGroups() : groups()).slice(Number(skip)).filter((group) => levels.includes(group.level) && (!these || these.split(',').includes(group.id))).flatMap((group) => wanted.map(({ id, party }) => ({ set, id, party, group, from: Number(from), to: Number(from) + Number(fights) - 1, tactics, without, curses, give })));
+  return (again ? newGroups() : groups()).slice(Number(skip)).filter((group) => levels.includes(group.level) && (!these || these.split(',').includes(group.id))).flatMap((group) => wanted.flatMap(({ id, party }) => variants.map((less) => ({ set, id, party, group, from: Number(from), to: Number(from) + Number(fights) - 1, tactics, without: less, curses, give }))));
 }
 
 /** The same content, where a witch's familiar has some of its actions or spells less (`familiar:Ill-Wishing`). */
@@ -159,6 +165,38 @@ export function mephitsWithout(content, names) {
   return { ...content, catalog: { ...content.catalog, summons: Object.fromEntries(Object.entries(summons).map(([id, summon]) => [id, /^cauldron-.*-mephit$/.test(id) ? harmless(summon) : summon])) } };
 }
 
+/**
+ * The same content with the milder witches of 31 December 2026, which are tests and no rules: the familiar waits for her
+ * command (`free-familiar`), the mephits have no breath (`mephits:breath`), the Seer has two charm charges
+ * (`third-charge`), and Malign Bite isn't there yet (`early-bite`). The last two are only for levels below 5.
+ */
+export function milder(content, names) {
+  const { classes, subclasses, summons } = content.catalog;
+  const changed = { classes: { ...classes }, subclasses: { ...subclasses }, summons: { ...summons } };
+  const wanted = ['free-familiar', 'mephits:breath', 'third-charge', 'early-bite'].filter((name) => names.includes(name));
+  if (!wanted.length) return content;
+  const at = (whole, level, change) => ({ ...whole, features: { ...whole.features, [level]: change(whole.features[level]) } });
+  if (wanted.includes('free-familiar')) {
+    // Told in the same way as a Beast Master's beast.
+    const beast = subclasses['beast-master'].features[3].actions.find(({ id }) => id === 'command-beast');
+    const command = { ...beast, id: 'command-familiar', name: 'Command the Familiar' };
+    changed.classes.witch = at(classes.witch, 1, (given) => ({ ...given, actions: [...given.actions, command] }));
+  }
+  if (wanted.includes('mephits:breath')) {
+    for (const [id, summon] of Object.entries(summons).filter(([id]) => /^cauldron-.*-mephit$/.test(id))) {
+      changed.summons[id] = { ...summon, stat_block: { ...summon.stat_block, actions: summon.stat_block.actions.filter(({ name }) => !/ Breath$/.test(name)) } };
+    }
+  }
+  if (wanted.includes('third-charge')) {
+    changed.subclasses.seer = at(subclasses.seer, 2, (given) => ({ ...given, resources: given.resources.map((x) => (x.id === 'charm-charges' ? { ...x, max: { ...x.max, value: 2 } } : x)) }));
+  }
+  if (wanted.includes('early-bite')) {
+    const later = at(subclasses['malefic-witch'], 2, (given) => ({ ...given, rules: given.rules.filter((rule) => rule !== 'malign_bite') }));
+    changed.subclasses['malefic-witch'] = at(later, 5, (given = {}) => ({ ...given, rules: [...(given.rules ?? []), 'malign_bite'] }));
+  }
+  return { ...content, catalog: { ...content.catalog, ...changed } };
+}
+
 /** The same content, where no witch knows a curse (`curses`) or a charm (`charms`). */
 export function witchesWithout(content, names) {
   const goes = (x) => (names.includes('curses') && x?.save?.curse) || (names.includes('charms') && x?.uses === 'charm-charges');
@@ -205,10 +243,13 @@ export function listsWith(give, less = []) {
   return Object.fromEntries(Object.entries(SPELL_LISTS).map(([who, spells]) => [who, [...more.filter(([to]) => to === who).map(([, spell]) => spell), ...spells].filter((spell) => !less.includes(spell))]));
 }
 
+/** The content with everything that `--without` and `--curses` change. */
+const contentWith = (all, less, curses) => [familiarsWithout, witheringWithout, actionsWithout, mephitsWithout, witchesWithout, milder].reduce((content, change) => change(content, less), cursesAgainst(all, curses));
+
 /** One party's fights with one group. The dice differ from group to group, and are the same for every party. */
 function playGroup(all, { party, group: { id, level, enemies, map }, from, to, tactics, without, curses, give }) {
   const less = without?.split(',') ?? [];
-  const content = cursesAgainst(witchesWithout(mephitsWithout(actionsWithout(witheringWithout(familiarsWithout(all, less), less), less), less), less), curses);
+  const content = contentWith(all, less, curses);
   const lists = listsWith(give, less);
   const plan = brewsGone(planOf({ name: `fair-${id}`, party, level, enemies, map, lists }, content), content, less);
   const own = contentFor(content, plan);
@@ -221,7 +262,8 @@ function playGroup(all, { party, group: { id, level, enemies, map }, from, to, t
 }
 
 /** One day of one party: the Hit Points it had left after each fight that it won. */
-function playOneDay(content, { party, level, day, size, tactics }) {
+function playOneDay(all, { party, level, day, size, tactics, without, curses }) {
+  const content = contentWith(all, without?.split(',') ?? [], curses);
   const { fights, restAfter } = dayOf(groups(), level, day, size);
   const plans = fights.map(({ id, map, enemies }, i) => planOf({ name: `fair-day-${i + 1}-${id}`, party, level, enemies, map, lists: SPELL_LISTS }, content));
   const parts = plans.flatMap((plan, i) => [...plan.parts, ...(restAfter.includes(i + 1) && i + 1 < plans.length ? [{ rest: 'short' }] : [])]);
@@ -265,7 +307,7 @@ if (!isMainThread) {
   parentPort.on('message', (job) => {
     const started = performance.now();
     const what = job.set === 'enemies' ? { set: job.set, level: job.level, kind: job.kind, place: job.place }
-      : job.set === 'days' ? { set: job.set, id: job.id, level: job.level, day: job.day, size: job.size, tactics: job.tactics } : { set: job.set, id: job.id, group: job.group.id, from: job.from, tactics: job.tactics, without: job.without, curses: job.curses, give: job.give };
+      : job.set === 'days' ? { set: job.set, id: job.id, level: job.level, day: job.day, size: job.size, tactics: job.tactics, without: job.without, curses: job.curses } : { set: job.set, id: job.id, group: job.group.id, from: job.from, tactics: job.tactics, without: job.without, curses: job.curses, give: job.give };
     try {
       const found = job.set === 'enemies' ? fitOne(content, job) : { left: job.set === 'days' ? playOneDay(content, job) : playGroup(content, job) };
       parentPort.postMessage({ ...what, ...found, seconds: Math.round((performance.now() - started) / 100) / 10 });

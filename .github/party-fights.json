@@ -1,1 +1,1 @@
-{ "script": "balance-fair.js", "options": "--set singles --only s69,s70,s71,s72,s73,s74 --curses wis" }
+{ "script": "balance-fair.js", "options": "--set singles --level 17 --only s69,s70,s71,s72,s73,s74 --without mass-suggestion" }

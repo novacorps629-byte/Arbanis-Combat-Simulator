@@ -21632,7 +21632,7 @@ function run(
       aimed = struckAt;
       // Sanctuary "doesn't protect the warded creature from areas of effect".
       if (area === null) {
-        aimed = spellPastSanctuary(c, cast, struckAt, action.through ? deliverer(c, spell, action.through) : c);
+        aimed = spellPastSanctuary(c, cast, struckAt, action.through ? find(action.through) : c);
         const level = slot_level ?? spell.level;
         const magic = !through || !!through.power.spell;
         if (magic && aimed.length && absorbed(c, spell, aimed, level)) aimed = [];

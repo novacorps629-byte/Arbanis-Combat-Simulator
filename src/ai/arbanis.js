@@ -121,7 +121,7 @@ export function arbanisAnswer(scene, ways) {
 }
 
 /** What to do with the familiar and the spells outside the SRD, beside the rest of a turn. */
-export function arbanisSteps(scene, { options }) {
+export function arbanisSteps(scene, { options, bonus = 0 }) {
   const { me, friends, standing, profile, grid } = scene;
   const steps = [];
   if (!standing.length || !me.space) return steps;
@@ -133,6 +133,18 @@ export function arbanisSteps(scene, { options }) {
     const pet = scene.view.creatures?.find(({ id }) => id === me.familiar) ?? friends.find(({ id }) => id === me.familiar);
     const gone = !pet || pet.down || pet.dead;
     if (gone) steps.push({ value: 8, option: recall, why: 'to call its familiar back' });
+  }
+
+  // A familiar that waits for her command: worth the best it could do on its own turn, right after hers, when that is
+  // more than what else she would do with the Bonus Action. Only a test makes it wait (`free-familiar`).
+  const command = me.waiting && options.find(({ action }) => action.type === 'feature' && action.feature.endsWith(':command-familiar'));
+  const sent = command && friends.find(({ id }) => id === me.waiting.id);
+  if (sent?.space && !sent.down) {
+    const its = { ...scene, me: sent };
+    const near = standing.filter((x) => distance(grid, sent.space, x.space) <= sent.speed + 5);
+    const blows = sent.strikes.map(({ melee, bonus: hits, damage, types = [] }) => ({ roll: 'attack', bonus: hits, critical: 20, melee, damage: { dice: damage, flat: 0, types } }));
+    const value = Math.max(0, ...near.flatMap((x) => [...blows.map((does) => worthOn(its, does, x)), ...me.waiting.spells.map((does) => worthOn(its, does, x) - price(its, does))]));
+    if (value > bonus) steps.push({ first: true, value, option: command, why: 'to send its familiar at them' });
   }
 
   // Master of the Cauldron: a Healing Draught for someone who needs one, when she has none left (P36).

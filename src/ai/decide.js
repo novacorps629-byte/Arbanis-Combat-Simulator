@@ -367,7 +367,7 @@ function takeTurn(state, scene, ahead) {
       ...wildNightSteps(scene, known),
       ...holySteps(scene, { options: others, wants, unsafe }),
       ...arcaneSteps(scene, { options: others, elsewhere: mainBest, wants }),
-      ...arbanisSteps(scene, { options: others }),
+      ...arbanisSteps(scene, { options: others, bonus: Math.max(0, ...[best, here].map(({ does }) => does.bonus?.value ?? 0)) }),
       ...wildSteps(scene, { options: others, elsewhere: mainBest, acted }),
       ...bardWarlockSteps(scene, { options: others, elsewhere: mainBest }),
       ...highestSteps(scene, { options: others, uses, elsewhere: mainBest }),

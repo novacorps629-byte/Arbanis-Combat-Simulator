@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { planOf } from '../../src/run/balance.js';
-import { actionsWithout, brewsGone, cursesAgainst, dayOf, familiarsWithout, groups, jobsOf, listsWith, newGroups, mephitsWithout, shareOf, witchesWithout, witheringWithout } from '../../src/run/balance-fair.js';
+import { actionsWithout, brewsGone, cursesAgainst, dayOf, familiarsWithout, groups, jobsOf, listsWith, milder, newGroups, mephitsWithout, shareOf, witchesWithout, witheringWithout } from '../../src/run/balance-fair.js';
 import { loadContent } from '../../src/run/content.js';
 import { playPlan } from '../../src/run/day.js';
 import { candidate, enemiesOf, fit, KINDS, LEVELS, PER_KIND, pool } from '../../src/run/fair-enemies.js';
@@ -194,6 +194,47 @@ test('without: a witch without curses, charms or brews uses none of those, and t
   assert.ok(boils(normal) && hurts(normal));
   assert.ok(boils(harmless));
   assert.equal(hurts(harmless), 0);
+});
+
+test('milder witches: the familiar waits for a Bonus Action, and the mephit, the Seer and the Malefic Witch each have less', () => {
+  const group = groups().find(({ id }) => id === '3-group-2');
+  const played = (id, less) => {
+    const changed = milder(content, less);
+    const { party } = singles().find((x) => x.id === id);
+    const plan = planOf({ name: 'x', party, level: 3, enemies: group.enemies, map: group.map, lists: SPELL_LISTS }, changed);
+    return playPlan(plan, contentFor(changed, plan), 't-1', 'full')[0];
+  };
+  const does = (events, who, what) => events.filter((x) => x.who === who && (x.type === 'action' ? what.test(x.does) : x.type === 'attack' && what.test(x.with)));
+  const acts = /^(Ill-Wishing|Inflict Wounds|Beak|Spare the Dying)/;
+  assert.ok(does(played('s72', []), 'crann', acts).length);
+  assert.equal(does(played('s72', []), 'witch', /^Command the Familiar/).length, 0);
+  // Every attack and spell of the familiar comes right after a command, in the same round.
+  const tame = played('s72', ['free-familiar']);
+  const told = does(tame, 'witch', /^Command the Familiar/).map(({ round }) => round);
+  assert.ok(told.length);
+  const own = does(tame, 'crann', acts).filter(({ turn }) => turn === 'crann');
+  assert.ok(own.length);
+  for (const { round } of own) assert.ok(told.includes(round), `round ${round}`);
+  const breath = ['cauldron-ice-mephit', 'cauldron-magma-mephit', 'cauldron-steam-mephit'].map((id) => milder(content, ['mephits:breath']).catalog.summons[id].stat_block.actions.map(({ name }) => name));
+  for (const names of breath) assert.ok(names.includes('Claw') && !names.some((name) => /Breath/.test(name)), names.join());
+  const charges = (less, level) => {
+    const changed = milder(content, less);
+    const plan = planOf({ name: 'one', party: ['witch/seer'], level, enemies: { ogre: 1 }, lists: SPELL_LISTS }, changed);
+    const [events] = playPlan(plan, contentFor(changed, plan), 'charges', 'fast');
+    return events.find(({ type }) => type === 'fight').creatures.find(({ id }) => id === 'witch').has['uses:witch:charm-charges'].max;
+  };
+  assert.deepEqual([charges([], 3), charges(['third-charge'], 3), charges([], 5), charges(['third-charge'], 5)], [3, 2, 4, 4]);
+  const bites = (less) => played('s74', less).filter(({ type, cause }) => type === 'damage' && cause === 'Malign Bite').length;
+  assert.ok(bites([]));
+  assert.equal(bites(['early-bite']), 0);
+  assert.equal(milder(content, ['curses']), content);
+});
+
+test('without: several variants are played one after another, in single fights and over days', () => {
+  for (const set of ['singles', 'days']) {
+    const jobs = jobsOf({ set, level: 3, only: 's69', fights: 1, without: 'free-familiar;third-charge,early-bite' });
+    assert.deepEqual([...new Set(jobs.map(({ without }) => without))], ['free-familiar', 'third-charge,early-bite'], set);
+  }
 });
 
 test('give: a spell that a list leaves out is taken first, by that class alone', () => {

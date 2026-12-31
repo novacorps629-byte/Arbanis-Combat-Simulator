@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { planOf } from '../../src/run/balance.js';
-import { dayOf, jobsOf, shareOf } from '../../src/run/balance-fair.js';
+import { dayOf, familiarsWithout, jobsOf, shareOf } from '../../src/run/balance-fair.js';
 import { loadContent } from '../../src/run/content.js';
 import { candidate, enemiesOf, fit, KINDS, LEVELS, PER_KIND, pool } from '../../src/run/fair-enemies.js';
 import { ARBANIS, mixed, plain, SEATS, singles, SRD, withPlain } from '../../src/run/fair-parties.js';
@@ -107,4 +107,18 @@ test('the shares hold every job once', () => {
   assert.equal(jobs.length, 160);
   assert.equal(new Set([1, 2, 3].flatMap((which) => shareOf(jobs, `${which}/3`))).size, 160);
   assert.throws(() => jobsOf({ set: 'nothing' }), /no set called/);
+});
+
+test('without: only a witch\'s familiar loses the action or the spell that is named', () => {
+  const actions = (from, id) => from.catalog.summons[id].stat_block.actions;
+  const spells = (from) => actions(from, 'crann').flatMap(({ casts }) => casts?.spells.map(({ spell }) => spell) ?? []);
+  const attack = familiarsWithout(content, ['familiar:Ill-Wishing', 'witchfire']);
+  assert.ok(actions(content, 'crann').some(({ name }) => name === 'Ill-Wishing'));
+  assert.ok(!actions(attack, 'crann').some(({ name }) => name === 'Ill-Wishing'));
+  assert.deepEqual(spells(attack), spells(content));
+  const spell = familiarsWithout(content, ['familiar:inflict-wounds']);
+  assert.ok(spells(content).includes('inflict-wounds') && !spells(spell).includes('inflict-wounds'));
+  assert.equal(actions(spell, 'crann').length, actions(content, 'crann').length);
+  assert.equal(attack.catalog.summons['fey-spirit'], content.catalog.summons['fey-spirit']);
+  assert.equal(familiarsWithout(content, ['witchfire']), content);
 });

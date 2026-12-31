@@ -13,6 +13,8 @@
 //   node src/run/balance-fair.js --set enemies --only 17-mixed-7 --draw 12   twelve more draws for one that found no fit
 //   node src/run/balance-fair.js --groups 5-boss-1,5-boss-2   only these groups
 //   node src/run/balance-fair.js --skip 104               without the first 104 groups, which have been played
+//   node src/run/balance-fair.js --without familiar:Ill-Wishing   without an action or a spell of a witch's familiar, or
+//                                                        without a spell of the lists, such as witchfire: what is it worth?
 //   node src/run/balance-fair.js --tactics fast           the quicker tactics of the earlier tests
 //
 // It prints a line of JSON for every party and group: how many fights it won, and the Hit Points it had left in each.
@@ -74,7 +76,7 @@ function smaller(enemies, size) {
 }
 
 /** Every job of a set. */
-export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full', size, skip = 0, draw = 0, groups: these }) {
+export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full', size, skip = 0, draw = 0, groups: these, without }) {
   const levels = LEVELS.filter((at) => !level || at === Number(level));
   if (set === 'enemies') return levels.flatMap((at) => KINDS.flatMap((kind) => Array.from({ length: PER_KIND }, (_, place) => ({ set, level: at, kind, place, draw: Number(draw) }))))
     .filter(({ level: at, kind, place }) => !only || only.split(',').includes(`${at}-${kind}-${place + 1}`));
@@ -87,12 +89,28 @@ export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full
     return levels.flatMap((at) => Array.from({ length: Number(fights) }, (_, i) => Number(from) + i).flatMap((day) => sizes.flatMap((one) =>
       wanted.filter(({ party }) => !size || standard.includes(party.join())).map(({ id, party }) => ({ set, id, party, level: at, day, size: one, tactics })))));
   }
-  return groups().slice(Number(skip)).filter((group) => levels.includes(group.level) && (!these || these.split(',').includes(group.id))).flatMap((group) => wanted.map(({ id, party }) => ({ set, id, party, group, from: Number(from), to: Number(from) + Number(fights) - 1, tactics })));
+  return groups().slice(Number(skip)).filter((group) => levels.includes(group.level) && (!these || these.split(',').includes(group.id))).flatMap((group) => wanted.map(({ id, party }) => ({ set, id, party, group, from: Number(from), to: Number(from) + Number(fights) - 1, tactics, without })));
+}
+
+/** The same content, where a witch's familiar has some of its actions or spells less (`familiar:Ill-Wishing`). */
+export function familiarsWithout(content, names) {
+  const gone = names.filter((name) => name.startsWith('familiar:')).map((name) => name.slice('familiar:'.length));
+  if (!gone.length) return content;
+  const kept = (action) => (action.casts ? { ...action, casts: { ...action.casts, spells: action.casts.spells.filter(({ spell }) => !gone.includes(spell)) } } : action);
+  const { summons } = content.catalog;
+  const changed = Object.fromEntries(Object.entries(summons).filter(([, { stat_block: block }]) => block.actions?.some(({ name }) => name === 'Ill-Wishing')).map(([id, summon]) => [id, {
+    ...summon,
+    stat_block: { ...summon.stat_block, actions: summon.stat_block.actions.filter(({ name }) => !gone.includes(name)).map(kept) },
+  }]));
+  return { ...content, catalog: { ...content.catalog, summons: { ...summons, ...changed } } };
 }
 
 /** One party's fights with one group. The dice differ from group to group, and are the same for every party. */
-function playGroup(content, { party, group: { id, level, enemies, map }, from, to, tactics }) {
-  const plan = planOf({ name: `fair-${id}`, party, level, enemies, map, lists: SPELL_LISTS }, content);
+function playGroup(all, { party, group: { id, level, enemies, map }, from, to, tactics, without }) {
+  const less = without?.split(',') ?? [];
+  const content = familiarsWithout(all, less);
+  const lists = Object.fromEntries(Object.entries(SPELL_LISTS).map(([who, spells]) => [who, spells.filter((spell) => !less.includes(spell))]));
+  const plan = planOf({ name: `fair-${id}`, party, level, enemies, map, lists }, content);
   const own = contentFor(content, plan);
   const left = [];
   for (let fight = from; fight <= to; fight++) {
@@ -128,7 +146,7 @@ function fitOne(content, { level, kind, place, draw }) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { set: { type: 'string' }, level: { type: 'string' }, only: { type: 'string' }, fights: { type: 'string' }, from: { type: 'string' }, part: { type: 'string' }, tactics: { type: 'string' }, size: { type: 'string' }, skip: { type: 'string' }, draw: { type: 'string' }, groups: { type: 'string' } } });
+  const { values } = parseArgs({ options: { set: { type: 'string' }, level: { type: 'string' }, only: { type: 'string' }, fights: { type: 'string' }, from: { type: 'string' }, part: { type: 'string' }, tactics: { type: 'string' }, size: { type: 'string' }, skip: { type: 'string' }, draw: { type: 'string' }, groups: { type: 'string' }, without: { type: 'string' } } });
   const jobs = shareOf(jobsOf(values), values.part);
   await Promise.all(Array.from({ length: availableParallelism() }, () => new Promise((resolve, reject) => {
     const worker = new Worker(fileURLToPath(import.meta.url));
@@ -147,7 +165,7 @@ if (!isMainThread) {
   parentPort.on('message', (job) => {
     const started = performance.now();
     const what = job.set === 'enemies' ? { set: job.set, level: job.level, kind: job.kind, place: job.place }
-      : job.set === 'days' ? { set: job.set, id: job.id, level: job.level, day: job.day, size: job.size, tactics: job.tactics } : { set: job.set, id: job.id, group: job.group.id, from: job.from, tactics: job.tactics };
+      : job.set === 'days' ? { set: job.set, id: job.id, level: job.level, day: job.day, size: job.size, tactics: job.tactics } : { set: job.set, id: job.id, group: job.group.id, from: job.from, tactics: job.tactics, without: job.without };
     try {
       const found = job.set === 'enemies' ? fitOne(content, job) : { left: job.set === 'days' ? playOneDay(content, job) : playGroup(content, job) };
       parentPort.postMessage({ ...what, ...found, seconds: Math.round((performance.now() - started) / 100) / 10 });

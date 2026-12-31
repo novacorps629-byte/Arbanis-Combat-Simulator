@@ -7,7 +7,7 @@
  * haven't had the hour it takes to learn the signs.
  */
 
-import type { SpellDef } from "../models/content";
+import type { DamageType, SpellDef } from "../models/content";
 import type { EncounterCombatant } from "../models/encounter";
 import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
@@ -67,7 +67,7 @@ export interface StillhandTools {
   /** Its cantrips with a casting time of an action that harm one creature, and can be cast at `t` now. */
   cantripsAt(c: C, t: C): SpellDef[];
   /** Casts one of them at `t`, as part of something else. */
-  castsAt(c: C, t: C, spell: SpellDef): void;
+  castsAt(c: C, t: C, spell: SpellDef, type?: DamageType): void;
 }
 
 export function stillhandSubclass(tools: SubclassTools & StillhandTools, kit: SubclassKit) {
@@ -202,6 +202,20 @@ export function stillhandSubclass(tools: SubclassTools & StillhandTools, kit: Su
     tools.strikes(x, t, one.line, [], one.thrown);
   };
 
+  /** The cantrips that `x` could cast at `t`: one way for each damage type to pick (Sorcerous Burst). */
+  const cantripsAt = (x: C, t: C): { way: Way; spell: SpellDef; type?: DamageType }[] =>
+    tools.cantripsAt(x, t).flatMap((spell) => {
+      const { id, name } = spell;
+      const types = spell.mechanics?.damage_types ?? [];
+      return types.length
+        ? types.map((type) => ({
+            way: { id: `cast:${id}:${type}`, label: `${name} (${type})` },
+            spell,
+            type,
+          }))
+        : [{ way: { id: `cast:${id}`, label: name }, spell }];
+    });
+
   /** The Closed Hand, once `c` has dealt Sneak Attack damage to `t`. */
   const closes = (c: C, t: C, pointed: boolean, dealt: number): void => {
     if (tools.trial || e.round === 0 || pointed || !up(c) || !knows(c, "the_closed_hand")) return;
@@ -212,10 +226,7 @@ export function stillhandSubclass(tools: SubclassTools & StillhandTools, kit: Su
     const sofar = () => ({ expects: dealt + Math.max(0, was - tools.view(t.id).hp) });
     const harms = (x: C): Way[] =>
       up(t)
-        ? [
-            ...weaponsAt(x, t).map(({ way }) => way),
-            ...tools.cantripsAt(x, t).map(({ id, name }) => ({ id: `cast:${id}`, label: name })),
-          ]
+        ? [...weaponsAt(x, t).map(({ way }) => way), ...cantripsAt(x, t).map(({ way }) => way)]
         : [];
     const ready = file(c, 60).filter((x) => tools.hasReaction(x));
     if (!ready.length) return;
@@ -251,11 +262,11 @@ export function stillhandSubclass(tools: SubclassTools & StillhandTools, kit: Su
       x.used.reaction = true;
       const one = weapons.find(({ way }) => way.id === use);
       const place = places.find(({ way }) => way.id === use);
-      const spell = tools.cantripsAt(x, t).find(({ id }) => `cast:${id}` === use);
+      const cast = cantripsAt(x, t).find(({ way }) => way.id === use);
       // Unlike Point, this can deal the Sneak Attack damage of another Rogue.
       if (one) tools.strikes(x, t, one.line, [], one.thrown, true);
       else if (place) tools.walksTo(x, place.at, tools.walks(x), { why: CLOSED });
-      else if (spell) tools.castsAt(x, t, spell);
+      else if (cast) tools.castsAt(x, t, cast.spell, cast.type);
       else hidden.push(x);
     }
     vanish(c, hidden);

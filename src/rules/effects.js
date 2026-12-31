@@ -748,6 +748,8 @@ const FESTERS = [2.5, 3.5, 4.5, 5.5, 6.5];
 const biteOf = (sheet) => {
   const level = sheet.classes.find(({ class_id: id }) => id === 'witch')?.level ?? 0;
   return {
+    // What her curses are saved against.
+    curse_save: sheet.actions.find(({ save }) => save?.curse)?.save.ability ?? 'cha',
     bites: sheet.rules.includes('malign_bite') ? (level >= 14 ? 3 : level >= 6 ? 2 : 1) * 4.5 : 0,
     ripens: sheet.rules.includes('ripening') ? 4.5 + sheet.proficiency_bonus : 0,
   };
@@ -1190,8 +1192,8 @@ function witchPart(state, c) {
   if (!line) return {};
   const pet = state.encounter.combatants.find((x) => x.summon?.by === c.id && x.summon.source.endsWith(':familiar-bond'));
   const sheet = sheetOf(state, c.character);
-  const { bites, ripens } = biteOf(sheet);
-  return { dc: line.save_dc, ...(bites || ripens ? { bites, ripens, festers: FESTERS.map((n) => n + sheet.proficiency_bonus) } : {}), ...(pet ? { familiar: pet.id } : {}) };
+  const { bites, ripens, curse_save: ability } = biteOf(sheet);
+  return { dc: line.save_dc, ...(ability === 'cha' ? {} : { curse_save: ability }), ...(bites || ripens ? { bites, ripens, festers: FESTERS.map((n) => n + sheet.proficiency_bonus) } : {}), ...(pet ? { familiar: pet.id } : {}) };
 }
 
 /** What a Mirage Walker can still do with its images: how far they reach, and what is left of its trick. */

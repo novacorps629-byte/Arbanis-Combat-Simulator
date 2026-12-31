@@ -93,9 +93,11 @@ const ordinary = (gear, catalog) => Object.keys(gear).filter((written) => gear[w
   return base ?? (ids?.length === 1 ? ids[0] : item);
 });
 
-function taste({ class: id, subclass, wants = [], gear = {} }, catalog) {
+function taste({ class: id, subclass, wants = [], gear = {}, prefers }, catalog) {
   const own = CLASSES[id];
   if (!own) throw new Error(`There are no ready-made characters of the class "${id}".`);
+  // A list for the whole class (fair-spells.js) goes before a taste of the subclass's own.
+  if (prefers) return { ...own, wants: [...prefers, ...(own.wants ?? [])] };
   if (SUBCLASSES[subclass]) return SUBCLASSES[subclass];
   if (own.main !== 'str' || id !== 'fighter') return own;
   const weapons = [...ordinary(gear, catalog), ...wants].map((x) => catalog.weapons[x]).filter(Boolean);

@@ -7,6 +7,7 @@
 //   node src/run/balance-parties.js --pair martial     one pair, and --level 5 one level
 //   node src/run/balance-parties.js --swaps            also the classic parties with one of Allen's subclasses at a time
 //   node src/run/balance-parties.js --singles          each of Allen's subclasses alone in one classic party, without trolls
+//   node src/run/balance-parties.js --mastery          the Weird Sisterhood at level 17 with and without Mass Suggestion
 //   node src/run/balance-parties.js --sizes 0.7,1,1.4  only the classic parties against the other enemies, to choose how many
 //   node src/run/balance-parties.js --fights 40        how often each fight is played, 100 unless told otherwise
 //   node src/run/balance-parties.js --minutes 9        starts no new run after 9 minutes
@@ -66,11 +67,16 @@ export const SINGLES = [
   { words: 'bard/college-of-the-cant' }, { words: 'paladin/oath-of-the-fallen-spire' }, { words: 'ranger/mirage-walker' }, { words: 'ranger/lampbearer', pair: 'hunters' },
   { words: 'witch/seer' }, { words: 'witch/cauldron-witch' }, { words: 'witch/malefic-witch' },
 ];
+const SISTERHOOD = 'monk/warrior-of-the-weird-sisterhood';
 /** Whose place it takes. */
 const classOf = (words) => words.split('/')[0].replace('witch', 'sorcerer');
 
 /** The parties of a pair by name: the classic one first, then Allen's, and with `swaps` the classic one with a single change. */
-export function partiesOf({ classic, arbanis }, { swaps = false, singles = false } = {}) {
+export function partiesOf({ classic, arbanis }, { swaps = false, singles = false, mastery = false } = {}) {
+  if (mastery) {
+    const place = classic.findIndex((words) => classOf(words) === 'monk');
+    return place < 0 ? {} : { classic, 'with-warrior-of-the-weird-sisterhood': classic.with(place, SISTERHOOD), 'without-mass-suggestion': classic.with(place, `${SISTERHOOD}:used>weird-mastery-mass-suggestion`) };
+  }
   if (singles) {
     const own = SINGLES.filter(({ words, pair }) => classic === (pair ? PAIRS[pair] : Object.values(PAIRS).find((one) => one.classic.some((other) => classOf(other) === classOf(words)))).classic);
     return { classic, ...Object.fromEntries(own.map(({ words }) => [`with-${words.split('/')[1]}`, classic.with(classic.findIndex((other) => classOf(other) === classOf(words)), words)])) };
@@ -103,7 +109,7 @@ const singleFights = (pair) => Object.fromEntries(Object.entries(SINGLE_FIGHTS[p
   { ...kinds, ...Object.fromEntries(Object.entries(OTHER_SIZES[pair]?.[level] ?? {}).map(([kind, size]) => [kind, otherFight(level, kind, size)])) }]));
 
 /** Every run by name. */
-export function runsOf({ swaps, singles, srd, pair, level, sizes, fights = 100 } = {}) {
+export function runsOf({ swaps, singles, mastery, srd, pair, level, sizes, fights = 100 } = {}) {
   const runs = [];
   // Only the classic parties against the other enemies in several numbers, to choose fair ones.
   if (sizes) {
@@ -112,8 +118,10 @@ export function runsOf({ swaps, singles, srd, pair, level, sizes, fights = 100 }
     }
     return runs;
   }
-  for (const [id, both] of Object.entries(PAIRS)) for (const [who, party] of Object.entries(partiesOf(both, { swaps, singles }))) {
-    for (const [at, kinds] of Object.entries(singles ? singleFights(id) : PARTY_FIGHTS[id])) for (const [fight, enemies] of Object.entries(kinds)) {
+  for (const [id, both] of Object.entries(PAIRS)) for (const [who, party] of Object.entries(partiesOf(both, { swaps, singles, mastery }))) {
+    for (const [at, kinds] of Object.entries(singles || mastery ? singleFights(id) : PARTY_FIGHTS[id])) for (const [fight, enemies] of Object.entries(kinds)) {
+      // She has Weird Mastery from level 17.
+      if (mastery && at !== '17') continue;
       if ((pair && pair !== id) || (level && String(level) !== at) || (srd && who !== 'classic')) continue;
       runs.push({ name: `party-${id}-${who}-${at}-${fight}`, pair: id, who, party, level: Number(at), fight, enemies, fights });
     }
@@ -156,7 +164,7 @@ const shown = ({ won, fights, hp }) => `won ${percent(won / fights)} with ${perc
 
 async function main() {
   const { values } = parseArgs({ options: {
-    srd: { type: 'boolean' }, swaps: { type: 'boolean' }, singles: { type: 'boolean' }, sizes: { type: 'string' }, report: { type: 'boolean' }, print: { type: 'boolean' }, pair: { type: 'string' }, level: { type: 'string' },
+    srd: { type: 'boolean' }, swaps: { type: 'boolean' }, singles: { type: 'boolean' }, mastery: { type: 'boolean' }, sizes: { type: 'string' }, report: { type: 'boolean' }, print: { type: 'boolean' }, pair: { type: 'string' }, level: { type: 'string' },
     fights: { type: 'string', default: '100' }, minutes: { type: 'string' }, part: { type: 'string' }, only: { type: 'string', default: '' }, results: { type: 'string', default: join(RESULTS, 'balance-parties') },
   } });
   const all = runsOf({ ...values, fights: Number(values.fights) }).filter(({ name }) => values.only.split(',').some((start) => name.startsWith(start)));

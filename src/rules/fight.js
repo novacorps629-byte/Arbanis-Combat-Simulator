@@ -161,7 +161,7 @@ export function createFight(setup, content, seed, changes = {}, carried = {}, { 
   const members = [];
   for (const side of setup.sides) {
     state.learnt[side.name] = {};
-    for (const { use, at, carry = {}, profile = side.profile, id: given, familiar, lair, verses, lifted, earworm, kept } of side.members) {
+    for (const { use, at, carry = {}, used, profile = side.profile, id: given, familiar, lair, verses, lifted, earworm, kept } of side.members) {
       count[use] = (count[use] ?? 0) + 1;
       const several = uses.filter((x) => x === use).length > 1;
       // In a later fight of a day, everyone keeps the id they had when others aren't there any more.
@@ -173,6 +173,13 @@ export function createFight(setup, content, seed, changes = {}, carried = {}, { 
       const name = `${known || use}${number}`;
       if (build) {
         const character = carried[id] ? structuredClone(carried[id]) : rested(build, catalog, carry);
+        // A test can start a day with something of theirs already used up (balance.js).
+        if (used && !carried[id]) {
+          const has = engine.computePlaySheet(build, character, catalog).limited_uses.map(({ key }) => key);
+          const missing = Object.keys(used).find((key) => !has.includes(key));
+          if (missing) throw new Error(`${name} doesn't have ${missing}.`);
+          character.uses_spent = { ...character.uses_spent, ...used };
+        }
         // The engine keeps what it works out from a character only when it can't change.
         state.characters[id] = { build: frozen(structuredClone(build)), state: frozen(character) };
         setUp(state, { type: 'add_character', character: id, id, name, side: side.name });
@@ -1712,6 +1719,8 @@ addTask('rolls', (work, { ids }) => {
 
 addTask('gone', (work, { id }) => {
   const { state } = work;
+  // A question can come between leaving and this, and then it is noticed twice that somebody left.
+  if (!memberOf(state, id)) return;
   state.fled = [...state.fled, { id, side: memberOf(state, id).side }];
   work.act({ type: 'remove', id });
 });
@@ -1952,8 +1961,9 @@ function askedOf(state, side, { kind, recommended, about, action, options: ways,
   const powers = kind === 'item_hit' ? hitPowers(state, about.by, about.target) : null;
   // The cantrips that a member of the Stillhand's file could cast on its sign.
   const cantrips = Object.fromEntries((ways ?? []).flatMap(({ id }) => {
-    const [, spell] = /^cast:(.+)$/.exec(id) ?? [];
-    const cast = spell && effectOf(state, { type: 'cast', id: who, spell, targets: [about.target] });
+    // "cast:sorcerous-burst:fire": some let the caster pick the damage type.
+    const [, spell, type] = /^cast:([^:]+)(?::(.+))?$/.exec(id) ?? [];
+    const cast = spell && effectOf(state, { type: 'cast', id: who, spell, targets: [about.target], ...(type ? { damage_type: type } : {}) });
     return cast ? [[id, cast]] : [];
   }));
   return { kind, recommended, ...(powers ? { powers } : {}), ...(Object.keys(cantrips).length ? { cantrips } : {}), ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}), ...(against ?? failed ?? read ? { stake } : {}) };

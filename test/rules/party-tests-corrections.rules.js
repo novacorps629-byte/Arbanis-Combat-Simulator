@@ -1,8 +1,8 @@
-// Three mistakes that stopped a fight in the comparisons of whole parties (30 December 2026).
+// Mistakes that stopped a fight in the comparisons of parties and subclasses (30 and 31 December 2026).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { whyNot } from '../../src/rules/fight.js';
+import { applyOption, legalOptions, whyNot } from '../../src/rules/fight.js';
 import { content } from './arena.js';
 import { caster } from './casters.js';
 import { duel, get, hp, only, sheet, take } from './duel.js';
@@ -10,7 +10,9 @@ import { hero } from './heroes.js';
 
 const wise = hero('fighter', 10, { wanted: ['spellwise', 'greatsword', 'defense'], background: 'soldier', bonus: { str: 2, con: 1 }, scores: { str: 15, int: 14, con: 13, dex: 12, wis: 10, cha: 8 }, name: 'wise-10' });
 const barbarian = hero('barbarian', 11, { wanted: ['berserker', 'greataxe'] });
-content.characters.set('wizard', caster('Wizard', 'wizard', 9, ['slow', 'haste', 'hold-person', 'counterspell']));
+content.characters.set('wizard', caster('Wizard', 'wizard', 9, ['slow', 'haste', 'hold-person', 'counterspell', 'fireball', 'shocking-grasp']));
+content.characters.set('leaver', caster('Leaver', 'wizard', 13, ['plane-shift']));
+hero('rogue', 5, { wanted: ['thief', 'dagger', 'shortbow', 'shortsword'], name: 'rogue-5' });
 
 const modifier = (label, by, on, how) => ({
   kind: 'modifier', label, by, on, ends: null, damage: null, concentration: false,
@@ -67,5 +69,103 @@ test("Sanctuary doesn't hide that a target has Total Cover", () => {
     const hit = { action: { type: 'attack', id: 'ogre', attack: 'Greatclub', target: 'wizard' } };
     assert.match(whyNot(at(ward, around), hit).join(), /Total Cover/, `DC ${sanctuary}`);
     assert.deepEqual(whyNot(at(ward), hit), [], `DC ${sanctuary}`);
+  }
+});
+
+// Three more, from sizing the enemy groups of the fairer tests.
+
+test('a Shield Guardian that falls to its share of the damage is no target any more', () => {
+  const start = duel(['wizard C9'], ['mage J3', 'shield-guardian L3'], {
+    change: (_, find) => { find('shield-guardian').hp = 5; },
+  });
+  const { state, events } = take(start, 'spell:fireball', { change: { area: { point: { x: 10, y: 2 } } }, dice: [[20, 2], [20, 2]] });
+  assert.equal(get(state, 'shield-guardian').defeated, true);
+  assert.deepEqual(only(events, 'save').map(({ who }) => who), ['mage', 'shield-guardian']);
+});
+
+test('Sanctuary: a Sneak Attack that does not fit the new target is left out', () => {
+  const start = duel(['rogue-5 A3', 'guard L3'], ['ogre J3', 'bandit H8'], {
+    change: (copy) => { copy.encounter.marks.push(modifier('Sanctuary', 'ogre', 'ogre', { sanctuary: 30 })); },
+  });
+  const sneaks = { change: { riders: [{ rider: 'sneak-attack' }] } };
+  const { events } = take(start, 'attack:Shortbow:ogre', { ...sneaks, dice: [[20, 2], [20, 19]], answers: { 'new target': 'use:bandit' } });
+  assert.deepEqual(only(events, 'attack').map(({ target }) => target), ['bandit']);
+  assert.ok(only(events, 'damage').length);
+  assert.ok(!JSON.stringify(only(events, 'damage')).includes('Sneak Attack'));
+  // Without the ward it goes along, for the guard is next to the ogre.
+  const open = duel(['rogue-5 A3', 'guard L3'], ['ogre J3', 'bandit H8']);
+  assert.ok(JSON.stringify(take(open, 'attack:Shortbow:ogre', { ...sneaks, dice: [[20, 19]] }).events).includes('Sneak Attack'));
+});
+
+test('whoever leaves while a legendary creature may act leaves once', () => {
+  const start = duel(['leaver C3', 'guard D3', 'fighter L5'], ['sphinx-of-lore L3']);
+  const { state, asked } = take(start, 'spell:plane-shift', { answers: { 'Arcane Prowl': 'legendary' } });
+  assert.ok(asked.length, 'the sphinx may act after that turn');
+  assert.deepEqual(state.fled.map(({ id }) => id).toSorted(), ['guard', 'leaver']);
+});
+
+test('Sanctuary: nobody the attack or the spell can\'t reach is offered as a new target', () => {
+  const warded = (left, right, more = () => {}) => duel(left, right, {
+    change: (copy, find) => { copy.encounter.marks.push(modifier('Sanctuary', 'ogre', 'ogre', { sanctuary: 30 })); more(copy, find); },
+  });
+  const offered = (state, option) => take(state, option, { dice: [[20, 2]] }).asked.join('\n').match(/use:[\w-]+/g) ?? [];
+  // Shocking Grasp has a range of Touch.
+  assert.deepEqual(offered(warded(['wizard C3'], ['ogre D3', 'bandit C2', 'guard C6']), 'spell:shocking-grasp:ogre'), ['use:bandit']);
+  assert.deepEqual(offered(warded(['rogue-5 C3'], ['ogre D3', 'bandit C2', 'guard C6']), 'attack:Dagger:ogre'), ['use:bandit']);
+});
+
+// And three from the fairer tests themselves.
+
+test('Teleport: a second mishap doesn\'t hurt whoever fell to the first one again', () => {
+  const start = duel(['archmage C3', 'ogre D3'], ['guard L3'], { change: (_, find) => { find('archmage').hp = 1; } });
+  const force = [[10, null], [10, null], [10, null]];
+  const { state, events } = take(start, 'spell:teleport', { change: { targets: ['ogre'] }, dice: [[100, 1], ...force, [100, 2]] });
+  assert.equal(get(state, 'archmage').defeated, true);
+  assert.deepEqual(['archmage', 'ogre'].map((who) => only(events, 'hp').filter((e) => e.who === who).length), [1, 2]);
+  assert.deepEqual(state.fled.map(({ id }) => id), ['ogre'], 'the rest arrive');
+});
+
+test('Deadly Leap: whoever has burrowed under the landing place is not hit', () => {
+  const start = (altitude) => duel(['bulette C3'], ['guard F3', 'ogre F4'], { change: (_, find) => { find('ogre').altitude = altitude; } });
+  const saves = (altitude) => {
+    const now = start(altitude);
+    const { events } = take(now, 'ability:Deadly Leap', { change: { path: [{ x: 5, y: 2 }] } });
+    return only(events, 'save').map(({ who }) => who).toSorted();
+  };
+  assert.deepEqual(saves(0), ['guard', 'ogre']);
+  assert.deepEqual(saves(-5), ['guard']);
+});
+
+test('Command, flee: a Hand Signal on the way is answered before the rogue runs on', () => {
+  const me = hero('rogue', 5, { wanted: ['stillhand', 'dagger', 'shortbow', 'shortsword'], name: 'still-5' });
+  const start = duel(['ogre C5', `${me} E5`, 'guard G8'], ['bandit A12'], {
+    change: (copy, find) => {
+      find(me).side = 'right';
+      find('guard').side = 'right';
+      copy.encounter.marks.push({ kind: 'commanded', word: 'flee', label: 'Command', by: 'ogre', on: me, damage: null, ends: { at: 'end', of: me, count: 1, skip_current: false } });
+    },
+  });
+  const { state, events, asked } = take(start, 'end-turn');
+  assert.ok(asked.some((text) => text.includes('Hand Signal: Move')), asked.join('\n'));
+  assert.equal(only(events, 'move').filter(({ who }) => who === me).length, 1);
+  assert.notEqual(state.encounter.order[state.encounter.turn], me);
+});
+
+test('Trampling Charge: whoever flies above its end is not in the way, and is not trampled', () => {
+  const start = (altitude) => duel(['centaur-trooper C3'], ['guard F3', 'raven H3'], { change: (_, find) => { find('raven').altitude = altitude; } });
+  const charge = (altitude) => take(start(altitude), 'ability:Trampling Charge:guard', { change: { path: [3, 4, 5, 6].map((x) => ({ x, y: 2 })) } });
+  assert.deepEqual(only(charge(15).events, 'save').map(({ who }) => who), ['guard']);
+  assert.throws(() => charge(0), /is in that space/);
+});
+
+
+test('two mephits side by side: the first one that dies can take the other along before its own damage', () => {
+  for (const [who, use] of [['planetar C5', 'Holy Burst'], ['wizard C5', 'Fireball']]) {
+    // The ice mephit's Death Burst is Cold damage, which kills the other one first.
+    const start = duel([who], ['ice-mephit J5', 'magma-mephit K5'], { change: (_, find) => { for (const id of ['ice-mephit', 'magma-mephit']) find(id).hp = 1; } });
+    const { action } = legalOptions(start).find(({ label, action }) => label.includes(use) && action.area);
+    const { state, events } = applyOption(start, { ...legalOptions(start)[0], action: { ...action, targets: [], area: { ...action.area, point: { x: 10, y: 5 } } } });
+    assert.deepEqual(['ice-mephit', 'magma-mephit'].map((id) => get(state, id).defeated), [true, true], use);
+    assert.equal(only(events, 'status').filter(({ status, who: x }) => status === 'dead' && x === 'magma-mephit').length, 1, use);
   }
 });

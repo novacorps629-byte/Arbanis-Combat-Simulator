@@ -471,8 +471,10 @@ export function highestSpells(tools: HighestTools) {
       while (dice("1d100", spell.name, c) <= 5) {
         const { total } = rollDamage([{ dice: "3d10", bonus: 0, type: "force" }], { rng });
         tools.together(() => {
+          // A second mishap can come after the first has already defeated someone.
           for (const t of all)
-            tools.hurt(undefined, t, [{ amount: total, type: "force" }], spell.name);
+            if (!t.defeated)
+              tools.hurt(undefined, t, [{ amount: total, type: "force" }], spell.name);
         });
       }
     }

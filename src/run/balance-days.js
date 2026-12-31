@@ -37,7 +37,7 @@ export function dayOf({ name, seat, party, level, fights }, content) {
 
 const HEALERS = ['cleric', 'druid', 'bard', 'witch', 'paladin', 'ranger'];
 /** Everyone in a party who may know Cure Wounds, the best healers first. The rest passes over whoever doesn't. */
-function healersOf({ sides: [{ members }], characters }) {
+export function healersOf({ sides: [{ members }], characters }) {
   const place = ({ use }) => HEALERS.indexOf(characters[use].class);
   return members.filter((member) => place(member) >= 0).sort((a, b) => place(a) - place(b)).map(({ id, use }) => id ?? use);
 }
@@ -118,7 +118,7 @@ export function line({ name, fights, rested }, all) {
   return `${name}: all four won ${whole} of ${good.length}, fights won ${won.toFixed(2)} on average, by fight ${each.join('  ')}`;
 }
 
-if (!isMainThread) {
+if (!isMainThread && process.argv[1] === fileURLToPath(import.meta.url)) {
   const content = await loadContent();
   const plans = new Map();
   parentPort.on('message', ({ run, day }) => {

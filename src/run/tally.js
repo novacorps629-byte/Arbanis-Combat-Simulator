@@ -248,7 +248,7 @@ export function tallyFight(events) {
         actor = e.who;
         const id = slug(plain(e.does));
         // Some Reactions are told twice: as the Reaction, and then as what it does.
-        const same = reacted?.who === e.who && reacted.ability === id;
+        const same = Boolean(reacted) && reacted.who === e.who && reacted.ability === id;
         if (same && e.target) reacted.target = e.target;
         reacted = null;
         if (!same && !IDLE.includes(id)) {

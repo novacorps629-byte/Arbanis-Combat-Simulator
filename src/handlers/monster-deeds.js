@@ -56,7 +56,14 @@ addTask('told', (work, { id, attack, target, path }) => {
   const strike = { type: 'attack', id, attack, target, reaction: true };
   if (!engineCheck(work.state, strike).length) work.act(strike);
 });
-addTask('deed-moves', (work, { move }) => work.act(move));
+addTask('deed-moves', (work, { move }) => {
+  // Whoever it carries has to find room beside its new space (Swoop), such as at the edge of the map: without that, it
+  // stops short. To look at this for each of its hundreds of places beforehand would take most of a fight's time.
+  let { path } = move;
+  while (path.length && engineCheck(work.state, { ...move, path }).length) path = path.slice(0, -1);
+  if (path.length) work.act({ ...move, path });
+  if (path.length < move.path.length) work.events.push({ type: 'stopped', who: move.id, at: squareName(memberOf(work.state, move.id).position), short: squareName(move.path.at(-1)) });
+});
 addTask('deed-hides', (work, { id }) => {
   const hide = { type: 'hide', id };
   if (!engineCheck(work.state, hide).length) work.act(hide);

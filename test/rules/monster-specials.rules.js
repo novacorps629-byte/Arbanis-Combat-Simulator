@@ -218,6 +218,17 @@ test('Swoop: the roc flies half its Fly Speed with whoever it holds and drops th
   assert.equal(uses(turnOf(fight(['roc E5'], ['weak D5']), 'roc'), 'Swoop').length, 0, 'only with someone held');
 });
 
+test('Swoop: the roc stops short of a place where the one it holds has no room, such as at the edge of the map', () => {
+  const start = turnOf(fight(['roc H5'], ['weak H10']), 'roc', (copy) => hold(copy, 'roc', 'weak'));
+  const [option] = uses(start, 'Swoop');
+  const place = placesOf(option).find(({ to, altitude = 0 }) => to === 'D9' && !altitude);
+  const { state, events } = taking(start, going(option, place));
+  const [stopped] = events.filter(({ type }) => type === 'stopped');
+  assert.equal(stopped.short, 'D9');
+  assert.notEqual(stopped.at, 'D9');
+  assert.ok(!conditionsOf(state, 'weak').includes('grappled'), 'let go');
+});
+
 test('Engulf, Trampling Charge and Deadly Leap: a save for everyone on the way, once, and none for others', (t) => {
   each(t, FILE, ({ id, ability }) => {
     const spot = (n) => `${String.fromCharCode(64 + width(id) + n)}1`;

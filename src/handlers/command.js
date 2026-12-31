@@ -55,12 +55,20 @@ const obey = {
   },
   flee(work, who, by) {
     standUp(work, who);
-    dash(work, who, { type: 'dash', id: who });
-    if (quickActions(work.state, who).includes('dash')) dash(work, who, { type: 'dash', id: who, bonus_action: true });
+    // Each step waits for what the one before it asks, such as Hand Signal after Cunning Action.
     doNext(work, { kind: 'fled', who });
-    goFor(work, who, by, (feet) => -feet);
+    doNext(work, { kind: 'flees', who, by });
+    doNext(work, { kind: 'dashes-again', who });
+    dash(work, who, { type: 'dash', id: who });
   },
 };
+
+addTask('dashes-again', (work, { who }) => {
+  if (isCurrent(work, who) && quickActions(work.state, who).includes('dash')) dash(work, who, { type: 'dash', id: who, bonus_action: true });
+});
+addTask('flees', (work, { who, by }) => {
+  if (isCurrent(work, who)) goFor(work, who, by, (feet) => -feet);
+});
 
 addTask('approached', (work, { who, by }) => {
   if (isCurrent(work, who) && areOnMap(work.state, who, by) && feet(work.state, who, by) <= 5) endTurn(work);

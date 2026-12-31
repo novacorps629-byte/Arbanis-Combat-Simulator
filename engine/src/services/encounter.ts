@@ -1423,10 +1423,10 @@ function withDodge(
     ? { ...calmer, advantages: [...calmer.advantages, "check.stealth" as const] }
     : calmer;
   // Aura of Authority: Advantage on saving throws (attack rolls: in the encounter's modes).
-  const hexed = encounter.effects.length ? hexedBy(encounter, ctx, c) : 0;
+  const hexed = encounter.effects.length ? hexedBy(encounter, ctx, c) : null;
   const saves = original.saving_throws;
-  const layered = hexed
-    ? { ...original, saving_throws: { ...saves, cha: saves.cha - hexed } }
+  const layered = hexed?.less
+    ? { ...original, saving_throws: { ...saves, [hexed.ability]: saves[hexed.ability] - hexed.less } }
     : original;
   const view = authorityOver(encounter, ctx, c)
     ? {
@@ -2002,9 +2002,9 @@ function run(
     hides: (c, total) => hides(c, total),
     grounded: (c) => onGround(ctx, c),
     cantripsAt: (c, t) => cantripsAt(c, t).map(({ spell }) => spell),
-    castsAt: (c, t, spell) => {
+    castsAt: (c, t, spell, type) => {
       const cantrip = cantripsAt(c, t).find((x) => x.spell.id === spell.id);
-      if (cantrip) castsCantrip(c, t, cantrip);
+      if (cantrip) castsCantrip(c, t, cantrip, type);
     },
     lampSpace: (lamp) => lampSpace(e, ctx, lamp),
     spaceIfHere: (c) => (c.position && !c.away ? gridSpace(ctx, c) : null),
@@ -3772,15 +3772,17 @@ function run(
     }
   };
   /** The enemies a spell could be aimed at instead, not those it is aimed at already. */
-  const otherTargets = (c: EncounterCombatant, spell: SpellDef, not: readonly string[]) => {
-    const range = spellRangeFeet(spell);
+  const otherTargets = (
+    c: EncounterCombatant,
+    spell: SpellDef,
+    not: readonly string[],
+    hands: EncounterCombatant,
+  ) => {
     return e.combatants.filter((x) => {
       if (x === c || not.includes(x.id) || alliesOf(e, x.id, c) || outOfFight(ctx, x)) return false;
       if (isAway(x) || isAway(c)) return false;
-      const d = feetApart(ctx, c, x);
-      if (d === null) return true;
-      if (range !== null && d > range) return false;
-      return canSee(e, ctx, c, x) && coverBetween(e, ctx, c, x).degree !== "total";
+      if (!reachesWith(c, x, spell, hands)) return false;
+      return feetApart(ctx, c, x) === null || canSee(e, ctx, c, x);
     });
   };
   /** The targets a damaging spell is left with after the Sanctuary of any of them. */
@@ -3788,12 +3790,14 @@ function run(
     c: EncounterCombatant,
     spell: SpellDef,
     ids: readonly string[],
+    /** Whose touch it is, when a familiar delivers it. */
+    hands: EncounterCombatant = c,
   ): string[] => {
     const m = spell.mechanics;
     if (!m?.attack && !m?.damage.length) return [...ids];
     const aimed = new Map<string, string | null>();
     for (const id of new Set(ids)) {
-      const others = () => otherTargets(c, spell, ids);
+      const others = () => otherTargets(c, spell, ids, hands);
       aimed.set(id, pastSanctuary(c, find(id), spell.name, others)?.id ?? null);
     }
     return ids.flatMap((id) => aimed.get(id) ?? []);
@@ -9340,11 +9344,10 @@ function run(
     const aim = pastSanctuary(c, t, attackName, () =>
       e.combatants.filter((x) => {
         if (x === c || x === t || !line || alliesOf(e, x.id, c) || outOfFight(ctx, x)) return false;
-        if (isAway(x)) return false;
-        const d = feetApart(ctx, c, x);
-        const far = melee ? (line.reach ?? 5) : (line.range?.long ?? line.reach ?? 5);
-        if (d !== null && d > far) return false;
-        return d === null || coverBetween(e, ctx, c, x).degree !== "total";
+        if (isAway(x) || lineBusy(e, line, c, x, attacker.bloodied)) return false;
+        // Within reach or range, and not behind a Wind Wall.
+        if (!probe(() => attackGeometry(c, x, line as AttackLine, options, stands))) return false;
+        return feetApart(ctx, c, x) === null || coverBetween(e, ctx, c, x).degree !== "total";
       }),
     );
     if (!aim) {
@@ -9370,7 +9373,8 @@ function run(
         lost: true,
       };
     }
-    if (aim !== t) {
+    const elsewhere = aim !== t;
+    if (elsewhere) {
       t = aim;
       announced = aim;
       spatial = geometry();
@@ -9675,7 +9679,8 @@ function run(
             (options.damage_type === "necrotic" || options.damage_type === "radiant")))
           ? { damage_type: options.damage_type }
           : {}),
-        redirected: t !== announced,
+        // Past a Sanctuary too, a Sneak Attack that doesn't fit the new target is left out.
+        redirected: elsewhere || t !== announced,
         redirect: (total) => {
           const ally = redirectAttack(c, t, attackName, total);
           if (ally) {
@@ -9989,7 +9994,9 @@ function run(
     if (root && line) applyMastery(c, t, attacker, { ...line, mastery: root }, hit, true);
     if (muffled && hit.hit && !options.cunning?.includes("stealth_attack") && standing(t))
       unhide(c, message("why.attack_roll"));
-    if (hit.hit) applyStrikes(c, t, attacker, options);
+    // A Cunning Strike is paid for with Sneak Attack dice, so it goes where they go.
+    const paid = !elsewhere || hit.riders.length > 0;
+    if (hit.hit) applyStrikes(c, t, attacker, paid ? options : { ...options, cunning: [] });
     own.done(hit);
     if (would && !ctx.trial) {
       const feet = melee ? (line?.reach ?? 5) : (line?.range?.long ?? line?.range?.normal ?? 5);
@@ -10579,21 +10586,20 @@ function run(
     const met = new Set<string>();
     const results: SaveActionResult[] = [];
     const steps = sweeps.leap ? [to] : path;
-    for (const step of steps) {
-      const at = { ...(c.position as GridPoint), altitude: c.altitude };
-      const next = { x: step.x, y: step.y, altitude: step.altitude ?? c.altitude };
-      const far = Math.max(Math.abs(next.x - at.x), Math.abs(next.y - at.y));
-      const why = sweeps.leap
-        ? ctx.grid?.standBlocked(next, size)
-        : far !== 1 ||
-          stepBlocked(
+    const flat = steps.map((step) => ({ x: step.x, y: step.y, altitude: step.altitude ?? c.altitude }));
+    /** Why it can't take one step of its way, or `null`; and who is in its space there. */
+    const shut = (at: AirPoint, next: AirPoint): boolean =>
+      sweeps.leap
+        ? !!ctx.grid?.standBlocked(next, size)
+        : Math.max(Math.abs(next.x - at.x), Math.abs(next.y - at.y)) !== 1 ||
+          !!stepBlocked(
             { ...terrainOf(e, ctx, c, c.altitude), creatures: new Map() },
             at,
             next,
             size,
           );
-      if (why) fail(message("refusal.square_blocked", { x: next.x, y: next.y }));
-      const inside = e.combatants.filter(
+    const insideAt = (next: AirPoint) =>
+      e.combatants.filter(
         (x) =>
           x.id !== c.id &&
           x.position &&
@@ -10601,13 +10607,28 @@ function run(
           !placeOf(e, x.id, c.id) &&
           !insideOf(e, x.id) &&
           !x.ethereal &&
-          gridDistance(next, size, x.position, spaceOf(ctx, x)) === 0,
+          // Whoever has burrowed is under the ground there, not in the way.
+          isBuried(x) === isBuried(next) &&
+          // Whoever flies high enough above isn't in the way either.
+          overlap(ctx, c, x, next),
       );
-      const big = inside.find((x) => !special.smallEnough(x, sweeps.max_size));
-      if (big) fail(message("refusal.space", { taken: big.name }));
-      const last = step === steps[steps.length - 1];
-      if (last && sweeps.stops && inside.length)
-        fail(message("refusal.space", { taken: inside[0]?.name ?? "" }));
+    const tooBig = (x: EncounterCombatant) => !special.smallEnough(x, sweeps.max_size);
+    // The whole way has to be open before it sets off: what can stop it on the way (Hold the
+    // Threshold) must not hide a square that it could never have entered.
+    flat.forEach((next, i) => {
+      const at = flat[i - 1] ?? { ...(c.position as GridPoint), altitude: c.altitude };
+      if (shut(at, next)) fail(message("refusal.square_blocked", { x: next.x, y: next.y }));
+      const inside = insideAt(next);
+      const taken =
+        inside.find(tooBig) ?? (sweeps.stops && i === flat.length - 1 ? inside[0] : undefined);
+      if (taken) fail(message("refusal.space", { taken: taken.name }));
+    });
+    for (const [i, next] of flat.entries()) {
+      const at = { ...(c.position as GridPoint), altitude: c.altitude };
+      const inside = insideAt(next);
+      // Something on the way changed it: it goes no farther.
+      if (shut(at, next) || inside.some(tooBig)) break;
+      if (sweeps.stops && i === flat.length - 1 && inside.length) break;
       if (!subclasses.spire.faces(c, at, next)) break;
       const before = zoneOccupants();
       putAt(c, next);
@@ -12287,6 +12308,7 @@ function run(
         : undefined;
     const SIZES_ORDERED = ["tiny", "small", "medium", "large", "huge", "gargantuan"];
     const whole = blowOn(r.targets, targets);
+    const stood = new Set(targets.filter((x) => !outOfFight(ctx, x)).map((x) => x.id));
     for (const hit of r.targets) {
       const t = targets[hit.target] as EncounterCombatant;
       useInspiration(c, hit.attack?.inspiration);
@@ -12294,7 +12316,8 @@ function run(
       notes.push(targetNote(t.name, hit, views[hit.target]?.armor_class));
       // Darts and rays after the one that defeated it (Magic Missile, Scorching Ray) are lost. So are
       // those after the one that killed a character, who can still be hit at 0 Hit Points.
-      if (struck.has(t.id) && outOfFight(ctx, t)) continue;
+      // And a Shield Guardian can fall to its share of its wearer's damage before its own comes.
+      if ((struck.has(t.id) || stood.has(t.id)) && outOfFight(ctx, t)) continue;
       struck.add(t.id);
       if (hit.attack?.hit) c.hits.push(t.id);
       const { rules } = encounterCombatant(e, t.id, ctx);
@@ -15531,6 +15554,8 @@ function run(
     covers: Harm["covers"] = null,
     stays?: "aura",
   ): void => {
+    // Another one that this killed took it along (a mephit's Death Burst beside a second mephit).
+    if (t.defeated) return;
     spendLegendaryResistance(t, hit.save); // notes Bardic Inspiration first: it changed the roll
     const harm: Harm = {
       by: c,
@@ -17160,20 +17185,30 @@ function run(
     });
   };
   /** Whether a spell still gets from `c` to `t`: within its range, seen if it asks for that, and not behind Total Cover. */
-  const reachesWith = (c: EncounterCombatant, t: EncounterCombatant, spell: SpellDef): boolean =>
+  const reachesWith = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    spell: SpellDef,
+    hands: EncounterCombatant = c,
+  ): boolean =>
     !!probe(() => {
-      checkSpellRange(c, spell, [t]);
+      checkSpellRange(c, spell, [t], hands);
       return coverBetween(e, ctx, c, t).degree !== "total";
     });
   /** One of those, cast now: it can be stopped like any other spell. */
-  const castsCantrip = (c: EncounterCombatant, t: EncounterCombatant, cantrip: Cantrip): void => {
+  const castsCantrip = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    cantrip: Cantrip,
+    damage_type?: DamageType,
+  ): void => {
     const { spell, said, action } = cantrip;
     becauseOf(rng, c.id, spell.name, () => {
       const still = (x: EncounterCombatant) => reachesWith(c, x, spell);
       const stopped = spellStopped(c, spell, said, false, { action, aims: [t.id], still });
       const aimed = stopped || outOfFight(ctx, t) || !still(t) ? [] : spellPastSanctuary(c, spell, [t.id]);
       if (!aimed.length || outOfFight(ctx, c)) castInVain(c, spell, said);
-      else castBy(c, { ...spell, components: said }, aimed, { spellcasting: action });
+      else castBy(c, { ...spell, components: said }, aimed, { spellcasting: action, damage_type });
     });
   };
   const spellNamed = (name: string) =>
@@ -21616,7 +21651,7 @@ function run(
       aimed = struckAt;
       // Sanctuary "doesn't protect the warded creature from areas of effect".
       if (area === null) {
-        aimed = spellPastSanctuary(c, cast, struckAt);
+        aimed = spellPastSanctuary(c, cast, struckAt, action.through ? find(action.through) : c);
         const level = slot_level ?? spell.level;
         const magic = !through || !!through.power.spell;
         if (magic && aimed.length && absorbed(c, spell, aimed, level)) aimed = [];

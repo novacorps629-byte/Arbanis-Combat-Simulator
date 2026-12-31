@@ -81,22 +81,32 @@ const rulesOf = (ctx: EncounterContext, c: C): readonly string[] => {
   const ref = c.character === null ? undefined : ctx.characters?.[c.character];
   return ref ? computePlaySheet(ref.build, ref.state, ctx.catalog).rules : [];
 };
+/** What her curses are saved against, as the content has it: Charisma. */
+const curseSaveOf = (ctx: EncounterContext, c: C) => {
+  const ref = c.character === null ? undefined : ctx.characters?.[c.character];
+  const sheet = ref && computePlaySheet(ref.build, ref.state, ctx.catalog);
+  return sheet?.actions.find((a) => a.save?.curse)?.save?.ability ?? ("cha" as const);
+};
 /**
  * Layered Hex (P36): "each extra curse gives -1 to Charisma saves (up to -4)": what the curses on
  * `c` take off. Each witch's count by themselves.
  */
-export function hexedBy(e: Encounter, ctx: EncounterContext, c: C): number {
+export function hexedBy(e: Encounter, ctx: EncounterContext, c: C) {
   const counts = new Map<string, number>();
   for (const x of e.effects) {
     if (x.target !== c.id || !x.source || !lookup(ctx.catalog.conditions, x.condition)?.curse) continue;
     counts.set(x.source, (counts.get(x.source) ?? 0) + 1);
   }
-  let sum = 0;
+  let less = 0;
+  let ability = "cha" as ReturnType<typeof curseSaveOf>;
   for (const [id, count] of counts) {
     const by = count > 1 && e.combatants.find((x) => x.id === id);
-    if (by && rulesOf(ctx, by).includes("layered_hex")) sum += Math.min(4, count - 1);
+    if (by && rulesOf(ctx, by).includes("layered_hex")) {
+      less += Math.min(4, count - 1);
+      ability = curseSaveOf(ctx, by);
+    }
   }
-  return sum;
+  return { ability, less };
 }
 /** The level her brews count as: strong from 9, and from 6 with Potent Brewing (P36). */
 const steepedAt = (ctx: EncounterContext, x: C): number =>
@@ -387,7 +397,7 @@ export function witchcraft(tools: WitchTools) {
     const { curse, y } = way;
     const dc = dcOf(x);
     const save = tools.against({ by: x, what: "curse" }, () =>
-      rollSavingThrow(tools.guarded(x, y), "cha", dc, {
+      rollSavingThrow(tools.guarded(x, y), curseSaveOf(ctx, x), dc, {
         rng, decide, against: [curse.condition], modes: baleful(x), why: curse.label,
       }),
     );
@@ -404,7 +414,7 @@ export function witchcraft(tools: WitchTools) {
     if (!curse.repeat_save) give(x, y, curse.condition, curse.label, next("end", y));
     else {
       const ends = { at: "start" as const, of: x.id, count: 10, skip_current: false };
-      const repeat_save = { ability: "cha" as const, dc, too_soon: true };
+      const repeat_save = { ability: curseSaveOf(ctx, x), dc, too_soon: true };
       give(x, y, curse.condition, curse.label, ends, { repeat_save });
     }
     landed(x, y, curse.label, had, true);
@@ -448,11 +458,11 @@ export function witchcraft(tools: WitchTools) {
       const curse = curses.find((a) => a.id === picked);
       if (!curse || tools.outOfFight(by)) continue;
       const dc = dcOf(x);
-      const save = charmSave(x, by, "cha", f.name, curse.conditions);
+      const save = charmSave(x, by, curseSaveOf(ctx, x), f.name, curse.conditions);
       if (save.success) continue;
       for (const condition of curse.conditions) {
         const ends = { at: "start" as const, of: x.id, count: 10, skip_current: false };
-        const repeat_save = { ability: "cha" as const, dc, too_soon: true };
+        const repeat_save = { ability: curseSaveOf(ctx, x), dc, too_soon: true };
         const had = tools.cursesOf(by, x).length;
         give(x, by, condition, curse.label, ends, { repeat_save });
         // The save was against the charm, so nothing bites (P36).

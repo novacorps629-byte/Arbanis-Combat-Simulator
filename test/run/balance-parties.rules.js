@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planOf, play } from '../../src/run/balance.js';
 import { comparisons, PAIRS, partiesOf, runsOf, shareOf, SINGLES } from '../../src/run/balance-parties.js';
+import { createFight } from '../../src/rules/fight.js';
+import { contentFor } from '../../src/run/fight.js';
 import { loadContent } from '../../src/run/content.js';
 
 const content = await loadContent();
@@ -99,6 +101,17 @@ test('every subclass alone meets the same undead, fiends and fliers as its class
     assert.equal(runs.filter((run) => run.fight === fight && run.who === 'classic').length, 16, 'four pairs at four levels');
   }
   for (const id of new Set(runs.flatMap(({ enemies }) => Object.keys(enemies)))) assert.equal(content.catalog.monsters[id]?.source, content.catalog.monsters.ogre.source, `${id} is in the SRD`);
+});
+
+test('--mastery plays the Weird Sisterhood with and without Mass Suggestion, against the same enemies', () => {
+  const runs = runsOf({ mastery: true });
+  assert.deepEqual([...new Set(runs.map(({ who, pair, level }) => `${pair} ${who} ${level}`))], ['wild classic 17', 'wild with-warrior-of-the-weird-sisterhood 17', 'wild without-mass-suggestion 17']);
+  const spent = (who) => {
+    const { parts: [{ setup }], settings } = planOf(runs.find((run) => run.who === who && run.fight === 'crowd'), content);
+    const { characters } = createFight(setup, contentFor(content, { parts: [{ setup }], profiles: {} }), 'x', settings);
+    return characters.monk.state.uses_spent['monk:weird-mastery-mass-suggestion'] ?? 0;
+  };
+  assert.deepEqual([spent('with-warrior-of-the-weird-sisterhood'), spent('without-mass-suggestion')], [0, 1]);
 });
 
 test('a changed spell is really there, and only a spell that the character has can make room for it', () => {

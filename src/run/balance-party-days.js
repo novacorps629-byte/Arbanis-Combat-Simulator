@@ -9,6 +9,7 @@
 //   node src/run/balance-party-days.js --harder 1.2/0.8    the first three fights at one size and the last at another, with --mixed
 //   node src/run/balance-party-days.js --singles         each of Allen's subclasses alone in a classic party
 //   node src/run/balance-party-days.js --mixed           the day with undead, fiends, fliers and people
+//   node src/run/balance-party-days.js --mastery         the Weird Sisterhood at level 17 with and without Mass Suggestion
 //   node src/run/balance-party-days.js --swaps           Allen's parties, and the classic ones with one change
 //   node src/run/balance-party-days.js --report a,b      what the days in those files came to
 //
@@ -43,11 +44,11 @@ const HARDER_MIXED = {
 };
 
 /** Every party at every level, or with `harder` the classic ones on days of several sizes, to choose a fair one. */
-export function runsOf({ only = '', harder, swaps, singles, mixed } = {}) {
+export function runsOf({ only = '', harder, swaps, singles, mastery, mixed } = {}) {
   const [start, table, dayFor] = mixed ? ['mixed', HARDER_MIXED, mixedDay] : ['day', HARDER, partyDay];
   const sizes = harder?.split(',').map((size) => (size.includes('/') ? size.split('/').map(Number) : Number(size)));
-  return Object.entries(PAIRS).flatMap(([pair, both]) => Object.entries(partiesOf(both, { swaps, singles })).filter(([who]) => !sizes || who === 'classic').flatMap(([who, party]) =>
-    Object.keys(DAY_FIGHTS).map(Number).flatMap((level) => (sizes ?? [table[pair][level]]).map((size) =>
+  return Object.entries(PAIRS).flatMap(([pair, both]) => Object.entries(partiesOf(both, { swaps, singles, mastery })).filter(([who]) => !sizes || who === 'classic').flatMap(([who, party]) =>
+    Object.keys(DAY_FIGHTS).map(Number).filter((level) => !mastery || level === 17).flatMap((level) => (sizes ?? [table[pair][level]]).map((size) =>
       ({ name: `${start}-${pair}-${who}-${level}${sizes ? `-x${[size].flat().join('-then-').replaceAll('.', '-')}` : ''}`, pair, who, party, level, fights: dayFor(level, mixed ? [size].flat() : size) })))))
     .filter(({ name }) => only.split(',').some((words) => name.startsWith(words)));
 }
@@ -71,7 +72,7 @@ export function sumOf(days) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { days: { type: 'string', default: '250' }, part: { type: 'string' }, from: { type: 'string', default: '1' }, only: { type: 'string' }, harder: { type: 'string' }, swaps: { type: 'boolean' }, singles: { type: 'boolean' }, mixed: { type: 'boolean' }, report: { type: 'string' } } });
+  const { values } = parseArgs({ options: { days: { type: 'string', default: '250' }, part: { type: 'string' }, from: { type: 'string', default: '1' }, only: { type: 'string' }, harder: { type: 'string' }, swaps: { type: 'boolean' }, singles: { type: 'boolean' }, mastery: { type: 'boolean' }, mixed: { type: 'boolean' }, report: { type: 'string' } } });
   if (values.report) {
     const all = values.report.split(',').flatMap((file) => readFileSync(file, 'utf8').split('\n').filter((text) => text.includes('DAY {')).map((text) => JSON.parse(text.slice(text.indexOf('DAY {') + 4))));
     for (const [name, days] of Map.groupBy(all, (day) => day.name)) {

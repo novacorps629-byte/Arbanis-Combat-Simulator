@@ -1,0 +1,220 @@
+// The fairer subclass tests (Allen, 30 December 2026): the same spells for a whole class, characters without a
+// subclass, enemies by chance, and parties with two of Allen's characters and two standard ones.
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { planOf } from '../../src/run/balance.js';
+import { actionsWithout, brewsGone, cursesAgainst, dayOf, familiarsWithout, groups, jobsOf, listsWith, newGroups, mephitsWithout, shareOf, witchesWithout, witheringWithout } from '../../src/run/balance-fair.js';
+import { loadContent } from '../../src/run/content.js';
+import { playPlan } from '../../src/run/day.js';
+import { candidate, enemiesOf, fit, KINDS, LEVELS, PER_KIND, pool } from '../../src/run/fair-enemies.js';
+import { ARBANIS, mixed, plain, SEATS, singles, SRD, withPlain } from '../../src/run/fair-parties.js';
+import { SPELL_LISTS } from '../../src/run/fair-spells.js';
+import { contentFor } from '../../src/run/fight.js';
+
+const content = withPlain(await loadContent());
+const { catalog } = content;
+const classOf = (words) => words.split('/')[0];
+const heroOf = (words, level, lists = SPELL_LISTS) => {
+  const plan = planOf({ name: 'one', party: [words], level, enemies: { ogre: 1 }, lists }, content);
+  return Object.values(plan.parts[0].setup.characters)[0];
+};
+const own = ({ build }, id) => Object.entries(build.choices).filter(([key]) => new RegExp(`^class:${id}.*#(prepared|spellbook|cantrips)`).test(key)).flatMap(([, picked]) => picked).sort();
+
+test('every spell on a list is one that the class can have', () => {
+  for (const [id, list] of Object.entries(SPELL_LISTS)) {
+    assert.equal(new Set(list).size, list.length, `${id} has a spell twice`);
+    for (const spell of list) assert.ok(catalog.spells[spell]?.lists.includes(id), `${id}: ${spell}`);
+  }
+});
+
+test('a subclass that has no spells of its own changes nothing about the spells of its class', () => {
+  for (const [id, other] of [['bard', 'college-of-lore'], ['witch', 'seer']]) {
+    assert.deepEqual(own(heroOf(plain(id), 3), id), own(heroOf(`${id}/${other}`, 3), id), id);
+  }
+});
+
+test('without a list the ready-made characters stay as they were', () => {
+  assert.equal(heroOf('wizard/inquisitor', 5, {}).prefers, undefined);
+});
+
+test('a character without a subclass has only what its class gives', () => {
+  for (const id of [...Object.keys(SRD), 'witch']) {
+    const hero = heroOf(plain(id), 17);
+    assert.equal(hero.subclass, `plain-${id}`);
+    assert.ok(!Object.keys(hero.build.choices).some((key) => key.startsWith('subclass:')), id);
+  }
+});
+
+test('each character is tested in two parties, and only its own seat changes', () => {
+  const parties = singles();
+  const tests = parties.flatMap(({ tests: own }) => own);
+  for (const words of [...ARBANIS, ...Object.keys(SRD).flatMap((id) => [plain(id), `${id}/${SRD[id]}`])]) {
+    const seat = SEATS.findIndex((classes) => classes.includes(classOf(words))) + 1;
+    for (const team of ['a', 'b']) assert.ok(tests.includes(`${team}${seat}:${words}`), `${team} ${words}`);
+  }
+  for (const { party } of parties) assert.equal(new Set(party.map(classOf)).size, 4, party.join());
+});
+
+test('every mixed party has two of Allen\'s characters and two standard ones, and a standard twin', () => {
+  const parties = mixed();
+  assert.equal(parties.length, 60);
+  const count = {};
+  const partners = new Set();
+  for (let i = 0; i < parties.length; i += 2) {
+    const [{ party }, { party: twin }] = parties.slice(i, i + 2);
+    const his = party.filter((words) => ARBANIS.includes(words));
+    assert.equal(his.length, 2);
+    for (const words of his) count[words] = (count[words] ?? 0) + 1;
+    partners.add(his.toSorted().join());
+    party.forEach((words, seat) => assert.ok(SEATS[seat].includes(classOf(words))));
+    assert.deepEqual(twin.map(classOf), party.map((words) => classOf(words).replace('witch', 'sorcerer')));
+    assert.ok(twin.every((words) => words.split('/')[1] === SRD[classOf(words)]));
+  }
+  assert.deepEqual(count, Object.fromEntries(ARBANIS.map((words) => [words, 4])));
+  assert.equal(partners.size, 30);
+  assert.deepEqual(mixed(), parties);
+});
+
+test('the enemies are SRD monsters without trolls, and no two places start with the same one', () => {
+  assert.ok(pool(content).every(({ id, source }) => source !== 'arbanis' && !id.includes('troll')));
+  for (const level of LEVELS) for (const kind of KINDS) {
+    const firsts = Array.from({ length: PER_KIND }, (_, place) => candidate(content, level, kind, place, 0)).map(({ fixed, many }) => Object.keys(fixed)[0] ?? many);
+    assert.equal(new Set(firsts).size, PER_KIND, `${level} ${kind}`);
+  }
+});
+
+test('the number of enemies is fitted until standard parties win about half', () => {
+  const { many } = candidate(content, 5, 'crowd', 0, 0);
+  // Ten of them make an even fight, and each one more or less counts for a good deal.
+  const play = (enemies, map, from, to) => Math.round((to - from + 1) * Math.min(1, Math.max(0, 0.5 + (10 - enemies[many]) * 0.2)));
+  const found = fit(content, 5, 'crowd', 0, play);
+  assert.deepEqual(found.enemies, enemiesOf({ fixed: {}, many }, 10));
+  assert.equal(found.won, 20);
+});
+
+test('a day has the same smaller fights for everyone, without bosses', () => {
+  const all = KINDS.flatMap((kind) => Array.from({ length: PER_KIND }, (_, i) => ({ id: `5-${kind}-${i + 1}`, level: 5, kind, map: 'open-field-20x12', enemies: { knight: 1, wolf: 9 } })));
+  const day = dayOf(all, 5, 1, 0.5);
+  assert.deepEqual(day, dayOf(all, 5, 1, 0.5));
+  assert.equal(day.fights.length, 8);
+  assert.ok(day.fights.every(({ id, enemies }) => !id.includes('boss') && enemies.knight === 1 && enemies.wolf === 4));
+  assert.deepEqual(day.restAfter, [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(dayOf(all, 5, 2, 0.5).restAfter, [2, 4]);
+});
+
+test('the shares hold every job once', () => {
+  const jobs = jobsOf({ set: 'enemies' });
+  assert.deepEqual(jobsOf({ set: 'enemies', only: '11-boss-4,5-crowd-6' }).map(({ level, kind, place }) => [level, kind, place]), [[5, 'crowd', 5], [11, 'boss', 3]]);
+  assert.equal(jobs.length, 160);
+  assert.equal(new Set([1, 2, 3].flatMap((which) => shareOf(jobs, `${which}/3`))).size, 160);
+  assert.throws(() => jobsOf({ set: 'nothing' }), /no set called/);
+});
+
+test('without: only a witch\'s familiar loses the action or the spell that is named', () => {
+  const actions = (from, id) => from.catalog.summons[id].stat_block.actions;
+  const spells = (from) => actions(from, 'crann').flatMap(({ casts }) => casts?.spells.map(({ spell }) => spell) ?? []);
+  const attack = familiarsWithout(content, ['familiar:Ill-Wishing', 'witchfire']);
+  assert.ok(actions(content, 'crann').some(({ name }) => name === 'Ill-Wishing'));
+  assert.ok(!actions(attack, 'crann').some(({ name }) => name === 'Ill-Wishing'));
+  assert.deepEqual(spells(attack), spells(content));
+  const spell = familiarsWithout(content, ['familiar:inflict-wounds']);
+  assert.ok(spells(content).includes('inflict-wounds') && !spells(spell).includes('inflict-wounds'));
+  assert.equal(actions(spell, 'crann').length, actions(content, 'crann').length);
+  assert.equal(attack.catalog.summons['fey-spirit'], content.catalog.summons['fey-spirit']);
+  assert.equal(familiarsWithout(content, ['witchfire']), content);
+});
+
+test('without: one spell of Withering is gone, and the rest stay', () => {
+  const lists = (from) => JSON.stringify(from.catalog.classes.witch).match(/"spells":\[[^\]]*\],"max_level":\d,"withers":true/g);
+  const less = witheringWithout(content, ['withering:weird']);
+  assert.ok(lists(content).some((text) => text.includes('"weird"')));
+  assert.deepEqual(lists(less), lists(content).map((text) => text.replace(',"weird"', '')));
+  assert.equal(witheringWithout(content, ['weird']), content);
+});
+
+test('without: an action of a subclass is gone at every level, and nothing else is', () => {
+  const [before, after] = [content, actionsWithout(content, ['action:boil-over'])].map((from) => from.catalog.subclasses['cauldron-witch'].features);
+  const actions = (features) => Object.values(features).flatMap((given) => given.actions ?? []).map(({ id }) => id);
+  assert.ok(actions(before).includes('boil-over'));
+  assert.deepEqual(actions(after), actions(before).filter((id) => id !== 'boil-over'));
+  assert.deepEqual(Object.keys(after), Object.keys(before));
+  assert.throws(() => actionsWithout(content, ['action:nothing']), /No subclass gives/);
+});
+
+test('curses: every curse of a witch is saved against with Wisdom instead, and nothing else of hers is', () => {
+  const saves = (from) => {
+    const found = [];
+    const look = (x) => {
+      if (!x || typeof x !== 'object') return;
+      if (x.save) found.push([Boolean(x.save.curse), x.save.ability]);
+      Object.values(x).forEach(look);
+    };
+    look([from.catalog.classes.witch, from.catalog.subclasses['malefic-witch']]);
+    return found;
+  };
+  const [before, after] = [saves(content), saves(cursesAgainst(content, 'wis'))];
+  assert.ok(before.some(([curse]) => curse) && before.every(([curse, ability]) => !curse || ability === 'cha'));
+  assert.deepEqual(after, before.map(([curse, ability]) => [curse, curse ? 'wis' : ability]));
+  assert.equal(cursesAgainst(content, undefined), content);
+  assert.throws(() => cursesAgainst(content, 'luck'), /isn't an ability/);
+});
+
+test('curses: in a fight, the first save against a curse and the later ones are Wisdom saves', () => {
+  const group = groups().find(({ id }) => id === '3-mixed-1');
+  const { party } = singles().find(({ id }) => id === 's73');
+  const played = (ability) => {
+    const turned = cursesAgainst(content, ability);
+    const plan = planOf({ name: 'curses', party, level: 3, enemies: group.enemies, map: group.map, lists: SPELL_LISTS }, turned);
+    const [events] = playPlan(plan, contentFor(turned, plan), 'curses-1', 'fast');
+    return new Set(events.filter(({ type, cause }) => type === 'save' && /^(Evil Eye|Festering Hex|Witch's Brand)/.test(cause ?? '')).map((x) => x.ability));
+  };
+  assert.deepEqual([...played(undefined)], ['cha']);
+  assert.deepEqual([...played('wis')], ['wis']);
+});
+
+test('without: a witch without curses, charms or brews uses none of those, and the others as before; and mephits without damage are played with but hurt nobody', () => {
+  const group = groups().find(({ id }) => id === '3-boss-1');
+  const played = (id, changed, less = []) => {
+    const { party } = singles().find((x) => x.id === id);
+    const plan = brewsGone(planOf({ name: 'less', party, level: 3, enemies: group.enemies, map: group.map, lists: SPELL_LISTS }, changed), changed, less);
+    return playPlan(plan, contentFor(changed, plan), 'less-1', 'fast')[0];
+  };
+  const curses = (events) => events.filter(({ type, cause }) => type === 'save' && /^(Evil Eye|Heavy Limbs|Festering Hex|Witch's Brand|Stolen Voice|Ill Omen)/.test(cause ?? '')).length;
+  const charms = (events) => events.filter(({ type, resource }) => type === 'resource' && /charm-charges/.test(resource)).length;
+  const brews = (events) => events.filter(({ type, does }) => type === 'action' && /^(Healing Draught|Smoke Pot|Witchfire Flask|Boil Over)/.test(does ?? '')).length;
+  const uses = (events) => [curses, charms, brews].map((count) => count(events) > 0);
+  assert.deepEqual(uses(played('s72', content)), [true, true, true]);
+  assert.deepEqual(uses(played('s72', witchesWithout(content, ['curses']))), [false, true, true]);
+  assert.deepEqual(uses(played('s72', witchesWithout(content, ['charms']))), [true, false, true]);
+  assert.deepEqual(uses(played('s72', content, ['brews'])), [true, true, false]);
+  const hurts = (events) => events.filter(({ type, who, total }) => type === 'damage' && /mephit/.test(who ?? '') && total).length;
+  const boils = (events) => events.filter(({ type, does }) => type === 'action' && does === 'Boil Over').length;
+  const [normal, harmless] = [played('s72', content), played('s72', mephitsWithout(content, ['mephits:damage']))];
+  assert.ok(boils(normal) && hurts(normal));
+  assert.ok(boils(harmless));
+  assert.equal(hurts(harmless), 0);
+});
+
+test('give: a spell that a list leaves out is taken first, by that class alone', () => {
+  const lists = listsWith('wizard:mass-suggestion,sorcerer:mass-suggestion', ['web']);
+  assert.equal(lists.wizard[0], 'mass-suggestion');
+  assert.deepEqual(lists.sorcerer.slice(1), SPELL_LISTS.sorcerer.filter((spell) => spell !== 'web'));
+  assert.deepEqual(lists.cleric, SPELL_LISTS.cleric);
+  assert.throws(() => listsWith('mage:mass-suggestion'), /wizard:mass-suggestion/);
+  const party = singles().find(({ id }) => id === 's16').party;
+  const knows = (give) => {
+    const plan = planOf({ name: 'give', party, level: 17, enemies: { ogre: 1 }, lists: listsWith(give) }, content);
+    return JSON.stringify([...contentFor(content, plan).characters.values()]).includes('"mass-suggestion"');
+  };
+  assert.deepEqual([knows(undefined), knows('sorcerer:mass-suggestion')], [false, true]);
+});
+
+test('again: the later groups are others than the first ones, with names and so dice of their own', () => {
+  const [first, later] = [groups(), newGroups()];
+  const shape = ({ map, enemies }) => JSON.stringify([map, Object.entries(enemies).sort()]);
+  assert.ok(later.length >= 60);
+  assert.equal(new Set([...first, ...later].map(({ id }) => id)).size, first.length + later.length);
+  assert.equal(later.filter((group) => first.some((old) => shape(old) === shape(group))).length, 0);
+  assert.deepEqual(new Set(jobsOf({ set: 'singles', only: 's1', again: true }).map(({ group }) => group.id)), new Set(later.map(({ id }) => id)));
+});

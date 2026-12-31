@@ -245,6 +245,22 @@ test('milder witches: the familiar waits for a Bonus Action, and the mephit, the
   assert.equal(milder(content, ['curses']), content);
 });
 
+test('without: a witch below level 5 has one brew less, the one she makes last, and nothing else changes', () => {
+  const carried = (id, level, less) => {
+    const { party } = singles().find((x) => x.id === id);
+    const plan = brewsGone(planOf({ name: 'x', party, level, enemies: { ogre: 1 }, lists: SPELL_LISTS }, content), content, less, level);
+    return plan.parts[0].setup.sides[0].members.map(({ carry }) => carry);
+  };
+  const bottles = ({ carry }) => Object.keys(carry).filter((id) => content.catalog.magic_items[id]?.brew);
+  for (const [id, now, then] of [['s69', 3, 2], ['s71', 4, 3], ['s73', 3, 2]]) {
+    const [before, after] = [carried(id, 3, []), carried(id, 3, ['third-brew'])];
+    assert.deepEqual(after.slice(0, 3), before.slice(0, 3));
+    assert.equal(bottles({ carry: before[3] }).length, now);
+    assert.deepEqual(bottles({ carry: after[3] }), bottles({ carry: before[3] }).slice(0, then));
+    assert.deepEqual(carried(id, 5, ['third-brew']), carried(id, 5, []));
+  }
+});
+
 test('without: several variants are played one after another, in single fights and over days', () => {
   for (const set of ['singles', 'days']) {
     const jobs = jobsOf({ set, level: 3, only: 's69', fights: 1, without: 'free-familiar;third-charge,early-bite' });

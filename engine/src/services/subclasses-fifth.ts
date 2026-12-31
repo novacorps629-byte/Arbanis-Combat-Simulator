@@ -158,7 +158,7 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     return [{ dice, bonus: 0, type: "psychic", from: "Dreadful Strikes" }];
   };
   // --- Beast Master ----------------------------------------------------------------------------
-  /** Whom `c` commands: the companion it brought to the fight, or a witch's familiar in a test. */
+  /** Whom `c` commands: the companion it brought to the fight, or a witch's familiar (below level 5). */
   const beastOf = (c: C): C | undefined =>
     e.combatants.find(
       (x) =>

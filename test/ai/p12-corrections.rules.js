@@ -176,7 +176,10 @@ test('Cutting Words isn\'t spent on 1 damage, unless that would drop a friend', 
 });
 
 test('a Bandit Captain keeps Parry for Halvard\'s Greatsword when Crann pecks at him', () => {
-  const start = (who, change = () => {}) => onTurnOf(fight(['halvard D5', 'ailsa-kit C5'], ['bandit-captain E5']), who, (copy, find) => {
+  // Below level 5 Crann attacks only after a command.
+  const hers = onTurnOf(fight(['halvard D5', 'ailsa-kit C5'], ['bandit-captain E5']), 'ailsa-kit');
+  const { state: told } = applyOption(hers, legalOptions(hers).find(({ id }) => id === 'feature:witch:command-familiar:crann'));
+  const start = (who, change = () => {}) => onTurnOf(told, who, (copy, find) => {
     find('crann').position = parseSquare('F5');
     sheet(copy, 'halvard').heroic_inspiration = false;
     change(copy, find);

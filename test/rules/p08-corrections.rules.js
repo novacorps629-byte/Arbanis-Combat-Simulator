@@ -24,8 +24,8 @@ test('Crann makes an Opportunity Attack with its Beak, never with the spell atta
   const strike = (attack) => whyNot(asked, { action: { type: 'attack', id: 'crann', attack, target: 'tough', opportunity: true } });
   assert.ok(strike('Ill-Wishing').length > 0);
 
-  // On its own turn it still has it.
-  const own = onTurnOf(start, 'crann');
+  // On its own turn it still has it, once she commands it.
+  const own = onTurnOf(applyOption(onTurnOf(start, witch), legalOptions(onTurnOf(start, witch)).find(({ id }) => id === 'feature:witch:command-familiar:crann')).state, 'crann');
   assert.ok(legalOptions(own).some(({ action }) => action.attack === 'Ill-Wishing'));
 });
 

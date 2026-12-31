@@ -162,8 +162,12 @@ test('Layered Hex: "Each extra curse gives -1 to Charisma saves (up to -4)"', ()
 
 // --- Malign Bite --------------------------------------------------------------------------------
 
-test('Malign Bite: "1d8 necrotic (2d8 from 6, 3d8 from 14)" when it fails its save against a curse', () => {
-  for (const [level, dice] of [[2, '1d8'], [5, '1d8'], [6, '2d8'], [13, '2d8'], [14, '3d8'], [20, '3d8']]) {
+test('Malign Bite: from level 5, "1d8 necrotic (2d8 from 6, 3d8 from 14)" when it fails its save against a curse', () => {
+  for (const level of [2, 3, 4]) {
+    const who = malefic(level);
+    assert.deepEqual(formulasOf(curse(facing(who, ['ogre H3']), who, 'evil-eye', 'ogre').events), [], `level ${level}`);
+  }
+  for (const [level, dice] of [[5, '1d8'], [6, '2d8'], [13, '2d8'], [14, '3d8'], [20, '3d8']]) {
     const who = malefic(level);
     const { events } = curse(facing(who, ['ogre H3']), who, 'evil-eye', 'ogre');
     assert.deepEqual(formulasOf(events), [`${dice} necrotic`], `level ${level}`);
@@ -172,7 +176,7 @@ test('Malign Bite: "1d8 necrotic (2d8 from 6, 3d8 from 14)" when it fails its sa
 });
 
 test('Malign Bite comes only as the curse lands, not with a later failed save', () => {
-  const who = malefic(2);
+  const who = malefic(5);
   let state = cursed(facing(who, ['ogre H3']), who, 'evil-eye', 'ogre');
   for (let i = 0; i < 2; i++) {
     const done = take(later(state, 'ogre'), 'end-turn', { dice: [FAIL] });

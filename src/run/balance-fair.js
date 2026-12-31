@@ -19,13 +19,13 @@
 //   node src/run/balance-fair.js --without withering:weird        without one spell of the witch's Withering
 //   node src/run/balance-fair.js --without action:boil-over       without an action that a subclass gives
 //   node src/run/balance-fair.js --without mephits:damage        mephits of Boil Over that hurt nobody, but are there to be hit
-//   node src/run/balance-fair.js --without free-familiar         a witch's familiar attacks and casts only when she spends a Bonus Action
+//   node src/run/balance-fair.js --without familiar-command      a witch's familiar below level 5 attacks and casts freely, as before 31 December 2026
 //   node src/run/balance-fair.js --without mephits:breath        mephits of Boil Over without their breath
 //   node src/run/balance-fair.js --without third-charge          a Seer below level 5 with two charm charges instead of three
-//   node src/run/balance-fair.js --without early-bite            a Malefic Witch below level 5 without Malign Bite
+//   node src/run/balance-fair.js --without late-bite             a Malefic Witch with Malign Bite from level 2, as before 31 December 2026
 //   node src/run/balance-fair.js --without early-wounds          the familiar of a witch below level 5 without Inflict Wounds
 //   node src/run/balance-fair.js --without third-brew            a witch below level 5 with one brew less: the one she makes last
-//   node src/run/balance-fair.js --without "third-charge;early-bite"   first without the one, then without the other
+//   node src/run/balance-fair.js --without "third-charge;late-bite"   first without the one, then without the other
 //   node src/run/balance-fair.js --without curses                witches with no curses; also `charms` or `brews`
 //   node src/run/balance-fair.js --give wizard:mass-suggestion   a spell of its class that its list leaves out, taken first
 //   node src/run/balance-fair.js --curses wis            a witch's curses against another save than Charisma
@@ -168,22 +168,20 @@ export function mephitsWithout(content, names) {
 }
 
 /**
- * The same content with the milder witches of 31 December 2026, which are tests and no rules: the familiar waits for her
- * command (`free-familiar`), the mephits have no breath (`mephits:breath`), the Seer has two charm charges
- * (`third-charge`), Malign Bite isn't there yet (`early-bite`), and the familiar can't cast Inflict Wounds yet
- * (`early-wounds`). The last three are only for levels below 5.
+ * The same content with other witches than the rules say. Two switches bring back the witch from before 31 December
+ * 2026, when Allen made two of these tests into rules for the levels below 5: her familiar needs no command
+ * (`familiar-command`), and Malign Bite comes at level 2 (`late-bite`). The others make her milder, and are tests and no
+ * rules: the mephits have no breath (`mephits:breath`), and below level 5 the Seer has two charm charges
+ * (`third-charge`) and the familiar can't cast Inflict Wounds yet (`early-wounds`).
  */
 export function milder(content, names) {
   const { classes, subclasses, summons } = content.catalog;
   const changed = { classes: { ...classes }, subclasses: { ...subclasses }, summons: { ...summons } };
-  const wanted = ['free-familiar', 'mephits:breath', 'third-charge', 'early-bite', 'early-wounds'].filter((name) => names.includes(name));
+  const wanted = ['familiar-command', 'mephits:breath', 'third-charge', 'late-bite', 'early-wounds'].filter((name) => names.includes(name));
   if (!wanted.length) return content;
   const at = (whole, level, change) => ({ ...whole, features: { ...whole.features, [level]: change(whole.features[level]) } });
-  if (wanted.includes('free-familiar')) {
-    // Told in the same way as a Beast Master's beast.
-    const beast = subclasses['beast-master'].features[3].actions.find(({ id }) => id === 'command-beast');
-    const command = { ...beast, id: 'command-familiar', name: 'Command the Familiar' };
-    changed.classes.witch = at(classes.witch, 1, (given) => ({ ...given, actions: [...given.actions, command] }));
+  if (wanted.includes('familiar-command')) {
+    changed.classes.witch = at(classes.witch, 1, (given) => ({ ...given, actions: given.actions.filter(({ id }) => id !== 'command-familiar') }));
   }
   if (wanted.includes('mephits:breath')) {
     for (const [id, summon] of Object.entries(summons).filter(([id]) => /^cauldron-.*-mephit$/.test(id))) {
@@ -193,9 +191,9 @@ export function milder(content, names) {
   if (wanted.includes('third-charge')) {
     changed.subclasses.seer = at(subclasses.seer, 2, (given) => ({ ...given, resources: given.resources.map((x) => (x.id === 'charm-charges' ? { ...x, max: { ...x.max, value: 2 } } : x)) }));
   }
-  if (wanted.includes('early-bite')) {
-    const later = at(subclasses['malefic-witch'], 2, (given) => ({ ...given, rules: given.rules.filter((rule) => rule !== 'malign_bite') }));
-    changed.subclasses['malefic-witch'] = at(later, 5, (given = {}) => ({ ...given, rules: [...(given.rules ?? []), 'malign_bite'] }));
+  if (wanted.includes('late-bite')) {
+    const without = at(subclasses['malefic-witch'], 5, (given) => ({ ...given, rules: given.rules.filter((rule) => rule !== 'malign_bite') }));
+    changed.subclasses['malefic-witch'] = at(without, 2, (given) => ({ ...given, rules: [...given.rules, 'malign_bite'] }));
   }
   if (wanted.includes('early-wounds')) {
     // The spells that come before level 5 stand in one action. Until then it has the others alone.

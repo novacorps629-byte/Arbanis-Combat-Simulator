@@ -1537,6 +1537,11 @@
                   "initiative"
                 ]
               },
+              "below_level": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 9007199254740991
+              },
               "subclass": {
                 "type": "string",
                 "enum": [

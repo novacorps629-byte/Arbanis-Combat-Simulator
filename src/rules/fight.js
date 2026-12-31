@@ -913,7 +913,7 @@ function beastRefusal(state, me, action) {
   return `${me.name} waits for a command from ${ranger.name}.`;
 }
 
-/** What a witch's familiar does only on her command, in a test (`free-familiar`). It moves, Dodges and so on by itself. */
+/** What a witch's familiar does only on her command, below level 5. It moves, Dodges and so on by itself. */
 function familiarRefusal(state, me, { type }) {
   if (!me.summon?.source.endsWith(':familiar-bond') || !['attack', 'cast', 'ready'].includes(type)) return null;
   const witch = memberOf(state, me.summon.by);

@@ -22,7 +22,6 @@
       ],
       "rules": [
         "layered_hex",
-        "malign_bite",
         "harsher_curses"
       ],
       "actions": [
@@ -143,10 +142,6 @@
           "text": "You can put several of your curses on one creature. Each one after the first gives it -1 to Charisma saving throws, up to -4."
         },
         {
-          "name": "Malign Bite",
-          "text": "When a creature fails its save against one of your curses as you lay it, it takes 1d8 Necrotic damage (2d8 from level 6, 3d8 from level 14)."
-        },
-        {
           "name": "Harsher Curses",
           "text": "Witch's Brand deals twice your Proficiency Bonus the first time it triggers each round, and your Proficiency Bonus each time after that."
         }
@@ -155,6 +150,17 @@
     "3": {
       "spells": [
         "scorching-ray"
+      ]
+    },
+    "5": {
+      "rules": [
+        "malign_bite"
+      ],
+      "traits": [
+        {
+          "name": "Malign Bite",
+          "text": "When a creature fails its save against one of your curses as you lay it, it takes 1d8 Necrotic damage (2d8 from level 6, 3d8 from level 14)."
+        }
       ]
     },
     "6": {

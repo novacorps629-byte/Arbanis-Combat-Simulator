@@ -85,7 +85,11 @@ test('Hagstone is kept for a hit that matters', () => {
 
 // --- looking ahead ----------------------------------------------------------------------------------------
 
-const small = () => scene([`${ailsa} C5`, 'halvard E5'], ['tough H5', 'bandit H7'], { profiles: ['careful-ailsa', 'eager-raiders'] });
+/** After Ailsa has commanded Crann, which she does before she looks ahead. */
+const small = () => {
+  const made = scene([`${ailsa} C5`, 'halvard E5'], ['tough H5', 'bandit H7'], { profiles: ['careful-ailsa', 'eager-raiders'] });
+  return { ...made, state: applyOption(made.state, legalOptions(made.state).find(({ id }) => id === 'feature:witch:command-familiar:crann')).state };
+};
 
 test('looking ahead changes nothing in the fight, takes none of its dice, and gives the same choice again', () => {
   const { state, profiles } = small();

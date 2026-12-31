@@ -75,8 +75,10 @@ test('Evil Eye leaves Opportunity Attacks alone (D23)', () => {
 
 // --- the familiar (part 5) ----------------------------------------------------------------------
 
+/** The same fight after she commanded Crann, which below level 5 attacks and casts only then. */
+const told = (state) => take(turnOf(state, witch), 'feature:witch:command-familiar:crann').state;
 test('Crann shrugs off poison, and Ill-Wishing reaches 5 feet', () => {
-  const state = turnOf(fight([`${witch} C3`], ['tough H3']), 'crann', (_, get) => { get('crann').position = { x: 6, y: 2 }; });
+  const state = turnOf(told(fight([`${witch} C3`], ['tough H3'])), 'crann', (_, get) => { get('crann').position = { x: 6, y: 2 }; });
   const { stat_block: crann } = JSON.parse(readFileSync(new URL('../../content/arbanis/summons/crann.json', import.meta.url), 'utf8'));
   assert.deepEqual([crann.immunities, crann.condition_immunities], [['poison'], ['poisoned']]);
   assert.ok(ids(state).includes('attack:Ill-Wishing:tough'));

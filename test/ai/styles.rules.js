@@ -8,7 +8,9 @@ import { scene, turn } from './tactics.js';
 
 const STYLES = ['careful', 'killer', 'controller', 'healer'];
 const HEALS = /Give a (Healing Draught|Potion of Healing)/;
-const CONTROL = /^(Hold person|Hideous laughter|Command|Sleep)/i;
+// Her curses count too: below level 5 they and her command to Crann both take her Bonus Action, so that is where a
+// controller chooses control over harm. The command to Crann isn't the spell Command.
+const CONTROL = /^(Hold person|Hideous laughter|Command(?! the Familiar)|Sleep|Evil Eye|Heavy Limbs)/i;
 const HARMS = /^(Vicious mockery|Thorn whip)/i;
 
 test('with Halvard hurt, who gets a Draught depends on the style', () => {

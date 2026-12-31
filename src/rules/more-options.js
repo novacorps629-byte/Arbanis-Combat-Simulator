@@ -354,8 +354,8 @@ const surging = (state, { id }, word) => state.encounter.marks.some((m) => m.kin
 /** A Beast Master's companion, while it is up, and what it has been told to do on its turn. */
 export const beastOf = (state, me, source = ':primal-companion') => state.encounter.combatants.find((x) => x.summon?.by === me.id && x.summon.source.endsWith(source) && !isDead(state, x));
 /**
- * A witch's familiar that waits for her command, while it is up. No rule gives her that command: only a test does
- * (`free-familiar` in balance-fair.js).
+ * A witch's familiar that waits for her command, while it is up. Below level 5 it attacks and casts only when she
+ * spends her Bonus Action on it (Allen, 31 December 2026). From level 5 she has no such command, and it acts freely.
  */
 export function waitingFamiliar(state, me) {
   const pet = beastOf(state, me, ':familiar-bond');

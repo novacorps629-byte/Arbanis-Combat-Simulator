@@ -1255,6 +1255,7 @@ export function computeSheet(
           if (a.cast && !casts) return [];
           const scope = usesScope(src);
           const classLevel = src.class_id ? (classLevels.get(src.class_id) ?? 0) : level;
+          if (a.below_level !== undefined && classLevel >= a.below_level) return [];
           const column = (name: string) =>
             lookup(catalog.classes, src.class_id ?? "")?.progression[name]?.[classLevel - 1];
           /** Dice at this class level: the last `scaling` step reached. */

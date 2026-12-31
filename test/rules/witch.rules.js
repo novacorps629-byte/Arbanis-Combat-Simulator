@@ -96,8 +96,10 @@ test('a setup can say where Crann starts, and a setting gives him his own Initia
   assert.ok(apart.length > 0);
 });
 
+/** Crann's turn after she commanded him: below level 5 he attacks and casts only then. The command holds until that turn ends. */
+const commanded = (state, change) => later(take(later(state, witch), 'feature:witch:command-familiar:crann').state, 'crann', change);
 test('Ill-Wishing: +5 for 1d6, and against the cursed Advantage and 1d4 more', () => {
-  const state = scene([`${witch} C3`], ['tough H3'], 'crann', (_, get) => { get('crann').position = { x: 6, y: 2 }; });
+  const state = commanded(scene([`${witch} C3`], ['tough H3'], 'crann', (_, get) => { get('crann').position = { x: 6, y: 2 }; }));
   const [plain] = only(take(withDice(state, [20, 10], [6, 4]), 'attack:Ill-Wishing:tough').events, 'damage');
   assert.equal(plain.total, 4);
   const cursed = take(withDice(later(state, witch), [20, 1]), `${EYE}:tough`).state;
@@ -108,6 +110,7 @@ test('Ill-Wishing: +5 for 1d6, and against the cursed Advantage and 1d4 more', (
 
 test("Crann's spells: two Inflict Wounds, and Spare the Dying from 30 feet", () => {
   let state = scene([`${witch} C3`, 'bandit C9'], ['tough H3'], 'crann', (_, get) => { get('crann').position = { x: 6, y: 2 }; });
+  state = commanded(state);
   for (let i = 0; i < 2; i++) {
     state = later(take(state, 'spell:inflict-wounds:Conduit Spells:tough').state, 'crann', (_, get) => { get('tough').hp = 32; });
   }

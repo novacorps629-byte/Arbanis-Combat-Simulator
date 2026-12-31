@@ -1466,3 +1466,10 @@ All in `src/services/encounter.ts`. Each stopped a fight with an error.
 - **A trial** (`checkAction`) keeps to its target in spite of Sanctuary. A failed save in the trial ended it before Total Cover was looked at.
 
 The tests are in `test/rules/party-tests-corrections.rules.js`, outside the engine.
+
+## A witch's familiar below level 5 (31 December 2026)
+
+- **`below_level`** on a feature's action (`src/models/content.ts`): the character sheet has the action only below that level of its class. A witch's Command the Familiar ends at level 5 with it, and uses the same `command_beast` as a Beast Master's companion.
+- `schemas/`: regenerated.
+
+The tests are in `test/rules/witch-familiars.rules.js`, outside the engine.

@@ -9,7 +9,7 @@ import { applyOption, legalOptions, viewOf } from '../../src/rules/fight.js';
 import { readableLog } from '../../src/log/readable.js';
 import { content, fight, play, withDice } from './arena.js';
 import { hero } from './heroes.js';
-import { at, FAIL, later, only, take } from './spell-scenes.js';
+import { at, commanded, FAIL, later, only, take } from './spell-scenes.js';
 
 const { catalog } = content;
 const FORMS = ['cat', 'crab', 'frog', 'rat', 'raven', 'spider'];
@@ -61,9 +61,35 @@ test('every form acts right after her, with Crann\'s tactics, and hunts the curs
     assert.equal(order.indexOf(id), order.indexOf(who) + 1, form);
     assert.equal(state.profiles[id], 'crann', form);
     const cursed = take(later(state, who), 'feature:witch:evil-eye:tough', { dice: [FAIL] }).state;
-    const { events } = take(withDice(later(cursed, id), [20, 3], [20, 15], [6, 4], [4, 2]), 'attack:Ill-Wishing:tough');
+    const { events } = take(withDice(commanded(cursed, who, id), [20, 3], [20, 15], [6, 4], [4, 2]), 'attack:Ill-Wishing:tough');
     assert.equal(only(events, 'attack')[0].mode, 'advantage', form);
     assert.deepEqual(only(events, 'damage')[0].parts.map(({ type }) => type), ['necrotic', 'necrotic'], form);
+  }
+});
+
+test('below level 5 a familiar attacks and casts only when she spends her Bonus Action, and from level 5 freely (Allen, 31 December 2026)', () => {
+  const COMMAND = 'feature:witch:command-familiar:familiar-raven';
+  const fights = (state) => legalOptions(state).filter(({ action: { type } }) => ['attack', 'cast', 'ready'].includes(type)).length;
+  const others = (state) => legalOptions(state).map(({ action: { type } }) => type);
+  for (const level of [1, 2, 3, 4, 5, 11, 17]) {
+    const who = hero('witch', level);
+    const state = withFamiliar({ form: 'raven', at: 'G3' }, { level });
+    const early = level < 5;
+    const hers = later(state, who);
+    assert.equal(legalOptions(hers).some(({ id }) => id === COMMAND), early, `level ${level}`);
+    const its = later(state, 'familiar-raven');
+    assert.equal(fights(its) > 0, !early, `level ${level}, without a command`);
+    for (const type of ['move', 'dodge', 'help']) assert.ok(others(its).includes(type), `level ${level}, ${type}`);
+    if (!early) continue;
+    const { state: told } = take(hers, COMMAND);
+    assert.equal(at(told, who).used.bonus_action, true);
+    assert.ok(!legalOptions(told).some(({ id }) => id === COMMAND), 'only once');
+    const heeding = take(told, 'end-turn').state;
+    assert.equal(legalOptions(heeding)[0].action.id, 'familiar-raven', 'right after her');
+    assert.ok(fights(heeding) > 0, `level ${level}, commanded`);
+    // The command is over with its turn.
+    const over = take(heeding, 'end-turn').state;
+    assert.equal(fights(later(over, 'familiar-raven')), 0, `level ${level}, a round later`);
   }
 });
 

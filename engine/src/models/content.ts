@@ -928,6 +928,8 @@ export const FeatureActionSchema = z.strictObject({
     "before_fight",
     "initiative",
   ]),
+  /** Only below this level of its class (a witch's Command the Familiar; our addition). */
+  below_level: z.int().min(2).optional(),
   // Our additions, for the martial classes (P21).
   /** What it does is in `services/subclasses.ts` (P50 to P53). */
   subclass: z.enum(SUBCLASS_FEATURES).optional(),

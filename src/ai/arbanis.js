@@ -136,7 +136,7 @@ export function arbanisSteps(scene, { options, bonus = 0 }) {
   }
 
   // A familiar that waits for her command: worth the best it could do on its own turn, right after hers, when that is
-  // more than what else she would do with the Bonus Action. Only a test makes it wait (`free-familiar`).
+  // more than what else she would do with the Bonus Action. It waits below level 5.
   const command = me.waiting && options.find(({ action }) => action.type === 'feature' && action.feature.endsWith(':command-familiar'));
   const sent = command && friends.find(({ id }) => id === me.waiting.id);
   if (sent?.space && !sent.down) {

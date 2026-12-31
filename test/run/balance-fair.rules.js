@@ -196,7 +196,7 @@ test('without: a witch without curses, charms or brews uses none of those, and t
   assert.equal(hurts(harmless), 0);
 });
 
-test('milder witches: the familiar waits for a Bonus Action, and the mephit, the Seer and the Malefic Witch each have less', () => {
+test('other witches: the one from before the two rules for low levels, and milder ones where the mephit and the Seer have less', () => {
   const group = groups().find(({ id }) => id === '3-group-2');
   const played = (id, less) => {
     const changed = milder(content, less);
@@ -206,10 +206,11 @@ test('milder witches: the familiar waits for a Bonus Action, and the mephit, the
   };
   const does = (events, who, what) => events.filter((x) => x.who === who && (x.type === 'action' ? what.test(x.does) : x.type === 'attack' && what.test(x.with)));
   const acts = /^(Ill-Wishing|Inflict Wounds|Beak|Spare the Dying)/;
-  assert.ok(does(played('s72', []), 'crann', acts).length);
-  assert.equal(does(played('s72', []), 'witch', /^Command the Familiar/).length, 0);
+  const free = played('s72', ['familiar-command']);
+  assert.ok(does(free, 'crann', acts).length);
+  assert.equal(does(free, 'witch', /^Command the Familiar/).length, 0);
   // Every attack and spell of the familiar comes right after a command, in the same round.
-  const tame = played('s72', ['free-familiar']);
+  const tame = played('s72', []);
   const told = does(tame, 'witch', /^Command the Familiar/).map(({ round }) => round);
   assert.ok(told.length);
   const own = does(tame, 'crann', acts).filter(({ turn }) => turn === 'crann');
@@ -225,8 +226,8 @@ test('milder witches: the familiar waits for a Bonus Action, and the mephit, the
   };
   assert.deepEqual([charges([], 3), charges(['third-charge'], 3), charges([], 5), charges(['third-charge'], 5)], [3, 2, 4, 4]);
   const bites = (less) => played('s74', less).filter(({ type, cause }) => type === 'damage' && cause === 'Malign Bite').length;
-  assert.ok(bites([]));
-  assert.equal(bites(['early-bite']), 0);
+  assert.ok(bites(['late-bite']));
+  assert.equal(bites([]), 0);
   // No Inflict Wounds from the familiar below level 5, and from then on as before.
   const casts = (less, level) => {
     const changed = milder(content, less);
@@ -241,7 +242,7 @@ test('milder witches: the familiar waits for a Bonus Action, and the mephit, the
   const late = casts(['early-wounds'], 3);
   assert.equal(wounds(late), 0);
   assert.ok(wished(late));
-  assert.deepEqual(casts(['early-wounds'], 5), casts([], 5));
+  for (const less of ['early-wounds', 'familiar-command', 'late-bite']) assert.deepEqual(casts([less], 5), casts([], 5), less);
   assert.equal(milder(content, ['curses']), content);
 });
 
@@ -263,8 +264,8 @@ test('without: a witch below level 5 has one brew less, the one she makes last, 
 
 test('without: several variants are played one after another, in single fights and over days', () => {
   for (const set of ['singles', 'days']) {
-    const jobs = jobsOf({ set, level: 3, only: 's69', fights: 1, without: 'free-familiar;third-charge,early-bite' });
-    assert.deepEqual([...new Set(jobs.map(({ without }) => without))], ['free-familiar', 'third-charge,early-bite'], set);
+    const jobs = jobsOf({ set, level: 3, only: 's69', fights: 1, without: 'familiar-command;third-charge,late-bite' });
+    assert.deepEqual([...new Set(jobs.map(({ without }) => without))], ['familiar-command', 'third-charge,late-bite'], set);
   }
 });
 

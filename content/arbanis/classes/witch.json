@@ -353,6 +353,13 @@
             "ends": [],
             "unique": true
           }
+        },
+        {
+          "id": "command-familiar",
+          "name": "Command the Familiar",
+          "economy": "bonus_action",
+          "below_level": 5,
+          "subclass": "command_beast"
         }
       ],
       "choices": [
@@ -612,7 +619,7 @@
         },
         {
           "name": "Familiar Bond",
-          "text": "A familiar spirit acts on its own turn, right after yours (D22 in Rulings)."
+          "text": "A familiar spirit acts on its own turn, right after yours (D22 in Rulings). Until you reach level 5, it attacks or casts a spell on that turn only if you spent your Bonus Action to command it. It moves and takes other actions by itself."
         },
         {
           "name": "Brewing",

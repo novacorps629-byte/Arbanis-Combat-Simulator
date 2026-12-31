@@ -1222,7 +1222,7 @@ function companionPart(state, c) {
   return beast ? { companion: { id: beast.id, told: heeds(state, beast) ?? null, trained: Boolean(blockOf(state, beast)?.bonus_actions.length) } } : {};
 }
 
-/** A witch's familiar that waits for her command (`free-familiar` in balance-fair.js), and the spells it still has. */
+/** A witch's familiar that waits for her command (below level 5), and the spells it still has. */
 function waitingPart(state, c) {
   const pet = waitingFamiliar(state, c);
   if (!pet) return {};

@@ -33,6 +33,8 @@ export const later = (state, who, change = () => {}) =>
     Object.assign(get(who), structuredClone(FRESH));
     change(copy, get);
   });
+/** The turn of a witch's familiar, after she spent her Bonus Action to command it (below level 5). */
+export const commanded = (state, who, pet, change) => later(take(later(state, who), `feature:witch:command-familiar:${pet}`).state, pet, change);
 /** Takes an option and says no to every question, unless `yes` answers it. */
 export const take = (state, id, { change = {}, dice, yes = () => false } = {}) => {
   const option = structuredClone(typeof id === 'string' ? find(state, id) : id);

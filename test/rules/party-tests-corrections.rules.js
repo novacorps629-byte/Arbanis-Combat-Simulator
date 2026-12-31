@@ -113,3 +113,40 @@ test('Sanctuary: nobody the attack or the spell can\'t reach is offered as a new
   assert.deepEqual(offered(warded(['wizard C3'], ['ogre D3', 'bandit C2', 'guard C6']), 'spell:shocking-grasp:ogre'), ['use:bandit']);
   assert.deepEqual(offered(warded(['rogue-5 C3'], ['ogre D3', 'bandit C2', 'guard C6']), 'attack:Dagger:ogre'), ['use:bandit']);
 });
+
+// And three from the fairer tests themselves.
+
+test('Teleport: a second mishap doesn\'t hurt whoever fell to the first one again', () => {
+  const start = duel(['archmage C3', 'ogre D3'], ['guard L3'], { change: (_, find) => { find('archmage').hp = 1; } });
+  const force = [[10, null], [10, null], [10, null]];
+  const { state, events } = take(start, 'spell:teleport', { change: { targets: ['ogre'] }, dice: [[100, 1], ...force, [100, 2]] });
+  assert.equal(get(state, 'archmage').defeated, true);
+  assert.deepEqual(['archmage', 'ogre'].map((who) => only(events, 'hp').filter((e) => e.who === who).length), [1, 2]);
+  assert.deepEqual(state.fled.map(({ id }) => id), ['ogre'], 'the rest arrive');
+});
+
+test('Deadly Leap: whoever has burrowed under the landing place is not hit', () => {
+  const start = (altitude) => duel(['bulette C3'], ['guard F3', 'ogre F4'], { change: (_, find) => { find('ogre').altitude = altitude; } });
+  const saves = (altitude) => {
+    const now = start(altitude);
+    const { events } = take(now, 'ability:Deadly Leap', { change: { path: [{ x: 5, y: 2 }] } });
+    return only(events, 'save').map(({ who }) => who).toSorted();
+  };
+  assert.deepEqual(saves(0), ['guard', 'ogre']);
+  assert.deepEqual(saves(-5), ['guard']);
+});
+
+test('Command, flee: a Hand Signal on the way is answered before the rogue runs on', () => {
+  const me = hero('rogue', 5, { wanted: ['stillhand', 'dagger', 'shortbow', 'shortsword'], name: 'still-5' });
+  const start = duel(['ogre C5', `${me} E5`, 'guard G8'], ['bandit A12'], {
+    change: (copy, find) => {
+      find(me).side = 'right';
+      find('guard').side = 'right';
+      copy.encounter.marks.push({ kind: 'commanded', word: 'flee', label: 'Command', by: 'ogre', on: me, damage: null, ends: { at: 'end', of: me, count: 1, skip_current: false } });
+    },
+  });
+  const { state, events, asked } = take(start, 'end-turn');
+  assert.ok(asked.some((text) => text.includes('Hand Signal: Move')), asked.join('\n'));
+  assert.equal(only(events, 'move').filter(({ who }) => who === me).length, 1);
+  assert.notEqual(state.encounter.order[state.encounter.turn], me);
+});

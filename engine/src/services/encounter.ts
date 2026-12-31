@@ -10608,6 +10608,8 @@ function run(
           !placeOf(e, x.id, c.id) &&
           !insideOf(e, x.id) &&
           !x.ethereal &&
+          // Whoever has burrowed is under the ground there, not in the way.
+          isBuried(x) === isBuried(next) &&
           gridDistance(next, size, x.position, spaceOf(ctx, x)) === 0,
       );
       const big = inside.find((x) => !special.smallEnough(x, sweeps.max_size));

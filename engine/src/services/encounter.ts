@@ -5230,7 +5230,7 @@ function run(
       // Cut a Furrow: "When you take the Attack action, you can replace one of your attacks with
       // dragging the blade across the ground".
       if (power.does?.mechanics?.zone?.halts && c.altitude > 0)
-        fail(message("refusal.not_on_ground", { name: c.name, power: name }));
+        fail(message("refusal.needs_ground", { name: c.name, power: name }));
       canAct(c);
       spendAttack(c, false);
     } else {
@@ -7297,6 +7297,8 @@ function run(
     const squares = squaresAround(c, save.area.size) ?? new Set<string>();
     for (const hit of r.targets) {
       const t = around[hit.target] as EncounterCombatant;
+      // The burst of one that died of this can have taken it along already.
+      if (t.defeated) continue;
       spendLegendaryResistance(t, hit.save);
       const harm: Harm = {
         by: c,
@@ -7338,6 +7340,7 @@ function run(
       const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
       const whole = eachTakes(who, instances);
       for (const t of who) {
+        if (t.defeated) continue;
         notes.push(
           message("trait.aura_damage", {
             trait: trait.name,

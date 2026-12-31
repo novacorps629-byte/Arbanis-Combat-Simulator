@@ -169,3 +169,14 @@ test('two mephits side by side: the first one that dies can take the other along
     assert.equal(only(events, 'status').filter(({ status, who: x }) => status === 'dead' && x === 'magma-mephit').length, 1, use);
   }
 });
+
+test('mephits side by side: the burst of the second one can kill whom the first one has not reached yet', () => {
+  content.characters.set('burst-mage', caster('Burst Mage', 'wizard', 1, ['magic-missile']));
+  // Magic Missile kills the magma mephit. Its fire kills the ice mephit, whose cold kills the guard before the fire does.
+  const row = ['magma-mephit', 'ice-mephit', 'guard'];
+  const start = duel(['burst-mage C5'], ['magma-mephit J5', 'ice-mephit K5', 'guard K6'], { change: (_, find) => { for (const id of row) find(id).hp = 1; } });
+  const missile = legalOptions(start).find(({ label, target }) => label.includes('Magic Missile') && target === 'magma-mephit');
+  const { state, events } = applyOption(start, missile);
+  assert.deepEqual(row.map((id) => get(state, id).defeated), [true, true, true]);
+  assert.equal(only(events, 'status').filter(({ status, who }) => status === 'dead' && who === 'guard').length, 1);
+});

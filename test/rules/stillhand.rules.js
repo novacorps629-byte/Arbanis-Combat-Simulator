@@ -139,6 +139,14 @@ const feature = (state, name) => legalOptions(state, { moves: false }).find(({ a
 const next = (state, dice) => applyOption(dice ? withDice(state, ...dice) : state, legalOptions(state, { moves: false }).find(({ id }) => id === 'end-turn')).state;
 const walk = (state, to) => applyOption(state, legalOptions(state).find((o) => o.kind === 'move' && o.to === to)).state;
 
+test('Read the Ground: only while it touches the ground, not in the air', () => {
+  const me = still(3);
+  const at = (altitude) => duel([`${me} C5`], ['ogre H5'], { change: (_, find) => { find(me).altitude = altitude; } });
+  assert.ok(feature(at(0), 'read-the-ground'));
+  // It is refused in plain words, which once stopped the fight with an error.
+  assert.ok(!feature(at(10), 'read-the-ground'));
+});
+
 test('Read the Ground: it feels who walks within 30 feet, and not who stands still or flies', () => {
   const me = still(3);
   const start = (foe = 'ogre', extra) => duel([`${me} C5`], [`${foe} H5`], { change: (copy, find) => { hide(copy, find, foe); extra?.(copy, find); } });

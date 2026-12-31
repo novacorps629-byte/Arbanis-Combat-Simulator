@@ -631,7 +631,7 @@ export const MESSAGES_EN = {
   "refusal.no_supreme_sneak": "{name} doesn't have Supreme Sneak",
   "refusal.not_an_action": "{power} can't be used as a Bonus Action",
   "refusal.no_fast_hands": "{name} doesn't have Fast Hands",
-  "refusal.not_on_ground": "{name} has to be on the ground for {power}",
+  "refusal.needs_ground": "{name} has to be on the ground for {power}",
   "refusal.once_each_turn": "{feature} works once a turn",
   "refusal.only_while_active": "{name} can use {feature} only while it is active",
   "refusal.first_attack_only": "{name} decides on {feature} at the first attack roll of the turn",

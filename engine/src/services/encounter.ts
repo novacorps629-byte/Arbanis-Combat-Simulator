@@ -5230,7 +5230,7 @@ function run(
       // Cut a Furrow: "When you take the Attack action, you can replace one of your attacks with
       // dragging the blade across the ground".
       if (power.does?.mechanics?.zone?.halts && c.altitude > 0)
-        fail(message("refusal.not_on_ground", { name: c.name, power: name }));
+        fail(message("refusal.needs_ground", { name: c.name, power: name }));
       canAct(c);
       spendAttack(c, false);
     } else {

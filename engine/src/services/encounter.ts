@@ -10610,7 +10610,8 @@ function run(
           !x.ethereal &&
           // Whoever has burrowed is under the ground there, not in the way.
           isBuried(x) === isBuried(next) &&
-          gridDistance(next, size, x.position, spaceOf(ctx, x)) === 0,
+          // Whoever flies high enough above isn't in the way either.
+          overlap(ctx, c, x, next),
       );
       const big = inside.find((x) => !special.smallEnough(x, sweeps.max_size));
       if (big) fail(message("refusal.space", { taken: big.name }));

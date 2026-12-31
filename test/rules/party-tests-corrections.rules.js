@@ -150,3 +150,11 @@ test('Command, flee: a Hand Signal on the way is answered before the rogue runs 
   assert.equal(only(events, 'move').filter(({ who }) => who === me).length, 1);
   assert.notEqual(state.encounter.order[state.encounter.turn], me);
 });
+
+test('Trampling Charge: whoever flies above its end is not in the way, and is not trampled', () => {
+  const start = (altitude) => duel(['centaur-trooper C3'], ['guard F3', 'raven H3'], { change: (_, find) => { find('raven').altitude = altitude; } });
+  const charge = (altitude) => take(start(altitude), 'ability:Trampling Charge:guard', { change: { path: [3, 4, 5, 6].map((x) => ({ x, y: 2 })) } });
+  assert.deepEqual(only(charge(15).events, 'save').map(({ who }) => who), ['guard']);
+  assert.throws(() => charge(0), /is in that space/);
+});
+

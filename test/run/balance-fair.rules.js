@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { planOf } from '../../src/run/balance.js';
-import { actionsWithout, brewsGone, cursesAgainst, dayOf, familiarsWithout, groups, jobsOf, listsWith, mephitsWithout, shareOf, witchesWithout, witheringWithout } from '../../src/run/balance-fair.js';
+import { actionsWithout, brewsGone, cursesAgainst, dayOf, familiarsWithout, groups, jobsOf, listsWith, newGroups, mephitsWithout, shareOf, witchesWithout, witheringWithout } from '../../src/run/balance-fair.js';
 import { loadContent } from '../../src/run/content.js';
 import { playPlan } from '../../src/run/day.js';
 import { candidate, enemiesOf, fit, KINDS, LEVELS, PER_KIND, pool } from '../../src/run/fair-enemies.js';
@@ -208,4 +208,13 @@ test('give: a spell that a list leaves out is taken first, by that class alone',
     return JSON.stringify([...contentFor(content, plan).characters.values()]).includes('"mass-suggestion"');
   };
   assert.deepEqual([knows(undefined), knows('sorcerer:mass-suggestion')], [false, true]);
+});
+
+test('again: the later groups are others than the first ones, with names and so dice of their own', () => {
+  const [first, later] = [groups(), newGroups()];
+  const shape = ({ map, enemies }) => JSON.stringify([map, Object.entries(enemies).sort()]);
+  assert.ok(later.length >= 60);
+  assert.equal(new Set([...first, ...later].map(({ id }) => id)).size, first.length + later.length);
+  assert.equal(later.filter((group) => first.some((old) => shape(old) === shape(group))).length, 0);
+  assert.deepEqual(new Set(jobsOf({ set: 'singles', only: 's1', again: true }).map(({ group }) => group.id)), new Set(later.map(({ id }) => id)));
 });

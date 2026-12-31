@@ -156,5 +156,7 @@
   {"id":"17-crowd-1","level":17,"kind":"crowd","map":"light-woodland-16x12","enemies":{"mage":13},"won":16,"fights":40},
   {"id":"17-crowd-9","level":17,"kind":"crowd","map":"stone-yard-16x12","enemies":{"young-brass-dragon":17},"won":25,"fights":40},
   {"id":"17-mixed-6","level":17,"kind":"mixed","map":"stone-yard-16x12","enemies":{"young-gold-dragon":1,"young-blue-dragon":1,"assassin":9},"won":26,"fights":40},
-  {"id":"17-mixed-7","level":17,"kind":"mixed","map":"light-woodland-16x12","enemies":{"adult-white-dragon":1,"adult-copper-dragon":1,"invisible-stalker":5},"won":26,"fights":40}
+  {"id":"17-mixed-7","level":17,"kind":"mixed","map":"light-woodland-16x12","enemies":{"adult-white-dragon":1,"adult-copper-dragon":1,"invisible-stalker":5},"won":26,"fights":40},
+  {"id":"17-crowd-2","level":17,"kind":"crowd","map":"stone-yard-16x12","enemies":{"young-white-dragon":19},"won":26,"fights":40},
+  {"id":"17-crowd-4","level":17,"kind":"crowd","map":"stone-yard-16x12","enemies":{"young-bronze-dragon":17},"won":26,"fights":40}
 ]

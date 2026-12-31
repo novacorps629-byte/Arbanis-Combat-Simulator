@@ -1,1 +1,1 @@
-{ "script": "balance-fair.js", "options": "--set enemies --only 17-mixed-7 --draw 12" }
+{ "script": "balance-fair.js", "options": "--set enemies --only 17-boss-10,17-crowd-2" }

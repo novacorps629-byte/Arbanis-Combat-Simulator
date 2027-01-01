@@ -25,6 +25,7 @@
 //   node src/run/balance-fair.js --without late-bite             a Malefic Witch with Malign Bite from level 2, as before 31 December 2026
 //   node src/run/balance-fair.js --without witchs-vigil          a Cauldron Witch without that spell, which Version 4 doesn't list; `no-vigil-2` gives
 //                                                        it to the Cauldron Witch of Witch 2.0, whose draft doesn't have it
+//   node src/run/balance-fair.js --without free-curses           witches whose ongoing curses need Concentration, as a test
 //   node src/run/balance-fair.js --without early-wounds          the familiar of a witch below level 5 without Inflict Wounds
 //   node src/run/balance-fair.js --without third-brew            a witch below level 5 with one brew less: the one she makes last
 //   node src/run/balance-fair.js --without "third-charge;late-bite"   first without the one, then without the other
@@ -226,6 +227,17 @@ export function vigils(content, names) {
   return { ...content, catalog: { ...content.catalog, subclasses: changed } };
 }
 
+/** The same content, where the ongoing curses of both witches need Concentration (`free-curses`; Allen, 1 January 2027). */
+export function cursesHeld(content, names) {
+  if (!names.includes('free-curses')) return content;
+  const { classes } = content.catalog;
+  const held = (id) => {
+    const { features } = classes[id];
+    return { ...classes[id], features: { ...features, 1: { ...features[1], rules: [...(features[1].rules ?? []), 'curses_concentrate'] } } };
+  };
+  return { ...content, catalog: { ...content.catalog, classes: { ...classes, witch: held('witch'), 'witch-2': held('witch-2') } } };
+}
+
 /** The same content, where no witch knows a curse (`curses`) or a charm (`charms`). */
 export function witchesWithout(content, names) {
   const goes = (x) => (names.includes('curses') && x?.save?.curse) || (names.includes('charms') && x?.uses === 'charm-charges');
@@ -280,7 +292,7 @@ export function listsWith(give, less = []) {
 }
 
 /** The content with everything that `--without` and `--curses` change. */
-const contentWith = (all, less, curses) => [vigils, familiarsWithout, witheringWithout, actionsWithout, mephitsWithout, witchesWithout, milder].reduce((content, change) => change(content, less), cursesAgainst(all, curses));
+const contentWith = (all, less, curses) => [vigils, familiarsWithout, witheringWithout, actionsWithout, mephitsWithout, witchesWithout, milder, cursesHeld].reduce((content, change) => change(content, less), cursesAgainst(all, curses));
 
 /** One party's fights with one group. The dice differ from group to group, and are the same for every party. */
 function playGroup(all, { party, group: { id, level, enemies, map }, from, to, tactics, without, curses, give }) {

@@ -1494,3 +1494,7 @@ Allen's four fixes after the exploit test (1 January 2027), in the draft and her
 - **Poppet** needs an attacker she can see within 60 feet, who is Paralyzed until the end of the current turn.
 
 The tests are in `test/rules/witch-two.rules.js` and `test/ai/witch-two.rules.js`, outside the engine.
+
+A test rule (1 January 2027), which no class has:
+
+- **`curses_concentrate`**: a witch's ongoing curses need Concentration. It starts when a curse takes hold, and one covers every curse on the same creature (`keepsUp` in `src/services/witchcraft.ts`). `held_by` of an effect in `src/models/encounter.ts` names that Concentration, because the curses have labels of their own. `--without free-curses` of `src/run/balance-fair.js` gives it to both witches, and `test/rules/witch-concentration.rules.js` tests it.

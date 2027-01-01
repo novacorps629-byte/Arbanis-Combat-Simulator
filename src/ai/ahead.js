@@ -92,7 +92,7 @@ export function boardOf(scene) {
     holds: [
       ...x.conditions.map((condition) => {
         const [by, kept] = keeps.find(([, k]) => k.on === x.id && k.condition === condition) ?? [];
-        return { condition, dc: kept?.dc ?? 13, repeats: !kept || kept.dc !== null, by: by ?? null, turns: 9, onDamage: Boolean(x.rouses) && ['incapacitated', 'prone'].includes(condition) };
+        return { condition, dc: kept?.dc ?? 13, repeats: !kept || kept.dc !== null, by: by ?? null, curse: Boolean(kept?.curse), turns: 9, onDamage: Boolean(x.rouses) && ['incapacitated', 'prone'].includes(condition) };
       }),
       // Charmed out of the fight, until someone hurts it.
       ...(x.tamed ? [{ condition: 'tamed', dc: 13, repeats: false, fragile: true, by: null, turns: 9 }] : []),
@@ -260,14 +260,19 @@ const averageOf = (text) => {
 
 /** Puts the conditions and changed rolls of a spell on a creature. */
 function lay(board, me, p, does, only) {
-  const by = does.concentration ? me.id : null;
+  const by = does.concentration || does.holdsCurse ? me.id : null;
+  // A test rule: her Concentration is on the curses of one creature, and starts when one takes hold.
+  if (does.holdsCurse) {
+    if (me.concentrates && !p.holds.some((h) => h.curse && h.by === me.id)) letGo(board, me.id);
+    me.concentrates = true;
+  }
   for (const c of does.conditions ?? []) {
     if (only && !only.includes(c.condition)) continue;
     const condition = c.idles ? 'incapacitated' : c.condition;
     if (p.holds.some((h) => h.condition === condition)) continue;
     p.holds.push({
       condition: condition === 'enclosed' ? 'gone' : condition, dc: does.dc, by, repeats: Boolean(c.repeat_save), fragile: Boolean(c.ends_on_damage), dazes: Boolean(c.dazes), onDamage: Boolean(c.repeat_on_damage),
-      turns: c.until ? 1 : c.rounds ?? 9, first: Boolean(c.curse), worsens: c.worsens_to ?? null,
+      turns: c.until ? 1 : c.rounds ?? 9, first: Boolean(c.curse), curse: Boolean(c.curse), worsens: c.worsens_to ?? null,
     });
   }
   // The same spell twice doesn't add up (page 106).

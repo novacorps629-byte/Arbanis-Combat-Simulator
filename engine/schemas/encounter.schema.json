@@ -3557,6 +3557,9 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         },
+        "held_by": {
+          "type": "string"
+        },
         "worsens_to": {
           "type": "string"
         },

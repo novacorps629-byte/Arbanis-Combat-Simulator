@@ -481,6 +481,8 @@ export const FEATURE_RULES = [
   // what the Cauldron Witch adds to her support brews.
   "witch_2",
   "good_measure",
+  // For tests only, no class has it: ongoing curses need Concentration (Allen, 1 January 2027).
+  "curses_concentrate",
   /** Finger of Death doesn't raise whom its caster kills with it. */
   "leaves_the_dead",
   "old_magic_remembers",

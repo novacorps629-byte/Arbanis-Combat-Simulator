@@ -10,7 +10,7 @@ import { auraWorth } from './holy.js';
 import { groundWorth } from './lampbearer.js';
 import { formsOf } from './martial.js';
 import { decoysOf, nearestOf } from './mirage.js';
-import { bestBlow, bestWeapon, brokenWorth, burns, burstHarm, burstsBeside, caution, dangerAt, endsLater, feetLeft, feetTo, getsThrough, groundHarm, harm, heldWorth, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, wasted, worth, worthOn } from './score.js';
+import { bestBlow, bestWeapon, brokenWorth, burns, burstHarm, burstsBeside, caution, curseCost, dangerAt, endsLater, feetLeft, feetTo, getsThrough, groundHarm, harm, heldWorth, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, wasted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
 const CLOSER = 8;
@@ -158,9 +158,9 @@ export function usesOf(scene, extras = []) {
       if (usual <= 0 && (does.dispels || !(rule > 0 && (does.heal ? x.left < x.max : usual === 0 && !x.down)))) continue;
       const by = fits.roll === 'attack' ? [how(-1), usual, how(1)] : [usual, usual, usual];
       const chosen = picked ? { ...does.picks, condition: picked.conditions[0].condition } : other ? { ...chosenFor(scene, entry, x), ...other.change } : chosenFor(scene, entry, x);
-      const cost = price(scene, does) + (other?.cost ?? 0);
+      const cost = price(scene, does) + (other?.cost ?? 0) + curseCost(scene, does, x);
       targets.push({
-        x, by: by.map((value) => value - cost + rule), change: chosen ?? forms?.[1].change, does: fits, attacks, ...(forms ? { forms } : {}), extra: rule - cost, ahead: seenAhead(scene, does) - wasted(scene, does, x) + endsLater(scene, does, x),
+        x, by: by.map((value) => value - cost + rule), change: chosen ?? forms?.[1].change, does: fits, attacks, ...(forms ? { forms } : {}), extra: rule - cost, ahead: seenAhead(scene, does, x) - wasted(scene, does, x) + endsLater(scene, does, x),
         // For looking ahead (ahead.js), which rolls instead of taking the average.
         ...(x.friend ? {} : { dulls: getsThrough(scene, fits, x), immune: looksImmune(scene, fits, x) }),
       });
@@ -619,7 +619,7 @@ export function aidOf(scene, uses) {
 }
 
 const takesSlot = (choice) => choice?.use.entry.kind === 'spell' && choice.use.entry.does.level > 0;
-const holdsOn = (choice) => Boolean(choice?.use.entry.does.concentration);
+const holdsOn = (choice) => Boolean(choice?.use.entry.does.concentration || choice?.use.entry.does.holdsCurse);
 /** Whether one of them would end the other's Concentration. */
 export const endsOther = (one, two) => holdsOn(one) && holdsOn(two);
 /** One brew can't be boiled over and also be drunk, thrown or shared (P36). */

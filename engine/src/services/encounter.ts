@@ -6204,12 +6204,12 @@ function run(
     );
   /** Whether `label`, cast by `by`, still holds or marks any creature. */
   const holdsSomeone = (by: string, label: string): boolean =>
-    e.effects.some((x) => x.source === by && x.label === label) ||
+    e.effects.some((x) => x.source === by && (x.held_by ?? x.label) === label) ||
     e.marks.some((m) => m.by === by && m.label === label) ||
     // In an Antimagic Field it is only suppressed (P27).
     e.combatants.some(
       ({ suppressed: x }) =>
-        x?.effects.some((y) => y.source === by && y.label === label) ||
+        x?.effects.some((y) => y.source === by && (y.held_by ?? y.label) === label) ||
         x?.marks.some((y) => y.by === by && y.label === label),
     );
   const stopConcentrating = (
@@ -6255,8 +6255,9 @@ function run(
     special.ended(effect);
     // "On a success, the spell ends" (Ensnaring Strike): nothing is left to concentrate on.
     const source = e.combatants.find((c) => c.id === effect.source);
-    if (effect.ends_when_free && source && !holdsSomeone(source.id, effect.label)) {
-      stopConcentrating(source, effect.label);
+    const held = effect.held_by ?? effect.label;
+    if ((effect.ends_when_free || effect.held_by) && source && !holdsSomeone(source.id, held)) {
+      stopConcentrating(source, held);
     }
   };
   /**
@@ -6880,7 +6881,7 @@ function run(
       marks: marks.items.filter((x) => !marks.expired.includes(x)),
     };
     const over = [
-      ...effects.expired.map((x) => ({ by: x.source, label: x.label })),
+      ...effects.expired.map((x) => ({ by: x.source, label: x.held_by ?? x.label })),
       ...marks.expired.map((x) => ({ by: x.by, label: x.label })),
     ];
     for (const { by, label } of over) {

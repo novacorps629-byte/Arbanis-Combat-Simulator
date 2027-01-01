@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { planOf } from '../../src/run/balance.js';
-import { actionsWithout, brewsGone, cursesAgainst, dayOf, familiarsWithout, groups, jobsOf, listsWith, milder, newGroups, mephitsWithout, shareOf, vigils, witchesWithout, witheringWithout } from '../../src/run/balance-fair.js';
+import { actionsWithout, brewsGone, cursesAgainst, cursesHeld, dayOf, familiarsWithout, groups, jobsOf, listsWith, milder, newGroups, mephitsWithout, shareOf, vigils, witchesWithout, witheringWithout } from '../../src/run/balance-fair.js';
 import { loadContent } from '../../src/run/content.js';
 import { playPlan } from '../../src/run/day.js';
 import { candidate, enemiesOf, fit, KINDS, LEVELS, PER_KIND, pool } from '../../src/run/fair-enemies.js';
@@ -272,6 +272,20 @@ test('without: a witch below level 5 has one brew less, the one she makes last, 
     assert.deepEqual(bottles({ carry: after[3] }), bottles({ carry: before[3] }).slice(0, then));
     assert.deepEqual(carried(id, 5, ['third-brew']), carried(id, 5, []));
   }
+});
+
+test('without free-curses: the curses of both witches need Concentration, and nothing else is different', () => {
+  const held = cursesHeld(content, ['free-curses']).catalog.classes;
+  for (const id of ['witch', 'witch-2']) {
+    const { 1: first, ...later } = held[id].features;
+    const { 1: before, ...rest } = content.catalog.classes[id].features;
+    assert.deepEqual(first, { ...before, rules: [...(before.rules ?? []), 'curses_concentrate'] });
+    assert.deepEqual(later, rest);
+  }
+  assert.equal(held.wizard, content.catalog.classes.wizard);
+  assert.equal(cursesHeld(content, ['late-bite']), content);
+  // The rule is for this test alone.
+  assert.ok(!JSON.stringify(content.catalog.classes).includes('curses_concentrate') && !JSON.stringify(content.catalog.subclasses).includes('curses_concentrate'));
 });
 
 test('without: several variants are played one after another, in single fights and over days', () => {

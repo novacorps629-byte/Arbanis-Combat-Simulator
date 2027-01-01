@@ -3,7 +3,7 @@
 
 import { distance } from '../core/grid.js';
 import { hitOf } from './react.js';
-import { dangerAt, easeOf, price, shareLost, TURNS, wanted, worth, worthOn } from './score.js';
+import { curseCost, dangerAt, easeOf, price, shareLost, TURNS, wanted, worth, worthOn } from './score.js';
 
 const nothing = { dice: 0, flat: 0, types: [] };
 const saving = (more) => ({ roll: 'save', dc: 0, damage: nothing, range: 60, ...more });
@@ -22,6 +22,9 @@ function turned(stake, usual, does) {
   return does({ ...stake, roll: 'none', half: false, damage: { ...damage, dice: dice * part, flat: flat * part } });
 }
 
+/** A curse by a witch whose curses need Concentration (a test rule), or by any other. */
+const holding = (me, does) => ({ ...does, holdsCurse: Boolean(me.holdsCurses) });
+
 /** What a charm is worth to the witch now, against what answers it. */
 function charmWorth(scene, asked, choice) {
   const { feature, by, target, total = 0, stake } = asked;
@@ -36,7 +39,7 @@ function charmWorth(scene, asked, choice) {
     case 'Blackthorn':
       if (!foe) return 0;
       return worthOn(scene, { roll: 'none', damage: damage(9, 'piercing') }, foe)
-        + (choice ? worthOn(scene, saving({ dc, ability: me.curse_save ?? 'cha', conditions: [{ condition: choice, repeat_save: true }] }), foe) : 0);
+        + (choice ? worthOn(scene, saving({ dc, ability: me.curse_save ?? 'cha', conditions: [{ condition: choice, repeat_save: true }] }), foe) - curseCost(scene, holding(me, { dc, ability: me.curse_save ?? 'cha' }), foe) : 0);
     case 'Poppet':
       if (!foe) return 0;
       // In Witch 2.0 it is Paralyzed only for what is left of this turn.
@@ -78,7 +81,7 @@ function charmWorth(scene, asked, choice) {
       // A Festering Hex starts again with its smallest die, and hurts more with each failed save.
       const [first = 0, ...later] = condition === 'festering-hex' ? me.festers ?? [] : [];
       const does = { dc, ability: me.curse_save ?? 'cha', dire: true, damage: damage((me.bites ?? 0) + first, 'necrotic'), conditions: [{ condition, repeat_save: true }] };
-      return worthOn(scene, saving({ ...does, ...(later.length ? { festers: later.slice(0, 3), ...(me.mends ? { sooner: true } : {}) } : {}), ripens: me.ripens ?? 0 }), next);
+      return worthOn(scene, saving({ ...does, ...(later.length ? { festers: later.slice(0, 3), ...(me.mends ? { sooner: true } : {}) } : {}), ripens: me.ripens ?? 0 }), next) - (condition === 'ill-omen' ? 0 : curseCost(scene, holding(me, does), next));
     }
     default: return 0;
   }

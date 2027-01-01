@@ -777,6 +777,7 @@ function curseEffect(state, me, f, sheet) {
     roll: 'save', ability: save.ability, dc: save.dc, half: false, range: f.range, limited: true, only: free,
     damage: dice ? { dice, flat: festers ? pb : 0, types: ['necrotic'] } : { ...NOTHING },
     conditions: save.conditions.map((condition) => ({ condition, rounds: save.rounds, ends_on_damage: false, repeat_save: true, curse: true })),
+    ...holdsCurse(sheet, save),
     ...(festers ? { festers: FESTERS.slice(1, 4).map((n) => n + pb) } : {}),
     ...(ripens ? { ripens } : {}),
     ...(sheet.rules.includes('baleful') ? { dire: true } : {}),
@@ -786,6 +787,11 @@ function curseEffect(state, me, f, sheet) {
 /** What a Festering Hex of Witch 2.0 does at the end of each turn: a die by her level, and her Proficiency Bonus. */
 const hexOf = (sheet) => (witchOf(sheet) >= 17 ? 6.5 : witchOf(sheet) >= 11 ? 5.5 : witchOf(sheet) >= 5 ? 4.5 : 3.5) + sheet.proficiency_bonus;
 const witchOf = (sheet) => sheet.classes.find(({ class_id: id }) => id === 'witch-2')?.level ?? 0;
+
+/** What a Festering Hex that has hurt `times` already does with the next failed save. */
+const hexNow = (sheet, times) => (isSecond(sheet) ? hexOf(sheet) : FESTERS[Math.min(times, FESTERS.length - 1)] + sheet.proficiency_bonus);
+/** In a test, ongoing curses need Concentration. Ill Omen has no save to repeat, and doesn't. */
+const holdsCurse = (sheet, save) => (sheet.rules.includes('curses_concentrate') && save.rounds ? { holdsCurse: true } : {});
 
 /**
  * A curse of Witch 2.0, for the tactics. A new curse takes the place of an old one, which is only worth it
@@ -810,6 +816,7 @@ function secondCurse(state, me, f, sheet) {
     only: able.map(({ id }) => id).filter((id) => bites || !full.includes(id)),
     damage: bites ? { dice: bites, flat: 0, types: ['necrotic'] } : { ...NOTHING },
     conditions: save.conditions.map((condition) => ({ condition, rounds: save.rounds, ends_on_damage: false, repeat_save: true, curse: true })),
+    ...holdsCurse(sheet, save),
     // The first time without another save, and then with each that fails.
     ...(festers ? { festers: Array(4).fill(hexOf(sheet)), sooner: true } : {}),
     ...(full.length ? { full } : {}),
@@ -1192,8 +1199,12 @@ function keepsUp(state, c) {
   const held = c.monster === null ? state.characters[c.character].state.concentration : c.concentration;
   if (!held) return [];
   return [
-    ...effects.filter(({ source, label, concentration }) => source === c.id && concentration && label === held)
-      .map(({ target, condition, repeat_save: save }) => ({ on: target, condition, dc: save?.dc ?? null })),
+    ...effects.filter(({ source, label, concentration, held_by: by }) => source === c.id && concentration && (by ?? label) === held)
+      .map(({ target, condition, repeat_save: save, held_by: curse, festers = 0 }) => ({
+        on: target, condition, dc: save?.dc ?? null,
+        // A witch's curse, where those need Concentration (a test rule).
+        ...(curse ? { curse: true, ...(around(state).catalog.conditions[condition]?.festers ? { festers: hexNow(sheetOf(state, c.character), festers) } : {}) } : {}),
+      })),
     ...marks.filter(({ by, label, modifier }) => by === c.id && label === held && modifier).map(({ on, modifier }) => ({ on, modifier })),
   ];
 }
@@ -1233,11 +1244,12 @@ function witchPart(state, c) {
   const pet = state.encounter.combatants.find((x) => x.summon?.by === c.id && x.summon.source.endsWith(':familiar-bond'));
   const sheet = sheetOf(state, c.character);
   const { bites, ripens, curse_save: ability } = biteOf(sheet);
+  const holds = sheet.rules.includes('curses_concentrate') ? { holdsCurses: true } : {};
   if (isSecond(sheet)) {
     const servants = servantsOf(state, c).filter((x) => !orderOf(state, x)).map((x) => serviceOf(state, x));
-    return { dc: line.save_dc, curse_save: ability, mends: 4 * witchOf(sheet), bites, festers: [0, ...Array(3).fill(hexOf(sheet))], servants, ...(pet ? { familiar: pet.id } : {}) };
+    return { dc: line.save_dc, curse_save: ability, mends: 4 * witchOf(sheet), bites, festers: [0, ...Array(3).fill(hexOf(sheet))], servants, ...holds, ...(pet ? { familiar: pet.id } : {}) };
   }
-  return { dc: line.save_dc, ...(ability === 'cha' ? {} : { curse_save: ability }), ...(bites || ripens ? { bites, ripens, festers: FESTERS.map((n) => n + sheet.proficiency_bonus) } : {}), ...(pet ? { familiar: pet.id } : {}) };
+  return { dc: line.save_dc, ...(ability === 'cha' ? {} : { curse_save: ability }), ...(bites || ripens ? { bites, ripens, festers: FESTERS.map((n) => n + sheet.proficiency_bonus) } : {}), ...holds, ...(pet ? { familiar: pet.id } : {}) };
 }
 
 /** What a Mirage Walker can still do with its images: how far they reach, and what is left of its trick. */

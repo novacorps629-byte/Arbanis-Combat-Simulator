@@ -424,6 +424,8 @@ const HELD = 8;
 /** And that of a spell of level 6 or higher, for each of its levels: its slot can't be had back. */
 const HELD_PER_LEVEL = 3;
 
+/** A witch's curses took no slot, and all that they do is known (the test in which they need Concentration). */
+const leastHeld = ({ me }) => (me.concentrating === 'Curses' ? 0 : HELD);
 /**
  * What the Concentration of the one who chooses is worth: the turns that whoever it holds would
  * still lose, and the rolls and AC it changes. Never less than HELD, because an area or a mark counts too.
@@ -434,7 +436,7 @@ export function heldWorth(scene) {
   // Animal Shapes don't end with Concentration.
   const { shape, concentrating } = scene.me;
   const form = shape && concentrating && !['wild-shape', 'animal-shapes'].includes(shape.source) ? worth(scene.me) : 0;
-  scene.held ??= Math.max(level > 5 ? HELD_PER_LEVEL * level : HELD, form, keptWorth(scene) + highWorth(scene) + spiritWorth(scene) + markWorth(scene) + outlineWorth(scene));
+  scene.held ??= Math.max(leastHeld(scene), level > 5 ? HELD_PER_LEVEL * level : 0, form, keptWorth(scene) + highWorth(scene) + spiritWorth(scene) + markWorth(scene) + outlineWorth(scene));
   return scene.held;
 }
 /**
@@ -477,7 +479,7 @@ function highWorth(scene) {
 }
 function keptWorth(scene) {
   const { me, foes, friends, profile, standing } = scene;
-  scene.kept ??= (me.keeps ?? []).reduce((sum, { on, condition, dc, modifier }) => {
+  scene.kept ??= (me.keeps ?? []).reduce((sum, { on, condition, dc, modifier, festers = 0 }) => {
     const x = [...foes, ...friends].find(({ id }) => id === on);
     if (!x || x.down) return sum;
     if (modifier?.charmed && modifier.charmed !== 'charmer' && !x.friend) return sum + (profile.priorities.control / 3) * CHARMED[modifier.charmed] * worth(x);
@@ -490,7 +492,9 @@ function keptWorth(scene) {
     // It is held for its next turn at least. The save that would free it comes at the end of that.
     const stays = dc ? failChance(dc, x.save ?? 1) : 1;
     const lasts = Math.min(TURNS, (HOLDS[condition] ?? 0.1) * (1 + stays + stays * stays));
-    return sum + (profile.priorities.control / 3) * lasts * x.power * wanted(scene, x);
+    // And a Festering Hex goes on hurting (only in a test does that need Concentration).
+    const hurts = festers ? (profile.priorities.kill / 3) * shareLost(festers * (stays + stays * stays + stays ** 3), x.left, x.max) * worth(x) : 0;
+    return sum + ((profile.priorities.control / 3) * lasts * x.power + hurts) * wanted(scene, x);
   }, 0);
   return scene.kept;
 }
@@ -505,7 +509,16 @@ export function brokenWorth({ me, profile }, does, target) {
   return (profile.priorities.control / 3) * (1 - (1 - chance) ** 2) * 1.5 * HELD;
 }
 /** The part of that which looking ahead sees for itself, so that it isn't counted twice. */
-export const seenAhead = (scene, does) => (does.concentration && scene.me.concentrating ? Math.max(0, keptWorth(scene) - HELD) : 0);
+export const seenAhead = (scene, does, target) => (scene.me.concentrating ? letsGo(scene, does, target) * Math.max(0, keptWorth(scene) - leastHeld(scene)) : 0);
+/** How likely this is to end what one concentrates on: a curse only when it takes hold of someone else (a test rule). */
+function letsGo({ me }, does, target) {
+  if (!does.holdsCurse || !target) return does.concentration ? 1 : 0;
+  if (me.concentrating === 'Curses' && target.cursedBy.includes(me.id)) return 0;
+  const chance = failChance(does.dc, saveOf(target, does.ability));
+  return does.dire ? 1 - (1 - chance) ** 2 : chance;
+}
+/** What a curse costs by ending her Concentration on something else. What a spell costs is in `price()`. */
+export const curseCost = (scene, does, target) => (does.holdsCurse && scene.me.concentrating ? letsGo(scene, does, target) * heldWorth(scene) : 0);
 
 const strikeWorth = ({ bonus, damage }) => (clamp(1, 8 + bonus, 19) / 20) * damage;
 

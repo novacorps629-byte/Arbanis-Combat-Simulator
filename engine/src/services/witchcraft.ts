@@ -73,6 +73,8 @@ type Way = "reaction" | "fate";
 const WITCHES = ["witch", "witch-2"];
 /** What tells Witch 2.0 from the witch of Version 4. */
 const SECOND = "witch_2";
+/** What a witch concentrates on whose curses need it (a test rule). */
+const CURSES = "Curses";
 /** The puppet thread of Witch 2.0 takes this off an attack roll that hits. */
 const THREAD = 10;
 /** The die of her Festering Hex, by witch level. */
@@ -351,11 +353,26 @@ export function witchcraft(tools: WitchTools) {
     damage(by, t, FESTERS[Math.min(step, FESTERS.length - 1)] as string, "necrotic", effect.label, pb);
   };
   /**
+   * A test rule (Allen, 1 January 2027: "a version of witch 2.0 where curses need concentration"). The
+   * Concentration starts when an ongoing curse takes hold. One covers every curse that a creature
+   * carries (Layered Hex), and those on anyone else end. Ill Omen has no save to repeat, and needs none.
+   */
+  const keepsUp = (x: C, t: C, label: string): void => {
+    const own = e.effects.filter((y) => y.source === x.id && y.repeat_save);
+    const laid = own.filter((y) => y.target === t.id && y.label === label);
+    if (!laid.length) return;
+    for (const y of laid) Object.assign(y, { concentration: true, held_by: CURSES });
+    for (const y of own.filter((z) => z.held_by === CURSES && z.target !== t.id))
+      tools.endEffect(y, message("why.concentration_ended"));
+    tools.concentrate(x, CURSES);
+  };
+  /**
    * What comes with a curse that `x` has just laid on `t`, which had `had` of hers before: the first
    * damage of a Festering Hex, Malign Bite when it failed the save against the curse itself (`bites`),
    * and Ripening.
    */
   const landed = (x: C, t: C, label: string, had: number, bites: boolean): void => {
+    if (has(x, "curses_concentrate")) keepsUp(x, t, label);
     const effect = e.effects.findLast(
       (y) => y.target === t.id && y.source === x.id && y.label === label,
     );
@@ -1099,6 +1116,13 @@ export function witchcraft(tools: WitchTools) {
       for (const c of e.combatants) dies(c, atFirst.get(c.id));
       for (let next = owed.shift(); next; next = owed.shift()) {
         next();
+        any = true;
+      }
+      // Nothing is left to concentrate on once whoever carried her curses is dead (the test rule).
+      for (const y of [...e.effects]) {
+        const t = y.held_by === CURSES ? byId(y.target) : null;
+        if (!t || !isDead(t) || !e.effects.includes(y)) continue;
+        tools.endEffect(y, message("why.target_down"));
         any = true;
       }
       return any;

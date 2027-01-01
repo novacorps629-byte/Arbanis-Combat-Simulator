@@ -281,3 +281,20 @@ test("The Great Cauldron: each mephit adds her witch level to its Hit Points, us
     }
   }
 });
+
+// --- Invisibility -------------------------------------------------------------------------------
+
+test("a flask that deals damage ends its thrower's Invisibility (SRD p. 143); one that deals none, or a healing brew, does not", () => {
+  const who = cauldron(3, 'witchfire-flask');
+  const unseenAfter = (brew, enemy = 'tough') => {
+    const start = brewing(who, [brew], (copy) => {
+      copy.encounter.effects.push({ id: 'unseen', target: who, condition: 'invisible', label: 'Invisibility', source: 'fighter', ends_on: ['acting'] });
+      copy.characters[who].state.conditions.push('invisible');
+    }, [`${enemy} H3`]);
+    const { state } = take(start, legalOptions(start).find(({ action }) => action.item === brew), { dice: [FAIL] });
+    return state.encounter.effects.some(({ id }) => id === 'unseen');
+  };
+  assert.equal(unseenAfter('witchfire-flask'), false);
+  assert.equal(unseenAfter('witchfire-flask', 'fire-elemental'), true, 'immune to Fire');
+  assert.equal(unseenAfter('healing-draught'), true);
+});

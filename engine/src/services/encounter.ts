@@ -2678,6 +2678,9 @@ function run(
     }));
   /** Whose damage the dice are, while the action of one creature is being carried out. */
   let damager: EncounterCombatant | null = null;
+  /** Who threw the brew whose damage is being dealt. The brew is nobody's spell, but the thrower's
+   * Invisibility still ends: "until the target makes an attack roll, deals damage, or casts". */
+  let thrower: EncounterCombatant | null = null;
   /** Whoever does damage that being underwater doesn't lessen, with the ability it uses now. */
   let boiling: EncounterCombatant | null = null;
   const startsBoiling = (c: EncounterCombatant, ability: string): void => {
@@ -4275,6 +4278,7 @@ function run(
           spared = subclasses.spares(cast.by, cast.spell, c);
         if (spared && c.monster !== null) c.captured = true;
         if (dealt > 0) subclasses.taken(c);
+        if (dealt > 0 && thrower && thrower.id !== c.id) acted.add(thrower.id);
         if (dealt > 0 && damager && damager.id !== c.id) {
           acted.add(damager.id);
           subclasses.wounded(c, damager);
@@ -12268,7 +12272,7 @@ function run(
     if (brew === undefined || brew.spell) {
       acted.add(c.id);
       if (!again) witch.cast(c);
-    }
+    } else if (!brew.of_spell && r.targets.some((hit) => hit.attack)) acted.add(c.id);
     if (spell.mechanics?.attack && current()?.id === c.id) c.attacked = true;
     if (r.targets.some((hit) => hit.attack?.peerless_aim)) c.aimed = true;
     for (const hit of r.targets) {
@@ -12365,11 +12369,14 @@ function run(
               ),
             ),
           );
+        const threw = thrower;
+        if (brew && !brew.spell && !brew.of_spell) thrower = c;
         // Each attack roll of a spell is an attack of its own; anything else is one effect.
         during(hit.attack ? blowOn([hit], targets) : whole, () => {
           if (hit.save) bySave(caster === c.id ? c : null, t, spell.name, deals);
           else deals();
         });
+        thrower = threw;
         for (const a of actions) {
           // "While Charmed, the creature has the Incapacitated condition" (Hypnotic Pattern).
           const first = a.type === "add_condition" ? needed.get(a.condition) : undefined;

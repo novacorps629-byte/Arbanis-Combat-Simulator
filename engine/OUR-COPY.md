@@ -1483,6 +1483,7 @@ Allen's draft of 31 December 2026, beside the witch of Version 4, who plays as b
 - **Charms**: Puppet Thread takes 10 off the roll (`thwarts` can return a number, `src/rules/combatant.ts`), Corn Dolly answers only damage that would take someone to 0 Hit Points, Witch's Ladder is a reroll, and Rekindling heals four times her level.
 - **Brews**: a save DC of 11 + her Proficiency Bonus, clouds and webs of 1 minute (the spells `*-minute`), and Good Measure.
 - **Your Touch**: her familiar delivers a touch within 100 feet.
+- **Invisibility**: damage from a thrown brew ends its thrower's Invisibility (SRD p. 143), for both witches and anyone else who throws one (`thrower` in `src/services/encounter.ts`).
 - `schemas/`: regenerated.
 
 The tests are in `test/rules/witch-two.rules.js` and `test/ai/witch-two.rules.js`, outside the engine.

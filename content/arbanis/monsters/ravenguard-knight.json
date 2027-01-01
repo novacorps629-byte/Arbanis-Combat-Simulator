@@ -89,8 +89,8 @@
   ],
   "reactions": [
     {
-      "name": "Shield (3/Day)",
-      "per_day": 3,
+      "name": "Shield (1/Day)",
+      "per_day": 1,
       "text": "The knight casts Shield in response to that spell's trigger, using Intelligence as the spellcasting ability.",
       "casts": {
         "ability": "int",

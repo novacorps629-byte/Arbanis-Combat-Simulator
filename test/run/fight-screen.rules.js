@@ -50,7 +50,7 @@ test('the page has its code in it and everything there is to choose from', async
   assert.match(page, /function boardOf\(map\)/);
   assert.doesNotMatch(page, /SHARED|^(?:import|export) /m);
   const parts = await get('api/parts');
-  assert.equal(parts.classes.length, 13);
+  assert.equal(parts.classes.length, 14);
   assert.ok(parts.monsters.length >= 330);
   assert.deepEqual(parts.party, ['halvard', 'karzith', 'thalion', 'ailsa-kit']);
   assert.ok(parts.maps.some(({ id }) => id === 'open-field-20x12'));

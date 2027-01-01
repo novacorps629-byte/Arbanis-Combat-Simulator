@@ -139,11 +139,12 @@ describe('P44 part c: characters from a dungeon master sheet', () => {
       { cls: 'Warlock', sub: 'Fiend Patron', subLevel: 3, bg: 'Acolyte', scores: { str: 8, dex: 14, con: 14, int: 10, wis: 12, cha: 17 } },
       { cls: 'Wizard', sub: 'Evoker', subLevel: 3, bg: 'Sage', scores: { str: 8, dex: 14, con: 14, int: 17, wis: 13, cha: 10 } },
       { cls: 'Witch', sub: 'Seer', subLevel: 2, bg: 'Sage', scores: { str: 8, dex: 14, con: 14, int: 12, wis: 17, cha: 10 }, chose: ['Evil Eye', 'Heavy Limbs', 'Hagstone', 'Knotted Cord'] },
+      { cls: 'Witch 2.0', id: 'witch-2', sub: 'Seer 2.0', subLevel: 2, bg: 'Sage', scores: { str: 8, dex: 14, con: 14, int: 12, wis: 17, cha: 10 }, chose: ['Evil Eye', 'Heavy Limbs', 'Hagstone', 'Knotted Cord'] },
     ];
 
     // Verify we test every single class in the catalog.
     assert.deepEqual(
-      classSpecs.map((s) => s.cls.toLowerCase()).sort(),
+      classSpecs.map((s) => s.id ?? s.cls.toLowerCase()).sort(),
       Object.keys(catalog.classes).sort(),
     );
 

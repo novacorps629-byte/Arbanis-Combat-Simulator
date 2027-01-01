@@ -73,7 +73,8 @@ test('character screen is offline, linked from start page, packaged for Windows,
   assert.ok(files.has('app/src/run/character-screen.js'));
 
   const parts = await get('api/character-parts');
-  assert.equal(parts.classes.length, 13);
+  // The twelve of the SRD, the witch and Witch 2.0.
+  assert.equal(parts.classes.length, 14);
   assert.ok(parts.classes.some((c) => c.id === 'witch' && c.isArbanis));
   assert.ok(parts.classes.find((c) => c.id === 'monk').subclasses.some((s) => s.id === 'warrior-of-the-weird-sisterhood' && s.isArbanis));
   assert.ok(parts.classes.find((c) => c.id === 'cleric').subclasses.some((s) => s.id === 'war-domain' && s.isArbanis));

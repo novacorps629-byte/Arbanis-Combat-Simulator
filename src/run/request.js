@@ -79,7 +79,9 @@ export function readWants(said, content, classId) {
 }
 
 /** Small letters and single spaces. Names that hold an "and" keep it, so that they aren't cut in two. */
-function tidy(said, { catalog }) {
+function tidy(asSaid, { catalog }) {
+  // "Witch 2.0" is a name, and not a number of anyone.
+  const said = String(asSaid).replace(/\b(witch|seer)(?:es|s)? 2\.0\b/gi, '$1 2');
   // "Level-3" is level 3, but "level -3" is nothing, and neither is "2.5 goblins".
   const [impossible] = /(?<![^\s,])[-−–]\d+|\d+\.\d+/.exec(said) ?? [];
   if (impossible) throw new Error(/\b(?:level|lvl)s?\s*$/i.test(String(said).split(impossible)[0]) ? `Characters have a level from 1 to 20, not ${impossible}.` : `"${impossible}" can't be a number of anyone here.`);
@@ -312,10 +314,13 @@ function readHero(text, catalog) {
     recipe.gear.longbow = 1;
     if (!HERO_CLASSES.some((id) => words.some((w) => singulars(w).includes(id)))) words.push('fighter');
   }
-  const own = HERO_CLASSES.find((id) => take([plain(catalog.classes[id].name)]));
-  const subclasses = Object.values(catalog.subclasses).filter((x) => HERO_CLASSES.includes(x.class));
-  const short = (name) => plain(name).split(' ').filter((w) => !FILLER.includes(w)).join(' ');
-  const subclass = subclasses.find((x) => (own ? x.class === own : true) && take([plain(x.name), short(x.name), ...(own ? short(x.name).split(' ').filter((w) => w.length > 3 && w !== 'open') : [])]));
+  // Witch 2.0 is looked for first, or its first word would be taken for the witch.
+  const isSecond = (id) => id === 'witch-2';
+  const called = (name) => plain(name).replace(/ 2 0$/, ' 2');
+  const own = HERO_CLASSES.toSorted((a, b) => isSecond(b) - isSecond(a)).find((id) => take([called(catalog.classes[id].name)]));
+  const subclasses = Object.values(catalog.subclasses).filter((x) => HERO_CLASSES.includes(x.class)).sort((a, b) => isSecond(b.class) - isSecond(a.class));
+  const short = (name) => called(name).split(' ').filter((w) => !FILLER.includes(w)).join(' ');
+  const subclass = subclasses.find((x) => (own ? x.class === own : true) && take([called(x.name), short(x.name), ...(own ? short(x.name).split(' ').filter((w) => w.length > 3 && w !== 'open') : [])]));
   recipe.class = own ?? subclass?.class;
   if (subclass) recipe.subclass = subclass.id;
   if (!recipe.class) {

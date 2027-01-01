@@ -1183,6 +1183,8 @@
               "curse_burst",
               "passed_down",
               "potent_brewing",
+              "witch_2",
+              "good_measure",
               "leaves_the_dead",
               "old_magic_remembers",
               "overcome_defenses",
@@ -1605,6 +1607,11 @@
                   },
                   "for_slot": {
                     "type": "boolean"
+                  },
+                  "slot_from": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9
                   },
                   "for_pact_slot": {
                     "type": "boolean"

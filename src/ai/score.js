@@ -656,6 +656,19 @@ function outlasts(scene, target) {
   return usual ? clamp(0.1, left / usual, 1) : 1;
 }
 
+/** What the familiar or the mephit that goes along with a curse does to its target, whether or not the curse lands (Witch 2.0). */
+export function sentDamage(scene, { sends }, target, lands) {
+  const sent = sends?.[target.id];
+  if (!sent?.near) return 0;
+  const cursed = target.cursedBy.includes(scene.me.id) ? 1 : lands;
+  return Math.max(0, ...sent.does.map((does) => {
+    const { onCursed = 0 } = does.damage;
+    if (does.roll === 'save') return full(does.damage) * (1 + failChance(does.dc, saveOf(target, does.ability))) / 2;
+    const plain = hitChance(does.bonus, target.ac) * full(does.damage);
+    return (does.times ?? 1) * (onCursed ? cursed * hitChance(does.bonus, target.ac, 1) * (full(does.damage) + onCursed) + (1 - cursed) * plain : plain);
+  }));
+}
+
 const careFor = ({ me, profile: { priorities, teamwork } }, x) => ((x === me ? priorities.survive : priorities.heal * (0.5 + teamwork)) / 3) * returns(me, x);
 /** The best that a spell ends for a friend: what the condition takes from its next turns. A curse goes on for longer. */
 function endsWorth(scene, { removes }, target) {
@@ -861,10 +874,13 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   // Pins and Needles: once the doll is bound, a pin on each later turn as well, as with Heat Metal.
   if (does.pins) expected += 0.6 * (TURNS - 1) * chance * does.pins * dulls;
   // Festering Hex: again with each failed save, as long as they go on failing. Ripening needs another of her curses.
-  if (does.festers) {
+  // Witch 2.0: whoever carries as many curses as it can only trades one for another, for the bite.
+  const trades = Boolean(does.full?.includes(target.id));
+  if (does.festers && !trades) {
     const again = failChance(does.dc, save);
-    expected += does.festers.reduce((all, hurts, i) => all + chance * again ** (i + 1) * hurts, 0) * dulls;
+    expected += does.festers.reduce((all, hurts, i) => all + chance * again ** (does.sooner ? i : i + 1) * hurts, 0) * dulls;
   }
+  expected += sentDamage(scene, does, target, chance);
   if (does.ripens && target.cursedBy.includes(me.id)) expected += chance * does.ripens * dulls;
   // Catchy Tune: when it sticks, it goes on to the enemies beside this one, two more at most.
   if (does.jumps && target.space) {
@@ -900,7 +916,7 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   // When two ways should both be enough, the harder hit is the safer one.
   sum += 0.01 * expected;
   const control = priorities.control / 3;
-  if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance, scene.standing.length - 1) * (does.level ? outlasts(scene, target) : 1);
+  if (does.conditions && !trades) sum += control * conditionWorth(target, does.conditions, chance, scene.standing.length - 1) * (does.level ? outlasts(scene, target) : 1);
   sum += brokenWorth(scene, does, target);
   // A scratch would only wake it.
   if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power * (comesFirst(scene, target) ? 1 - strengthOf(scene, expected, target) : 1);

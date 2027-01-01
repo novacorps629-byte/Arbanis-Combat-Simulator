@@ -14,7 +14,12 @@ function regains(state, who, { chosen }) {
   const { build, state: now } = state.characters[character];
   return engine.computePlaySheet(build, now, around(state).catalog).actions
     .filter(({ economy, uses }) => economy === 'initiative' && (uses !== null) === chosen)
-    .map(({ key, name }) => ({ id: key, label: name, action: { type: 'feature', id: who, feature: key } }))
+    .map(({ key, name, restores }) => {
+      // A spell slot of some level or higher for it, the lowest there is (Drawn from the Day, Witch 2.0).
+      const slots = restores?.for_slot ? engine.computePlaySheet(build, now, around(state).catalog).play.spell_slots : [];
+      const level = Math.min(...slots.filter((x) => x.level >= (restores.slot_from ?? 1) && x.max > x.spent).map((x) => x.level));
+      return { id: key, label: name, action: { type: 'feature', id: who, feature: key, ...(Number.isFinite(level) ? { level } : {}) } };
+    })
     .filter(({ action }) => !engineCheck(state, action).length);
 }
 

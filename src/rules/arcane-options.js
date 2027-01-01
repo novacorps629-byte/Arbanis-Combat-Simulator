@@ -259,7 +259,8 @@ export function addArcane(state, me, listed, { add, canPay }) {
 function addDelivered(state, me, listed, add) {
   const { spells } = around(state).catalog;
   const familiar = state.encounter.combatants.find((x) => {
-    const feet = x.summon?.by === me.id && spells[x.summon.source]?.mechanics?.summon?.delivers;
+    // Witch 2.0's familiar delivers a touch as well.
+    const feet = x.summon?.by === me.id && (x.summon.source === 'witch-2:familiar-bond' ? 100 : spells[x.summon.source]?.mechanics?.summon?.delivers);
     return feet && x.position && !isDown(state, x) && canReact(state, x.id) && feetTo(state, me.id, x.id) <= feet;
   });
   if (!familiar) return;

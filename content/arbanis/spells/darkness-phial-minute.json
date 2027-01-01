@@ -1,0 +1,25 @@
+{
+  "id": "darkness-phial-minute",
+  "name": "Darkness Phial",
+  "source": "arbanis",
+  "level": 1,
+  "school": "transmutation",
+  "lists": [],
+  "casting_time": "Action",
+  "brew": true,
+  "range": "30 feet",
+  "components": "M",
+  "duration": "1 minute",
+  "description": "What a thrown brew does. The area is a Darkness spell's: a 15-foot-radius Sphere of magical Darkness, without Concentration. As a brew of Witch 2.0 it lasts 1 minute. Nobody casts this as a spell.",
+  "mechanics": {
+    "area": {
+      "shape": "sphere",
+      "size": 15
+    },
+    "zone": {
+      "triggers": [],
+      "on_cast": false,
+      "obscures": "darkness"
+    }
+  }
+}

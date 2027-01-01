@@ -23,7 +23,8 @@ function turned(stake, usual, does) {
 }
 
 /** What a charm is worth to the witch now, against what answers it. */
-function charmWorth(scene, { feature, by, target, total = 0, stake }, choice) {
+function charmWorth(scene, asked, choice) {
+  const { feature, by, target, total = 0, stake } = asked;
   const { me, foes, friends, profile } = scene;
   const find = (id) => [...foes, ...friends].find((x) => x.id === id);
   const dc = me.dc ?? 14;
@@ -46,8 +47,10 @@ function charmWorth(scene, { feature, by, target, total = 0, stake }, choice) {
     }
     case 'Puppet Thread': {
       if (!foe) return 0;
+      // In Witch 2.0 it takes 10 off the roll, and the engine recommends it when that makes it miss.
+      const misses = !me.mends || asked.recommended !== false;
       const hurt = saving({ dc, ability: 'wis', damage: damage(16.5, 'psychic') });
-      return (aimed?.friend ? shareLost(hitOf(foe), Math.max(1, aimed.left), aimed.max) * kept(aimed) : 0) + worthOn(scene, hurt, foe);
+      return (aimed?.friend && misses ? shareLost(hitOf(foe), Math.max(1, aimed.left), aimed.max) * kept(aimed) : 0) + worthOn(scene, hurt, foe);
     }
     // The enemy's save fails after all, or a friend's is made.
     // One on a Bandit is lost to the giant beside it.
@@ -63,7 +66,7 @@ function charmWorth(scene, { feature, by, target, total = 0, stake }, choice) {
     case 'Straw Double': return shareLost(total, Math.max(1, me.left), me.max) * kept(me);
     // It heals her familiar as well, when that is within 100 feet.
     case 'Rekindling': return [me, ...friends.filter((x) => x.huntsFor === me.id && !x.down && x.space && me.space && distance(scene.grid, me.space, x.space) <= 100)]
-      .reduce((sum, x) => sum + Math.max(0, 1 - x.left / x.max) * kept(x), 0)
+      .reduce((sum, x) => sum + Math.max(0, me.mends ? Math.min(me.mends / x.max, 1 - x.left / x.max) : 1 - x.left / x.max) * kept(x), 0)
       // It also saves whoever this damage would take to 0 Hit Points.
       + (aimed?.friend && total >= aimed.left ? kept(aimed) : 0);
     // It costs the Reaction and no charge, and the curse is a new one for whoever gets it (P36).
@@ -74,7 +77,7 @@ function charmWorth(scene, { feature, by, target, total = 0, stake }, choice) {
       // A Festering Hex starts again with its smallest die, and hurts more with each failed save.
       const [first = 0, ...later] = condition === 'festering-hex' ? me.festers ?? [] : [];
       const does = { dc, ability: me.curse_save ?? 'cha', dire: true, damage: damage((me.bites ?? 0) + first, 'necrotic'), conditions: [{ condition, repeat_save: true }] };
-      return worthOn(scene, saving({ ...does, ...(later.length ? { festers: later.slice(0, 3) } : {}), ripens: me.ripens ?? 0 }), next);
+      return worthOn(scene, saving({ ...does, ...(later.length ? { festers: later.slice(0, 3), ...(me.mends ? { sooner: true } : {}) } : {}), ripens: me.ripens ?? 0 }), next);
     }
     default: return 0;
   }
@@ -102,7 +105,7 @@ export function arbanisAnswer(scene, ways) {
     for (const option of ways) {
       const [, way, choice] = option.id.split(':');
       // A use of Marked Fate leaves the Reaction for something else, and a failed save is sure.
-      const value = charmWorth(scene, asked, choice) + (way === 'fate' ? 0.5 : 0) - (choice === 'reroll' ? 1 : 0);
+      const value = charmWorth(scene, asked, choice) + (way === 'fate' ? 0.5 : 0) - (choice === 'reroll' ? (scene.me.mends ? 0.5 * charmWorth(scene, asked, choice) : 1) : 0);
       if (value > cost && !(best?.value >= value)) best = { option, value };
     }
     return best?.option ?? null;
@@ -145,6 +148,18 @@ export function arbanisSteps(scene, { options, bonus = 0 }) {
     const blows = sent.strikes.map(({ melee, bonus: hits, damage, types = [] }) => ({ roll: 'attack', bonus: hits, critical: 20, melee, damage: { dice: damage, flat: 0, types } }));
     const value = Math.max(0, ...near.flatMap((x) => [...blows.map((does) => worthOn(its, does, x)), ...me.waiting.spells.map((does) => worthOn(its, does, x) - price(its, does))]));
     if (value > bonus) steps.push({ first: true, value, option: command, why: 'to send its familiar at them' });
+  }
+
+  // Witch 2.0: one command, for the familiar or the mephit, whichever does more with it. Its breath catches those beside its target.
+  for (const { id, feet, does } of me.servants ?? []) {
+    const option = options.find(({ action }) => action.type === 'feature' && action.commands === id && action.feature.endsWith(':command-familiar'));
+    const servant = friends.find((x) => x.id === id);
+    if (!option || !servant?.space || servant.down) continue;
+    const its = { ...scene, me: servant };
+    const near = standing.filter((x) => distance(grid, servant.space, x.space) <= feet);
+    const value = Math.max(0, ...does.flatMap(({ catches, ...one }) => near.map((x) => worthOn(its, one, x)
+      + (catches ? 0.5 * Math.max(0, ...near.filter((y) => y !== x && distance(grid, x.space, y.space) <= 10).map((y) => worthOn(its, one, y))) : 0))));
+    if (value > bonus) steps.push({ first: true, value, option, why: `to command ${servant.name}` });
   }
 
   // Master of the Cauldron: a Healing Draught for someone who needs one, when she has none left (P36).

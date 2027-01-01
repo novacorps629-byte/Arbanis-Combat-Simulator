@@ -477,6 +477,10 @@ export const FEATURE_RULES = [
   "curse_burst",
   "passed_down",
   "potent_brewing",
+  // Witch 2.0 (Allen's draft of 31 December 2026): everything that differs for the whole class, and
+  // what the Cauldron Witch adds to her support brews.
+  "witch_2",
+  "good_measure",
   /** Finger of Death doesn't raise whom its caster kills with it. */
   "leaves_the_dead",
   "old_magic_remembers",
@@ -950,6 +954,8 @@ export const FeatureActionSchema = z.strictObject({
       amount: z.int().min(1).optional(),
       /** For a spell slot, whose level its user gives (Wild Resurgence, Font of Inspiration). */
       for_slot: z.boolean().optional(),
+      /** The lowest level that this slot can have (Drawn from the Day, Witch 2.0). */
+      slot_from: z.int().min(1).max(9).optional(),
       /** For a Pact Magic spell slot (Hurl Through Hell, SRD p. 76; P26). */
       for_pact_slot: z.boolean().optional(),
     })

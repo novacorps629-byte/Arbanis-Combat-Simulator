@@ -36,6 +36,8 @@ function habitsOf(scene, x) {
   }
   let best = { attacks: 1, bonus: 4, damage: 3, reach: 5, range: 0, afar: 0, worth: 0 };
   let shot = 0;
+  // A familiar or a mephit of Witch 2.0 does nothing without a command.
+  if (x.commanded && x !== scene.me) return { ...best, damage: 0 };
   for (const s of x.strikes) {
     const worth = (8 + s.bonus) * s.damage;
     if (!s.melee) shot = Math.max(shot, worth);
@@ -437,6 +439,14 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
         if (does.commands) p.told = 1;
       }
     } else if (full) hurt(board, dice, p, dice.about(full * dulls));
+    // Whom a witch sends at the creature she curses.
+    const sent = does.sends?.[p.id];
+    const servant = sent?.near && board.pieces[board.at.get(sent.id)];
+    if (servant && servant.left > 0 && p.left > 0) {
+      const [blow] = sent.does.filter(({ roll }) => roll === 'attack');
+      const cursed = blow?.damage.onCursed && p.holds.some(({ first }) => first);
+      for (let i = 0; i < (blow?.times ?? 0) && p.left > 0; i++) strike(board, dice, servant, p, { bonus: blow.bonus, damage: blow.damage.dice + blow.damage.flat + (cursed ? blow.damage.onCursed : 0), melee: true, mode: cursed ? 1 : 0 });
+    }
   }
 }
 

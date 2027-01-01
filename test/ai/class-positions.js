@@ -78,6 +78,7 @@ const warlock = (level, ...wanted) => hero('warlock', level, { wanted: ['fiend-p
 const wizard = (level) => prepares(hero('wizard', level, { wanted: ['evoker', 'fire-bolt', 'ray-of-frost', 'mage-armor', 'shield', 'misty-step', 'fireball', 'hold-person', 'banishment', 'cone-of-cold', 'counterspell'], name: `p-wizard-${level}` }),
   'wizard', 'fireball', 'hold-person', 'chromatic-orb', ...(level >= 7 ? ['banishment'] : []), ...(level >= 11 ? ['cone-of-cold'] : []));
 const witch = (level) => hero('witch', level, { wanted: ['cauldron-witch', 'evil-eye', 'hideous-laughter', 'hold-person', 'healing-draught'], name: `p-witch-${level}` });
+const witchTwo = (level) => hero('witch-2', level, { wanted: ['cauldron-witch-2', 'evil-eye', 'hideous-laughter', 'hold-person', 'healing-draught'], name: `p-witch-2-${level}` });
 
 export const classPositions = [
   {
@@ -309,6 +310,17 @@ export const classPositions = [
   {
     class: 'witch', says: 'the Ogre laughs already: a level 5 Witch leaves it, and turns to the other',
     left: [`${witch(5)} B5`, `${fighter(5)} F5`], right: ['ogre G5', 'ogre G8'], as: {},
+    change: (copy, get) => held(copy, get, 'ogre-1', fighter(5), 'Hideous Laughter', ['prone', 'incapacitated'], { repeat_on_damage: true }),
+    best: ({ done }) => done.filter(({ kind, cost, target }) => kind === 'spell' && cost === 'action' && target).every(({ target }) => target !== 'ogre-1'),
+  },
+  {
+    class: 'witch-2', says: 'a level 5 Witch 2.0 lays a hex or gives a command with its Bonus Action beside a spell',
+    left: [`${witchTwo(5)} B5`, `${fighter(5)} F5`], right: ['ogre G5', 'ogre G7'], as: {},
+    best: both(({ done }) => done.some(({ cost }) => cost === 'bonus_action'), ({ done }) => done.some(({ cost }) => cost === 'action')),
+  },
+  {
+    class: 'witch-2', says: 'the Ogre laughs already: a level 5 Witch 2.0 leaves it, and turns to the other',
+    left: [`${witchTwo(5)} B5`, `${fighter(5)} F5`], right: ['ogre G5', 'ogre G8'], as: {},
     change: (copy, get) => held(copy, get, 'ogre-1', fighter(5), 'Hideous Laughter', ['prone', 'incapacitated'], { repeat_on_damage: true }),
     best: ({ done }) => done.filter(({ kind, cost, target }) => kind === 'spell' && cost === 'action' && target).every(({ target }) => target !== 'ogre-1'),
   },

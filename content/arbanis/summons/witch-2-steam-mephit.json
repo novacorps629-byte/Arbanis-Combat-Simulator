@@ -1,0 +1,145 @@
+{
+  "id": "witch-2-steam-mephit",
+  "name": "Steam Mephit",
+  "source": "arbanis",
+  "description": "The Steam Mephit of the SRD 5.2.1 that a Cauldron Witch of Witch 2.0 boils over. From witch level 6 it uses her spell attack modifier and spell save DC and adds her witch level to its Hit Points, from level 10 it adds her Proficiency Bonus to its damage rolls, and from level 14 a command to use its Claw is two Claws.",
+  "stat_block": {
+    "size": "Small",
+    "creature_type": "Elemental",
+    "alignment": "Neutral Evil",
+    "armor_class": 10,
+    "initiative": 0,
+    "hit_points": "=if(class_level >= 6, 17 + class_level, 17)",
+    "hit_dice": null,
+    "speed": {
+      "walk": 30,
+      "fly": 30
+    },
+    "abilities": {
+      "str": 5,
+      "dex": 11,
+      "con": 10,
+      "int": 11,
+      "wis": 10,
+      "cha": 12
+    },
+    "saving_throws": {
+      "str": -3,
+      "dex": 0,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": 1
+    },
+    "skills": {
+      "stealth": 2
+    },
+    "vulnerabilities": [],
+    "immunities": [
+      "fire",
+      "poison"
+    ],
+    "condition_immunities": [
+      "exhaustion",
+      "poisoned"
+    ],
+    "senses": "Darkvision 60 ft.; Passive Perception 10",
+    "passive_perception": 10,
+    "languages": "Primordial (Aquan, Ignan)",
+    "cr": "1/4",
+    "xp": 50,
+    "proficiency_bonus": 2,
+    "traits": [
+      {
+        "name": "Blurred Form",
+        "text": "Attack rolls against the mephit are made with Disadvantage unless the mephit has the Incapacitated condition.",
+        "blurred": true
+      },
+      {
+        "name": "Death Burst",
+        "text": "The mephit explodes when it dies. _Dexterity Saving Throw:_ DC {if(class_level >= 6, spell_dc, 10)}, each creature in a 5-foot Emanation originating from the mephit. _Failure:_ 2d4{if(class_level >= 10, ' + ', '')}{if(class_level >= 10, pb, '')} Fire damage. _Success:_ Half damage.",
+        "trigger": "death",
+        "save": {
+          "ability": "dex",
+          "dc": "=if(class_level >= 6, spell_dc, 10)",
+          "damage": [
+            {
+              "average": "=if(class_level >= 10, 5 + pb, 5)",
+              "dice": "2d4",
+              "bonus": "=if(class_level >= 10, pb, 0)",
+              "type": "fire"
+            }
+          ],
+          "on_success": "half",
+          "area": {
+            "shape": "emanation",
+            "size": 5
+          }
+        }
+      }
+    ],
+    "actions": [
+      {
+        "only": "class_level >= 14",
+        "name": "Multiattack",
+        "text": "The mephit makes two Claw attacks."
+      },
+      {
+        "name": "Claw",
+        "text": "_Melee Attack Roll:_ +{if(class_level >= 6, spell_attack, 2)}, reach 5 ft. _Hit:_ 1d4{if(class_level >= 10, ' + ', '')}{if(class_level >= 10, pb, '')} Slashing damage plus 1d4 Fire damage.",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=if(class_level >= 6, spell_attack, 2)",
+          "reach": 5,
+          "damage": [
+            {
+              "average": "=if(class_level >= 10, 2 + pb, 2)",
+              "dice": "1d4",
+              "bonus": "=if(class_level >= 10, pb, 0)",
+              "type": "slashing"
+            },
+            {
+              "average": 2,
+              "dice": "1d4",
+              "bonus": 0,
+              "type": "fire"
+            }
+          ]
+        }
+      },
+      {
+        "name": "Steam Breath",
+        "text": "_Constitution Saving Throw:_ DC {if(class_level >= 6, spell_dc, 10)}, each creature in a 15-foot Cone. _Failure:_ 2d4{if(class_level >= 10, ' + ', '')}{if(class_level >= 10, pb, '')} Fire damage, and the target's Speed decreases by 10 feet until the end of the mephit's next turn. _Success:_ Half damage only. _Failure or Success:_ Being underwater doesn't grant Resistance to this Fire damage.",
+        "recharge": "6",
+        "save": {
+          "ability": "con",
+          "dc": "=if(class_level >= 6, spell_dc, 10)",
+          "damage": [
+            {
+              "average": "=if(class_level >= 10, 5 + pb, 5)",
+              "dice": "2d4",
+              "bonus": "=if(class_level >= 10, pb, 0)",
+              "type": "fire"
+            }
+          ],
+          "on_success": "half",
+          "area": {
+            "shape": "cone",
+            "size": 15
+          },
+          "effects": [
+            {
+              "modifiers": [
+                {
+                  "speed": -10
+                }
+              ],
+              "until": "end_of_mine"
+            }
+          ]
+        }
+      }
+    ],
+    "multiattack": "=if(class_level >= 14, 2, 1)"
+  }
+}

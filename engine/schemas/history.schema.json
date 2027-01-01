@@ -10936,6 +10936,9 @@
         },
         "familiar": {
           "type": "string"
+        },
+        "commands": {
+          "type": "string"
         }
       },
       "required": [

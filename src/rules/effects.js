@@ -6,13 +6,14 @@ import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { spaceSquares } from '../core/grid.js';
 import { lightAt } from '../core/sight.js';
-import { around, blockOf, castingFor, context, goesWith, isDown, memberOf, monsterOf, plain, viewOf } from './fight.js';
+import { around, blockOf, castingFor, context, goesWith, isDead, isDown, memberOf, monsterOf, plain, viewOf } from './fight.js';
 import { holdsWeapon, nicksAfter, readyHands } from './hands.js';
 import { holyEffect, holyPart, isWorthAUse } from './holy.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { fromDouble } from './double.js';
 import { feetBetween, spaceOf } from './movement.js';
 import { GRIPPED, attackChoices, beastOf, brewsToThrow, doseOf, heeds, recoverable, waitingFamiliar } from './more-options.js';
+import { isCommanded, isSecond, laysAndSends, orderOf, sentAt, servantsOf, serviceOf } from './witch-two.js';
 import { formOf } from './shapes.js';
 import { isHighest } from './highest-options.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
@@ -396,7 +397,7 @@ export function witheringCost(state, me, free) {
   const level = witchLevelOf(state, me);
   return { level: 0, backfires: 2 * level, withers: level >= 20 ? 1 : 3 };
 }
-const witchLevelOf = (state, me) => engine.computePlaySheet(state.characters[me.character].build, state.characters[me.character].state, around(state).catalog).classes.find(({ class_id: id }) => id === 'witch')?.level ?? 0;
+const witchLevelOf = (state, me) => engine.computePlaySheet(state.characters[me.character].build, state.characters[me.character].state, around(state).catalog).classes.find(({ class_id: id }) => id === 'witch' || id === 'witch-2')?.level ?? 0;
 
 /** What the spells of levels 6 to 9 do that no other spell does (highest-spells.ts in the engine). */
 function uniquePart(m) {
@@ -746,10 +747,13 @@ const FESTERS = [2.5, 3.5, 4.5, 5.5, 6.5];
 
 /** What comes with every curse of this witch that lands (P36): Malign Bite, and Ripening on one cursed before. */
 const biteOf = (sheet) => {
-  const level = sheet.classes.find(({ class_id: id }) => id === 'witch')?.level ?? 0;
+  const level = sheet.classes.find(({ class_id: id }) => id === 'witch' || id === 'witch-2')?.level ?? 0;
+  const ability = sheet.actions.find(({ save }) => save?.curse)?.save.ability ?? 'cha';
+  // Witch 2.0: "2d8 Necrotic damage plus your Proficiency Bonus", and 3d8 from level 14.
+  if (isSecond(sheet)) return { curse_save: ability, bites: sheet.rules.includes('malign_bite') ? (level >= 14 ? 13.5 : 9) + sheet.proficiency_bonus : 0, ripens: 0 };
   return {
     // What her curses are saved against.
-    curse_save: sheet.actions.find(({ save }) => save?.curse)?.save.ability ?? 'cha',
+    curse_save: ability,
     bites: sheet.rules.includes('malign_bite') ? (level >= 14 ? 3 : level >= 6 ? 2 : 1) * 4.5 : 0,
     ripens: sheet.rules.includes('ripening') ? 4.5 + sheet.proficiency_bonus : 0,
   };
@@ -757,6 +761,7 @@ const biteOf = (sheet) => {
 
 /** A witch's curse, for the tactics: on whom it can go, and what a Malefic Witch adds to it (P36). */
 function curseEffect(state, me, f, sheet) {
+  if (isSecond(sheet)) return secondCurse(state, me, f, sheet);
   const { conditions } = around(state).catalog;
   const { encounter } = state;
   const { save } = f;
@@ -774,6 +779,41 @@ function curseEffect(state, me, f, sheet) {
     conditions: save.conditions.map((condition) => ({ condition, rounds: save.rounds, ends_on_damage: false, repeat_save: true, curse: true })),
     ...(festers ? { festers: FESTERS.slice(1, 4).map((n) => n + pb) } : {}),
     ...(ripens ? { ripens } : {}),
+    ...(sheet.rules.includes('baleful') ? { dire: true } : {}),
+  };
+}
+
+/** What a Festering Hex of Witch 2.0 does at the end of each turn: a die by her level, and her Proficiency Bonus. */
+const hexOf = (sheet) => (witchOf(sheet) >= 17 ? 6.5 : witchOf(sheet) >= 11 ? 5.5 : witchOf(sheet) >= 5 ? 4.5 : 3.5) + sheet.proficiency_bonus;
+const witchOf = (sheet) => sheet.classes.find(({ class_id: id }) => id === 'witch-2')?.level ?? 0;
+
+/**
+ * A curse of Witch 2.0, for the tactics. A new curse takes the place of an old one, which is only worth it
+ * for a Malign Bite: then `full` says who can't carry another. `sends` is whom she sends at each of them.
+ */
+function secondCurse(state, me, f, sheet) {
+  const { conditions } = around(state).catalog;
+  const { encounter } = state;
+  const { save } = f;
+  const most = sheet.rules.includes('layered_hex') ? (witchOf(sheet) >= 10 ? 3 : 2) : 1;
+  const on = (id) => [...new Set(encounter.effects.filter((x) => x.target === id && x.source === me.id && conditions[x.condition]?.curse).map(({ label }) => label))];
+  const { bites } = biteOf(sheet);
+  const able = encounter.combatants.filter((x) => x.side !== me.side && x.position && !isDead(state, x) && !on(x.id).includes(f.name));
+  const full = able.filter(({ id }) => on(id).length >= most).map(({ id }) => id);
+  const festers = save.conditions.some((id) => conditions[id]?.festers);
+  const sends = laysAndSends(sheet, f) ? Object.fromEntries(able.flatMap(({ id }) => {
+    const sent = sentAt(state, me, id);
+    return sent ? [[id, sent]] : [];
+  })) : null;
+  return {
+    roll: 'save', ability: save.ability, dc: save.dc, half: false, range: f.range, limited: true,
+    only: able.map(({ id }) => id).filter((id) => bites || !full.includes(id)),
+    damage: bites ? { dice: bites, flat: 0, types: ['necrotic'] } : { ...NOTHING },
+    conditions: save.conditions.map((condition) => ({ condition, rounds: save.rounds, ends_on_damage: false, repeat_save: true, curse: true })),
+    // The first time without another save, and then with each that fails.
+    ...(festers ? { festers: Array(4).fill(hexOf(sheet)), sooner: true } : {}),
+    ...(full.length ? { full } : {}),
+    ...(sends ? { sends } : {}),
     ...(sheet.rules.includes('baleful') ? { dire: true } : {}),
   };
 }
@@ -1193,6 +1233,10 @@ function witchPart(state, c) {
   const pet = state.encounter.combatants.find((x) => x.summon?.by === c.id && x.summon.source.endsWith(':familiar-bond'));
   const sheet = sheetOf(state, c.character);
   const { bites, ripens, curse_save: ability } = biteOf(sheet);
+  if (isSecond(sheet)) {
+    const servants = servantsOf(state, c).filter((x) => !orderOf(state, x)).map((x) => serviceOf(state, x));
+    return { dc: line.save_dc, curse_save: ability, mends: 4 * witchOf(sheet), bites, festers: [0, ...Array(3).fill(hexOf(sheet))], servants, ...(pet ? { familiar: pet.id } : {}) };
+  }
   return { dc: line.save_dc, ...(ability === 'cha' ? {} : { curse_save: ability }), ...(bites || ripens ? { bites, ripens, festers: FESTERS.map((n) => n + sheet.proficiency_bonus) } : {}), ...(pet ? { familiar: pet.id } : {}) };
 }
 
@@ -1345,6 +1389,7 @@ export function ownPart(state, id) {
     huntsFor: view.attacks.some((line) => line.hunts_cursed) ? c.summon?.by ?? null : null,
     // A witch's save DC, and her familiar (P35).
     ...witchPart(state, c),
+    ...(isCommanded(c) ? { commanded: true } : {}),
     ...companionPart(state, c),
     ...waitingPart(state, c),
     ...ledgerPart(state, c),

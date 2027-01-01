@@ -49,6 +49,8 @@ const CLASSES = {
     leaves: ['spike-growth'],
   },
 };
+// Witch 2.0 is built as the witch of Version 4 is, so that a test compares the rules and not the choices.
+CLASSES['witch-2'] = { ...CLASSES.witch, wants: CLASSES.witch.wants.map((id) => (id === 'seer' ? 'seer-2' : id)) };
 /** How many bottles a witch brews at a Long Rest (build kit rules, parts 2 and 6), and one more for a Cauldron Witch. */
 const BREWS = [[17, 7], [13, 6], [9, 5], [5, 4], [3, 3], [1, 2]];
 /** For someone asked for with a bow or a light blade whose class would otherwise rely on Strength. */
@@ -65,7 +67,7 @@ const SUBCLASSES = {
   'oath-of-the-fallen-spire': { ...CLASSES.paladin, wants: [...CLASSES.paladin.wants, 'searing-smite'] },
   inquisitor: { ...CLASSES.wizard, wants: ['shatter', 'scorching-ray'] },
 };
-const PREPARES = ['cleric', 'druid', 'paladin', 'ranger', 'witch', 'wizard'];
+const PREPARES = ['cleric', 'druid', 'paladin', 'ranger', 'witch', 'witch-2', 'wizard'];
 export const HERO_CLASSES = Object.keys(CLASSES);
 
 /** Spells in the order they are taken, among those that work. */
@@ -160,7 +162,7 @@ export function makeHero(recipe, catalog, marks, name = catalog.classes[recipe.c
   if (subclass) full.subclass = subclass;
   const bought = shopping(build, gear, catalog);
   // What was asked for goes before what was bought, down to none at all.
-  const brewed = classId === 'witch' ? brews(build, catalog) : {};
+  const brewed = ['witch', 'witch-2'].includes(classId) ? brews(build, catalog) : {};
   const carry = Object.fromEntries(Object.entries({ ...brewed, ...bought, ...gear }).filter(([, qty]) => qty > 0));
   return { recipe: full, build, carry, bought: Object.keys(bought).filter((item) => carry[item]) };
 }
@@ -352,7 +354,7 @@ function brews(build, catalog) {
   const place = (id) => (wants.includes(id) ? wants.indexOf(id) : wants.length);
   const recipes = known.filter((id) => !catalog.magic_items[id].variants.length).toSorted((a, b) => place(a) - place(b));
   const level = build.levels.length + 1;
-  const count = BREWS.find(([from]) => level >= from)[1] + (Object.values(build.choices).flat().includes('cauldron-witch') ? 1 : 0);
+  const count = BREWS.find(([from]) => level >= from)[1] + (Object.values(build.choices).flat().some((id) => ['cauldron-witch', 'cauldron-witch-2'].includes(id)) ? 1 : 0);
   const bottles = {};
   for (let i = 0; i < count; i++) bottles[recipes[i % recipes.length]] = (bottles[recipes[i % recipes.length]] ?? 0) + 1;
   return bottles;

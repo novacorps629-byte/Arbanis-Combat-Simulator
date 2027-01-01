@@ -917,7 +917,7 @@ export const SpellMarkSchema = z.object({
   word: z.string().optional(),
   /** `no_healing` only while `on` is out of the water (Mucus Cloud; P31). */
   dries: z.boolean().optional(),
-  /** Whom a confused creature attacks (P24). */
+  /** Whom a confused creature attacks (P24), or whom a `heeding` one has to (Witch 2.0). */
   target: z.string().optional(),
   /** `advantage_against` for anyone but `by` (Distracting Strike; our addition). */
   others: z.boolean().optional(),
@@ -2610,6 +2610,8 @@ export const EncounterActionSchema = z
       heal: z.boolean().optional(),
       attack: z.string().optional(),
       familiar: z.string().optional(),
+      /** The familiar or mephit that a witch commands with it (Witch 2.0; our addition). */
+      commands: z.string().optional(),
     }),
     /** A saving throw effect (a monster's breath weapon) against targets; uses the action. */
     SaveActionSchema,

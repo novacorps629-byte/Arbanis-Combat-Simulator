@@ -26,11 +26,12 @@ import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { addEarworms, plantVerses } from './verses.js';
 import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.js';
 import { addFromAfar, addHighest } from './highest-options.js';
-import { BOIL_OVER } from './cauldron.js';
+import { BOIL_OVER, isBoilOver } from './cauldron.js';
 import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js';
 import { songsSeen } from './song.js';
 import { addLamps, CLINGS, lampsSeen } from './lamp.js';
 import { addImages, imagesSeen } from './mirage.js';
+import { servantCan, servantRefusal } from './witch-two.js';
 import { addBatters, addLifts, addPlanted, averageOf, landingsBeside, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
@@ -960,7 +961,7 @@ function refusal(state, action) {
     return refusal(there, cast);
   }
   if (isSentAway(state, who) && !GOING.includes(action.type)) return `${me.name} only wants to leave.`;
-  const waits = beastRefusal(state, me, action) ?? familiarRefusal(state, me, action);
+  const waits = beastRefusal(state, me, action) ?? familiarRefusal(state, me, action) ?? servantRefusal(state, me, action);
   if (waits) return waits;
   // Fast Hands is the engine's to check, for an item or a door.
   if (action.bonus_action && !['use_item', 'cast', 'open'].includes(action.type) && !quickActions(state, who).includes(action.type)) {
@@ -1575,7 +1576,7 @@ export function applyOption(state, option) {
     work.act({ type: 'effects', id: action.id, actions: [{ type: 'set_concentration', spell: null }] });
   } else {
     // A creature that the spell brings gets its place once it is cast.
-    if (action.summon && action.to) doNext(work, { kind: 'arrives', by: action.id, spell: action.spell ?? (action.feature === BOIL_OVER ? BOIL_OVER : 'find-familiar'), to: action.to });
+    if (action.summon && action.to) doNext(work, { kind: 'arrives', by: action.id, spell: action.spell ?? (isBoilOver(action.feature) ? BOIL_OVER : 'find-familiar'), to: action.to });
     work.act(action);
   }
   carryOn(work);
@@ -2095,7 +2096,7 @@ export function observe(state, side) {
     decides: who,
     choice: mine ? (pending?.question ?? question(state)?.moment.kind ?? null) : null,
     ...(pending ? { asked: askedOf(state, side, pending) } : {}),
-    can: onTurn ? abilitiesOf(state, who, listedFor(state, who), optionId) : [],
+    can: onTurn ? servantCan(state, memberOf(state, who), abilitiesOf(state, who, listedFor(state, who), optionId)) : [],
     map: state.map.id,
     // The whole map, with its doors and clouds as they are now. createGrid reads it.
     ground: { map: around(state).content.maps.get(state.map.id), doors: state.map.doors, clouds: mine ? cloudsFor(state, who) : state.map.clouds, lights: state.map.lights, flooded: state.map.flooded, glows: state.map.glows, openings: state.map.openings, settings: state.settings.grid },

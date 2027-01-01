@@ -275,7 +275,7 @@ export function ourParty(content) {
 
 const SAVED_TACTICS = {
   bard: 'careful-healer', cleric: 'careful-healer', druid: 'careful-healer',
-  sorcerer: 'careful-caster', warlock: 'careful-caster', wizard: 'careful-caster', witch: 'careful-caster',
+  sorcerer: 'careful-caster', warlock: 'careful-caster', wizard: 'careful-caster', witch: 'careful-caster', 'witch-2': 'careful-caster',
   ranger: 'archer', rogue: 'archer',
   barbarian: 'front-line', fighter: 'front-line', monk: 'front-line', paladin: 'front-line',
 };

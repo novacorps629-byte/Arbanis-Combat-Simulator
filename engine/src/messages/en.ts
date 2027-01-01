@@ -1100,11 +1100,13 @@ export const MESSAGES_EN = {
   "curse.burst": "{label}: {name} saves ({save}) and takes {amount} Necrotic damage.",
   "curse.passed": "{by} passes {label} from {name} to {target}: {save}.",
   "brew.transmuted": "{name} turns a {item} into a {other}.",
+  "decision.curse_ends": "Which old curse on {name} should end?",
   "decision.passed_down":
     "{name} died under your curses. Use your Reaction to pass one of them on?",
   "curse.resisted_legendary":
     "{name} resists {label} with Legendary Resistance: the Curse Point is spent, and it can't be tried again yet.",
   "familiar.recalled": "{name} calls {familiar} back.",
+  "familiar.commanded": "{name} commands {familiar}.",
   "feature.withers": "Withering: {name}'s Hit Point maximum drops by {amount}.",
   "refusal.no_room": "There is no free space for {name}",
   "refusal.no_legendary_begun": "{id} hasn't begun a legendary action",

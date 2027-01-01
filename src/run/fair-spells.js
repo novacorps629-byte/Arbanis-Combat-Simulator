@@ -54,3 +54,5 @@ export const SPELL_LISTS = {
     'irresistible-dance', 'mass-suggestion', 'symbol', 'black-tentacles', 'fear', 'greater-invisibility', 'stinking-cloud', 'moonbeam', 'hideous-laughter', 'inflict-wounds', 'entangle', 'command', 'blindness-deafness',
   ],
 };
+// The same list, so that the two versions of the class differ only in their rules.
+SPELL_LISTS['witch-2'] = SPELL_LISTS.witch;

@@ -1,0 +1,125 @@
+{
+  "id": "seer-2",
+  "name": "Seer 2.0",
+  "source": "arbanis",
+  "class": "witch-2",
+  "description": "A witch tradition from Allen's draft of Witch 2.0 (31 December 2026). Untested and not canon.",
+  "features": {
+    "2": {
+      "resources": [
+        {
+          "id": "charm-charges",
+          "name": "Charm Charges",
+          "max": {
+            "value": 3
+          },
+          "recharge": "long",
+          "long_rest_regain": 2
+        }
+      ],
+      "traits": [
+        {
+          "name": "Signs in Everything",
+          "text": "You gain 2 charm charges when you finish a Long Rest, with a cap of 3 (4 at level 5, 5 at level 9, 6 at level 17)."
+        },
+        {
+          "name": "Reading the Signs",
+          "text": "Once per Long Rest, you can cast Augury without a spell slot or Material components. It does nothing in a fight."
+        }
+      ]
+    },
+    "5": {
+      "resources": [
+        {
+          "id": "charm-charges",
+          "name": "Charm Charges",
+          "max": {
+            "value": 4
+          },
+          "recharge": "long",
+          "long_rest_regain": 2
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "omens"
+      ],
+      "traits": [
+        {
+          "name": "Omens",
+          "text": "When you finish a Long Rest, roll two d20s and keep the numbers as omens. When a creature you can see is about to make an attack roll or a saving throw, you can take a Reaction to use one. It counts as the number rolled. Unused omens are lost at your next Long Rest."
+        }
+      ]
+    },
+    "9": {
+      "resources": [
+        {
+          "id": "charm-charges",
+          "name": "Charm Charges",
+          "max": {
+            "value": 5
+          },
+          "recharge": "long",
+          "long_rest_regain": 2
+        }
+      ]
+    },
+    "10": {
+      "resources": [
+        {
+          "id": "drawn-from-the-day",
+          "name": "Drawn from the Day",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "drawn-from-the-day",
+          "name": "Drawn from the Day",
+          "economy": "initiative",
+          "uses": "drawn-from-the-day",
+          "restores": {
+            "resource": "charm-charges",
+            "up_to": 1,
+            "for_slot": true,
+            "slot_from": 2
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Drawn from the Day",
+          "text": "When you roll Initiative with no charm charges, you can expend a spell slot of level 2 or higher to gain one. Once you do, you can't do so again until you finish a Long Rest."
+        }
+      ]
+    },
+    "14": {
+      "rules": [
+        "threads_in_hand"
+      ],
+      "traits": [
+        {
+          "name": "Threads in Hand",
+          "text": "You roll three omens instead of two. Using one no longer costs your Reaction, and it can replace any D20 Test. You can use one omen per turn."
+        }
+      ]
+    },
+    "17": {
+      "resources": [
+        {
+          "id": "charm-charges",
+          "name": "Charm Charges",
+          "max": {
+            "value": 6
+          },
+          "recharge": "long",
+          "long_rest_regain": 2
+        }
+      ]
+    }
+  }
+}

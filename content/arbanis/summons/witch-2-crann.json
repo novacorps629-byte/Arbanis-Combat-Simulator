@@ -1,0 +1,102 @@
+{
+  "id": "witch-2-crann",
+  "name": "Crann",
+  "source": "arbanis",
+  "description": "The familiar of a witch of Witch 2.0 in the form of a raven (SRD 5.2.1, Raven), with what the Familiar Bond gives it. It is Fey instead of a Beast, as the SRD says of a familiar and Allen chose (D245). The bond reaches 100 feet, and what happens beyond that isn't worked out. It attacks only on her command, and has no spells of its own.",
+  "stat_block": {
+    "size": "Tiny",
+    "creature_type": "Fey",
+    "alignment": "Unaligned",
+    "armor_class": 13,
+    "initiative": 2,
+    "hit_points": "=2 + ability_mod + 2 * class_level",
+    "hit_dice": null,
+    "speed": {
+      "walk": 10,
+      "fly": 50
+    },
+    "abilities": {
+      "str": 2,
+      "dex": 14,
+      "con": 10,
+      "int": 5,
+      "wis": 13,
+      "cha": 6
+    },
+    "saving_throws": {
+      "str": "=pb - 4",
+      "dex": "=pb + 2",
+      "con": "=pb",
+      "int": "=pb - 3",
+      "wis": "=pb + 1",
+      "cha": "=pb - 2"
+    },
+    "skills": {
+      "perception": "=pb + 1",
+      "stealth": "=pb + 2"
+    },
+    "immunities": [
+      "poison"
+    ],
+    "condition_immunities": [
+      "poisoned"
+    ],
+    "senses": "Darkvision 60 ft.; Passive Perception {pb + 11}",
+    "passive_perception": "=pb + 11",
+    "languages": "None",
+    "cr": "0",
+    "xp": 10,
+    "proficiency_bonus": "=pb",
+    "traits": [
+      {
+        "name": "Mimicry",
+        "text": "The raven can mimic simple sounds it has heard, such as a whisper or chitter. A hearer can discern the sounds are imitations with a successful DC 10 Wisdom (Insight) check."
+      }
+    ],
+    "actions": [
+      {
+        "name": "Ill-Wishing",
+        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ {if(class_level >= 17, 4, if(class_level >= 11, 3, if(class_level >= 5, 2, 1)))}d6 Necrotic damage. Against a creature under one of its witch's curses it has Advantage and deals 2 (1d4) more Necrotic damage.",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=spell_attack",
+          "reach": 5,
+          "hunts_cursed": true,
+          "spell_attack": true,
+          "damage": [
+            {
+              "average": "=if(class_level >= 17, 14, if(class_level >= 11, 10, if(class_level >= 5, 7, 3)))",
+              "dice": "{if(class_level >= 17, 4, if(class_level >= 11, 3, if(class_level >= 5, 2, 1)))}d6",
+              "bonus": 0,
+              "type": "necrotic"
+            },
+            {
+              "average": 2,
+              "dice": "1d4",
+              "bonus": 0,
+              "type": "necrotic",
+              "when": "cursed"
+            }
+          ]
+        }
+      },
+      {
+        "name": "Beak",
+        "text": "_Melee Attack Roll:_ +4, reach 5 ft. _Hit:_ 1 Piercing damage.",
+        "attack": {
+          "kind": "melee",
+          "bonus": 4,
+          "reach": 5,
+          "damage": [
+            {
+              "average": 1,
+              "dice": null,
+              "bonus": 0,
+              "type": "piercing"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1473,3 +1473,28 @@ The tests are in `test/rules/party-tests-corrections.rules.js`, outside the engi
 - `schemas/`: regenerated.
 
 The tests are in `test/rules/witch-familiars.rules.js`, outside the engine.
+
+## Witch 2.0 (1 January 2027)
+
+Allen's draft of 31 December 2026, beside the witch of Version 4, who plays as before. Everything is under the rule `witch_2` of her class.
+
+- **Rules `witch_2` and `good_measure`**, **`slot_from`** in a feature's `restores` (the lowest spell slot that pays for it) and **`commands`** in a feature action (the familiar or mephit that goes along) are new in `src/models`.
+- **`src/services/witchcraft.ts`**: a new curse takes the place of an old one (two with Layered Hex, three from level 10), a resisted one can be tried again, Festering Hex has one die by level and hurts the first time without a save, Malign Bite adds her Proficiency Bonus, Curse Burst is one save, and a brand hurts once a round. A command is a `heeding` mark, with a `target` when it came with a curse.
+- **Charms**: Puppet Thread takes 10 off the roll (`thwarts` can return a number, `src/rules/combatant.ts`), Corn Dolly answers only damage that would take someone to 0 Hit Points, Witch's Ladder is a reroll, and Rekindling heals four times her level.
+- **Brews**: a save DC of 11 + her Proficiency Bonus, clouds and webs of 1 minute (the spells `*-minute`), and Good Measure.
+- **Your Touch**: her familiar delivers a touch within 100 feet.
+- **Invisibility**: damage from a thrown brew ends its thrower's Invisibility (SRD p. 143), for both witches and anyone else who throws one (`thrower` in `src/services/encounter.ts`).
+- `schemas/`: regenerated.
+
+Allen's four fixes after the exploit test (1 January 2027), in the draft and here:
+
+- **Curse Points** come from the Witch table by witch level (data in the class's file), so the whole Proficiency Bonus no longer counts.
+- **What counts as casting a spell** for Invisibility and Sanctuary: laying a curse (Passed Down too), a command to the familiar or mephit, and throwing an offensive brew (`casts` in `WitchTools`).
+- **Brews**: none for a creature with a `summon`, and an offensive one takes the Magic action, so no Fast Hands, Haste or Action Surge (`second` in what `brewDose` returns). Version 4's brews are as they were.
+- **Poppet** needs an attacker she can see within 60 feet, who is Paralyzed until the end of the current turn.
+
+The tests are in `test/rules/witch-two.rules.js` and `test/ai/witch-two.rules.js`, outside the engine.
+
+A test rule (1 January 2027), which no class has:
+
+- **`curses_concentrate`**: a witch's ongoing curses need Concentration. It starts when a curse takes hold, and one covers every curse on the same creature (`keepsUp` in `src/services/witchcraft.ts`). `held_by` of an effect in `src/models/encounter.ts` names that Concentration, because the curses have labels of their own. `--without free-curses` of `src/run/balance-fair.js` gives it to both witches, and `test/rules/witch-concentration.rules.js` tests it.

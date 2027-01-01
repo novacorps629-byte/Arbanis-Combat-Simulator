@@ -9,7 +9,7 @@
 //   node src/run/balance-fair.js --set days --size 0.5,0.7   only the two standard parties, to choose the size of a day's fights
 //   node src/run/balance-fair.js --fights 5 --from 6      five fights with each group, from the sixth on
 //   node src/run/balance-fair.js --part 3/18              one of 18 equal shares, for several computers
-//   node src/run/balance-fair.js --level 5 --only s1,s2   one level, or only these parties
+//   node src/run/balance-fair.js --level 5 --only s1,s2   one level (or some: 3,5), or only these parties
 //   node src/run/balance-fair.js --set enemies --only 17-mixed-7 --draw 12   twelve more draws for one that found no fit
 //   node src/run/balance-fair.js --groups 5-boss-1,5-boss-2   only these groups
 //   node src/run/balance-fair.js --again                 against other groups, to see whether something shows up again
@@ -23,6 +23,9 @@
 //   node src/run/balance-fair.js --without mephits:breath        mephits of Boil Over without their breath
 //   node src/run/balance-fair.js --without third-charge          a Seer below level 5 with two charm charges instead of three
 //   node src/run/balance-fair.js --without late-bite             a Malefic Witch with Malign Bite from level 2, as before 31 December 2026
+//   node src/run/balance-fair.js --without witchs-vigil          a Cauldron Witch without that spell, which Version 4 doesn't list; `no-vigil-2` gives
+//                                                        it to the Cauldron Witch of Witch 2.0, whose draft doesn't have it
+//   node src/run/balance-fair.js --without free-curses           witches whose ongoing curses need Concentration, as a test
 //   node src/run/balance-fair.js --without early-wounds          the familiar of a witch below level 5 without Inflict Wounds
 //   node src/run/balance-fair.js --without third-brew            a witch below level 5 with one brew less: the one she makes last
 //   node src/run/balance-fair.js --without "third-charge;late-bite"   first without the one, then without the other
@@ -96,7 +99,7 @@ function smaller(enemies, size) {
 
 /** Every job of a set. */
 export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full', size, skip = 0, draw = 0, groups: these, without, curses, give, again = false }) {
-  const levels = LEVELS.filter((at) => !level || at === Number(level));
+  const levels = LEVELS.filter((at) => !level || String(level).split(',').map(Number).includes(at));
   if (set === 'enemies') return levels.flatMap((at) => KINDS.flatMap((kind) => Array.from({ length: PER_KIND }, (_, place) => ({ set, level: at, kind, place, draw: Number(draw) }))))
     .filter(({ level: at, kind, place }) => !only || only.split(',').includes(`${at}-${kind}-${place + 1}`));
   const parties = { singles, mixed, days: singles }[set]?.();
@@ -208,6 +211,33 @@ export function milder(content, names) {
   return { ...content, catalog: { ...content.catalog, ...changed } };
 }
 
+/**
+ * The same content, where Witch's Vigil, a spell of Allen's that Version 4 doesn't list, is taken from the Cauldron
+ * Witch (`witchs-vigil`), or where the Cauldron Witch of Witch 2.0 isn't left without it (`no-vigil-2`).
+ */
+export function vigils(content, names) {
+  const { subclasses } = content.catalog;
+  const changed = { ...subclasses };
+  const at2 = (id, change) => {
+    const { features } = subclasses[id];
+    changed[id] = { ...subclasses[id], features: { ...features, 2: { ...features[2], spells: change(features[2].spells ?? []) } } };
+  };
+  if (names.includes('witchs-vigil')) at2('cauldron-witch', (spells) => spells.filter((id) => id !== 'witchs-vigil'));
+  if (names.includes('no-vigil-2')) at2('cauldron-witch-2', (spells) => [...spells, 'witchs-vigil']);
+  return { ...content, catalog: { ...content.catalog, subclasses: changed } };
+}
+
+/** The same content, where the ongoing curses of both witches need Concentration (`free-curses`; Allen, 1 January 2027). */
+export function cursesHeld(content, names) {
+  if (!names.includes('free-curses')) return content;
+  const { classes } = content.catalog;
+  const held = (id) => {
+    const { features } = classes[id];
+    return { ...classes[id], features: { ...features, 1: { ...features[1], rules: [...(features[1].rules ?? []), 'curses_concentrate'] } } };
+  };
+  return { ...content, catalog: { ...content.catalog, classes: { ...classes, witch: held('witch'), 'witch-2': held('witch-2') } } };
+}
+
 /** The same content, where no witch knows a curse (`curses`) or a charm (`charms`). */
 export function witchesWithout(content, names) {
   const goes = (x) => (names.includes('curses') && x?.save?.curse) || (names.includes('charms') && x?.uses === 'charm-charges');
@@ -262,7 +292,7 @@ export function listsWith(give, less = []) {
 }
 
 /** The content with everything that `--without` and `--curses` change. */
-const contentWith = (all, less, curses) => [familiarsWithout, witheringWithout, actionsWithout, mephitsWithout, witchesWithout, milder].reduce((content, change) => change(content, less), cursesAgainst(all, curses));
+const contentWith = (all, less, curses) => [vigils, familiarsWithout, witheringWithout, actionsWithout, mephitsWithout, witchesWithout, milder, cursesHeld].reduce((content, change) => change(content, less), cursesAgainst(all, curses));
 
 /** One party's fights with one group. The dice differ from group to group, and are the same for every party. */
 function playGroup(all, { party, group: { id, level, enemies, map }, from, to, tactics, without, curses, give }) {
@@ -284,7 +314,7 @@ function playOneDay(all, { party, level, day, size, tactics, without, curses }) 
   const less = without?.split(',') ?? [];
   const content = contentWith(all, less, curses);
   const { fights, restAfter } = dayOf(groups(), level, day, size);
-  const plans = fights.map(({ id, map, enemies }, i) => brewsGone(planOf({ name: `fair-day-${i + 1}-${id}`, party, level, enemies, map, lists: SPELL_LISTS }, content), content, less, level));
+  const plans = fights.map(({ id, map, enemies }, i) => brewsGone(planOf({ name: `fair-day-${i + 1}-${id}`, party, level, enemies, map, lists: listsWith(undefined, less) }, content), content, less, level));
   const parts = plans.flatMap((plan, i) => [...plan.parts, ...(restAfter.includes(i + 1) && i + 1 < plans.length ? [{ rest: 'short' }] : [])]);
   const plan = { ...plans[0], id: 'fair-day', name: 'fair-day', kind: 'day', parts, healers: healersOf(plans[0].parts[0].setup), profiles: Object.assign({}, ...plans.map(({ profiles }) => profiles)) };
   const tallies = playPlan(plan, contentFor(content, plan), `fair-day-${level}-${day}`, tactics).filter(([first]) => first?.type === 'fight').map(tallyFight);

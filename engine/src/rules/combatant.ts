@@ -507,7 +507,12 @@ export type Decide = ((decision: Decision) => boolean) & {
   readonly before?: (roll: RollToCome) => readonly BeforeReaction[];
   // The witch's charms and curses (P35, our additions).
   /** An attack roll that hits is made to miss (Puppet Thread). */
-  readonly thwarts?: (attacker: Combatant, target: Combatant, total: number) => boolean;
+  readonly thwarts?: (
+    attacker: Combatant,
+    target: Combatant,
+    total: number,
+    sure: boolean,
+  ) => boolean | number;
   /** An attack that hits is a Critical Hit whatever its roll (Death Knock). */
   readonly dooms?: (attacker: Combatant, target: Combatant) => boolean;
   /** An attack roll that misses is made again: who allows it, and with what (Rally the Corps; P38). */
@@ -1796,7 +1801,13 @@ export function makeAttack(
     hit = lands();
     tryRally();
   }
-  const thwarted = hit && decide.thwarts?.(attacker, target, total) === true;
+  const thread = hit ? (decide.thwarts?.(attacker, target, total, criticalRoll) ?? false) : false;
+  // The Puppet Thread of Witch 2.0 takes a number off the roll, which may still hit.
+  if (typeof thread === "number") {
+    total -= thread;
+    hit = lands();
+  }
+  const thwarted = thread === true || (thread !== false && !hit);
   if (thwarted) hit = false;
   const decoy = hit && options.decoy?.() === true;
   const canParry = hit && !decoy;

@@ -786,7 +786,15 @@ export function castSpell(
         hit = lands();
         tryRally();
       }
-      const thwarted = hit && decide.thwarts?.(caster, target, total) === true;
+      const thread = hit
+        ? (decide.thwarts?.(caster, target, total, roll.d20 === 20) ?? false)
+        : false;
+      // The Puppet Thread of Witch 2.0 takes a number off the roll, which may still hit.
+      if (typeof thread === "number") {
+        total -= thread;
+        hit = lands();
+      }
+      const thwarted = thread === true || (thread !== false && !hit);
       if (thwarted) hit = false;
       const decoy = hit && decoyFor?.(index) === true;
       let parry: ReturnType<typeof parryHit> = null;

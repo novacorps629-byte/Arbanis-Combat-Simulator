@@ -59,6 +59,8 @@ export interface WitchTools extends MonsterTools {
   hurt(by: C, t: C, damage: readonly { amount: number; type: string }[], label: string): void;
   /** The free places within so many feet that it can see, nearest first. */
   places(c: C, feet: number, eyes?: boolean): GridPoint[];
+  /** `c` did what counts as casting a spell for Invisibility and Sanctuary (Witch 2.0). */
+  casts(c: C): void;
   /** The curses of `by` on `t`. */
   cursesOf(t: C, by: C): readonly { label: string }[];
   settings: { charms_hurt?: "before" | "after"; corn_dolly?: "turn" | "damage" };
@@ -66,6 +68,22 @@ export interface WitchTools extends MonsterTools {
 
 /** One way to use a charm: its Reaction, or a use of Marked Fate instead. */
 type Way = "reaction" | "fate";
+
+/** The ids of the class: the witch of Version 4, and Witch 2.0 (Allen's draft of 31 December 2026). */
+const WITCHES = ["witch", "witch-2"];
+/** What tells Witch 2.0 from the witch of Version 4. */
+const SECOND = "witch_2";
+/** What a witch concentrates on whose curses need it (a test rule). */
+const CURSES = "Curses";
+/** The puppet thread of Witch 2.0 takes this off an attack roll that hits. */
+const THREAD = 10;
+/** The die of her Festering Hex, by witch level. */
+const HEX_DICE = [
+  [17, "1d12"],
+  [11, "1d10"],
+  [5, "1d8"],
+  [1, "1d6"],
+] as const;
 
 const SLEEP_FEET = 20;
 /** The dice of a Festering Hex, one after the other. */
@@ -75,7 +93,7 @@ const witchLevel = (ctx: EncounterContext, c: C): number => {
   const ref = c.character === null ? undefined : ctx.characters?.[c.character];
   if (!ref) return 0;
   const { classes } = computePlaySheet(ref.build, ref.state, ctx.catalog);
-  return classes.find((x) => x.class_id === "witch")?.level ?? 0;
+  return classes.find((x) => WITCHES.includes(x.class_id))?.level ?? 0;
 };
 const rulesOf = (ctx: EncounterContext, c: C): readonly string[] => {
   const ref = c.character === null ? undefined : ctx.characters?.[c.character];
@@ -101,7 +119,9 @@ export function hexedBy(e: Encounter, ctx: EncounterContext, c: C) {
   let ability = "cha" as ReturnType<typeof curseSaveOf>;
   for (const [id, count] of counts) {
     const by = count > 1 && e.combatants.find((x) => x.id === id);
-    if (by && rulesOf(ctx, by).includes("layered_hex")) {
+    // In Witch 2.0 they take nothing off.
+    const hexes = by ? rulesOf(ctx, by) : [];
+    if (by && hexes.includes("layered_hex") && !hexes.includes(SECOND)) {
       less += Math.min(4, count - 1);
       ability = curseSaveOf(ctx, by);
     }
@@ -131,12 +151,45 @@ export function brewDose(
   ctx: EncounterContext,
   c: C,
   brew: readonly Brew[],
-): Brew & { readonly witch: number } {
+): Brew & { readonly witch: number; readonly measure?: number; readonly second?: true } {
   const maker = brewerFor(e, ctx, c);
   const witch = maker ? witchLevel(ctx, maker) : 1;
   const steeped = maker ? steepedAt(ctx, maker) : 1;
-  return { ...(brew.findLast((b) => b.level <= steeped) ?? (brew[0] as Brew)), witch };
+  const dose = { ...(brew.findLast((b) => b.level <= steeped) ?? (brew[0] as Brew)), witch };
+  const ref = maker?.character ? ctx.characters?.[maker.character] : undefined;
+  const sheet = ref && computePlaySheet(ref.build, ref.state, ctx.catalog);
+  if (!sheet?.rules.includes(SECOND)) return dose;
+  // Witch 2.0: "Brew Save DC = 11 + your Proficiency Bonus", clouds and webs that last 1 minute, and
+  // Good Measure: "add your Wisdom modifier to the amount".
+  const { throws } = dose;
+  const shorter = `${throws?.spell}-minute`;
+  const measure = sheet.rules.includes("good_measure") ? Math.max(0, sheet.modifiers.wis) : 0;
+  return {
+    ...dose,
+    ...(throws
+      ? {
+          throws: {
+            spell: lookup(ctx.catalog.spells, shorter) ? shorter : throws.spell,
+            dc: 11 + sheet.proficiency_bonus,
+          },
+        }
+      : {}),
+    ...(measure ? { measure } : {}),
+    second: true,
+  };
 }
+
+/** The familiar or mephits that a witch of 2.0 commands, and that only Dodge without it. */
+export const commanded = (source: string | undefined): boolean =>
+  /^witch-2:(familiar-bond|boil-over)$/.test(source ?? "");
+
+/** Whether `c` can curse a creature that carries one of her curses, or has resisted it (Witch 2.0). */
+export const layAgain = (ctx: EncounterContext, c: C): boolean => rulesOf(ctx, c).includes(SECOND);
+/** How many of her curses one creature can carry (Layered Hex), or `null` for no limit. */
+const mostCurses = (rules: readonly string[], level: number): number | null => {
+  if (!rules.includes(SECOND)) return rules.includes("layered_hex") ? null : 1;
+  return rules.includes("layered_hex") ? (level >= 10 ? 3 : 2) : 1;
+};
 
 export function witchcraft(tools: WitchTools) {
   const { e, ctx, rng, decide, notes } = tools;
@@ -267,7 +320,7 @@ export function witchcraft(tools: WitchTools) {
   /** The ongoing curses that a witch can lay on `t` with a Blackthorn. */
   const layable = (x: C, t: C): { id: string; label: string; conditions: readonly string[] }[] => {
     const on = tools.cursesOf(t, x);
-    if (on.length && !has(x, "layered_hex")) return [];
+    if (on.length && !has(x, "layered_hex") && !has(x, SECOND)) return [];
     const known = tools
       .sheetOf(x)
       .actions.filter((a) => a.save?.curse && a.save.rounds)
@@ -288,10 +341,30 @@ export function witchcraft(tools: WitchTools) {
   const fester = (t: C, effect: EncounterEffect): void => {
     const by = byId(effect.source);
     if (!by) return;
+    if (has(by, SECOND)) {
+      // "1d6 Necrotic damage plus your Proficiency Bonus", and a bigger die from levels 5, 11 and 17.
+      const [, dice] = HEX_DICE.find(([from]) => witchLevel(ctx, by) >= from) ?? [1, "1d6"];
+      damage(by, t, dice, "necrotic", effect.label, tools.sheetOf(by).proficiency_bonus);
+      return;
+    }
     const step = effect.festers ?? 0;
     effect.festers = step + 1;
     const pb = by.character === null ? 2 : tools.sheetOf(by).proficiency_bonus;
     damage(by, t, FESTERS[Math.min(step, FESTERS.length - 1)] as string, "necrotic", effect.label, pb);
+  };
+  /**
+   * A test rule (Allen, 1 January 2027: "a version of witch 2.0 where curses need concentration"). The
+   * Concentration starts when an ongoing curse takes hold. One covers every curse that a creature
+   * carries (Layered Hex), and those on anyone else end. Ill Omen has no save to repeat, and needs none.
+   */
+  const keepsUp = (x: C, t: C, label: string): void => {
+    const own = e.effects.filter((y) => y.source === x.id && y.repeat_save);
+    const laid = own.filter((y) => y.target === t.id && y.label === label);
+    if (!laid.length) return;
+    for (const y of laid) Object.assign(y, { concentration: true, held_by: CURSES });
+    for (const y of own.filter((z) => z.held_by === CURSES && z.target !== t.id))
+      tools.endEffect(y, message("why.concentration_ended"));
+    tools.concentrate(x, CURSES);
   };
   /**
    * What comes with a curse that `x` has just laid on `t`, which had `had` of hers before: the first
@@ -299,9 +372,20 @@ export function witchcraft(tools: WitchTools) {
    * and Ripening.
    */
   const landed = (x: C, t: C, label: string, had: number, bites: boolean): void => {
+    if (has(x, "curses_concentrate")) keepsUp(x, t, label);
     const effect = e.effects.findLast(
       (y) => y.target === t.id && y.source === x.id && y.label === label,
     );
+    if (has(x, SECOND)) {
+      if (effect && lookup(ctx.catalog.conditions, effect.condition)?.festers) effect.festers = 1;
+      replaces(x, t, label);
+      // "it takes 2d8 Necrotic damage plus your Proficiency Bonus. This increases to 3d8 at level 14."
+      if (bites && has(x, "malign_bite")) {
+        const dice = witchLevel(ctx, x) >= 14 ? "3d8" : "2d8";
+        damage(x, t, dice, "necrotic", "Malign Bite", tools.sheetOf(x).proficiency_bonus);
+      }
+      return;
+    }
     if (effect && lookup(ctx.catalog.conditions, effect.condition)?.festers) fester(t, effect);
     if (bites && has(x, "malign_bite")) {
       const level = witchLevel(ctx, x);
@@ -309,6 +393,62 @@ export function witchcraft(tools: WitchTools) {
     }
     if (had > 0 && has(x, "ripening"))
       damage(x, t, "1d8", "necrotic", "Ripening", tools.sheetOf(x).proficiency_bonus);
+  };
+  /**
+   * Witch 2.0: "A creature can carry only one of your curses. If a new one takes hold, the old one
+   * ends." With Layered Hex it carries two or three, and she chooses which old one ends.
+   */
+  const replaces = (x: C, t: C, label: string): void => {
+    const most = mostCurses(rulesOf(ctx, x), witchLevel(ctx, x)) ?? Number.POSITIVE_INFINITY;
+    const old = cursesNow(t).filter((y) => y.source === x.id && y.label !== label);
+    const labels = [...new Set(old.map((y) => y.label))];
+    while (labels.length + 1 > most) {
+      // Without anyone to ask: the one she has had the longest, and a Festering Hex last.
+      const usual = labels.find((y) => !old.some((z) => z.label === y && z.festers)) ?? labels[0];
+      const options = [usual, ...labels.filter((y) => y !== usual)].map((y) => ({
+        id: y as string,
+        label: y as string,
+      }));
+      const question = message("decision.curse_ends", { name: t.name });
+      const picked =
+        options.length > 1
+          ? tools.pick(decision("charm", tools.view(x.id), question, true, { options }))
+          : null;
+      const gone = labels.includes(picked ?? "") ? (picked as string) : (usual as string);
+      labels.splice(labels.indexOf(gone), 1);
+      for (const y of old.filter((z) => z.label === gone)) tools.endEffect(y, message("why.replaced"));
+    }
+  };
+  /**
+   * Witch 2.0: `c` commands its familiar or its mephit. With a curse, from level 5, it is at `at`. Returns
+   * whether there was anyone to command.
+   */
+  const commands = (c: C, label: string, who: string | undefined, at: C | null): boolean => {
+    const own = e.combatants.filter(
+      (x) => x.summon?.by === c.id && commanded(x.summon.source) && !tools.outOfFight(x) && !x.away,
+    );
+    const pet = who === undefined ? own[0] : own.find((x) => x.id === who);
+    if (!pet) return false;
+    tools.casts(c);
+    e.marks = e.marks.filter((m) => !(m.kind === "heeding" && m.on === pet.id));
+    e.marks.push({
+      kind: "heeding",
+      label,
+      by: c.id,
+      on: pet.id,
+      ends: { at: "end", of: pet.id, count: 1, skip_current: false },
+      damage: null,
+      word: "any",
+      ...(at ? { target: at.id } : {}),
+    });
+    notes.push(message("familiar.commanded", { name: c.name, familiar: pet.name }));
+    return true;
+  };
+  /** A curse laid as a Bonus Action commands as well from level 5, "whether or not the curse takes hold". */
+  const laid = (c: C, t: C, label: string, who: string | undefined): void => {
+    // "Laying a curse … counts as casting a spell for effects that end when you cast one."
+    if (has(c, SECOND)) tools.casts(c);
+    if (has(c, SECOND) && witchLevel(ctx, c) >= 5 && !tools.outOfFight(t)) commands(c, label, who, t);
   };
   const isDead = (c: C): boolean =>
     c.monster !== null
@@ -335,6 +475,15 @@ export function witchcraft(tools: WitchTools) {
    * take 1d6 + 4 necrotic per curse (CON save vs her spell save DC for half)". One save for each.
    */
   const burst = (x: C, t: C, curses: readonly EncounterEffect[]): void => {
+    if (has(x, SECOND)) {
+      // "each enemy within 10 feet of it makes one Constitution saving throw ... 1d6 + 4 Necrotic damage
+      // for each of those curses".
+      const near = nearby(x, t, 10);
+      if (!near.length || !curses.length) return;
+      notes.push(message("curse.bursts", { label: curses.map((y) => y.label).join(", "), name: t.name }));
+      becauseOf(rng, t.id, "Curse Burst", () => burstOn(x, near, "Curse Burst", curses.length));
+      return;
+    }
     for (const { label } of curses) {
       const near = e.combatants.filter(
         (y) =>
@@ -347,9 +496,16 @@ export function witchcraft(tools: WitchTools) {
       becauseOf(rng, t.id, why, () => burstOn(x, near, why));
     }
   };
-  /** What one burst does to those near it. */
-  const burstOn = (x: C, near: readonly C[], why: string): void => {
-    const { total } = rollDamage([{ dice: "1d6", bonus: 4, type: "necrotic" }], { rng });
+  /** The enemies of `x` that are up and so near to `t`. */
+  const nearby = (x: C, t: C, feet: number): C[] =>
+    e.combatants.filter(
+      (y) =>
+        y !== t && y !== x && !tools.allied(x.id, y) && !tools.outOfFight(y) && !y.away &&
+        (tools.feetApart(t, y) ?? Number.POSITIVE_INFINITY) <= feet,
+    );
+  /** What one burst does to those near it, for so many curses at once. */
+  const burstOn = (x: C, near: readonly C[], why: string, times = 1): void => {
+    const { total } = rollDamage([{ dice: `${times}d6`, bonus: 4 * times, type: "necrotic" }], { rng });
     tools.together(() => {
       for (const y of near) {
         if (tools.outOfFight(y)) continue;
@@ -394,6 +550,7 @@ export function witchcraft(tools: WitchTools) {
     const way = ways.find(({ id }) => id === picked);
     if (!way) return;
     x.used.reaction = true;
+    if (has(x, SECOND)) tools.casts(x);
     const { curse, y } = way;
     const dc = dcOf(x);
     const save = tools.against({ by: x, what: "curse" }, () =>
@@ -404,6 +561,7 @@ export function witchcraft(tools: WitchTools) {
     tools.spendLegendaryResistance(y, save);
     const told = { by: x.name, label: curse.label, name: t.name, target: y.name };
     notes.push(message("curse.passed", { ...told, save: tools.saveText(save) }));
+    if (save.success && has(x, SECOND)) return;
     if (save.success) {
       const mark = { kind: "curse_resisted" as const, label: curse.label, by: x.id, on: y.id };
       e.marks.push({ ...mark, ends: null, damage: null });
@@ -473,18 +631,23 @@ export function witchcraft(tools: WitchTools) {
   /**
    * Poppet: "when a creature under one of her curses hits her or an ally with an attack, it takes 4d8
    * psychic damage and must make a Wisdom saving throw or be Paralyzed until the end of its next
-   * turn".
+   * turn". Witch 2.0: "a creature you can see within 60 feet", and "until the end of the current turn".
    */
   const poppet = (by: C, t: C, about: Omit<DecisionAbout, "feature">): void => {
     for (const h of holders("poppet", by)) {
       const { x, f } = h;
       if (x !== t && !tools.allied(x.id, t)) continue;
       if (tools.outOfFight(by) || !tools.cursesOf(by, x).length || x === by) continue;
+      const second = has(x, SECOND);
+      if (second && (!within(x, by, 60) || !tools.canSee(x, by))) continue;
       if (ask(h, about, !tools.allied(x.id, by)) === null) continue;
       damage(x, by, "4d8", "psychic", f.name);
       if (tools.outOfFight(by)) continue;
       const save = charmSave(x, by, "wis", f.name, ["paralyzed"]);
-      if (!save.success) give(x, by, "paralyzed", f.name, next("end", by));
+      if (save.success) continue;
+      const turn = second ? tools.current() : undefined;
+      const ends = { at: "end" as const, of: (turn ?? by).id, count: 1, skip_current: false };
+      give(x, by, "paralyzed", f.name, second ? ends : next("end", by));
     }
   };
   /**
@@ -567,7 +730,12 @@ export function witchcraft(tools: WitchTools) {
    * attack misses, and the attacker must make a Wisdom saving throw or take 3d10 psychic damage".
    * It is asked once the roll is known to hit, as for the Hagstone (D19).
    */
-  const thwarts = (attacker: Combatant, target: Combatant, total: number): boolean => {
+  const thwarts = (
+    attacker: Combatant,
+    target: Combatant,
+    total: number,
+    sure = false,
+  ): boolean | number => {
     const by = byId(attacker.id);
     const t = byId(target.id);
     if (!by || !t) return false;
@@ -575,13 +743,16 @@ export function witchcraft(tools: WitchTools) {
       const { x, f } = h;
       if (x === by || tools.allied(x.id, by) || !within(x, by, 60)) continue;
       if (x !== t && !tools.allied(x.id, t)) continue;
+      const second = has(x, SECOND);
+      const misses = !second || (!sure && total - THREAD < target.armor_class);
       const about = { moment: "attack_hits", by: by.id, target: t.id, total } as const;
-      if (ask(h, about, true) === null) continue;
+      if (ask(h, about, misses) === null) continue;
       owed.push(() => {
         if (tools.outOfFight(by)) return;
         if (!charmSave(x, by, "wis", f.name).success) damage(x, by, "3d10", "psychic", f.name);
       });
-      return true;
+      // Witch 2.0: "Subtract 10 from the roll, which can turn the hit into a miss."
+      return second ? THREAD : true;
     }
     return false;
   };
@@ -616,7 +787,7 @@ export function witchcraft(tools: WitchTools) {
       const choices = [
         { id: "fail", label: "The save fails" },
         { id: "reroll", label: "It rolls again" },
-      ];
+      ].filter(({ id }) => id === "reroll" || !has(h.x, SECOND));
       const picked = ask(h, about, true, choices);
       if (picked === "fail" || picked === "reroll") return picked;
     }
@@ -697,12 +868,34 @@ export function witchcraft(tools: WitchTools) {
     if (e.marks.some((m) => m.on === t.id && m.modifier?.wards)) return null;
     for (const h of holders("corn_dolly", by && by !== t ? by : null)) {
       const { x, f } = h;
+      // In Witch 2.0 it answers only what would take someone to 0 Hit Points (`dollyHolds`).
+      if (has(x, SECOND)) continue;
       if (x !== t && (!tools.allied(x.id, t) || !within(x, t, 60) || !tools.canSee(x, t))) continue;
       const about = { moment: "damage", by: by?.id ?? null, target: t.id, total: amount } as const;
       if (ask(h, about, amount >= hp + temp_hp) === null) continue;
       const modifier = ModifierSchema.parse({ wards: true, keeps_warding: true });
       tools.addModifiers(t, x.id, f.name, [{ modifier, ends: next("start", x) }], false);
       if (tools.settings.corn_dolly !== "damage") return null;
+      return () => {
+        e.marks = e.marks.filter((m) => !(m.on === t.id && m.by === x.id && m.label === f.name));
+      };
+    }
+    return null;
+  };
+  /**
+   * The Corn Dolly of Witch 2.0: "When damage would reduce you or an ally you can see within 60 feet to 0
+   * Hit Points. That creature drops to 1 Hit Point instead." Returns what ends it after this damage.
+   */
+  const dollyHolds = (t: C, amount: number, by: C | null): (() => void) | null => {
+    for (const h of holders("corn_dolly", by && by !== t ? by : null)) {
+      const { x, f } = h;
+      if (!has(x, SECOND)) continue;
+      if (x !== t && (!tools.allied(x.id, t) || !within(x, t, 60) || !tools.canSee(x, t))) continue;
+      const total = Math.max(amount, tools.view(t.id).hp);
+      const about = { moment: "damage", by: by?.id ?? null, target: t.id, total } as const;
+      if (ask(h, about, true) === null) continue;
+      const modifier = ModifierSchema.parse({ wards: true, keeps_warding: true });
+      tools.addModifiers(t, x.id, f.name, [{ modifier, ends: next("start", x) }], false);
       return () => {
         e.marks = e.marks.filter((m) => !(m.on === t.id && m.by === x.id && m.label === f.name));
       };
@@ -716,7 +909,9 @@ export function witchcraft(tools: WitchTools) {
     const pet = familiarOf(x);
     for (const y of [x, ...(pet && !tools.outOfFight(pet) && within(x, pet, 100) ? [pet] : [])]) {
       const view = tools.view(y.id);
-      const amount = view.max_hp - view.hp;
+      // Witch 2.0: "You regain Hit Points equal to four times your witch level".
+      const most = has(x, SECOND) ? 4 * witchLevel(ctx, x) : view.max_hp;
+      const amount = Math.min(most, view.max_hp - view.hp);
       if (amount <= 0) continue;
       becauseOf(rng, x.id, label, () => tools.mends(y, amount));
       notes.push(message("feature.heals", { name: y.name, amount }));
@@ -774,15 +969,21 @@ export function witchcraft(tools: WitchTools) {
   const brand = (t: C): { amount: number; type: string } | null => {
     const now = `${e.round}:${e.turn}`;
     if (t.branded_on === now) return null;
+    const second = (id: string | null | undefined) => {
+      const x = byId(id);
+      return x !== undefined && has(x, SECOND);
+    };
     const by = e.effects.find(
       (x) => x.target === t.id && lookup(ctx.catalog.conditions, x.condition)?.branded,
     );
     const witch = byId(by?.source);
     if (!witch) return null;
     const first = !t.branded_on?.startsWith(`${e.round}:`);
+    // Witch 2.0: "Once per round ... twice your Proficiency Bonus".
+    if (!first && second(by?.source)) return null;
     t.branded_on = now;
     const pb = witch.character === null ? 2 : tools.sheetOf(witch).proficiency_bonus;
-    const amount = first && has(witch, "harsher_curses") ? 2 * pb : pb;
+    const amount = (first && has(witch, "harsher_curses")) || second(by?.source) ? 2 * pb : pb;
     notes.push(message("curse.brands", { name: t.name, amount }));
     return { amount, type: "necrotic" };
   };
@@ -887,6 +1088,16 @@ export function witchcraft(tools: WitchTools) {
     cornDolly,
     rekindling,
     lastEmber,
+    dollyHolds,
+    /** Witch 2.0: the first turn under a Festering Hex hurts without a save. Whether that is so here. */
+    festersFirst: (t: C, effect: EncounterEffect): boolean => {
+      const by = byId(effect.source);
+      if (!by || !effect.festers || !effect.repeat_save?.too_soon || !has(by, SECOND)) return false;
+      fester(t, effect);
+      return true;
+    },
+    commands,
+    laid,
     brand,
     baleful,
     fester,
@@ -905,6 +1116,13 @@ export function witchcraft(tools: WitchTools) {
       for (const c of e.combatants) dies(c, atFirst.get(c.id));
       for (let next = owed.shift(); next; next = owed.shift()) {
         next();
+        any = true;
+      }
+      // Nothing is left to concentrate on once whoever carried her curses is dead (the test rule).
+      for (const y of [...e.effects]) {
+        const t = y.held_by === CURSES ? byId(y.target) : null;
+        if (!t || !isDead(t) || !e.effects.includes(y)) continue;
+        tools.endEffect(y, message("why.target_down"));
         any = true;
       }
       return any;

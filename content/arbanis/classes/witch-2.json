@@ -1,0 +1,2687 @@
+{
+  "id": "witch-2",
+  "name": "Witch 2.0",
+  "source": "arbanis",
+  "description": "Allen's draft of a new witch, \"Witch 2.0 (draft rules)\" of 31 December 2026, at levels 1 to 20, with the draft's own version of its four numbered choices. It is untested and not canon: the witch of version 4 remains the current one. The spells that aren't in the SRD are our own summaries.",
+  "primary_abilities": [
+    "wis"
+  ],
+  "hit_die": 8,
+  "complexity": "High",
+  "standard_array": {
+    "str": 8,
+    "dex": 13,
+    "con": 14,
+    "int": 10,
+    "wis": 15,
+    "cha": 12
+  },
+  "subclass_level": 2,
+  "progression": {
+    "Curse Points": [
+      3,
+      3,
+      3,
+      3,
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      5,
+      5,
+      6,
+      6,
+      6,
+      6,
+      7,
+      7,
+      7,
+      7
+    ],
+    "Brews": [
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      5,
+      5,
+      6,
+      6,
+      6,
+      6,
+      7,
+      7,
+      7,
+      7
+    ]
+  },
+  "grants": {
+    "saving_throws": [
+      "wis",
+      "cha"
+    ],
+    "weapon_proficiencies": [
+      "club",
+      "dagger",
+      "quarterstaff",
+      "sickle"
+    ],
+    "armor_training": [
+      "light"
+    ],
+    "choices": [
+      {
+        "id": "skills",
+        "label": "Witch skills",
+        "kind": "skill",
+        "count": 2,
+        "allowed": [
+          "arcana",
+          "deception",
+          "insight",
+          "intimidation",
+          "medicine",
+          "nature",
+          "perception"
+        ]
+      },
+      {
+        "id": "equipment",
+        "label": "Witch equipment",
+        "kind": "option",
+        "step": "equipment",
+        "options": [
+          {
+            "id": "a",
+            "name": "Package",
+            "description": "Leather Armor, Sickle, Iron Pot, Broom, Explorer's Pack, 27 GP",
+            "grants": {
+              "items": [
+                {
+                  "item": "leather-armor"
+                },
+                {
+                  "item": "sickle"
+                },
+                {
+                  "item": "iron-pot"
+                },
+                {
+                  "item": "broom"
+                },
+                {
+                  "item": "explorers-pack"
+                }
+              ],
+              "gp": 27
+            }
+          },
+          {
+            "id": "b",
+            "name": "Gold",
+            "description": "50 GP",
+            "grants": {
+              "gp": 50
+            }
+          },
+          {
+            "id": "ailsa",
+            "name": "Ailsa's gear",
+            "description": "The combat gear on the character's sheet. Her brews come from the setup.",
+            "grants": {
+              "items": [
+                {
+                  "item": "leather-armor"
+                },
+                {
+                  "item": "quarterstaff"
+                },
+                {
+                  "item": "sickle"
+                },
+                {
+                  "item": "component-pouch"
+                },
+                {
+                  "item": "potion-of-healing"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "multiclass": {
+    "armor_training": [
+      "light"
+    ]
+  },
+  "features": {
+    "1": {
+      "spellcasting": {
+        "list": "witch",
+        "ability": "wis",
+        "progression": "own",
+        "own_slots": [
+          [
+            2
+          ],
+          [
+            3
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            4,
+            2
+          ],
+          [
+            4,
+            2,
+            2
+          ],
+          [
+            4,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            2,
+            1
+          ],
+          [
+            4,
+            3,
+            3,
+            1
+          ],
+          [
+            4,
+            3,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            3,
+            2,
+            1
+          ],
+          [
+            4,
+            3,
+            3,
+            3,
+            1
+          ],
+          [
+            4,
+            3,
+            3,
+            3,
+            1,
+            1
+          ],
+          [
+            4,
+            3,
+            3,
+            3,
+            2,
+            1
+          ],
+          [
+            4,
+            3,
+            3,
+            3,
+            2,
+            1
+          ],
+          [
+            4,
+            3,
+            3,
+            3,
+            2,
+            1,
+            1
+          ],
+          [
+            4,
+            3,
+            3,
+            3,
+            2,
+            1,
+            1
+          ],
+          [
+            4,
+            3,
+            3,
+            3,
+            2,
+            1,
+            1
+          ]
+        ]
+      },
+      "resources": [
+        {
+          "id": "curse-points",
+          "name": "Curse Points",
+          "max": {
+            "progression": "Curse Points"
+          },
+          "recharge": "short"
+        }
+      ],
+      "actions": [
+        {
+          "id": "familiar-bond",
+          "name": "Familiar Bond",
+          "economy": "before_fight",
+          "summon": {
+            "forms": [
+              {
+                "id": "crann",
+                "name": "Crann",
+                "summon": "witch-2-crann"
+              },
+              {
+                "id": "raven",
+                "name": "Raven",
+                "summon": "witch-2-raven"
+              },
+              {
+                "id": "cat",
+                "name": "Cat",
+                "summon": "witch-2-cat"
+              },
+              {
+                "id": "crab",
+                "name": "Crab",
+                "summon": "witch-2-crab"
+              },
+              {
+                "id": "frog",
+                "name": "Frog",
+                "summon": "witch-2-frog"
+              },
+              {
+                "id": "rat",
+                "name": "Rat",
+                "summon": "witch-2-rat"
+              },
+              {
+                "id": "spider",
+                "name": "Spider",
+                "summon": "witch-2-spider"
+              },
+              {
+                "id": "badger",
+                "name": "Badger",
+                "summon": "witch-2-badger"
+              }
+            ],
+            "turn": "after_caster",
+            "ends": [],
+            "unique": true
+          }
+        },
+        {
+          "id": "command-familiar",
+          "name": "Command the Familiar",
+          "economy": "bonus_action",
+          "subclass": "command_beast"
+        }
+      ],
+      "choices": [
+        {
+          "id": "cantrips",
+          "label": "Witch cantrips",
+          "kind": "spell",
+          "count": 2,
+          "spell_level": 0,
+          "spell_list": "witch",
+          "tag": "witch-cantrips",
+          "swap": "class_level"
+        },
+        {
+          "id": "prepared",
+          "label": "Witch prepared spells",
+          "kind": "spell",
+          "count": 4,
+          "spell_list": "witch",
+          "hint": "As many as your Wisdom modifier plus your witch level.",
+          "scaling": {
+            "count": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20
+            ],
+            "count_ability": "wis",
+            "max_spell_level": [
+              1,
+              1,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              4,
+              4,
+              4,
+              4,
+              5,
+              5,
+              6,
+              6,
+              6,
+              7,
+              7,
+              7
+            ]
+          },
+          "rest_change": "long"
+        },
+        {
+          "id": "curses",
+          "label": "Curses",
+          "kind": "option",
+          "step": "features",
+          "count": 2,
+          "options": [
+            {
+              "id": "evil-eye",
+              "name": "Evil Eye",
+              "description": "The first attack roll the creature makes on each of its turns has Disadvantage.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "evil-eye",
+                    "name": "Evil Eye",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "evil-eye"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "heavy-limbs",
+              "name": "Heavy Limbs",
+              "description": "The creature's Speed is halved and it can't take Reactions.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "heavy-limbs",
+                    "name": "Heavy Limbs",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "heavy-limbs"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "witchs-brand",
+              "name": "Witch's Brand",
+              "description": "Once per round, when the creature takes damage from anyone, it takes extra Necrotic damage equal to twice your Proficiency Bonus.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "witchs-brand",
+                    "name": "Witch's Brand",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "witchs-brand"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "stolen-voice",
+              "name": "Stolen Voice",
+              "description": "The creature can't speak, make vocal sounds or cast spells with Verbal components.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "stolen-voice",
+                    "name": "Stolen Voice",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "stolen-voice"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "ill-omen",
+              "name": "Ill Omen",
+              "description": "The creature has Disadvantage on saving throws until the end of its next turn. It doesn't last longer.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "ill-omen",
+                    "name": "Ill Omen",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "ill-omen"
+                      ],
+                      "until_its_turn_ends": true,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "tag": "witch-curses"
+        },
+        {
+          "id": "recipes",
+          "label": "Recipes",
+          "kind": "option",
+          "step": "features",
+          "count": 3,
+          "options": [
+            {
+              "id": "smoke-pot",
+              "name": "Smoke Pot"
+            },
+            {
+              "id": "witchfire-flask",
+              "name": "Witchfire Flask"
+            },
+            {
+              "id": "sleep-dust",
+              "name": "Sleep Dust"
+            },
+            {
+              "id": "sour-milk",
+              "name": "Sour Milk"
+            },
+            {
+              "id": "healing-draught",
+              "name": "Healing Draught"
+            },
+            {
+              "id": "vigor-broth",
+              "name": "Vigor Broth"
+            },
+            {
+              "id": "fleetfoot-tonic",
+              "name": "Fleetfoot Tonic"
+            },
+            {
+              "id": "calming-tea",
+              "name": "Calming Tea"
+            }
+          ],
+          "tag": "witch-recipes"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Curses",
+          "text": "As a Bonus Action you spend 1 Curse Point and choose a creature you can see within 60 feet. It makes a Charisma saving throw, and on a failed save the curse takes hold. The point is spent either way. An ongoing curse lasts up to 1 minute without Concentration. From its second turn under the curse, the creature repeats the save at the end of each of its turns. A creature can carry only one of your curses. If a new one takes hold, the old one ends. Laying a curse, or commanding your familiar or mephit to attack, counts as casting a spell for effects that end when you cast one, such as Invisibility and Sanctuary."
+        },
+        {
+          "name": "Familiar Bond",
+          "text": "Your familiar takes its turn right after yours. It moves and uses its Reaction as you wish, but takes only the Dodge action unless you command it. As a Bonus Action, you command it to use Ill-Wishing on its next turn. From level 5, when you lay a curse as a Bonus Action, you also command it to use Ill-Wishing against that creature, whether or not the curse takes hold. When you cast a witch spell with a range of Touch, it can take a Reaction to deliver it within 100 feet of you."
+        },
+        {
+          "name": "Brewing",
+          "text": "When you finish a Long Rest you turn your brews into bottles of the recipes you know. Any creature can use them except a familiar or a summoned creature. Throwing an offensive brew takes the Magic action, and counts as casting a spell for effects that end when the thrower casts one, such as Invisibility and Sanctuary. Their save DC is 11 plus your Proficiency Bonus."
+        }
+      ],
+      "rules": [
+        "witch_2"
+      ]
+    },
+    "2": {
+      "choices": [
+        {
+          "id": "subclass",
+          "label": "Witch tradition",
+          "kind": "subclass"
+        },
+        {
+          "id": "charms",
+          "label": "Charms",
+          "kind": "option",
+          "step": "features",
+          "count": 2,
+          "options": [
+            {
+              "id": "hagstone",
+              "name": "Hagstone",
+              "description": "When an attack roll would hit you or an ally you can see within 60 feet, the attacker rolls the d20 again and uses the lower roll (D19 in Rulings).",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "hagstone",
+                    "name": "Hagstone",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "modifies_roll": {
+                      "rolls": [
+                        "attack"
+                      ],
+                      "when": "success",
+                      "sign": "reroll",
+                      "who": "enemy"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "blackthorn",
+              "name": "Blackthorn",
+              "description": "When a creature hits you or your familiar with a melee attack, it takes 2d8 Piercing damage and makes a Charisma saving throw or falls under an ongoing curse you know. This costs no Curse Point and doesn't count as laying a curse.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "blackthorn",
+                    "name": "Blackthorn",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "blackthorn"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "knotted-cord",
+              "name": "Knotted Cord",
+              "description": "When an enemy moves into or out of your reach of 5 feet, it makes a Strength saving throw, or its Speed is 0 until the start of its next turn (D20 in Rulings).",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "knotted-cord",
+                    "name": "Knotted Cord",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "target": "other",
+                    "range": 5,
+                    "save": {
+                      "ability": "str",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "knotted"
+                      ],
+                      "until_its_turn": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "evil-eye-bead",
+              "name": "Evil-Eye Bead",
+              "description": "When a creature attacks you or your familiar, the attack roll has Disadvantage, and if it misses, the attacker takes 1d6 Psychic damage.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "evil-eye-bead",
+                    "name": "Evil-Eye Bead",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "evil_eye_bead"
+                  }
+                ]
+              }
+            }
+          ],
+          "tag": "witch-charms"
+        }
+      ],
+      "resources": [
+        {
+          "id": "charm-charges",
+          "name": "Charm Charges",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long",
+          "long_rest_regain": 1
+        }
+      ],
+      "traits": [
+        {
+          "name": "Charms",
+          "text": "Each use of a charm costs your Reaction and a charm charge. You gain a charge when you finish a Long Rest, and keep unused ones up to a cap of 1 (2 at level 5, 3 at level 9, 4 at level 17)."
+        }
+      ]
+    },
+    "3": {
+      "choices": [
+        {
+          "tag": "witch-recipes",
+          "id": "recipe_3",
+          "label": "Another recipe",
+          "kind": "option",
+          "step": "features",
+          "count": 1,
+          "options": [
+            {
+              "id": "smoke-pot",
+              "name": "Smoke Pot"
+            },
+            {
+              "id": "witchfire-flask",
+              "name": "Witchfire Flask"
+            },
+            {
+              "id": "sleep-dust",
+              "name": "Sleep Dust"
+            },
+            {
+              "id": "sour-milk",
+              "name": "Sour Milk"
+            },
+            {
+              "id": "healing-draught",
+              "name": "Healing Draught"
+            },
+            {
+              "id": "vigor-broth",
+              "name": "Vigor Broth"
+            },
+            {
+              "id": "fleetfoot-tonic",
+              "name": "Fleetfoot Tonic"
+            },
+            {
+              "id": "calming-tea",
+              "name": "Calming Tea"
+            }
+          ]
+        }
+      ]
+    },
+    "4": {
+      "choices": [
+        {
+          "id": "feat",
+          "label": "Ability Score Improvement or feat",
+          "kind": "feat",
+          "hint": "The Ability Score Improvement feat, or another feat you qualify for."
+        },
+        {
+          "id": "cantrip_4",
+          "label": "Another witch cantrip",
+          "kind": "spell",
+          "count": 1,
+          "spell_level": 0,
+          "spell_list": "witch",
+          "tag": "witch-cantrips",
+          "swap": "class_level"
+        }
+      ]
+    },
+    "5": {
+      "resources": [
+        {
+          "id": "charm-charges",
+          "name": "Charm Charges",
+          "max": {
+            "value": 2
+          },
+          "recharge": "long",
+          "long_rest_regain": 1
+        }
+      ],
+      "choices": [
+        {
+          "tag": "witch-curses",
+          "id": "curse_5",
+          "label": "Another curse",
+          "kind": "option",
+          "step": "features",
+          "count": 1,
+          "options": [
+            {
+              "id": "evil-eye",
+              "name": "Evil Eye",
+              "description": "The first attack roll the creature makes on each of its turns has Disadvantage.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "evil-eye",
+                    "name": "Evil Eye",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "evil-eye"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "heavy-limbs",
+              "name": "Heavy Limbs",
+              "description": "The creature's Speed is halved and it can't take Reactions.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "heavy-limbs",
+                    "name": "Heavy Limbs",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "heavy-limbs"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "witchs-brand",
+              "name": "Witch's Brand",
+              "description": "Once per round, when the creature takes damage from anyone, it takes extra Necrotic damage equal to twice your Proficiency Bonus.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "witchs-brand",
+                    "name": "Witch's Brand",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "witchs-brand"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "stolen-voice",
+              "name": "Stolen Voice",
+              "description": "The creature can't speak, make vocal sounds or cast spells with Verbal components.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "stolen-voice",
+                    "name": "Stolen Voice",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "stolen-voice"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "ill-omen",
+              "name": "Ill Omen",
+              "description": "The creature has Disadvantage on saving throws until the end of its next turn. It doesn't last longer.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "ill-omen",
+                    "name": "Ill Omen",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "ill-omen"
+                      ],
+                      "until_its_turn_ends": true,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "tag": "witch-recipes",
+          "id": "recipe_5",
+          "label": "Another recipe",
+          "kind": "option",
+          "step": "features",
+          "count": 1,
+          "options": [
+            {
+              "id": "smoke-pot",
+              "name": "Smoke Pot"
+            },
+            {
+              "id": "witchfire-flask",
+              "name": "Witchfire Flask"
+            },
+            {
+              "id": "sleep-dust",
+              "name": "Sleep Dust"
+            },
+            {
+              "id": "sour-milk",
+              "name": "Sour Milk"
+            },
+            {
+              "id": "healing-draught",
+              "name": "Healing Draught"
+            },
+            {
+              "id": "vigor-broth",
+              "name": "Vigor Broth"
+            },
+            {
+              "id": "fleetfoot-tonic",
+              "name": "Fleetfoot Tonic"
+            },
+            {
+              "id": "calming-tea",
+              "name": "Calming Tea"
+            },
+            {
+              "id": "spider-silk-flask",
+              "name": "Spider-Silk Flask"
+            },
+            {
+              "id": "retching-draught",
+              "name": "Retching Draught"
+            },
+            {
+              "id": "darkness-phial",
+              "name": "Darkness Phial"
+            },
+            {
+              "id": "glimmer-phial",
+              "name": "Glimmer Phial"
+            },
+            {
+              "id": "restoring-draught",
+              "name": "Restoring Draught"
+            },
+            {
+              "id": "ironbark-tonic",
+              "name": "Ironbark Tonic"
+            },
+            {
+              "id": "bulls-brew",
+              "name": "Bull's Brew"
+            },
+            {
+              "id": "warding-tonic",
+              "name": "Warding Tonic"
+            }
+          ]
+        },
+        {
+          "tag": "witch-charms",
+          "id": "charm_5",
+          "label": "Another charm",
+          "kind": "option",
+          "step": "features",
+          "count": 1,
+          "options": [
+            {
+              "id": "hagstone",
+              "name": "Hagstone",
+              "description": "When an attack roll would hit you or an ally you can see within 60 feet, the attacker rolls the d20 again and uses the lower roll (D19 in Rulings).",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "hagstone",
+                    "name": "Hagstone",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "modifies_roll": {
+                      "rolls": [
+                        "attack"
+                      ],
+                      "when": "success",
+                      "sign": "reroll",
+                      "who": "enemy"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "blackthorn",
+              "name": "Blackthorn",
+              "description": "When a creature hits you or your familiar with a melee attack, it takes 2d8 Piercing damage and makes a Charisma saving throw or falls under an ongoing curse you know. This costs no Curse Point and doesn't count as laying a curse.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "blackthorn",
+                    "name": "Blackthorn",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "blackthorn"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "knotted-cord",
+              "name": "Knotted Cord",
+              "description": "When an enemy moves into or out of your reach of 5 feet, it makes a Strength saving throw, or its Speed is 0 until the start of its next turn (D20 in Rulings).",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "knotted-cord",
+                    "name": "Knotted Cord",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "target": "other",
+                    "range": 5,
+                    "save": {
+                      "ability": "str",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "knotted"
+                      ],
+                      "until_its_turn": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "evil-eye-bead",
+              "name": "Evil-Eye Bead",
+              "description": "When a creature attacks you or your familiar, the attack roll has Disadvantage, and if it misses, the attacker takes 1d6 Psychic damage.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "evil-eye-bead",
+                    "name": "Evil-Eye Bead",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "evil_eye_bead"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "witch-bottle",
+              "name": "Witch Bottle",
+              "description": "When you make a saving throw against an enemy's spell or effect, you have Advantage on it, and if you succeed, the source takes 2d8 Psychic damage.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "witch-bottle",
+                    "name": "Witch Bottle",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "witch_bottle"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "iron-nail",
+              "name": "Iron Nail",
+              "description": "When a Fey, Fiend or Undead moves into your reach of 5 feet, it takes 3d8 Piercing damage and its Speed is 0 until the start of its next turn.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "iron-nail",
+                    "name": "Iron Nail",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "target": "other",
+                    "creature_types": [
+                      "Fey",
+                      "Fiend",
+                      "Undead"
+                    ],
+                    "range": 5,
+                    "charm": "iron_nail"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "corn-dolly",
+              "name": "Corn Dolly",
+              "description": "When damage would reduce you or an ally you can see within 60 feet to 0 Hit Points, that creature drops to 1 Hit Point instead.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "corn-dolly",
+                    "name": "Corn Dolly",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "corn_dolly"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "8": {
+      "choices": [
+        {
+          "id": "feat",
+          "label": "Ability Score Improvement or feat",
+          "kind": "feat",
+          "hint": "The Ability Score Improvement feat, or another feat you qualify for."
+        }
+      ]
+    },
+    "9": {
+      "resources": [
+        {
+          "id": "charm-charges",
+          "name": "Charm Charges",
+          "max": {
+            "value": 3
+          },
+          "recharge": "long",
+          "long_rest_regain": 1
+        },
+        {
+          "id": "withering",
+          "name": "Withering",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "cloudkill",
+              "contagion",
+              "greater-restoration",
+              "mass-cure-wounds",
+              "death-ward"
+            ],
+            "max_level": 5,
+            "withers": true
+          }
+        }
+      ],
+      "choices": [
+        {
+          "tag": "witch-recipes",
+          "id": "recipe_9",
+          "label": "Another recipe",
+          "kind": "option",
+          "step": "features",
+          "count": 1,
+          "options": [
+            {
+              "id": "smoke-pot",
+              "name": "Smoke Pot"
+            },
+            {
+              "id": "witchfire-flask",
+              "name": "Witchfire Flask"
+            },
+            {
+              "id": "sleep-dust",
+              "name": "Sleep Dust"
+            },
+            {
+              "id": "sour-milk",
+              "name": "Sour Milk"
+            },
+            {
+              "id": "healing-draught",
+              "name": "Healing Draught"
+            },
+            {
+              "id": "vigor-broth",
+              "name": "Vigor Broth"
+            },
+            {
+              "id": "fleetfoot-tonic",
+              "name": "Fleetfoot Tonic"
+            },
+            {
+              "id": "calming-tea",
+              "name": "Calming Tea"
+            },
+            {
+              "id": "spider-silk-flask",
+              "name": "Spider-Silk Flask"
+            },
+            {
+              "id": "retching-draught",
+              "name": "Retching Draught"
+            },
+            {
+              "id": "darkness-phial",
+              "name": "Darkness Phial"
+            },
+            {
+              "id": "glimmer-phial",
+              "name": "Glimmer Phial"
+            },
+            {
+              "id": "restoring-draught",
+              "name": "Restoring Draught"
+            },
+            {
+              "id": "ironbark-tonic",
+              "name": "Ironbark Tonic"
+            },
+            {
+              "id": "bulls-brew",
+              "name": "Bull's Brew"
+            },
+            {
+              "id": "warding-tonic",
+              "name": "Warding Tonic"
+            }
+          ]
+        },
+        {
+          "tag": "witch-charms",
+          "id": "charm_9",
+          "label": "Another charm",
+          "kind": "option",
+          "step": "features",
+          "count": 1,
+          "options": [
+            {
+              "id": "hagstone",
+              "name": "Hagstone",
+              "description": "When an attack roll would hit you or an ally you can see within 60 feet, the attacker rolls the d20 again and uses the lower roll (D19 in Rulings).",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "hagstone",
+                    "name": "Hagstone",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "modifies_roll": {
+                      "rolls": [
+                        "attack"
+                      ],
+                      "when": "success",
+                      "sign": "reroll",
+                      "who": "enemy"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "blackthorn",
+              "name": "Blackthorn",
+              "description": "When a creature hits you or your familiar with a melee attack, it takes 2d8 Piercing damage and makes a Charisma saving throw or falls under an ongoing curse you know. This costs no Curse Point and doesn't count as laying a curse.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "blackthorn",
+                    "name": "Blackthorn",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "blackthorn"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "knotted-cord",
+              "name": "Knotted Cord",
+              "description": "When an enemy moves into or out of your reach of 5 feet, it makes a Strength saving throw, or its Speed is 0 until the start of its next turn (D20 in Rulings).",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "knotted-cord",
+                    "name": "Knotted Cord",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "target": "other",
+                    "range": 5,
+                    "save": {
+                      "ability": "str",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "knotted"
+                      ],
+                      "until_its_turn": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "evil-eye-bead",
+              "name": "Evil-Eye Bead",
+              "description": "When a creature attacks you or your familiar, the attack roll has Disadvantage, and if it misses, the attacker takes 1d6 Psychic damage.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "evil-eye-bead",
+                    "name": "Evil-Eye Bead",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "evil_eye_bead"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "witch-bottle",
+              "name": "Witch Bottle",
+              "description": "When you make a saving throw against an enemy's spell or effect, you have Advantage on it, and if you succeed, the source takes 2d8 Psychic damage.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "witch-bottle",
+                    "name": "Witch Bottle",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "witch_bottle"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "iron-nail",
+              "name": "Iron Nail",
+              "description": "When a Fey, Fiend or Undead moves into your reach of 5 feet, it takes 3d8 Piercing damage and its Speed is 0 until the start of its next turn.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "iron-nail",
+                    "name": "Iron Nail",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "target": "other",
+                    "creature_types": [
+                      "Fey",
+                      "Fiend",
+                      "Undead"
+                    ],
+                    "range": 5,
+                    "charm": "iron_nail"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "corn-dolly",
+              "name": "Corn Dolly",
+              "description": "When damage would reduce you or an ally you can see within 60 feet to 0 Hit Points, that creature drops to 1 Hit Point instead.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "corn-dolly",
+                    "name": "Corn Dolly",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "corn_dolly"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "poppet",
+              "name": "Poppet",
+              "description": "When a creature you can see within 60 feet, under one of your curses, hits you or an ally with an attack, it takes 4d8 Psychic damage and makes a Wisdom saving throw or is Paralyzed until the end of the current turn.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "poppet",
+                    "name": "Poppet",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "poppet"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "hand-of-glory",
+              "name": "Hand of Glory",
+              "description": "When an enemy within 30 feet casts a spell or makes an attack, each enemy within 20 feet of you makes a Wisdom saving throw or is Unconscious for 2 rounds. Damage wakes it, and so does another creature's action.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "hand-of-glory",
+                    "name": "Hand of Glory",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 30,
+                    "charm": "hand_of_glory"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "witchs-ladder",
+              "name": "Witch's Ladder",
+              "description": "When an enemy succeeds on a saving throw against your spell, curse or brew, it rerolls the save and must use the new roll. It doesn't undo Legendary Resistance.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "witchs-ladder",
+                    "name": "Witch's Ladder",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "witchs_ladder"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "puppet-thread",
+              "name": "Puppet Thread",
+              "description": "When an enemy within 60 feet hits you or an ally with an attack roll, subtract 10 from the roll, which can turn the hit into a miss. The attacker then makes a Wisdom saving throw, taking 3d10 Psychic damage on a failed save.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "puppet-thread",
+                    "name": "Puppet Thread",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "puppet_thread"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "rekindling",
+              "name": "Rekindling",
+              "description": "When you or your familiar takes damage while below a quarter of its Hit Points, even damage that would reduce it to 0, you regain Hit Points equal to four times your witch level, and so does your familiar within 100 feet.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "rekindling",
+                    "name": "Rekindling",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 100,
+                    "charm": "rekindling"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "traits": [
+        {
+          "name": "Withering",
+          "text": "Once, without a spell slot, you cast a Withering spell of level 5 (6 from level 11, 7 from 13, 8 from 15 and 9 from 17). Your Hit Point maximum drops by twice your witch level until you have finished three Long Rests, and you can't Wither again until then."
+        },
+        {
+          "name": "Strong Brews",
+          "text": "Your brews come out as their strong versions where a recipe has one."
+        }
+      ]
+    },
+    "10": {
+      "choices": [
+        {
+          "id": "cantrip_10",
+          "label": "Another witch cantrip",
+          "kind": "spell",
+          "count": 1,
+          "spell_level": 0,
+          "spell_list": "witch",
+          "tag": "witch-cantrips",
+          "swap": "class_level"
+        }
+      ]
+    },
+    "11": {
+      "resources": [
+        {
+          "id": "withering",
+          "name": "Withering",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "cloudkill",
+              "contagion",
+              "greater-restoration",
+              "mass-cure-wounds",
+              "death-ward",
+              "eyebite",
+              "flesh-to-stone",
+              "irresistible-dance",
+              "heroes-feast"
+            ],
+            "max_level": 6,
+            "withers": true
+          }
+        }
+      ]
+    },
+    "12": {
+      "choices": [
+        {
+          "id": "feat",
+          "label": "Ability Score Improvement or feat",
+          "kind": "feat",
+          "hint": "The Ability Score Improvement feat, or another feat you qualify for."
+        }
+      ]
+    },
+    "13": {
+      "resources": [
+        {
+          "id": "withering",
+          "name": "Withering",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "cloudkill",
+              "contagion",
+              "greater-restoration",
+              "mass-cure-wounds",
+              "death-ward",
+              "eyebite",
+              "flesh-to-stone",
+              "irresistible-dance",
+              "heroes-feast",
+              "etherealness",
+              "regenerate",
+              "symbol"
+            ],
+            "max_level": 7,
+            "withers": true
+          }
+        }
+      ],
+      "choices": [
+        {
+          "tag": "witch-curses",
+          "id": "curse_13",
+          "label": "Another curse",
+          "kind": "option",
+          "step": "features",
+          "count": 1,
+          "options": [
+            {
+              "id": "evil-eye",
+              "name": "Evil Eye",
+              "description": "The first attack roll the creature makes on each of its turns has Disadvantage.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "evil-eye",
+                    "name": "Evil Eye",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "evil-eye"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "heavy-limbs",
+              "name": "Heavy Limbs",
+              "description": "The creature's Speed is halved and it can't take Reactions.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "heavy-limbs",
+                    "name": "Heavy Limbs",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "heavy-limbs"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "witchs-brand",
+              "name": "Witch's Brand",
+              "description": "Once per round, when the creature takes damage from anyone, it takes extra Necrotic damage equal to twice your Proficiency Bonus.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "witchs-brand",
+                    "name": "Witch's Brand",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "witchs-brand"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "stolen-voice",
+              "name": "Stolen Voice",
+              "description": "The creature can't speak, make vocal sounds or cast spells with Verbal components.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "stolen-voice",
+                    "name": "Stolen Voice",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "stolen-voice"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "ill-omen",
+              "name": "Ill Omen",
+              "description": "The creature has Disadvantage on saving throws until the end of its next turn. It doesn't last longer.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "ill-omen",
+                    "name": "Ill Omen",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "ill-omen"
+                      ],
+                      "until_its_turn_ends": true,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "hag-ridden",
+              "name": "Hag-Ridden",
+              "description": "When the creature takes the Attack action or uses Multiattack, it makes one fewer attack, to a minimum of one.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "hag-ridden",
+                    "name": "Hag-Ridden",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "hag-ridden"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "wasting",
+              "name": "Wasting",
+              "description": "The creature can't regain Hit Points and loses any Resistance to Necrotic damage.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "wasting",
+                    "name": "Wasting",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "wasting"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "tag": "witch-recipes",
+          "id": "recipe_13",
+          "label": "Another recipe",
+          "kind": "option",
+          "step": "features",
+          "count": 1,
+          "options": [
+            {
+              "id": "smoke-pot",
+              "name": "Smoke Pot"
+            },
+            {
+              "id": "witchfire-flask",
+              "name": "Witchfire Flask"
+            },
+            {
+              "id": "sleep-dust",
+              "name": "Sleep Dust"
+            },
+            {
+              "id": "sour-milk",
+              "name": "Sour Milk"
+            },
+            {
+              "id": "healing-draught",
+              "name": "Healing Draught"
+            },
+            {
+              "id": "vigor-broth",
+              "name": "Vigor Broth"
+            },
+            {
+              "id": "fleetfoot-tonic",
+              "name": "Fleetfoot Tonic"
+            },
+            {
+              "id": "calming-tea",
+              "name": "Calming Tea"
+            },
+            {
+              "id": "spider-silk-flask",
+              "name": "Spider-Silk Flask"
+            },
+            {
+              "id": "retching-draught",
+              "name": "Retching Draught"
+            },
+            {
+              "id": "darkness-phial",
+              "name": "Darkness Phial"
+            },
+            {
+              "id": "glimmer-phial",
+              "name": "Glimmer Phial"
+            },
+            {
+              "id": "restoring-draught",
+              "name": "Restoring Draught"
+            },
+            {
+              "id": "ironbark-tonic",
+              "name": "Ironbark Tonic"
+            },
+            {
+              "id": "bulls-brew",
+              "name": "Bull's Brew"
+            },
+            {
+              "id": "warding-tonic",
+              "name": "Warding Tonic"
+            }
+          ]
+        }
+      ]
+    },
+    "15": {
+      "resources": [
+        {
+          "id": "withering",
+          "name": "Withering",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "cloudkill",
+              "contagion",
+              "greater-restoration",
+              "mass-cure-wounds",
+              "death-ward",
+              "eyebite",
+              "flesh-to-stone",
+              "irresistible-dance",
+              "heroes-feast",
+              "etherealness",
+              "regenerate",
+              "symbol",
+              "antipathy-sympathy",
+              "befuddlement",
+              "control-weather",
+              "dominate-monster"
+            ],
+            "max_level": 8,
+            "withers": true
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Deep-Steeped Brews",
+          "text": "Your brews come out deep-steeped instead of strong. A support brew that lasts 1 minute lasts 10 minutes."
+        }
+      ]
+    },
+    "16": {
+      "choices": [
+        {
+          "id": "feat",
+          "label": "Ability Score Improvement or feat",
+          "kind": "feat",
+          "hint": "The Ability Score Improvement feat, or another feat you qualify for."
+        }
+      ]
+    },
+    "17": {
+      "resources": [
+        {
+          "id": "charm-charges",
+          "name": "Charm Charges",
+          "max": {
+            "value": 4
+          },
+          "recharge": "long",
+          "long_rest_regain": 1
+        },
+        {
+          "id": "withering",
+          "name": "Withering",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "cloudkill",
+              "contagion",
+              "greater-restoration",
+              "mass-cure-wounds",
+              "death-ward",
+              "eyebite",
+              "flesh-to-stone",
+              "irresistible-dance",
+              "heroes-feast",
+              "etherealness",
+              "regenerate",
+              "symbol",
+              "antipathy-sympathy",
+              "befuddlement",
+              "control-weather",
+              "dominate-monster",
+              "foresight",
+              "shapechange",
+              "true-polymorph",
+              "weird"
+            ],
+            "max_level": 9,
+            "withers": true
+          }
+        }
+      ],
+      "choices": [
+        {
+          "tag": "witch-curses",
+          "id": "curse_17",
+          "label": "Another curse",
+          "kind": "option",
+          "step": "features",
+          "count": 1,
+          "options": [
+            {
+              "id": "evil-eye",
+              "name": "Evil Eye",
+              "description": "The first attack roll the creature makes on each of its turns has Disadvantage.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "evil-eye",
+                    "name": "Evil Eye",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "evil-eye"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "heavy-limbs",
+              "name": "Heavy Limbs",
+              "description": "The creature's Speed is halved and it can't take Reactions.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "heavy-limbs",
+                    "name": "Heavy Limbs",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "heavy-limbs"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "witchs-brand",
+              "name": "Witch's Brand",
+              "description": "Once per round, when the creature takes damage from anyone, it takes extra Necrotic damage equal to twice your Proficiency Bonus.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "witchs-brand",
+                    "name": "Witch's Brand",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "witchs-brand"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "stolen-voice",
+              "name": "Stolen Voice",
+              "description": "The creature can't speak, make vocal sounds or cast spells with Verbal components.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "stolen-voice",
+                    "name": "Stolen Voice",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "stolen-voice"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "ill-omen",
+              "name": "Ill Omen",
+              "description": "The creature has Disadvantage on saving throws until the end of its next turn. It doesn't last longer.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "ill-omen",
+                    "name": "Ill Omen",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "ill-omen"
+                      ],
+                      "until_its_turn_ends": true,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "hag-ridden",
+              "name": "Hag-Ridden",
+              "description": "When the creature takes the Attack action or uses Multiattack, it makes one fewer attack, to a minimum of one.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "hag-ridden",
+                    "name": "Hag-Ridden",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "hag-ridden"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "wasting",
+              "name": "Wasting",
+              "description": "The creature can't regain Hit Points and loses any Resistance to Necrotic damage.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "wasting",
+                    "name": "Wasting",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "wasting"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "death-knock",
+              "name": "Death Knock",
+              "description": "Once per round, the first attack that hits the creature while it is Bloodied is a Critical Hit.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "death-knock",
+                    "name": "Death Knock",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "death-knock"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "tag": "witch-recipes",
+          "id": "recipe_17",
+          "label": "Another recipe",
+          "kind": "option",
+          "step": "features",
+          "count": 1,
+          "options": [
+            {
+              "id": "smoke-pot",
+              "name": "Smoke Pot"
+            },
+            {
+              "id": "witchfire-flask",
+              "name": "Witchfire Flask"
+            },
+            {
+              "id": "sleep-dust",
+              "name": "Sleep Dust"
+            },
+            {
+              "id": "sour-milk",
+              "name": "Sour Milk"
+            },
+            {
+              "id": "healing-draught",
+              "name": "Healing Draught"
+            },
+            {
+              "id": "vigor-broth",
+              "name": "Vigor Broth"
+            },
+            {
+              "id": "fleetfoot-tonic",
+              "name": "Fleetfoot Tonic"
+            },
+            {
+              "id": "calming-tea",
+              "name": "Calming Tea"
+            },
+            {
+              "id": "spider-silk-flask",
+              "name": "Spider-Silk Flask"
+            },
+            {
+              "id": "retching-draught",
+              "name": "Retching Draught"
+            },
+            {
+              "id": "darkness-phial",
+              "name": "Darkness Phial"
+            },
+            {
+              "id": "glimmer-phial",
+              "name": "Glimmer Phial"
+            },
+            {
+              "id": "restoring-draught",
+              "name": "Restoring Draught"
+            },
+            {
+              "id": "ironbark-tonic",
+              "name": "Ironbark Tonic"
+            },
+            {
+              "id": "bulls-brew",
+              "name": "Bull's Brew"
+            },
+            {
+              "id": "warding-tonic",
+              "name": "Warding Tonic"
+            }
+          ]
+        },
+        {
+          "tag": "witch-charms",
+          "id": "charm_17",
+          "label": "Another charm",
+          "kind": "option",
+          "step": "features",
+          "count": 1,
+          "options": [
+            {
+              "id": "hagstone",
+              "name": "Hagstone",
+              "description": "When an attack roll would hit you or an ally you can see within 60 feet, the attacker rolls the d20 again and uses the lower roll (D19 in Rulings).",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "hagstone",
+                    "name": "Hagstone",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "modifies_roll": {
+                      "rolls": [
+                        "attack"
+                      ],
+                      "when": "success",
+                      "sign": "reroll",
+                      "who": "enemy"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "blackthorn",
+              "name": "Blackthorn",
+              "description": "When a creature hits you or your familiar with a melee attack, it takes 2d8 Piercing damage and makes a Charisma saving throw or falls under an ongoing curse you know. This costs no Curse Point and doesn't count as laying a curse.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "blackthorn",
+                    "name": "Blackthorn",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "blackthorn"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "knotted-cord",
+              "name": "Knotted Cord",
+              "description": "When an enemy moves into or out of your reach of 5 feet, it makes a Strength saving throw, or its Speed is 0 until the start of its next turn (D20 in Rulings).",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "knotted-cord",
+                    "name": "Knotted Cord",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "target": "other",
+                    "range": 5,
+                    "save": {
+                      "ability": "str",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "knotted"
+                      ],
+                      "until_its_turn": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "evil-eye-bead",
+              "name": "Evil-Eye Bead",
+              "description": "When a creature attacks you or your familiar, the attack roll has Disadvantage, and if it misses, the attacker takes 1d6 Psychic damage.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "evil-eye-bead",
+                    "name": "Evil-Eye Bead",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "evil_eye_bead"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "witch-bottle",
+              "name": "Witch Bottle",
+              "description": "When you make a saving throw against an enemy's spell or effect, you have Advantage on it, and if you succeed, the source takes 2d8 Psychic damage.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "witch-bottle",
+                    "name": "Witch Bottle",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "witch_bottle"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "iron-nail",
+              "name": "Iron Nail",
+              "description": "When a Fey, Fiend or Undead moves into your reach of 5 feet, it takes 3d8 Piercing damage and its Speed is 0 until the start of its next turn.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "iron-nail",
+                    "name": "Iron Nail",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "target": "other",
+                    "creature_types": [
+                      "Fey",
+                      "Fiend",
+                      "Undead"
+                    ],
+                    "range": 5,
+                    "charm": "iron_nail"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "corn-dolly",
+              "name": "Corn Dolly",
+              "description": "When damage would reduce you or an ally you can see within 60 feet to 0 Hit Points, that creature drops to 1 Hit Point instead.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "corn-dolly",
+                    "name": "Corn Dolly",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "corn_dolly"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "poppet",
+              "name": "Poppet",
+              "description": "When a creature you can see within 60 feet, under one of your curses, hits you or an ally with an attack, it takes 4d8 Psychic damage and makes a Wisdom saving throw or is Paralyzed until the end of the current turn.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "poppet",
+                    "name": "Poppet",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "poppet"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "hand-of-glory",
+              "name": "Hand of Glory",
+              "description": "When an enemy within 30 feet casts a spell or makes an attack, each enemy within 20 feet of you makes a Wisdom saving throw or is Unconscious for 2 rounds. Damage wakes it, and so does another creature's action.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "hand-of-glory",
+                    "name": "Hand of Glory",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 30,
+                    "charm": "hand_of_glory"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "witchs-ladder",
+              "name": "Witch's Ladder",
+              "description": "When an enemy succeeds on a saving throw against your spell, curse or brew, it rerolls the save and must use the new roll. It doesn't undo Legendary Resistance.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "witchs-ladder",
+                    "name": "Witch's Ladder",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "witchs_ladder"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "puppet-thread",
+              "name": "Puppet Thread",
+              "description": "When an enemy within 60 feet hits you or an ally with an attack roll, subtract 10 from the roll, which can turn the hit into a miss. The attacker then makes a Wisdom saving throw, taking 3d10 Psychic damage on a failed save.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "puppet-thread",
+                    "name": "Puppet Thread",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "puppet_thread"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "rekindling",
+              "name": "Rekindling",
+              "description": "When you or your familiar takes damage while below a quarter of its Hit Points, even damage that would reduce it to 0, you regain Hit Points equal to four times your witch level, and so does your familiar within 100 feet.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "rekindling",
+                    "name": "Rekindling",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 100,
+                    "charm": "rekindling"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "wishbone",
+              "name": "Wishbone",
+              "description": "When you or an ally you can see within 60 feet fails a saving throw, it succeeds instead.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "wishbone",
+                    "name": "Wishbone",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "wishbone"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "broken-mirror",
+              "name": "Broken Mirror",
+              "description": "When an enemy within 60 feet casts a spell of level 7 or lower that targets only you or only one ally you can see, it affects its caster instead, with the caster's own save DC and attack bonus.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "broken-mirror",
+                    "name": "Broken Mirror",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "broken_mirror"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "coffin-nail",
+              "name": "Coffin Nail",
+              "description": "When an enemy you can see within 60 feet takes a Legendary Action, it has no effect. The enemy makes a Charisma saving throw or can't take Legendary Actions or Reactions until the end of its next turn.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "coffin-nail",
+                    "name": "Coffin Nail",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "coffin_nail"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "straw-double",
+              "name": "Straw Double",
+              "description": "When you would take damage, you take none of it, teleport up to 60 feet to an unoccupied space you can see, and are Invisible until the start of your next turn.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "straw-double",
+                    "name": "Straw Double",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "range": 60,
+                    "charm": "straw_double"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "18": {
+      "rules": [
+        "one_shadow"
+      ],
+      "resources": [
+        {
+          "id": "one-shadow",
+          "name": "One Shadow",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "one-shadow",
+          "name": "One Shadow",
+          "economy": "bonus_action",
+          "uses": "one-shadow",
+          "recalls": true
+        }
+      ],
+      "traits": [
+        {
+          "name": "One Shadow",
+          "text": "Your familiar keeps its bond benefits anywhere on the same plane. While it is within 1 mile of you, you can measure a curse's range from it, and either of you can be the one who sees the target. Once per Long Rest you can call it back as a Bonus Action; it appears within 5 feet of you with all its Hit Points."
+        }
+      ]
+    },
+    "19": {
+      "choices": [
+        {
+          "id": "feat",
+          "label": "Epic Boon or feat",
+          "kind": "feat",
+          "category": [
+            "epic_boon",
+            "general",
+            "origin",
+            "fighting_style"
+          ],
+          "hint": "An Epic Boon feat, or another feat you qualify for."
+        }
+      ],
+      "traits": [
+        {
+          "name": "Epic Boon",
+          "text": "You gain an Epic Boon feat or another feat of your choice for which you qualify. Boon of Fate is recommended."
+        }
+      ]
+    },
+    "20": {
+      "rules": [
+        "old_magic_remembers"
+      ],
+      "actions": [
+        {
+          "id": "never-without-a-curse",
+          "name": "Never Without a Curse",
+          "economy": "initiative",
+          "restores": {
+            "resource": "curse-points",
+            "up_to": 3
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "The Old Magic Remembers",
+          "text": "You recover from Withering after one Long Rest instead of three."
+        },
+        {
+          "name": "Never Without a Curse",
+          "text": "When you roll Initiative with fewer than 3 Curse Points, you regain points until you have 3."
+        }
+      ]
+    }
+  },
+  "fixed_hit_points": true
+}

@@ -610,6 +610,8 @@ export const EncounterEffectSchema = z.object({
   // Our additions, from the spell's condition of the same name (`SpellMechanicsSchema`).
   /** How often a Festering Hex has hurt it, which says what die is next (P36). */
   festers: z.int().optional(),
+  /** The Concentration it needs, when that isn't on `label`: one covers all of a witch's curses (a test rule). */
+  held_by: z.string().optional(),
   worsens_to: z.string().optional(),
   repeat_on_damage: z.boolean().optional(),
   plain_on_damage: z.boolean().optional(),
@@ -917,7 +919,7 @@ export const SpellMarkSchema = z.object({
   word: z.string().optional(),
   /** `no_healing` only while `on` is out of the water (Mucus Cloud; P31). */
   dries: z.boolean().optional(),
-  /** Whom a confused creature attacks (P24). */
+  /** Whom a confused creature attacks (P24), or whom a `heeding` one has to (Witch 2.0). */
   target: z.string().optional(),
   /** `advantage_against` for anyone but `by` (Distracting Strike; our addition). */
   others: z.boolean().optional(),
@@ -2610,6 +2612,8 @@ export const EncounterActionSchema = z
       heal: z.boolean().optional(),
       attack: z.string().optional(),
       familiar: z.string().optional(),
+      /** The familiar or mephit that a witch commands with it (Witch 2.0; our addition). */
+      commands: z.string().optional(),
     }),
     /** A saving throw effect (a monster's breath weapon) against targets; uses the action. */
     SaveActionSchema,

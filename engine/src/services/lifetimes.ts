@@ -198,7 +198,7 @@ export function effectEnding(
   if ((effect.ends_on.includes("source_down") || effect.place) && source?.out) {
     return { why: "source_down", name: source.id };
   }
-  if (effect.concentration && source && source.concentration !== effect.label) {
+  if (effect.concentration && source && source.concentration !== (effect.held_by ?? effect.label)) {
     return { why: "concentration_ended" };
   }
   return null;

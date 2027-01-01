@@ -11,7 +11,7 @@ export const SEATS = [
   ['fighter', 'barbarian', 'paladin'],
   ['rogue', 'monk', 'ranger'],
   ['cleric', 'druid', 'bard'],
-  ['wizard', 'sorcerer', 'warlock', 'witch'],
+  ['wizard', 'sorcerer', 'warlock', 'witch', 'witch-2'],
 ];
 export const SRD = {
   barbarian: 'path-of-the-berserker', bard: 'college-of-lore', cleric: 'life-domain', druid: 'circle-of-the-land', fighter: 'champion', monk: 'warrior-of-the-open-hand',
@@ -24,6 +24,8 @@ export const ARBANIS = [
   'cleric/wild-night-domain', 'druid/circle-of-the-first-song', 'bard/college-of-the-cant',
   'wizard/inquisitor', 'witch/seer', 'witch/cauldron-witch', 'witch/malefic-witch',
 ];
+/** Witch 2.0, Allen's draft of 31 December 2026, which is tested beside the witch of Version 4. */
+export const DRAFT = ['witch-2/seer-2', 'witch-2/cauldron-witch-2', 'witch-2/malefic-witch-2'];
 const classOf = (words) => words.split('/')[0];
 const seatOf = (words) => SEATS.findIndex((classes) => classes.includes(classOf(words)));
 const srd = (id) => `${id}/${SRD[id]}`;
@@ -32,7 +34,7 @@ const srd = (id) => `${id}/${SRD[id]}`;
 export const plain = (id) => `${id}/plain-${id}`;
 export function withPlain(content) {
   const { catalog } = content;
-  const none = Object.fromEntries([...Object.keys(SRD), 'witch'].map((id) => [`plain-${id}`, { id: `plain-${id}`, class: id, name: `No subclass (${catalog.classes[id].name})`, source: 'test', description: 'For tests only.', features: {} }]));
+  const none = Object.fromEntries([...Object.keys(SRD), 'witch', 'witch-2'].map((id) => [`plain-${id}`, { id: `plain-${id}`, class: id, name: `No subclass (${catalog.classes[id].name})`, source: 'test', description: 'For tests only.', features: {} }]));
   return { ...content, catalog: { ...catalog, subclasses: { ...catalog.subclasses, ...none } } };
 }
 
@@ -52,6 +54,8 @@ export function singles() {
   for (const words of subjects) for (const team of ['a', 'b']) add(team, seatOf(words), words);
   // A witch has no SRD class of her own, so she is compared with every full caster in her seat.
   for (const [team, id] of [['a', 'bard'], ['b', 'bard'], ['b', 'cleric'], ['a', 'druid']]) add(team, 3, srd(id));
+  // Last, so that the parties before them keep their numbers.
+  for (const words of [plain('witch-2'), ...DRAFT]) for (const team of ['a', 'b']) add(team, 3, words);
   return [...parties.values()].map(({ party, tests }, i) => ({ id: `s${i + 1}`, party, tests }));
 }
 

@@ -1,0 +1,38 @@
+{
+  "id": "spider-silk-flask-minute",
+  "name": "Spider-Silk Flask",
+  "source": "arbanis",
+  "level": 1,
+  "school": "transmutation",
+  "lists": [],
+  "casting_time": "Action",
+  "brew": true,
+  "range": "30 feet",
+  "components": "M",
+  "duration": "1 minute",
+  "description": "What a thrown brew does. The area is a Web's: a 20-foot square of webs, without Concentration. As a brew of Witch 2.0 it lasts 1 minute. Nobody casts this as a spell.",
+  "mechanics": {
+    "save": {
+      "ability": "dex"
+    },
+    "conditions": [
+      {
+        "condition": "restrained",
+        "on": "failed_save",
+        "escape": "athletics"
+      }
+    ],
+    "area": {
+      "shape": "cube",
+      "size": 20
+    },
+    "zone": {
+      "triggers": [
+        "enter",
+        "start_turn"
+      ],
+      "on_cast": false,
+      "difficult": true
+    }
+  }
+}

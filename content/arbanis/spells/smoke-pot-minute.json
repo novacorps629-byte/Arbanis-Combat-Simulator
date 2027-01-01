@@ -1,0 +1,25 @@
+{
+  "id": "smoke-pot-minute",
+  "name": "Smoke Pot",
+  "source": "arbanis",
+  "level": 1,
+  "school": "transmutation",
+  "lists": [],
+  "casting_time": "Action",
+  "range": "30 feet",
+  "components": "M",
+  "duration": "1 minute",
+  "description": "What a thrown Smoke Pot does. The area is a Fog Cloud's: a 20-foot-radius Sphere, Heavily Obscured. As a brew of Witch 2.0 it lasts 1 minute. Nobody casts this as a spell.",
+  "mechanics": {
+    "area": {
+      "shape": "sphere",
+      "size": 20
+    },
+    "zone": {
+      "triggers": [],
+      "on_cast": false,
+      "obscures": "heavy"
+    }
+  },
+  "brew": true
+}

@@ -36,6 +36,8 @@ function habitsOf(scene, x) {
   }
   let best = { attacks: 1, bonus: 4, damage: 3, reach: 5, range: 0, afar: 0, worth: 0 };
   let shot = 0;
+  // A familiar or a mephit of Witch 2.0 does nothing without a command.
+  if (x.commanded && x !== scene.me) return { ...best, damage: 0 };
   for (const s of x.strikes) {
     const worth = (8 + s.bonus) * s.damage;
     if (!s.melee) shot = Math.max(shot, worth);
@@ -90,7 +92,7 @@ export function boardOf(scene) {
     holds: [
       ...x.conditions.map((condition) => {
         const [by, kept] = keeps.find(([, k]) => k.on === x.id && k.condition === condition) ?? [];
-        return { condition, dc: kept?.dc ?? 13, repeats: !kept || kept.dc !== null, by: by ?? null, turns: 9, onDamage: Boolean(x.rouses) && ['incapacitated', 'prone'].includes(condition) };
+        return { condition, dc: kept?.dc ?? 13, repeats: !kept || kept.dc !== null, by: by ?? null, curse: Boolean(kept?.curse), turns: 9, onDamage: Boolean(x.rouses) && ['incapacitated', 'prone'].includes(condition) };
       }),
       // Charmed out of the fight, until someone hurts it.
       ...(x.tamed ? [{ condition: 'tamed', dc: 13, repeats: false, fragile: true, by: null, turns: 9 }] : []),
@@ -258,14 +260,19 @@ const averageOf = (text) => {
 
 /** Puts the conditions and changed rolls of a spell on a creature. */
 function lay(board, me, p, does, only) {
-  const by = does.concentration ? me.id : null;
+  const by = does.concentration || does.holdsCurse ? me.id : null;
+  // A test rule: her Concentration is on the curses of one creature, and starts when one takes hold.
+  if (does.holdsCurse) {
+    if (me.concentrates && !p.holds.some((h) => h.curse && h.by === me.id)) letGo(board, me.id);
+    me.concentrates = true;
+  }
   for (const c of does.conditions ?? []) {
     if (only && !only.includes(c.condition)) continue;
     const condition = c.idles ? 'incapacitated' : c.condition;
     if (p.holds.some((h) => h.condition === condition)) continue;
     p.holds.push({
       condition: condition === 'enclosed' ? 'gone' : condition, dc: does.dc, by, repeats: Boolean(c.repeat_save), fragile: Boolean(c.ends_on_damage), dazes: Boolean(c.dazes), onDamage: Boolean(c.repeat_on_damage),
-      turns: c.until ? 1 : c.rounds ?? 9, first: Boolean(c.curse), worsens: c.worsens_to ?? null,
+      turns: c.until ? 1 : c.rounds ?? 9, first: Boolean(c.curse), curse: Boolean(c.curse), worsens: c.worsens_to ?? null,
     });
   }
   // The same spell twice doesn't add up (page 106).
@@ -437,6 +444,14 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
         if (does.commands) p.told = 1;
       }
     } else if (full) hurt(board, dice, p, dice.about(full * dulls));
+    // Whom a witch sends at the creature she curses.
+    const sent = does.sends?.[p.id];
+    const servant = sent?.near && board.pieces[board.at.get(sent.id)];
+    if (servant && servant.left > 0 && p.left > 0) {
+      const [blow] = sent.does.filter(({ roll }) => roll === 'attack');
+      const cursed = blow?.damage.onCursed && p.holds.some(({ first }) => first);
+      for (let i = 0; i < (blow?.times ?? 0) && p.left > 0; i++) strike(board, dice, servant, p, { bonus: blow.bonus, damage: blow.damage.dice + blow.damage.flat + (cursed ? blow.damage.onCursed : 0), melee: true, mode: cursed ? 1 : 0 });
+    }
   }
 }
 

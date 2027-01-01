@@ -35,7 +35,7 @@ export function dayOf({ name, seat, party, level, fights }, content) {
   return { ...plans[0], id: name, name, kind: 'day', parts, healers, profiles: Object.assign({}, ...plans.map(({ profiles }) => profiles)) };
 }
 
-const HEALERS = ['cleric', 'druid', 'bard', 'witch', 'paladin', 'ranger'];
+const HEALERS = ['cleric', 'druid', 'bard', 'witch', 'witch-2', 'paladin', 'ranger'];
 /** Everyone in a party who may know Cure Wounds, the best healers first. The rest passes over whoever doesn't. */
 export function healersOf({ sides: [{ members }], characters }) {
   const place = ({ use }) => HEALERS.indexOf(characters[use].class);

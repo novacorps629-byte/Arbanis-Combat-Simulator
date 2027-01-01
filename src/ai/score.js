@@ -424,6 +424,8 @@ const HELD = 8;
 /** And that of a spell of level 6 or higher, for each of its levels: its slot can't be had back. */
 const HELD_PER_LEVEL = 3;
 
+/** A witch's curses took no slot, and all that they do is known (the test in which they need Concentration). */
+const leastHeld = ({ me }) => (me.concentrating === 'Curses' ? 0 : HELD);
 /**
  * What the Concentration of the one who chooses is worth: the turns that whoever it holds would
  * still lose, and the rolls and AC it changes. Never less than HELD, because an area or a mark counts too.
@@ -434,7 +436,7 @@ export function heldWorth(scene) {
   // Animal Shapes don't end with Concentration.
   const { shape, concentrating } = scene.me;
   const form = shape && concentrating && !['wild-shape', 'animal-shapes'].includes(shape.source) ? worth(scene.me) : 0;
-  scene.held ??= Math.max(level > 5 ? HELD_PER_LEVEL * level : HELD, form, keptWorth(scene) + highWorth(scene) + spiritWorth(scene) + markWorth(scene) + outlineWorth(scene));
+  scene.held ??= Math.max(leastHeld(scene), level > 5 ? HELD_PER_LEVEL * level : 0, form, keptWorth(scene) + highWorth(scene) + spiritWorth(scene) + markWorth(scene) + outlineWorth(scene));
   return scene.held;
 }
 /**
@@ -477,7 +479,7 @@ function highWorth(scene) {
 }
 function keptWorth(scene) {
   const { me, foes, friends, profile, standing } = scene;
-  scene.kept ??= (me.keeps ?? []).reduce((sum, { on, condition, dc, modifier }) => {
+  scene.kept ??= (me.keeps ?? []).reduce((sum, { on, condition, dc, modifier, festers = 0 }) => {
     const x = [...foes, ...friends].find(({ id }) => id === on);
     if (!x || x.down) return sum;
     if (modifier?.charmed && modifier.charmed !== 'charmer' && !x.friend) return sum + (profile.priorities.control / 3) * CHARMED[modifier.charmed] * worth(x);
@@ -490,7 +492,9 @@ function keptWorth(scene) {
     // It is held for its next turn at least. The save that would free it comes at the end of that.
     const stays = dc ? failChance(dc, x.save ?? 1) : 1;
     const lasts = Math.min(TURNS, (HOLDS[condition] ?? 0.1) * (1 + stays + stays * stays));
-    return sum + (profile.priorities.control / 3) * lasts * x.power * wanted(scene, x);
+    // And a Festering Hex goes on hurting (only in a test does that need Concentration).
+    const hurts = festers ? (profile.priorities.kill / 3) * shareLost(festers * (stays + stays * stays + stays ** 3), x.left, x.max) * worth(x) : 0;
+    return sum + ((profile.priorities.control / 3) * lasts * x.power + hurts) * wanted(scene, x);
   }, 0);
   return scene.kept;
 }
@@ -505,7 +509,16 @@ export function brokenWorth({ me, profile }, does, target) {
   return (profile.priorities.control / 3) * (1 - (1 - chance) ** 2) * 1.5 * HELD;
 }
 /** The part of that which looking ahead sees for itself, so that it isn't counted twice. */
-export const seenAhead = (scene, does) => (does.concentration && scene.me.concentrating ? Math.max(0, keptWorth(scene) - HELD) : 0);
+export const seenAhead = (scene, does, target) => (scene.me.concentrating ? letsGo(scene, does, target) * Math.max(0, keptWorth(scene) - leastHeld(scene)) : 0);
+/** How likely this is to end what one concentrates on: a curse only when it takes hold of someone else (a test rule). */
+function letsGo({ me }, does, target) {
+  if (!does.holdsCurse || !target) return does.concentration ? 1 : 0;
+  if (me.concentrating === 'Curses' && target.cursedBy.includes(me.id)) return 0;
+  const chance = failChance(does.dc, saveOf(target, does.ability));
+  return does.dire ? 1 - (1 - chance) ** 2 : chance;
+}
+/** What a curse costs by ending her Concentration on something else. What a spell costs is in `price()`. */
+export const curseCost = (scene, does, target) => (does.holdsCurse && scene.me.concentrating ? letsGo(scene, does, target) * heldWorth(scene) : 0);
 
 const strikeWorth = ({ bonus, damage }) => (clamp(1, 8 + bonus, 19) / 20) * damage;
 
@@ -654,6 +667,19 @@ function outlasts(scene, target) {
   const together = target.damage > 0 && target.space ? 0.75 * othersFor(scene, target).reduce((sum, { power }) => sum + power, 0) : 0;
   const usual = Math.max(scene.usual, together);
   return usual ? clamp(0.1, left / usual, 1) : 1;
+}
+
+/** What the familiar or the mephit that goes along with a curse does to its target, whether or not the curse lands (Witch 2.0). */
+export function sentDamage(scene, { sends }, target, lands) {
+  const sent = sends?.[target.id];
+  if (!sent?.near) return 0;
+  const cursed = target.cursedBy.includes(scene.me.id) ? 1 : lands;
+  return Math.max(0, ...sent.does.map((does) => {
+    const { onCursed = 0 } = does.damage;
+    if (does.roll === 'save') return full(does.damage) * (1 + failChance(does.dc, saveOf(target, does.ability))) / 2;
+    const plain = hitChance(does.bonus, target.ac) * full(does.damage);
+    return (does.times ?? 1) * (onCursed ? cursed * hitChance(does.bonus, target.ac, 1) * (full(does.damage) + onCursed) + (1 - cursed) * plain : plain);
+  }));
 }
 
 const careFor = ({ me, profile: { priorities, teamwork } }, x) => ((x === me ? priorities.survive : priorities.heal * (0.5 + teamwork)) / 3) * returns(me, x);
@@ -861,10 +887,13 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   // Pins and Needles: once the doll is bound, a pin on each later turn as well, as with Heat Metal.
   if (does.pins) expected += 0.6 * (TURNS - 1) * chance * does.pins * dulls;
   // Festering Hex: again with each failed save, as long as they go on failing. Ripening needs another of her curses.
-  if (does.festers) {
+  // Witch 2.0: whoever carries as many curses as it can only trades one for another, for the bite.
+  const trades = Boolean(does.full?.includes(target.id));
+  if (does.festers && !trades) {
     const again = failChance(does.dc, save);
-    expected += does.festers.reduce((all, hurts, i) => all + chance * again ** (i + 1) * hurts, 0) * dulls;
+    expected += does.festers.reduce((all, hurts, i) => all + chance * again ** (does.sooner ? i : i + 1) * hurts, 0) * dulls;
   }
+  expected += sentDamage(scene, does, target, chance);
   if (does.ripens && target.cursedBy.includes(me.id)) expected += chance * does.ripens * dulls;
   // Catchy Tune: when it sticks, it goes on to the enemies beside this one, two more at most.
   if (does.jumps && target.space) {
@@ -900,7 +929,7 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   // When two ways should both be enough, the harder hit is the safer one.
   sum += 0.01 * expected;
   const control = priorities.control / 3;
-  if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance, scene.standing.length - 1) * (does.level ? outlasts(scene, target) : 1);
+  if (does.conditions && !trades) sum += control * conditionWorth(target, does.conditions, chance, scene.standing.length - 1) * (does.level ? outlasts(scene, target) : 1);
   sum += brokenWorth(scene, does, target);
   // A scratch would only wake it.
   if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power * (comesFirst(scene, target) ? 1 - strengthOf(scene, expected, target) : 1);

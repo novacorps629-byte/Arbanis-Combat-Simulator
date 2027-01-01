@@ -631,6 +631,8 @@ export const MESSAGES_EN = {
   "refusal.no_supreme_sneak": "{name} doesn't have Supreme Sneak",
   "refusal.not_an_action": "{power} can't be used as a Bonus Action",
   "refusal.no_fast_hands": "{name} doesn't have Fast Hands",
+  "refusal.no_brews": "{name} is a familiar or a summoned creature, which can't use a brew",
+  "refusal.brew_magic_action": "Throwing a {item} takes the Magic action",
   "refusal.needs_ground": "{name} has to be on the ground for {power}",
   "refusal.once_each_turn": "{feature} works once a turn",
   "refusal.only_while_active": "{name} can use {feature} only while it is active",
@@ -1100,11 +1102,13 @@ export const MESSAGES_EN = {
   "curse.burst": "{label}: {name} saves ({save}) and takes {amount} Necrotic damage.",
   "curse.passed": "{by} passes {label} from {name} to {target}: {save}.",
   "brew.transmuted": "{name} turns a {item} into a {other}.",
+  "decision.curse_ends": "Which old curse on {name} should end?",
   "decision.passed_down":
     "{name} died under your curses. Use your Reaction to pass one of them on?",
   "curse.resisted_legendary":
     "{name} resists {label} with Legendary Resistance: the Curse Point is spent, and it can't be tried again yet.",
   "familiar.recalled": "{name} calls {familiar} back.",
+  "familiar.commanded": "{name} commands {familiar}.",
   "feature.withers": "Withering: {name}'s Hit Point maximum drops by {amount}.",
   "refusal.no_room": "There is no free space for {name}",
   "refusal.no_legendary_begun": "{id} hasn't begun a legendary action",

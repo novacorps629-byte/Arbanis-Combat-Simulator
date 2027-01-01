@@ -278,7 +278,14 @@ import { lendsSpell } from "./subclasses-ledger";
 import { burnsOf } from "./subclasses-third";
 import { type Blow, HOOK_THROWN, HOOKED } from "./subclasses-wyrmguard";
 import { VERSE, verseLine } from "./verses";
-import { brewDose, hexedBy, type SaveSource, witchcraft } from "./witchcraft";
+import {
+  brewDose,
+  commanded,
+  hexedBy,
+  layAgain,
+  type SaveSource,
+  witchcraft,
+} from "./witchcraft";
 import { wonderOf } from "./wonder";
 
 export class EncounterError extends Error {
@@ -2299,6 +2306,7 @@ function run(
       return found.sort((a, b) => a.far - b.far).map(({ at }) => at);
     },
     cursesOf: (t, by) => cursesOf(e, ctx, t.id, by.id),
+    casts: (c) => void acted.add(c.id),
     settings,
   });
   /**
@@ -2671,6 +2679,9 @@ function run(
     }));
   /** Whose damage the dice are, while the action of one creature is being carried out. */
   let damager: EncounterCombatant | null = null;
+  /** Who threw the brew whose damage is being dealt. The brew is nobody's spell, but the thrower's
+   * Invisibility still ends: "until the target makes an attack roll, deals damage, or casts". */
+  let thrower: EncounterCombatant | null = null;
   /** Whoever does damage that being underwater doesn't lessen, with the ability it uses now. */
   let boiling: EncounterCombatant | null = null;
   const startsBoiling = (c: EncounterCombatant, ability: string): void => {
@@ -4240,6 +4251,14 @@ function run(
         dealt = taken.dealt;
         hurt(c, before, instances, defenses);
         warded = t.hp > 0 && taken.hp === 0 ? wardOf(c, taken.died) : null;
+        // The Corn Dolly of Witch 2.0 stops only what would take someone to 0 Hit Points.
+        if (!warded && e.round > 0 && t.hp > 0 && taken.hp === 0) {
+          const held = witch.dollyHolds(c, dealt, source);
+          if (held) {
+            consumed = held;
+            warded = wardOf(c, taken.died);
+          }
+        }
         // Rekindling (P35): nothing else keeps it up, and it can regain Hit Points.
         if (!warded && !noHealing && e.round > 0 && t.hp > 0 && taken.hp === 0) {
           consumed = witch.lastEmber(c, dealt, source);
@@ -4260,6 +4279,7 @@ function run(
           spared = subclasses.spares(cast.by, cast.spell, c);
         if (spared && c.monster !== null) c.captured = true;
         if (dealt > 0) subclasses.taken(c);
+        if (dealt > 0 && thrower && thrower.id !== c.id) acted.add(thrower.id);
         if (dealt > 0 && damager && damager.id !== c.id) {
           acted.add(damager.id);
           subclasses.wounded(c, damager);
@@ -4812,6 +4832,7 @@ function run(
       const from = `${effect.source} ${effect.label}`;
       if (!effect.repeat_save || done.has(from) || !e.effects.includes(effect)) continue;
       done.add(from);
+      if (!hurt && witch.festersFirst(c, effect)) continue;
       const same = effects.filter(
         (x) => x.source === effect.source && x.label === effect.label && x.repeat_save,
       );
@@ -6183,12 +6204,12 @@ function run(
     );
   /** Whether `label`, cast by `by`, still holds or marks any creature. */
   const holdsSomeone = (by: string, label: string): boolean =>
-    e.effects.some((x) => x.source === by && x.label === label) ||
+    e.effects.some((x) => x.source === by && (x.held_by ?? x.label) === label) ||
     e.marks.some((m) => m.by === by && m.label === label) ||
     // In an Antimagic Field it is only suppressed (P27).
     e.combatants.some(
       ({ suppressed: x }) =>
-        x?.effects.some((y) => y.source === by && y.label === label) ||
+        x?.effects.some((y) => y.source === by && (y.held_by ?? y.label) === label) ||
         x?.marks.some((y) => y.by === by && y.label === label),
     );
   const stopConcentrating = (
@@ -6234,8 +6255,9 @@ function run(
     special.ended(effect);
     // "On a success, the spell ends" (Ensnaring Strike): nothing is left to concentrate on.
     const source = e.combatants.find((c) => c.id === effect.source);
-    if (effect.ends_when_free && source && !holdsSomeone(source.id, effect.label)) {
-      stopConcentrating(source, effect.label);
+    const held = effect.held_by ?? effect.label;
+    if ((effect.ends_when_free || effect.held_by) && source && !holdsSomeone(source.id, held)) {
+      stopConcentrating(source, held);
     }
   };
   /**
@@ -6859,7 +6881,7 @@ function run(
       marks: marks.items.filter((x) => !marks.expired.includes(x)),
     };
     const over = [
-      ...effects.expired.map((x) => ({ by: x.source, label: x.label })),
+      ...effects.expired.map((x) => ({ by: x.source, label: x.held_by ?? x.label })),
       ...marks.expired.map((x) => ({ by: x.by, label: x.label })),
     ];
     for (const { by, label } of over) {
@@ -12252,7 +12274,7 @@ function run(
     if (brew === undefined || brew.spell) {
       acted.add(c.id);
       if (!again) witch.cast(c);
-    }
+    } else if (!brew.of_spell && r.targets.some((hit) => hit.attack)) acted.add(c.id);
     if (spell.mechanics?.attack && current()?.id === c.id) c.attacked = true;
     if (r.targets.some((hit) => hit.attack?.peerless_aim)) c.aimed = true;
     for (const hit of r.targets) {
@@ -12349,11 +12371,14 @@ function run(
               ),
             ),
           );
+        const threw = thrower;
+        if (brew && !brew.spell && !brew.of_spell) thrower = c;
         // Each attack roll of a spell is an attack of its own; anything else is one effect.
         during(hit.attack ? blowOn([hit], targets) : whole, () => {
           if (hit.save) bySave(caster === c.id ? c : null, t, spell.name, deals);
           else deals();
         });
+        thrower = threw;
         for (const a of actions) {
           // "While Charmed, the creature has the Incapacitated condition" (Hypnotic Pattern).
           const first = a.type === "add_condition" ? needed.get(a.condition) : undefined;
@@ -14627,16 +14652,15 @@ function run(
   const deliverer = (c: EncounterCombatant, spell: SpellDef, id: string): EncounterCombatant => {
     const x = find(id);
     const names = { name: x.name, spell: spell.name };
+    // "Your Touch" of Witch 2.0: her familiar delivers a touch within 100 feet as well.
+    const bond = x.summon?.source === "witch-2:familiar-bond" ? 100 : 0;
     const delivers = x.summon ? lookup(ctx.catalog.spells, x.summon.source) : undefined;
-    if (
-      x.summon?.by !== c.id ||
-      !delivers?.mechanics?.summon?.delivers ||
-      spell.range !== "Touch"
-    ) {
+    const within = bond || (delivers?.mechanics?.summon?.delivers ?? 0);
+    if (x.summon?.by !== c.id || !within || spell.range !== "Touch") {
       fail(message("refusal.cant_deliver", names));
     }
     const d = rangeApart(ctx, c, x);
-    if (d > (delivers?.mechanics?.summon?.delivers ?? 0)) {
+    if (d > within) {
       fail(message("refusal.cant_deliver", names));
     }
     if (outOfFight(ctx, x) || conditionsOf(ctx, x).has("incapacitated")) {
@@ -14671,8 +14695,15 @@ function run(
     });
   };
   /** The Hit Points that something to drink gives back. */
-  const heals = (c: EncounterCombatant, t: EncounterCombatant, dice: string, why: string): void => {
-    const { total: amount, rolls } = roll(dice, rng);
+  const heals = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    dice: string,
+    why: string,
+    more = 0,
+  ): void => {
+    const { total, rolls } = roll(dice, rng);
+    const amount = total + more;
     rng.note?.({ kind: "item", by: c.id, dice: rolls, total: amount, why });
     mends(t, amount);
     notes.push(message("feature.heals", { name: t.name, amount }));
@@ -14688,12 +14719,12 @@ function run(
     const ends = { at: "start" as const, of: t.id, count: brewed.rounds, skip_current: false };
     if (brewed.temp_hp !== undefined) {
       // They last as long as it says, when they are more than it had (Vigor Broth).
-      const amount = brewed.temp_hp + brewed.witch;
+      const amount = brewed.temp_hp + brewed.witch + (brewed.measure ?? 0);
       const more = amount > encounterCombatant(e, t.id, ctx).temp_hp;
       applyTo(t, [{ type: "set_temp_hp", amount, replace: false }]);
       const modifier = ModifierSchema.parse({ lends_temp_hp: true });
       if (more) addModifiers(t, c.id, name, [{ modifier, ends }], false);
-    } else if (brewed.heal) heals(c, t, brewed.heal, name);
+    } else if (brewed.heal) heals(c, t, brewed.heal, name, brewed.measure);
     else {
       for (const condition of rids) cure(t, condition, message("why.restored", { spell: name }));
       const list = brewed.modifiers.map((m) => ({
@@ -14770,12 +14801,17 @@ function run(
    * same witch's curses.
    */
   const checkCurse = (c: EncounterCombatant, t: EncounterCombatant, label: string): void => {
-    if (e.marks.some((m) => m.kind === "curse_resisted" && m.on === t.id && m.label === label)) {
+    if (
+      !layAgain(ctx, c) &&
+      e.marks.some((m) => m.kind === "curse_resisted" && m.on === t.id && m.label === label)
+    ) {
       fail(message("refusal.curse_resisted", { name: t.name, label }));
     }
     const on = cursesOf(e, ctx, t.id, c.id);
+    // Witch 2.0: "If a new one takes hold, the old one ends."
+    const again = layAgain(ctx, c);
     // Layered Hex (P36): she "can stack curses on one creature", each of them once.
-    if (on.length && !rulesOf(ctx, c).includes("layered_hex")) {
+    if (on.length && !again && !rulesOf(ctx, c).includes("layered_hex")) {
       fail(message("refusal.already_cursed", { name: t.name, by: c.name }));
     }
     if (on.some((x) => x.label === label)) {
@@ -17316,6 +17352,8 @@ function run(
       // Font of Inspiration (SRD p. 32), Wild Resurgence, Evergreen Wild Shape.
       if (for_slot && level === undefined)
         fail(message("refusal.slot_level_needed", { feature: f.name }));
+      if (for_slot && level !== undefined && level < (f.restores.slot_from ?? 1))
+        fail(message("refusal.slot_level_needed", { feature: f.name }));
       if (for_slot) play(c, { type: "spend_slot", level: level as number });
       if (for_pact_slot) play(c, { type: "spend_pact_slot" });
       play(c, { type: "restore_use", key, amount });
@@ -18724,6 +18762,8 @@ function run(
       // A witch's brew is as strong as the witch who made it (P35).
       const brewed = potion?.brew ? brewDose(e, ctx, c, potion.brew) : null;
       const throws = brewed?.throws ?? potion?.throws;
+      // Witch 2.0: "Any creature can use a brew except a familiar or a summoned creature."
+      if (brewed?.second && c.summon) fail(message("refusal.no_brews", { name: c.name }));
       if (throws) {
         // A brew that is thrown: "as an action, range 30 ft".
         const spell =
@@ -18731,8 +18771,17 @@ function run(
           fail(message("refusal.unknown_spell", { spell: throws.spell }));
         const point = action.area?.point;
         if (!point) fail(message("refusal.no_point_force", { spell: item.name }));
-        needsFastHands(c, action.bonus_action);
-        takeAction(c, item.name, action.bonus_action);
+        if (brewed?.second) {
+          // "As a Magic action, a creature throws an offensive brew", which "counts as casting a spell
+          // for effects that end when the thrower casts one".
+          if (action.bonus_action) fail(message("refusal.brew_magic_action", { item: item.name }));
+          if (c.surged) fail(message("refusal.action_surge_additional_action"));
+          takeAction(c, "Magic");
+          acted.add(c.id);
+        } else {
+          needsFastHands(c, action.bonus_action);
+          takeAction(c, item.name, action.bonus_action);
+        }
         const placed = spell.mechanics?.zone && !spell.mechanics.zone.on_cast;
         if (placed) checkZonePoint(c, spell, point);
         const targets = placed ? [] : spellArea(c, spell, { point });
@@ -20562,7 +20611,10 @@ function run(
         if (why) fail(why);
       }
       martialFeature(c, t, f, action.area?.point, action.level);
-      if (f.subclass) {
+      if (f.subclass === "command_beast" && layAgain(ctx, c)) {
+        if (!witch.commands(c, f.name, action.commands, null))
+          fail(message("refusal.no_companion", { name: c.name }));
+      } else if (f.subclass) {
         const { to } = action;
         subclasses.feature(c, t, f, action.amount, {
           ...(to ? { to } : {}),
@@ -20812,6 +20864,10 @@ function run(
           f.summon.vars,
           action.summon,
         );
+        // Witch 2.0: "Boiling a mephit over also commands it for that turn."
+        const last = e.combatants.at(-1);
+        if (f.cauldron && last && commanded(last.summon?.source))
+          witch.commands(c, f.name, last.id, null);
       }
 
       for (const [x, amount] of shares ?? []) {
@@ -20945,6 +21001,7 @@ function run(
             }),
           );
           spendLegendaryResistance(x, save);
+          if (fs.curse && f.economy === "bonus_action") witch.laid(c, x, f.name, action.commands);
           const spared = escapes(x, save.success, {
             by: c,
             label: f.name,
@@ -20988,7 +21045,8 @@ function run(
             });
             if (fs.curse) witch.landed(c, x, f.name, had, true);
           }
-          if (save.success && fs.curse) {
+          // Witch 2.0: the point is spent, and the curse can be tried again.
+          if (save.success && fs.curse && !layAgain(ctx, c)) {
             // "If the creature succeeds by using Legendary Resistance, the Curse Point is spent" (P35).
             const spent = save.legendary_resistance;
             if (f.uses && !spent) play(c, { type: "restore_use", key: f.uses, amount: f.cost });

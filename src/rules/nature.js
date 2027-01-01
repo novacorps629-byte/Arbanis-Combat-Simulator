@@ -7,7 +7,7 @@ import { placeArea } from '../core/area.js';
 import { key, parseSquare, spaceForSize, spaceSquares, squareName, standBlocked } from '../core/grid.js';
 import { addPins } from './arbanis-spells.js';
 import { effectOf } from './effects.js';
-import { BOIL_OVER, BOILS_WITHIN, seesPlace } from './cauldron.js';
+import { BOILS_WITHIN, isBoilOver, seesPlace } from './cauldron.js';
 import { around, castingFor, context, introduce, isDead, memberOf, viewOf } from './fight.js';
 import { addTask, doNext } from './moments.js';
 import { feetBetween, spaceOf } from './movement.js';
@@ -67,7 +67,7 @@ const COMPANION = 'druid:wild-companion';
 
 /** A spell that brings a creature needs a free place for it that its caster can see, within range. */
 export function arrivalRefusal(state, action) {
-  if (action.feature === BOIL_OVER) {
+  if (isBoilOver(action.feature)) {
     const { to } = action;
     if (!to) return 'Say where the mephit appears, with "to".';
     if (!isFree(state, to, 1)) return `There is no room at ${squareName(to)} for a mephit.`;

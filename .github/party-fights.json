@@ -1,1 +1,1 @@
-{ "script": "balance-fair.js", "options": "--set days --level 3 --fights 40 --only s73,s74 --without familiar-command" }
+{ "script": "balance-fair.js", "options": "--set days --fights 40 --level 3,5,11,17 --only s43,s44,s69,s70,s71,s72,s73,s74,s79,s80,s81,s82,s83,s84,s85,s86 --without familiar-command,late-bite,witchfire,witchs-vigil;familiar-command,late-bite,witchfire,witchs-vigil,free-curses" }

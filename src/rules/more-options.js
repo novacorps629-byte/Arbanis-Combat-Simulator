@@ -22,6 +22,7 @@ import { isHiddenFrom } from './senses.js';
 import { offerVerses } from './song.js';
 import { squaresToAppear } from './spell-options.js';
 import { offerLines, offerMoves, offerRings } from './threshold.js';
+import { isSecond, laysAndSends, orderOf, sentAt, servantsOf } from './witch-two.js';
 
 /** Making Death Saving Throws: at 0 Hit Points, not dead and not Stable. */
 const isDying = (state, { character }) => {
@@ -158,7 +159,7 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   }
   if (feature.restores?.for_slot) {
     // Wild Resurgence (page 43) and Font of Inspiration (page 32): a spell slot for a use.
-    for (const { level } of sheetOf(state, me).play.spell_slots) offer({ level }, { label: `${entry.label} (level ${level})` });
+    for (const { level } of sheetOf(state, me).play.spell_slots.filter(({ level: of }) => of >= (feature.restores.slot_from ?? 1))) offer({ level }, { label: `${entry.label} (level ${level})` });
     return;
   }
   if (feature.restores?.for_pact_slot) {
@@ -280,10 +281,14 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   const spell = feature.cast && around(state).catalog.spells[feature.cast.spell]?.mechanics;
   const helps = feature.heal || feature.removes.length || feature.inspiration_die || isHelpful(spell);
   const aims = state.encounter.combatants.filter((x) => !isDead(state, x) && canAimAt(x.id) && (x.side === me.side) === Boolean(helps));
+  const sends = laysAndSends(sheetOf(state, me), feature);
+  const both = sends ? servantsOf(state, me).map(({ id }) => id) : [];
   for (const { id } of aims) {
     for (const type of types.length > 1 ? types : [undefined]) {
       const label = `${entry.label}${type ? ` (${type})` : ''} on ${byName(state, id)}`;
-      offer({ target: id, ...(type ? { damage_type: type } : {}) }, { label, target: id });
+      // Witch 2.0, from level 5: "When you use a Bonus Action to lay a curse", her familiar or her mephit goes for it too.
+      const sent = sends && sentAt(state, me, id);
+      offer({ target: id, ...(type ? { damage_type: type } : {}), ...(sent ? { commands: sent.id } : {}) }, { label, target: id, ...(sent && both.length > 1 ? { choose: { commands: both } } : {}) });
     }
   }
 }
@@ -535,6 +540,11 @@ const SECOND = {
     if (point && all.length) offer({ to: all[0], amount: 1 }, { label: `${entry.label} (1 Focus Point, in any light, with an Unarmed Strike)`, choose: { to: { feet: 60, squares: all.map(squareName) } } });
   },
   command_beast({ state, me, entry, offer }) {
+    // Witch 2.0: one command for her familiar, or for her mephit.
+    if (isSecond(sheetOf(state, me))) {
+      for (const { id, name } of servantsOf(state, me).filter((x) => !orderOf(state, x))) offer({ commands: id }, { label: `${entry.label}: ${name}`, target: id });
+      return;
+    }
     const beast = waitingFamiliar(state, me) ?? beastOf(state, me);
     if (beast && heeds(state, beast) !== 'any') offer({}, { label: `${entry.label} (any action)`, target: beast.id });
   },
@@ -940,16 +950,19 @@ function turnAreas(state, me, { add, canPay }) {
 export function doseOf(state, me, item) {
   const magic = around(state).catalog.magic_items[item] ?? {};
   if (!magic.brew) return magic;
-  const { temp_hp: temporary, witch, ...dose } = engine.brewDose(state.encounter, context(state), me, magic.brew);
-  return { ...dose, ...(temporary === undefined ? {} : { temp_hp: temporary + witch }) };
+  const { temp_hp: temporary, witch, measure = 0, ...dose } = engine.brewDose(state.encounter, context(state), me, magic.brew);
+  return { ...dose, ...(dose.heal && measure ? { heal: `${dose.heal} + ${measure}` } : {}), ...(temporary === undefined ? {} : { temp_hp: temporary + witch + measure }) };
 }
 
 /** The brews a creature carries that are thrown, such as Sleep Dust, each as an action without its place. */
 export function brewsToThrow(state, me) {
   const { magic_items: brews } = around(state).catalog;
   const carried = inventoryOf(state, me.id).map(({ item }) => item);
-  return quickly(state, me.id, [...new Set(carried)].filter((item) => brews[item]?.throws)
-    .map((item) => ({ cost: 'action', label: `Throw a ${brews[item].name}`, action: { type: 'use_item', id: me.id, item } })));
+  return [...new Set(carried)].filter((item) => brews[item]?.throws).flatMap((item) => {
+    const throwing = [{ cost: 'action', label: `Throw a ${brews[item].name}`, action: { type: 'use_item', id: me.id, item } }];
+    // A brew of Witch 2.0 takes the Magic action, which Fast Hands doesn't shorten.
+    return doseOf(state, me, item).second ? throwing : quickly(state, me.id, throwing);
+  });
 }
 
 /** Items to drink, eat or use, sleepers to wake, holds to break, and lasting spells to use again. */

@@ -180,6 +180,7 @@ export interface FeatureActionLine {
     readonly up_to: number | null;
     readonly amount?: number | null;
     readonly for_slot: boolean;
+    readonly slot_from?: number;
     readonly for_pact_slot?: boolean;
   } | null;
   // Our additions, for the Bard and the Warlock (P26).
@@ -1286,6 +1287,7 @@ export function computeSheet(
                   up_to: a.restores.up_to ?? null,
                   ...(a.restores.amount !== undefined ? { amount: a.restores.amount } : {}),
                   for_slot: a.restores.for_slot ?? false,
+                  ...(a.restores.slot_from ? { slot_from: a.restores.slot_from } : {}),
                   ...(a.restores.for_pact_slot ? { for_pact_slot: true } : {}),
                 }
               : null,

@@ -1191,7 +1191,7 @@ export function highestSpells(tools: HighestTools) {
           return !needs || (!!source && tools.concentrationOf(source) === label);
         };
         for (const x of aside.effects) {
-          if (!goes(x.source, x.label, x.concentration)) continue;
+          if (!goes(x.source, x.held_by ?? x.label, x.concentration)) continue;
           tools.applyTo(c, [{ type: "add_condition", condition: x.condition }]);
           e.effects.push(x);
         }

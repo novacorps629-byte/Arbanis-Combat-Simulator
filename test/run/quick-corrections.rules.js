@@ -134,6 +134,18 @@ test('a class right after "a", "the" or "one" is read whole', () => {
   }
 });
 
+test('"Witch 2.0" is the new witch, with or without a tradition, and "witch" stays the current one', () => {
+  const read = (said) => {
+    const [[{ hero }]] = readRequest(`${said} against an ogre`, content).sides;
+    return [hero.class, hero.subclass, hero.level];
+  };
+  assert.deepEqual(read('a level 5 witch 2.0'), ['witch-2', undefined, 5]);
+  assert.deepEqual(read('a level 5 cauldron witch 2.0'), ['witch-2', 'cauldron-witch-2', 5]);
+  assert.deepEqual(read('a level 5 seer 2.0'), ['witch-2', 'seer-2', 5]);
+  assert.deepEqual(read('a level 5 malefic witch'), ['witch', 'malefic-witch', 5]);
+  assert.deepEqual(read('a level 5 seer'), ['witch', 'seer', 5]);
+});
+
 test('"with mace and shield" gives a Shield, and calls no Shield Guardian', () => {
   for (const said of ['a cleric with mace and shield', 'a cleric with a mace and a shield', 'a cleric with shield and mace']) {
     const members = heroOf(`${said} against a goblin`);

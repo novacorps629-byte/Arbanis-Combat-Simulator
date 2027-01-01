@@ -9,6 +9,8 @@ import { inventoryOf } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
 
 export const BOIL_OVER = 'witch:boil-over';
+/** The feature in either version of the class: Version 4, and Witch 2.0. */
+export const isBoilOver = (key) => key === BOIL_OVER || key === 'witch-2:boil-over';
 /** How far off a mephit can come up, in feet, as in the build kit's own files. */
 export const BOILS_WITHIN = 60;
 /** How far a mephit's Death Burst reaches, in feet. */
@@ -39,7 +41,7 @@ export function seesPlace(state, me, { x, y }) {
 }
 
 /** The creatures that this witch has boiled over, and that are still about. */
-const boiledBy = (state, me) => state.encounter.combatants.filter((x) => x.summon?.by === me.id && x.summon.source === BOIL_OVER && !isDead(state, x));
+const boiledBy = (state, me) => state.encounter.combatants.filter((x) => x.summon?.by === me.id && isBoilOver(x.summon.source) && !isDead(state, x));
 
 /**
  * The options of one of these features.
@@ -83,14 +85,15 @@ function enemiesOf(state, me) {
  * What a mephit is worth in this fight, as attacks: its Claw, a part of its breath and its Death Burst, as
  * far as the enemies feel them, and less for one that won't last.
  */
-function promise({ hit_points: hp, actions, traits, vulnerabilities, immunities }, enemies) {
+function promise({ hit_points: hp, actions, traits, vulnerabilities, immunities, multiattack: claws = 1 }, enemies, waits) {
   const { bonus, damage: claw } = actions.find(({ attack }) => attack).attack;
   const breath = actions.find(({ save }) => save?.area)?.save.damage ?? [];
   const burst = traits.find(({ trigger }) => trigger === 'death')?.save.damage ?? [];
   const share = (count) => enemies.reduce((sum, x) => sum + count(x), 0) / Math.max(1, enemies.length);
   const felt = (parts) => parts.reduce((sum, { average: amount, type }) => sum + amount * (enemies.length ? share(({ shrugs }) => (shrugs.includes(type) ? 0.1 : 1)) : 1), 0);
   // Its breath comes in its first turn and rarely again, and its burst once.
-  const damage = felt(claw) + 0.4 * felt(breath) + 0.15 * felt(burst);
+  // In Witch 2.0 only its first turn is free, and each later one takes the Bonus Action of a command.
+  const damage = waits ? 0.35 * claws * felt(claw) + 0.35 * felt(breath) + 0.15 * felt(burst) : felt(claw) + 0.4 * felt(breath) + 0.15 * felt(burst);
   const hurts = share(({ deals }) => (deals.some((type) => vulnerabilities.includes(type)) ? 0.5 : deals.some((type) => immunities.includes(type)) ? 1.5 : 1)) || 1;
   // Attacks on something blurred have Disadvantage.
   const lasts = hp * hurts * (traits.some(({ name }) => name === 'Blurred Form') ? 1.4 : 1);
@@ -117,7 +120,7 @@ function boilOver(state, me, { feature, brews, offer, placesNear, doseOf }) {
   const standing = enemiesOf(state, me);
   // Beside the nearest enemy, and never beside a friend, whom its Death Burst would hurt. With no such
   // place, a short flight away from both.
-  const friends = state.encounter.combatants.filter((x) => x.side === me.side && x.position && !isDead(state, x) && x.summon?.source !== BOIL_OVER);
+  const friends = state.encounter.combatants.filter((x) => x.side === me.side && x.position && !isDead(state, x) && !isBoilOver(x.summon?.source));
   const clear = squares.filter((x) => friends.every(({ id }) => feet(x, id) > BURSTS));
   const [enemy] = standing;
   const at = standing.map(({ id }) => clear.find((x) => feet(x, id) <= 5)).find(Boolean)
@@ -127,7 +130,7 @@ function boilOver(state, me, { feature, brews, offer, placesNear, doseOf }) {
   // One more than she can have takes the place of the oldest, which is no gain.
   const full = boiledBy(state, me).length >= spec.at_most;
   for (const form of spec.forms) {
-    const looks = promise(engine.summonMonster(catalog.summons[form.summon], vars), known);
+    const looks = promise(engine.summonMonster(catalog.summons[form.summon], vars), known, feature.key !== BOIL_OVER);
     const summons = { ...looks, attacks: 1 };
     for (const brew of brews) {
       const { id, item, key, name } = brew;

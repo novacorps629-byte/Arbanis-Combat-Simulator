@@ -501,6 +501,9 @@ function optionOf(choice) {
   // A saving throw effect of a monster names them all alike (Whelm).
   if (entry.does.everyone) Object.assign(action, { targets }, entry.aim === 'self' || action.type === 'save_action' ? {} : { target: targets[0] });
   if (area) action.area = area;
+  // Whom a witch sends at the creature that she curses (Witch 2.0).
+  const sent = entry.does.sends?.[aimedAt];
+  if (sent) action.commands = sent.id;
   return {
     id: aimed ? `${entry.id}:${aimedAt}` : entry.id,
     kind: entry.kind,

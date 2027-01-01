@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { planOf } from '../../src/run/balance.js';
-import { actionsWithout, brewsGone, cursesAgainst, dayOf, familiarsWithout, groups, jobsOf, listsWith, milder, newGroups, mephitsWithout, shareOf, witchesWithout, witheringWithout } from '../../src/run/balance-fair.js';
+import { actionsWithout, brewsGone, cursesAgainst, cursesHeld, dayOf, familiarsWithout, groups, jobsOf, listsWith, milder, newGroups, mephitsWithout, shareOf, vigils, witchesWithout, witheringWithout } from '../../src/run/balance-fair.js';
 import { loadContent } from '../../src/run/content.js';
 import { playPlan } from '../../src/run/day.js';
 import { candidate, enemiesOf, fit, KINDS, LEVELS, PER_KIND, pool } from '../../src/run/fair-enemies.js';
@@ -24,7 +24,9 @@ const own = ({ build }, id) => Object.entries(build.choices).filter(([key]) => n
 test('every spell on a list is one that the class can have', () => {
   for (const [id, list] of Object.entries(SPELL_LISTS)) {
     assert.equal(new Set(list).size, list.length, `${id} has a spell twice`);
-    for (const spell of list) assert.ok(catalog.spells[spell]?.lists.includes(id), `${id}: ${spell}`);
+    // Witch 2.0 picks from the spell list of the witch.
+    const from = id === 'witch-2' ? 'witch' : id;
+    for (const spell of list) assert.ok(catalog.spells[spell]?.lists.includes(from), `${id}: ${spell}`);
   }
 });
 
@@ -32,6 +34,16 @@ test('a subclass that has no spells of its own changes nothing about the spells 
   for (const [id, other] of [['bard', 'college-of-lore'], ['witch', 'seer']]) {
     assert.deepEqual(own(heroOf(plain(id), 3), id), own(heroOf(`${id}/${other}`, 3), id), id);
   }
+});
+
+test('Witch 2.0 is tested with the spells of the witch, and Witch\'s Vigil can be given to one or taken from the other', () => {
+  const spells = (words, level) => own(heroOf(words, level), words.split('/')[0]);
+  for (const level of LEVELS) for (const [old, next] of [['witch/seer', 'witch-2/seer-2'], [plain('witch'), plain('witch-2')]]) {
+    assert.deepEqual(spells(next, level), spells(old, level), `${next} ${level}`);
+  }
+  const has = (given, id) => (given.catalog.subclasses[id].features[2].spells ?? []).includes('witchs-vigil');
+  const both = (names) => ['cauldron-witch', 'cauldron-witch-2'].map((id) => has(vigils(content, names), id));
+  assert.deepEqual([both([]), both(['witchs-vigil']), both(['no-vigil-2'])], [[true, false], [false, false], [true, true]]);
 });
 
 test('without a list the ready-made characters stay as they were', () => {
@@ -260,6 +272,20 @@ test('without: a witch below level 5 has one brew less, the one she makes last, 
     assert.deepEqual(bottles({ carry: after[3] }), bottles({ carry: before[3] }).slice(0, then));
     assert.deepEqual(carried(id, 5, ['third-brew']), carried(id, 5, []));
   }
+});
+
+test('without free-curses: the curses of both witches need Concentration, and nothing else is different', () => {
+  const held = cursesHeld(content, ['free-curses']).catalog.classes;
+  for (const id of ['witch', 'witch-2']) {
+    const { 1: first, ...later } = held[id].features;
+    const { 1: before, ...rest } = content.catalog.classes[id].features;
+    assert.deepEqual(first, { ...before, rules: [...(before.rules ?? []), 'curses_concentrate'] });
+    assert.deepEqual(later, rest);
+  }
+  assert.equal(held.wizard, content.catalog.classes.wizard);
+  assert.equal(cursesHeld(content, ['late-bite']), content);
+  // The rule is for this test alone.
+  assert.ok(!JSON.stringify(content.catalog.classes).includes('curses_concentrate') && !JSON.stringify(content.catalog.subclasses).includes('curses_concentrate'));
 });
 
 test('without: several variants are played one after another, in single fights and over days', () => {

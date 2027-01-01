@@ -199,7 +199,7 @@ test('Battle Surge: two more Longsword attacks this turn, once a day', () => {
   assert.equal(uses(standing(state, 'ravenguard-knight', (_, get) => { get('ravenguard-knight').used.bonus_action = false; }), 'Battle Surge (1/Day)').length, 0);
 });
 
-test('Shield: three times a day, and nothing else in the way of a hit', () => {
+test('Shield: once a day, and nothing else in the way of a hit', () => {
   const start = turnOf(fight(['ravenguard-knight A1'], ['weak B1']), 'weak');
   // 15 on the die is a hit on AC 20 that Shield turns into a miss, or there is nothing to ask.
   const asked = [];
@@ -209,11 +209,11 @@ test('Shield: three times a day, and nothing else in the way of a hit', () => {
   }).state;
   let state = start;
   const spent = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 2; i++) {
     state = strike(turnOf(state, 'weak', (_, get) => { get('ravenguard-knight').used.reaction = false; get('weak').used.action = false; }));
     spent.push(find(state, 'ravenguard-knight').used.reaction);
   }
-  assert.deepEqual(spent, [true, true, true, false]);
+  assert.deepEqual(spent, [true, false]);
   strike(start, 'fire');
   assert.ok(!asked.some((label) => /Absorb/.test(label)));
 });

@@ -9,7 +9,7 @@
 //   node src/run/balance-fair.js --set days --size 0.5,0.7   only the two standard parties, to choose the size of a day's fights
 //   node src/run/balance-fair.js --fights 5 --from 6      five fights with each group, from the sixth on
 //   node src/run/balance-fair.js --part 3/18              one of 18 equal shares, for several computers
-//   node src/run/balance-fair.js --level 5 --only s1,s2   one level, or only these parties
+//   node src/run/balance-fair.js --level 5 --only s1,s2   one level (or some: 3,5), or only these parties
 //   node src/run/balance-fair.js --set enemies --only 17-mixed-7 --draw 12   twelve more draws for one that found no fit
 //   node src/run/balance-fair.js --groups 5-boss-1,5-boss-2   only these groups
 //   node src/run/balance-fair.js --again                 against other groups, to see whether something shows up again
@@ -98,7 +98,7 @@ function smaller(enemies, size) {
 
 /** Every job of a set. */
 export function jobsOf({ set, level, only, fights = 5, from = 1, tactics = 'full', size, skip = 0, draw = 0, groups: these, without, curses, give, again = false }) {
-  const levels = LEVELS.filter((at) => !level || at === Number(level));
+  const levels = LEVELS.filter((at) => !level || String(level).split(',').map(Number).includes(at));
   if (set === 'enemies') return levels.flatMap((at) => KINDS.flatMap((kind) => Array.from({ length: PER_KIND }, (_, place) => ({ set, level: at, kind, place, draw: Number(draw) }))))
     .filter(({ level: at, kind, place }) => !only || only.split(',').includes(`${at}-${kind}-${place + 1}`));
   const parties = { singles, mixed, days: singles }[set]?.();

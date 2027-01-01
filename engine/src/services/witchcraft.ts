@@ -59,6 +59,8 @@ export interface WitchTools extends MonsterTools {
   hurt(by: C, t: C, damage: readonly { amount: number; type: string }[], label: string): void;
   /** The free places within so many feet that it can see, nearest first. */
   places(c: C, feet: number, eyes?: boolean): GridPoint[];
+  /** `c` did what counts as casting a spell for Invisibility and Sanctuary (Witch 2.0). */
+  casts(c: C): void;
   /** The curses of `by` on `t`. */
   cursesOf(t: C, by: C): readonly { label: string }[];
   settings: { charms_hurt?: "before" | "after"; corn_dolly?: "turn" | "damage" };
@@ -147,7 +149,7 @@ export function brewDose(
   ctx: EncounterContext,
   c: C,
   brew: readonly Brew[],
-): Brew & { readonly witch: number; readonly measure?: number } {
+): Brew & { readonly witch: number; readonly measure?: number; readonly second?: true } {
   const maker = brewerFor(e, ctx, c);
   const witch = maker ? witchLevel(ctx, maker) : 1;
   const steeped = maker ? steepedAt(ctx, maker) : 1;
@@ -171,6 +173,7 @@ export function brewDose(
         }
       : {}),
     ...(measure ? { measure } : {}),
+    second: true,
   };
 }
 
@@ -409,6 +412,7 @@ export function witchcraft(tools: WitchTools) {
     );
     const pet = who === undefined ? own[0] : own.find((x) => x.id === who);
     if (!pet) return false;
+    tools.casts(c);
     e.marks = e.marks.filter((m) => !(m.kind === "heeding" && m.on === pet.id));
     e.marks.push({
       kind: "heeding",
@@ -425,6 +429,8 @@ export function witchcraft(tools: WitchTools) {
   };
   /** A curse laid as a Bonus Action commands as well from level 5, "whether or not the curse takes hold". */
   const laid = (c: C, t: C, label: string, who: string | undefined): void => {
+    // "Laying a curse … counts as casting a spell for effects that end when you cast one."
+    if (has(c, SECOND)) tools.casts(c);
     if (has(c, SECOND) && witchLevel(ctx, c) >= 5 && !tools.outOfFight(t)) commands(c, label, who, t);
   };
   const isDead = (c: C): boolean =>
@@ -527,6 +533,7 @@ export function witchcraft(tools: WitchTools) {
     const way = ways.find(({ id }) => id === picked);
     if (!way) return;
     x.used.reaction = true;
+    if (has(x, SECOND)) tools.casts(x);
     const { curse, y } = way;
     const dc = dcOf(x);
     const save = tools.against({ by: x, what: "curse" }, () =>
@@ -607,18 +614,23 @@ export function witchcraft(tools: WitchTools) {
   /**
    * Poppet: "when a creature under one of her curses hits her or an ally with an attack, it takes 4d8
    * psychic damage and must make a Wisdom saving throw or be Paralyzed until the end of its next
-   * turn".
+   * turn". Witch 2.0: "a creature you can see within 60 feet", and "until the end of the current turn".
    */
   const poppet = (by: C, t: C, about: Omit<DecisionAbout, "feature">): void => {
     for (const h of holders("poppet", by)) {
       const { x, f } = h;
       if (x !== t && !tools.allied(x.id, t)) continue;
       if (tools.outOfFight(by) || !tools.cursesOf(by, x).length || x === by) continue;
+      const second = has(x, SECOND);
+      if (second && (!within(x, by, 60) || !tools.canSee(x, by))) continue;
       if (ask(h, about, !tools.allied(x.id, by)) === null) continue;
       damage(x, by, "4d8", "psychic", f.name);
       if (tools.outOfFight(by)) continue;
       const save = charmSave(x, by, "wis", f.name, ["paralyzed"]);
-      if (!save.success) give(x, by, "paralyzed", f.name, next("end", by));
+      if (save.success) continue;
+      const turn = second ? tools.current() : undefined;
+      const ends = { at: "end" as const, of: (turn ?? by).id, count: 1, skip_current: false };
+      give(x, by, "paralyzed", f.name, second ? ends : next("end", by));
     }
   };
   /**

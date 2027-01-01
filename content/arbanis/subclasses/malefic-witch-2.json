@@ -14,8 +14,8 @@
           "id": "curse-points",
           "name": "Curse Points",
           "max": {
-            "proficiency": true,
-            "plus": 3
+            "progression": "Curse Points",
+            "plus": 2
           },
           "recharge": "short"
         }

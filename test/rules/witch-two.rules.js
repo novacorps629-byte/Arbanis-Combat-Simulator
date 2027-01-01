@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as engine from '../../engine/dist/index.js';
-import { blockOf, legalOptions, observe, viewOf } from '../../src/rules/fight.js';
+import { blockOf, legalOptions, observe, viewOf, whyNot } from '../../src/rules/fight.js';
 import { doseOf } from '../../src/rules/more-options.js';
 import { content } from './arena.js';
 import { hero } from './heroes.js';
@@ -297,6 +297,95 @@ test('Curse Burst: one Constitution save for each enemy within 10 feet, 1d6 + 4 
   const { events } = take(dying, strike, { dice: [HIT, HIT] });
   assert.deepEqual(only(events, 'save').filter(({ ability }) => ability === 'con').map((x) => x.who), ['tough']);
   assert.ok(formulasOf(events).includes('2d6+8 necrotic'), formulasOf(events).join());
+});
+
+// --- What the exploit test closed (Allen, 1 January 2027) -----------------------------------------
+
+/** Someone Invisible until it attacks, deals damage or casts a spell, and warded by Sanctuary's rule too. */
+const unseen = (who) => (copy) => {
+  copy.encounter.effects.push({ id: 'unseen', target: who, condition: 'invisible', label: 'Invisibility', source: null, ends_on: ['acting'] });
+  copy.characters[who].state.conditions.push('invisible');
+};
+const stillUnseen = ({ encounter }) => encounter.effects.some(({ id }) => id === 'unseen');
+
+test('Curse Points go by witch level, and not by the whole Proficiency Bonus', () => {
+  const dip = (tradition) => {
+    let build = content.characters.get(hero('cleric', 18));
+    const { builder } = engine;
+    const complete = (made) => {
+      for (;;) {
+        const found = engine.resolve(made, catalog);
+        const open = found.choices.find((c) => c.fixed === null && found.selected(c).length < found.required(c));
+        if (!open) return made;
+        const picked = found.selected(open);
+        const free = found.options(open).filter((o) => !o.unavailable && !picked.includes(o.id));
+        made = builder.setChoice(made, catalog, open.key, [...picked, (free.find(({ id }) => id === tradition) ?? free[0]).id]).build;
+      }
+    };
+    for (let i = 0; i < 2; i++) build = complete(builder.levelUp(build, catalog, 'witch-2').build);
+    const sheet = engine.computePlaySheet(build, engine.createState(build, catalog), catalog);
+    assert.equal(sheet.proficiency_bonus, 6);
+    return sheet.play.uses.find(({ key }) => key === 'witch-2:curse-points').max;
+  };
+  assert.deepEqual([dip('seer-2'), dip('malefic-witch-2')], [3, 5]);
+});
+
+test('laying a curse or giving a command ends Invisibility, whether or not the curse takes hold', () => {
+  const who = seer(3);
+  const start = facing(who, ['tough H3'], unseen(who));
+  for (const die of [FAIL, MAKE]) assert.ok(!stillUnseen(curse(start, who, 'evil-eye', 'tough', { dice: [die] }).state), `a ${die}`);
+  assert.ok(!stillUnseen(take(start, `${COMMAND}:${pet(start).id}`).state));
+  const dodges = take(start, 'action:dodge').state;
+  assert.ok(stillUnseen(dodges), 'anything else does not');
+});
+
+test('throwing an offensive brew ends the Invisibility of whoever throws it, also without damage; drinking one does not', () => {
+  const who = seer(3);
+  for (const [brew, kept] of [['witchfire-flask', false], ['smoke-pot', false], ['healing-draught', true]]) {
+    const start = facing(who, ['tough H3'], (copy) => { holding(who, [brew])(copy); unseen(who)(copy); });
+    const { state } = take(start, legalOptions(start).find(({ action }) => action.item === brew), { dice: [FAIL] });
+    assert.equal(stillUnseen(state), kept, brew);
+  }
+});
+
+test('an offensive brew takes the Magic action: no Fast Hands and no Action Surge', () => {
+  const who = seer(3);
+  const thrown = (user, prepare = (state) => state) => {
+    const start = prepare(scene([`${who} C3`, `${user} D3`], ['tough H3'], user, (copy, get) => {
+      tough('tough')(copy, get);
+      pet(copy).position = { x: 0, y: 11 };
+      holding(user, ['witchfire-flask'])(copy);
+    }));
+    return [...new Set(legalOptions(start).filter(({ action }) => action.item === 'witchfire-flask').map(({ cost }) => cost))];
+  };
+  assert.deepEqual(thrown(hero('rogue', 3, { wanted: ['thief'], name: 'two-thief' })), ['action']);
+  assert.deepEqual(thrown(hero('fighter', 5)), ['action']);
+  assert.deepEqual(thrown(hero('fighter', 5), (state) => take(take(state, 'action:dodge').state, 'feature:fighter:action-surge').state), []);
+});
+
+test('a familiar or a summoned creature can use no brew', () => {
+  const who = seer(3);
+  const other = hero('witch', 3);
+  // The familiar of a Version 4 witch does as it likes on its turn, but these are not brews for it.
+  const state = scene([`${who} C3`, `${other} C5`], ['tough H3'], 'crann', (copy, get) => {
+    tough('tough')(copy, get);
+    get('crann').items = [{ id: 'brew-9', item: 'healing-draught', variant: null, base: null, qty: 1, equipped: false }, { id: 'brew-8', item: 'witchfire-flask', variant: null, base: null, qty: 1, equipped: false }];
+  });
+  const why = (action) => whyNot(state, { action: { type: 'use_item', id: 'crann', ...action } }).join();
+  assert.match(why({ item: 'healing-draught' }), /can't use a brew/);
+  assert.match(why({ item: 'witchfire-flask', area: { point: { x: 7.5, y: 2.5 } } }), /can't use a brew/);
+});
+
+test('Poppet: only a creature she can see within 60 feet, Paralyzed until the end of the current turn', () => {
+  const who = seer(9, 'poppet');
+  const hit = (change = () => {}) => later(curse(facing(who, ['tough E3'], () => {}, ['fighter E4']), who, 'evil-eye', 'tough').state, 'tough', (copy, get) => { get('tough').saves = { wis: -20 }; change(copy, get); });
+  const near = hit();
+  assert.ok(asks(near, mace('fighter'), 'Poppet', { dice: [HIT, HIT] }));
+  assert.ok(!asks(hit((copy, get) => { get(who).position = { x: 19, y: 11 }; }), mace('fighter'), 'Poppet', { dice: [HIT, HIT] }), 'too far away');
+  assert.ok(!asks(hit((copy) => { copy.characters[who].state.conditions.push('blinded'); }), mace('fighter'), 'Poppet', { dice: [HIT, HIT] }), 'blinded');
+  const held = [1, 2, 3, 4, 5, 6, 7, 8].map((face) => take(near, mace('fighter'), { dice: [HIT, HIT, [6, 2], [8, face]], yes: using('Poppet') }).state).find((state) => has(state, 'tough', 'paralyzed'));
+  assert.ok(held);
+  assert.ok(!has(take(held, 'end-turn').state, 'tough', 'paralyzed'));
 });
 
 test('the tactics see whom she would send at each creature, and that her servants wait', () => {

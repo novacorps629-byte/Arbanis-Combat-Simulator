@@ -958,8 +958,11 @@ export function doseOf(state, me, item) {
 export function brewsToThrow(state, me) {
   const { magic_items: brews } = around(state).catalog;
   const carried = inventoryOf(state, me.id).map(({ item }) => item);
-  return quickly(state, me.id, [...new Set(carried)].filter((item) => brews[item]?.throws)
-    .map((item) => ({ cost: 'action', label: `Throw a ${brews[item].name}`, action: { type: 'use_item', id: me.id, item } })));
+  return [...new Set(carried)].filter((item) => brews[item]?.throws).flatMap((item) => {
+    const throwing = [{ cost: 'action', label: `Throw a ${brews[item].name}`, action: { type: 'use_item', id: me.id, item } }];
+    // A brew of Witch 2.0 takes the Magic action, which Fast Hands doesn't shorten.
+    return doseOf(state, me, item).second ? throwing : quickly(state, me.id, throwing);
+  });
 }
 
 /** Items to drink, eat or use, sleepers to wake, holds to break, and lasting spells to use again. */

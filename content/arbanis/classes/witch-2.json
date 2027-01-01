@@ -301,8 +301,7 @@
           "id": "curse-points",
           "name": "Curse Points",
           "max": {
-            "proficiency": true,
-            "plus": 1
+            "progression": "Curse Points"
           },
           "recharge": "short"
         }
@@ -620,7 +619,7 @@
       "traits": [
         {
           "name": "Curses",
-          "text": "As a Bonus Action you spend 1 Curse Point and choose a creature you can see within 60 feet. It makes a Charisma saving throw, and on a failed save the curse takes hold. The point is spent either way. An ongoing curse lasts up to 1 minute without Concentration. From its second turn under the curse, the creature repeats the save at the end of each of its turns. A creature can carry only one of your curses. If a new one takes hold, the old one ends."
+          "text": "As a Bonus Action you spend 1 Curse Point and choose a creature you can see within 60 feet. It makes a Charisma saving throw, and on a failed save the curse takes hold. The point is spent either way. An ongoing curse lasts up to 1 minute without Concentration. From its second turn under the curse, the creature repeats the save at the end of each of its turns. A creature can carry only one of your curses. If a new one takes hold, the old one ends. Laying a curse, or commanding your familiar or mephit to attack, counts as casting a spell for effects that end when you cast one, such as Invisibility and Sanctuary."
         },
         {
           "name": "Familiar Bond",
@@ -628,7 +627,7 @@
         },
         {
           "name": "Brewing",
-          "text": "When you finish a Long Rest you turn your brews into bottles of the recipes you know. Anyone can drink or throw them. Their save DC is 11 plus your Proficiency Bonus."
+          "text": "When you finish a Long Rest you turn your brews into bottles of the recipes you know. Any creature can use them except a familiar or a summoned creature. Throwing an offensive brew takes the Magic action, and counts as casting a spell for effects that end when the thrower casts one, such as Invisibility and Sanctuary. Their save DC is 11 plus your Proficiency Bonus."
         }
       ],
       "rules": [
@@ -1466,7 +1465,7 @@
             {
               "id": "poppet",
               "name": "Poppet",
-              "description": "When a creature under one of your curses hits you or an ally with an attack, it takes 4d8 Psychic damage and makes a Wisdom saving throw or is Paralyzed until the end of its next turn.",
+              "description": "When a creature you can see within 60 feet, under one of your curses, hits you or an ally with an attack, it takes 4d8 Psychic damage and makes a Wisdom saving throw or is Paralyzed until the end of the current turn.",
               "grants": {
                 "actions": [
                   {
@@ -2451,7 +2450,7 @@
             {
               "id": "poppet",
               "name": "Poppet",
-              "description": "When a creature under one of your curses hits you or an ally with an attack, it takes 4d8 Psychic damage and makes a Wisdom saving throw or is Paralyzed until the end of its next turn.",
+              "description": "When a creature you can see within 60 feet, under one of your curses, hits you or an ally with an attack, it takes 4d8 Psychic damage and makes a Wisdom saving throw or is Paralyzed until the end of the current turn.",
               "grants": {
                 "actions": [
                   {

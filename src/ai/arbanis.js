@@ -39,7 +39,8 @@ function charmWorth(scene, asked, choice) {
         + (choice ? worthOn(scene, saving({ dc, ability: me.curse_save ?? 'cha', conditions: [{ condition: choice, repeat_save: true }] }), foe) : 0);
     case 'Poppet':
       if (!foe) return 0;
-      return worthOn(scene, { roll: 'none', damage: damage(18, 'psychic') }, foe) + worthOn(scene, saving({ dc, ability: 'wis', conditions: [{ condition: 'paralyzed', until: true }] }), foe);
+      // In Witch 2.0 it is Paralyzed only for what is left of this turn.
+      return worthOn(scene, { roll: 'none', damage: damage(18, 'psychic') }, foe) + (me.mends ? 0.4 : 1) * worthOn(scene, saving({ dc, ability: 'wis', conditions: [{ condition: 'paralyzed', until: true }] }), foe);
     case 'Hand of Glory': {
       const near = scene.standing.filter((x) => me.space && distance(scene.grid, me.space, x.space) <= 20);
       const does = saving({ dc, ability: 'wis', sleepless: true, conditions: [{ condition: 'unconscious', rounds: 2, ends_on_damage: true }] });

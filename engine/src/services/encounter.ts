@@ -2306,6 +2306,7 @@ function run(
       return found.sort((a, b) => a.far - b.far).map(({ at }) => at);
     },
     cursesOf: (t, by) => cursesOf(e, ctx, t.id, by.id),
+    casts: (c) => void acted.add(c.id),
     settings,
   });
   /**
@@ -18760,6 +18761,8 @@ function run(
       // A witch's brew is as strong as the witch who made it (P35).
       const brewed = potion?.brew ? brewDose(e, ctx, c, potion.brew) : null;
       const throws = brewed?.throws ?? potion?.throws;
+      // Witch 2.0: "Any creature can use a brew except a familiar or a summoned creature."
+      if (brewed?.second && c.summon) fail(message("refusal.no_brews", { name: c.name }));
       if (throws) {
         // A brew that is thrown: "as an action, range 30 ft".
         const spell =
@@ -18767,8 +18770,17 @@ function run(
           fail(message("refusal.unknown_spell", { spell: throws.spell }));
         const point = action.area?.point;
         if (!point) fail(message("refusal.no_point_force", { spell: item.name }));
-        needsFastHands(c, action.bonus_action);
-        takeAction(c, item.name, action.bonus_action);
+        if (brewed?.second) {
+          // "As a Magic action, a creature throws an offensive brew", which "counts as casting a spell
+          // for effects that end when the thrower casts one".
+          if (action.bonus_action) fail(message("refusal.brew_magic_action", { item: item.name }));
+          if (c.surged) fail(message("refusal.action_surge_additional_action"));
+          takeAction(c, "Magic");
+          acted.add(c.id);
+        } else {
+          needsFastHands(c, action.bonus_action);
+          takeAction(c, item.name, action.bonus_action);
+        }
         const placed = spell.mechanics?.zone && !spell.mechanics.zone.on_cast;
         if (placed) checkZonePoint(c, spell, point);
         const targets = placed ? [] : spellArea(c, spell, { point });

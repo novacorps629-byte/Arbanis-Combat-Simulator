@@ -1486,4 +1486,11 @@ Allen's draft of 31 December 2026, beside the witch of Version 4, who plays as b
 - **Invisibility**: damage from a thrown brew ends its thrower's Invisibility (SRD p. 143), for both witches and anyone else who throws one (`thrower` in `src/services/encounter.ts`).
 - `schemas/`: regenerated.
 
+Allen's four fixes after the exploit test (1 January 2027), in the draft and here:
+
+- **Curse Points** come from the Witch table by witch level (data in the class's file), so the whole Proficiency Bonus no longer counts.
+- **What counts as casting a spell** for Invisibility and Sanctuary: laying a curse (Passed Down too), a command to the familiar or mephit, and throwing an offensive brew (`casts` in `WitchTools`).
+- **Brews**: none for a creature with a `summon`, and an offensive one takes the Magic action, so no Fast Hands, Haste or Action Surge (`second` in what `brewDose` returns). Version 4's brews are as they were.
+- **Poppet** needs an attacker she can see within 60 feet, who is Paralyzed until the end of the current turn.
+
 The tests are in `test/rules/witch-two.rules.js` and `test/ai/witch-two.rules.js`, outside the engine.

@@ -631,6 +631,8 @@ export const MESSAGES_EN = {
   "refusal.no_supreme_sneak": "{name} doesn't have Supreme Sneak",
   "refusal.not_an_action": "{power} can't be used as a Bonus Action",
   "refusal.no_fast_hands": "{name} doesn't have Fast Hands",
+  "refusal.no_brews": "{name} is a familiar or a summoned creature, which can't use a brew",
+  "refusal.brew_magic_action": "Throwing a {item} takes the Magic action",
   "refusal.needs_ground": "{name} has to be on the ground for {power}",
   "refusal.once_each_turn": "{feature} works once a turn",
   "refusal.only_while_active": "{name} can use {feature} only while it is active",

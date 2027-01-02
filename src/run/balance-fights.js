@@ -112,11 +112,11 @@ export const otherFight = (level, kind, size) => whole(OTHER_KINDS[level][kind](
  * at level 20 every time.
  */
 export const CREATURE_FIGHTS = {
-  0: { level: 1, count: 22 }, 0.25: { level: 1, count: 7 }, 0.5: { level: 1, count: 5 },
+  0: { level: 1, count: 22 }, 0.125: { level: 1, count: 12 }, 0.25: { level: 1, count: 7 }, 0.5: { level: 1, count: 5 },
   1: { level: 2, count: 5 }, 2: { level: 3, count: 5 }, 3: { level: 4, count: 3 }, 4: { level: 5, count: 5 },
   5: { level: 5, count: 4 }, 6: { level: 6, count: 3 }, 7: { level: 7, count: 4 }, 8: { level: 8, count: 4 },
   9: { level: 10, count: 3 }, 11: { level: 11, count: 3 }, 12: { level: 11, count: 3 }, 13: { level: 12, count: 2 },
-  14: { level: 13, count: 2 }, 15: { level: 14, count: 2 }, 17: { level: 17, count: 2 }, 19: { level: 15, count: 1 },
+  14: { level: 13, count: 2 }, 15: { level: 14, count: 2 }, 16: { level: 15, count: 2 }, 17: { level: 17, count: 2 }, 19: { level: 15, count: 1 },
   22: { level: 17, count: 1 }, 24: { level: 19, count: 1 }, 30: { level: 20, count: 1 },
 };
 

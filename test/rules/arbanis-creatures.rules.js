@@ -284,6 +284,15 @@ test('Ring Bite: a chewer holds on, and bites only whoever it holds, with Advant
   assert.equal(attackOf(taking(again, bites[0]).events, 'deep-chewer').mode, 'advantage');
 });
 
+test('Swarm of Deep Grubs: it shares a space, is never frightened off and bites half as hard once Bloodied', () => {
+  const start = standing(fight(['deep-grubs B2'], ['weak C2']), 'deep-grubs');
+  const formula = (state) => roll(hitting(state, 'deep-grubs', 'Bites').events, 'damage').parts[0].formula;
+  assert.equal(formula(start), '2d4');
+  assert.equal(formula(change(start, (_, get) => { get('deep-grubs').hp = 3; })), '1d4');
+  assert.ok(legalOptions(turnOf(fight(['deep-grubs A2'], ['weak C2']), 'deep-grubs')).some(({ to }) => to === 'C2'), 'it can go where somebody stands');
+  for (const condition of ['charmed', 'frightened', 'grappled', 'prone']) assert.ok(viewOf(start, 'deep-grubs').condition_immunities.includes(condition), condition);
+});
+
 test('Glass Antlers: the first Bludgeoning or Thunder damage shatters them, and Ram loses its Force damage', () => {
   const start = turnOf(fight(['glass-antlered-stag A1'], ['weak C1', 'strong C2']), 'weak');
   const struck = (type) => taking(dice(start, [20, 15]), attackWith('weak', type, 'glass-antlered-stag'));

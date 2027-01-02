@@ -111,6 +111,11 @@ Results are saved in `results`, which isn't part of the repository. Each has `su
 
 The five playtest fights are easy by the SRD's budgets (page 202): the party wins nearly all of them. Each has a harder version with more enemies, within the High budget of 1,600 XP, which the party can lose: `the-crowd-harder`, `two-blades-harder`, `empty-armor-harder`, `they-want-the-witch-harder` and `the-forest-road-harder`. The official comparison and the long day use the first five only.
 
+Each of Allen's monsters has a fair fight too, such as `fair-deep-stalker` ("Fair fight: Deep Stalker"): a Fighter, a Rogue, a Cleric and a Wizard with the SRD's subclasses, at the level or against the number at which they win about half of the fights with the tactics that look ahead. They were chosen on 2 January 2027 and go with the rules of 0.142.0. Two of them need a setting, which a saved fight can't hold:
+
+- `sim run fair-whispering-shadow --set falseFace.immune=fighter,rogue,cleric,wizard`: without it nobody knows the shadow's trick, and the party can't win
+- `sim run fair-the-whisperer --set whisperer.fewer=6 --set whisperer.fed=no --set whisperer.face=no`: without them it is the Whisperer at full strength
+
 The saved fights have Ailsa with 2 Healing Draughts and 1 Smoke Pot. The long day without Draughts is `sim day the-long-day --set ailsa-kit.carry.healing-draught=0 --set ailsa-kit.carry.sleep-dust=1 --set ailsa-kit.carry.vigor-broth=1`.
 
 ## The balance report

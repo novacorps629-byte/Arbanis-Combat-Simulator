@@ -37,8 +37,8 @@
   "senses": "Blindsight 60 ft., Tremorsense 300 ft.; Passive Perception 14",
   "passive_perception": 14,
   "languages": "None",
-  "cr": "13",
-  "xp": 10000,
+  "cr": "16",
+  "xp": 15000,
   "proficiency_bonus": 5,
   "multiattack": 2,
   "traits": [
